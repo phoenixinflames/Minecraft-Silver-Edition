@@ -141,6 +141,13 @@ python tools/make_prism.py # makes the Prism release zip in dist/
 Edit the files under `src/net/minecraft` as normal (git ignores them), then run `python make_patches.py` to turn
 your edits into `patches/mcplus`. New files of your own go next to them; list them in `.gitignore` with a leading `!`.
 
+## AI usage
+
+All of the code in this project was written by AI (Anthropic's Claude), directed and play-tested by me. The Silver
+Edition logo and icon are my own work, made in Photoshop. The console-style menu sounds, panoramas, crafting tab
+icons, pointer and controller button icons come from the Legacy Console editions and existing icon sets, and belong to
+their owners.
+
 ## Credits and licences
 
 - Our code: see [LICENSE](LICENSE).
