@@ -1,6 +1,12 @@
 --- a/src/net/minecraft/src/IntegratedServer.java
 +++ b/src/net/minecraft/src/IntegratedServer.java
-@@ -94,6 +94,19 @@
+@@ -89,11 +89,25 @@
+             this.theWorldSettings.func_82749_j()
+         );
+         this.setMOTD(this.getServerOwner() + " - " + this.worldServers[0].getWorldInfo().getWorldName());
++        McplusRoles.load(this); // mcplus: the world's admins
+         return true;
+     }
  
      @Override
      public void tick() {
@@ -20,7 +26,7 @@
          boolean var1 = this.isGamePaused;
          this.isGamePaused = this.theServerListeningThread.isGamePaused();
          if (!var1 && this.isGamePaused) {
-@@ -175,6 +188,10 @@
+@@ -175,6 +189,10 @@
              this.lanServerPing.start();
              this.getConfigurationManager().setGameType(var1);
              this.getConfigurationManager().setCommandsAllowedForAll(var2);
@@ -31,7 +37,7 @@
              return var3;
          } catch (IOException var4) {
              return null;
-@@ -188,6 +205,7 @@
+@@ -188,6 +206,7 @@
  
      @Override
      public void stopServer() {
@@ -39,7 +45,7 @@
          super.stopServer();
          if (this.lanServerPing != null) {
              this.lanServerPing.interrupt();
-@@ -197,6 +215,7 @@
+@@ -197,6 +216,7 @@
  
      @Override
      public void initiateShutdown() {
@@ -47,7 +53,7 @@
          super.initiateShutdown();
          if (this.lanServerPing != null) {
              this.lanServerPing.interrupt();
-@@ -204,6 +223,29 @@
+@@ -204,6 +224,29 @@
          }
      }
  

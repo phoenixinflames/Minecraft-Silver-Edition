@@ -1,0 +1,10 @@
+--- a/src/net/minecraft/src/CommandServerDeop.java
++++ b/src/net/minecraft/src/CommandServerDeop.java
+@@ -21,6 +21,7 @@
+ 
+     @Override
+     public void processCommand(ICommandSender var1, String[] var2) {
++        McplusRoles.checkHost(var1); // mcplus
+         if (var2.length == 1 && var2[0].length() > 0) {
+             MinecraftServer.getServer().getConfigurationManager().removeOp(var2[0]);
+             notifyAdmins(var1, "commands.deop.success", var2[0]);

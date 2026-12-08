@@ -124,13 +124,16 @@ public class GuiMcplusPlayers extends GuiScreen {
     /** The host (owner of this world) on an integrated server, else null. */
     static String host() {
         MinecraftServer s = MinecraftServer.getServer();
-        return s != null && !s.isDedicatedServer() ? s.getServerOwner() : null;
+        return s != null && !s.isDedicatedServer() ? s.getServerOwner() : McplusRoles.host();
     }
 
-    /** Whether someone is an admin, when this game is the host (else unknown: false). */
+    /** Whether someone is an admin: known when this game hosts or the host told us (else false). */
     static boolean admin(String name) {
         MinecraftServer s = MinecraftServer.getServer();
-        return s != null && s.getConfigurationManager() != null && s.getConfigurationManager().getOps().contains(name.trim().toLowerCase());
+        if (s == null || s.getConfigurationManager() == null) {
+            return McplusRoles.admin(name);
+        }
+        return s.getConfigurationManager().getOps().contains(name.trim().toLowerCase());
     }
 
     /** The skin to show for a name: the player's own, someone's in view, or downloaded by name. */

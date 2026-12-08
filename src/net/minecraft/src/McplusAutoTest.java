@@ -1974,6 +1974,7 @@ public final class McplusAutoTest {
                 GuiScreen g = mc.currentScreen;
                 if (g instanceof GuiMcplusPlayerActions) {
                     ((GuiMcplusPlayerActions) g).actionPerformed((GuiButton) g.buttonList.get(0)); // next game mode
+                    mc.thePlayer.sendChatMessage("/op McplusFriend"); // admins: /op exists in hosted worlds
                 } else {
                     line("players menu self-test: FAIL (actions screen did not open: " + g + ")");
                 }
@@ -1982,6 +1983,12 @@ public final class McplusAutoTest {
             if (i == 11) {
                 boolean now = mc.playerController.isInCreativeMode();
                 line("players menu self-test: " + (now != menusMode ? "PASS" : "FAIL (game mode did not change)"));
+                net.minecraft.server.MinecraftServer srv = net.minecraft.server.MinecraftServer.getServer();
+                boolean op = srv.getConfigurationManager().getOps().contains("mcplusfriend");
+                boolean told = GuiMcplusPlayers.admin("McplusFriend") && McplusRoles.known() && McplusRoles.admin("McplusFriend");
+                boolean tele = srv.getCommandManager().getCommands().containsKey("teleport");
+                line("admin self-test: " + (op && told && tele ? "PASS" : "FAIL (op " + op + ", roles sent " + told + ", /teleport " + tele + ")"));
+                mc.thePlayer.sendChatMessage("/deop McplusFriend");
                 mc.thePlayer.sendChatMessage("/gamemode " + (menusMode ? 1 : 0));
                 return;
             }

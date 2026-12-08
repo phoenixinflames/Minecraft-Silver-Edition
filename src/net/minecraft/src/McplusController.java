@@ -1238,9 +1238,23 @@ public final class McplusController {
         if (s != null && padInUse()) {
             Object[] p = s.mcplusPrompts();
             if (p != null) {
-                // like the console editions: bottom left
+                // like the console editions: bottom left, except X Info, bottom right (clear of the buttons)
+                java.util.List<Object> left = new java.util.ArrayList<Object>();
+                java.util.List<Object> right = new java.util.ArrayList<Object>();
+                for (int i = 0; i + 1 < p.length; i += 2) {
+                    java.util.List<Object> to = Integer.valueOf(X).equals(p[i]) && "Info".equals(p[i + 1]) ? right : left;
+                    to.add(p[i]);
+                    to.add(p[i + 1]);
+                }
                 GL11.glDisable(GL11.GL_DEPTH_TEST);
-                drawPrompts(mc, 10, s.height - 26, p); // above the version line
+                drawPrompts(mc, 10, s.height - 26, left.toArray()); // above the version line
+                if (!right.isEmpty()) {
+                    int w = 0;
+                    for (int i = 0; i < right.size(); i += 2) {
+                        w += 16 + mc.fontRenderer.getStringWidth((String) right.get(i + 1)) + 10;
+                    }
+                    drawPrompts(mc, s.width - w, s.height - 26, right.toArray());
+                }
                 GL11.glEnable(GL11.GL_DEPTH_TEST);
             }
         }

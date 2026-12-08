@@ -1,0 +1,10 @@
+--- a/src/net/minecraft/src/CommandServerKick.java
++++ b/src/net/minecraft/src/CommandServerKick.java
+@@ -22,6 +22,7 @@
+     @Override
+     public void processCommand(ICommandSender var1, String[] var2) {
+         if (var2.length > 0 && var2[0].length() > 1) {
++            McplusRoles.checkModerate(var1, var2[0]); // mcplus
+             EntityPlayerMP var3 = MinecraftServer.getServer().getConfigurationManager().getPlayerForUsername(var2[0]);
+             String var4 = "Kicked by an operator.";
+             boolean var5 = false;

@@ -1,0 +1,14 @@
+--- a/src/net/minecraft/src/CommandServerTp.java
++++ b/src/net/minecraft/src/CommandServerTp.java
+@@ -7,6 +7,11 @@
+     @Override
+     public String getCommandName() {
+         return "tp";
++    }
++
++    @Override
++    public java.util.List getCommandAliases() {
++        return java.util.Arrays.asList("teleport"); // mcplus: the modern name
+     }
+ 
+     @Override

@@ -1,0 +1,44 @@
+--- a/src/net/minecraft/src/RenderPlayer.java
++++ b/src/net/minecraft/src/RenderPlayer.java
+@@ -7,6 +7,25 @@
+     private ModelBiped modelBipedMain = (ModelBiped)this.mainModel;
+     private ModelBiped modelArmorChestplate = new ModelBiped(1.0F);
+     private ModelBiped modelArmor = new ModelBiped(0.5F);
++    /** mcplus: the classic model and one with slim (3-pixel) arms, picked per player by their skin. */
++    private final ModelBiped mcplusWide = this.modelBipedMain;
++    private final ModelBiped mcplusSlim = mcplusSlimModel();
++
++    private static ModelBiped mcplusSlimModel() {
++        ModelBiped m = new ModelBiped(0.0F);
++        m.bipedRightArm = new ModelRenderer(m, 40, 16);
++        m.bipedRightArm.addBox(-2.0F, -2.0F, -2.0F, 3, 12, 4, 0.0F);
++        m.bipedRightArm.setRotationPoint(-5.0F, 2.5F, 0.0F);
++        m.bipedLeftArm = new ModelRenderer(m, 40, 16);
++        m.bipedLeftArm.mirror = true;
++        m.bipedLeftArm.addBox(-1.0F, -2.0F, -2.0F, 3, 12, 4, 0.0F);
++        m.bipedLeftArm.setRotationPoint(5.0F, 2.5F, 0.0F);
++        return m;
++    }
++
++    private void mcplusPickModel(EntityPlayer p) {
++        this.mainModel = this.modelBipedMain = mcplus.Skins.slim(p.username) ? this.mcplusSlim : this.mcplusWide;
++    }
+ 
+     public RenderPlayer() {
+         super(new ModelBiped(0.0F), 0.5F);
+@@ -70,6 +89,7 @@
+     }
+ 
+     public void func_130009_a(AbstractClientPlayer var1, double var2, double var4, double var6, float var8, float var9) {
++        this.mcplusPickModel(var1);
+         float var10 = 1.0F;
+         GL11.glColor3f(var10, var10, var10);
+         ItemStack var11 = var1.inventory.getCurrentItem();
+@@ -299,6 +319,7 @@
+     }
+ 
+     public void renderFirstPersonArm(EntityPlayer var1) {
++        this.mcplusPickModel(var1);
+         float var2 = 1.0F;
+         GL11.glColor3f(var2, var2, var2);
+         this.modelBipedMain.onGround = 0.0F;

@@ -1,6 +1,14 @@
 --- a/src/net/minecraft/src/ServerConfigurationManager.java
 +++ b/src/net/minecraft/src/ServerConfigurationManager.java
-@@ -389,6 +389,8 @@
+@@ -179,6 +179,7 @@
+             EntityPlayerMP var4 = (EntityPlayerMP)this.playerEntityList.get(var3);
+             var1.playerNetServerHandler.sendPacketToPlayer(new Packet201PlayerInfo(var4.getCommandSenderName(), true, var4.ping));
+         }
++        McplusRoles.send(var1); // mcplus: who is host and admin
+     }
+ 
+     public void serverUpdateMountedMovingPlayer(EntityPlayerMP var1) {
+@@ -389,6 +390,8 @@
              var3.theProfiler.startSection("placing");
              var5 = MathHelper.clamp_int((int)var5, -29999872, 29999872);
              var7 = MathHelper.clamp_int((int)var7, -29999872, 29999872);
@@ -9,7 +17,20 @@
              if (var1.isEntityAlive()) {
                  var4.spawnEntityInWorld(var1);
                  var1.setLocationAndAngles(var5, var1.posY, var7, var1.rotationYaw, var1.rotationPitch);
-@@ -637,6 +639,9 @@
+@@ -462,10 +465,12 @@
+ 
+     public void addOp(String var1) {
+         this.ops.add(var1.toLowerCase());
++        McplusRoles.changed(); // mcplus
+     }
+ 
+     public void removeOp(String var1) {
+         this.ops.remove(var1.toLowerCase());
++        McplusRoles.changed(); // mcplus
+     }
+ 
+     public boolean isAllowedToLogin(String var1) {
+@@ -637,6 +642,9 @@
          if (var2.isRaining()) {
              var1.playerNetServerHandler.sendPacketToPlayer(new Packet70GameEvent(1, 0));
          }
@@ -19,3 +40,16 @@
      }
  
      public void syncPlayerInventory(EntityPlayerMP var1) {
+@@ -705,6 +713,12 @@
+ 
+     public void setCommandsAllowedForAll(boolean var1) {
+         this.commandsAllowedForAll = var1;
++        McplusRoles.send(null); // mcplus
++    }
++
++    /** mcplus: cheats for everyone (opened to LAN with Allow Cheats). */
++    boolean mcplusCheatsForAll() {
++        return this.commandsAllowedForAll;
+     }
+ 
+     public void removeAllPlayers() {

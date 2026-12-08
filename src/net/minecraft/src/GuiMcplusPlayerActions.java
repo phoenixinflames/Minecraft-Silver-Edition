@@ -4,8 +4,10 @@ import net.minecraft.server.MinecraftServer;
 
 /**
  * mcplus: what you can do to one player from the Players menu, like the console editions' host options:
- * game mode, admin (op), kick and ban. These are sent as the normal commands, so on someone else's server
- * they work only if you're allowed to use them there; the host of a LAN/e4mc world always may.
+ * game mode, admin (op), kick and ban, sent as the normal commands. In a hosted world (this game's host,
+ * see McplusRoles) only what you may do is shown: the host does anything to anyone else, admins change
+ * game modes and kick/ban ordinary players, others only look. On other servers everything is shown and
+ * the server decides.
  */
 public class GuiMcplusPlayerActions extends GuiScreen {
     private static final String[] MODES = {"Survival", "Creative", "Adventure"};
@@ -16,6 +18,8 @@ public class GuiMcplusPlayerActions extends GuiScreen {
     private int mode = -1;
     private boolean madeAdmin;
     private int py;
+    /** Which buttons show (bits 1 game mode, 2 admin, 4 kick/ban); the screen is rebuilt when it changes. */
+    private int shown = -1;
 
     public GuiMcplusPlayerActions(GuiScreen parent, String name) {
         this.parent = parent;
@@ -49,33 +53,74 @@ public class GuiMcplusPlayerActions extends GuiScreen {
         return MinecraftServer.getServer() != null ? GuiMcplusPlayers.admin(this.name) : this.madeAdmin;
     }
 
+    /** What you may do to this player (see the class comment). */
+    private int allowed() {
+        String me = this.mc.thePlayer.getCommandSenderName();
+        boolean local = MinecraftServer.getServer() != null;
+        boolean other = !this.self() && !this.isHost();
+        if (!local && !McplusRoles.known()) {
+            return other ? 7 : 1; // someone else's server: it decides
+        }
+        boolean meHost = me.equalsIgnoreCase(String.valueOf(GuiMcplusPlayers.host()));
+        if (meHost) {
+            return other ? 7 : 1;
+        }
+        boolean meAdmin = local ? MinecraftServer.getServer().getConfigurationManager().isPlayerOpped(me) : McplusRoles.mayUseCommands(me);
+        if (!meAdmin) {
+            return 0;
+        }
+        if (this.self()) {
+            return 1;
+        }
+        return this.isHost() || this.admin() ? 0 : 1 | 4;
+    }
+
     @Override
     public void initGui() {
         this.buttonList.clear();
-        int h = 52 + 4 * 24 + 12;
+        this.shown = this.allowed();
+        int rows = ((this.shown & 1) != 0 ? 1 : 0) + ((this.shown & 2) != 0 ? 1 : 0) + ((this.shown & 4) != 0 ? 1 : 0);
+        int h = 52 + Math.max(1, rows) * 24 + 32;
         this.py = Math.max(4, (this.height - h - 14) / 2);
         int x = this.width / 2 - 100;
         int y = this.py + 50;
-        this.buttonList.add(new GuiButton(0, x, y, ""));
-        this.buttonList.add(new GuiButton(1, x, y + 24, ""));
-        this.buttonList.add(new GuiButton(2, x, y + 48, 98, 20, "Kick"));
-        this.buttonList.add(new GuiButton(3, x + 102, y + 48, 98, 20, "Ban"));
-        this.buttonList.add(new GuiButton(200, x, y + 80, I18n.getString("gui.back"))); // last, a little apart like Save and Quit
+        if ((this.shown & 1) != 0) {
+            this.buttonList.add(new GuiButton(0, x, y, ""));
+            y += 24;
+        }
+        if ((this.shown & 2) != 0) {
+            this.buttonList.add(new GuiButton(1, x, y, ""));
+            y += 24;
+        }
+        if ((this.shown & 4) != 0) {
+            this.buttonList.add(new GuiButton(2, x, y, 98, 20, "Kick"));
+            this.buttonList.add(new GuiButton(3, x + 102, y, 98, 20, "Ban"));
+            y += 24;
+        }
+        if (rows == 0) {
+            y += 24; // room for the note drawn instead
+        }
+        this.buttonList.add(new GuiButton(200, x, y + 8, I18n.getString("gui.back"))); // last, a little apart like Save and Quit
         this.labels();
     }
 
     private void labels() {
-        int m = this.mode();
-        ((GuiButton) this.buttonList.get(0)).displayString = "Game Mode: " + (m >= 0 && m < 3 ? MODES[m] : "Change");
-        ((GuiButton) this.buttonList.get(1)).displayString = this.admin() ? "Remove Admin" : "Make Admin";
-        boolean other = !this.self() && !this.isHost();
-        ((GuiButton) this.buttonList.get(1)).enabled = other;
-        ((GuiButton) this.buttonList.get(2)).enabled = other;
-        ((GuiButton) this.buttonList.get(3)).enabled = other;
+        for (Object o : this.buttonList) {
+            GuiButton b = (GuiButton) o;
+            if (b.id == 0) {
+                int m = this.mode();
+                b.displayString = "Game Mode: " + (m >= 0 && m < 3 ? MODES[m] : "Change");
+            } else if (b.id == 1) {
+                b.displayString = this.admin() ? "Remove Admin" : "Make Admin";
+            }
+        }
     }
 
     @Override
     public void updateScreen() {
+        if (this.allowed() != this.shown) {
+            this.initGui(); // someone was made admin, or the roles arrived
+        }
         this.labels(); // commands take a tick on the server
     }
 
@@ -142,8 +187,13 @@ public class GuiMcplusPlayerActions extends GuiScreen {
     public void drawScreen(int mx, int my, float partial) {
         this.drawDefaultBackground();
         int px = (this.width - W) / 2;
-        int h = 52 + 4 * 24 + 12;
+        GuiButton back = (GuiButton) this.buttonList.get(this.buttonList.size() - 1);
+        int h = back.yPosition + 20 + 12 - this.py;
         McplusConsoleUi.panel(px, this.py, W, h);
+        if (this.buttonList.size() == 1) {
+            String note = "Only the host or an admin can do this.";
+            this.fontRenderer.drawString(note, (this.width - this.fontRenderer.getStringWidth(note)) / 2, this.py + 56, McplusConsoleUi.TEXT);
+        }
         GuiMcplusPlayers.face(this.mc, this.name, this.width / 2 - 12, this.py + 8, 24);
         String title = this.name + (this.isHost() ? " (Host)" : this.admin() ? " (Admin)" : "");
         this.fontRenderer.drawString(title, (this.width - this.fontRenderer.getStringWidth(title)) / 2, this.py + 36, McplusConsoleUi.TEXT);

@@ -21,8 +21,11 @@ import java.util.concurrent.ConcurrentHashMap;
 public final class Skins {
     private static final String SKIN_PREFIX = "http://skins.minecraft.net/MinecraftSkins/";
     private static final String CAPE_PREFIX = "http://skins.minecraft.net/MinecraftCloaks/";
-    /** name (lower case) -> {skinUrl, capeUrl}; empty strings when the player has none. */
+    /** name (lower case) -> {skinUrl, capeUrl, model}; empty strings when the player has none ("slim" for 3-pixel arms). */
     private static final Map<String, String[]> cache = new ConcurrentHashMap<String, String[]>();
+
+    /** Self-test: everyone gets slim arms (-Dmcplus.autotest.slim=true). */
+    private static final boolean SLIM_TEST = Boolean.getBoolean("mcplus.autotest.slim");
 
     private Skins() {}
 
@@ -44,13 +47,19 @@ public final class Skins {
         return r.isEmpty() ? null : r;
     }
 
+    /** Whether a player's skin has slim (3-pixel) arms, once their skin has been looked up. */
+    public static boolean slim(String name) {
+        String[] t = name == null ? null : cache.get(name.toLowerCase(java.util.Locale.ROOT));
+        return t != null && "slim".equals(t[2]) || SLIM_TEST;
+    }
+
     private static synchronized String[] lookup(String name) {
         String key = name.toLowerCase(java.util.Locale.ROOT);
         String[] cached = cache.get(key);
         if (cached != null) {
             return cached;
         }
-        String[] result = {"", ""};
+        String[] result = {"", "", ""};
         try {
             JsonElement idJson = get("https://api.mojang.com/users/profiles/minecraft/" + name);
             if (idJson != null && idJson.isJsonObject() && idJson.getAsJsonObject().has("id")) {
@@ -67,7 +76,11 @@ public final class Skins {
                         JsonObject tex = new JsonParser().parse(decoded).getAsJsonObject().getAsJsonObject("textures");
                         if (tex != null) {
                             if (tex.has("SKIN")) {
-                                result[0] = tex.getAsJsonObject("SKIN").get("url").getAsString();
+                                JsonObject s = tex.getAsJsonObject("SKIN");
+                                result[0] = s.get("url").getAsString();
+                                if (s.has("metadata") && s.getAsJsonObject("metadata").has("model")) {
+                                    result[2] = s.getAsJsonObject("metadata").get("model").getAsString();
+                                }
                             }
                             if (tex.has("CAPE")) {
                                 result[1] = tex.getAsJsonObject("CAPE").get("url").getAsString();

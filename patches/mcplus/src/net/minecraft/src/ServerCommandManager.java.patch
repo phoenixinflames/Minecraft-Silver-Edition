@@ -1,6 +1,6 @@
 --- a/src/net/minecraft/src/ServerCommandManager.java
 +++ b/src/net/minecraft/src/ServerCommandManager.java
-@@ -47,6 +47,15 @@
+@@ -47,6 +47,17 @@
              this.registerCommand(new CommandSetPlayerTimeout());
          } else {
              this.registerCommand(new CommandServerPublishLocal());
@@ -13,6 +13,8 @@
 +            this.registerCommand(new CommandServerBanlist());
 +            this.registerCommand(new CommandServerList());
 +            this.registerCommand(new CommandE4mc());
++            this.registerCommand(new CommandServerOp()); // admins (the host's Players menu)
++            this.registerCommand(new CommandServerDeop());
          }
  
          CommandBase.setAdminCommander(this);

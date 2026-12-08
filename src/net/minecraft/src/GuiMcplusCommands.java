@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.function.Function;
 import net.minecraft.server.MinecraftServer;
 
 /**
@@ -17,11 +18,14 @@ public final class GuiMcplusCommands {
     /** One command: its name (as typed), a short description and its choices. */
     private static final class Cmd {
         final String name;
+        /** As shown in the menu (tp is shown by its modern name, teleport). */
+        String shown;
         final String help;
         final List<McplusOption> entries = new ArrayList<McplusOption>();
 
         Cmd(String name, String help) {
             this.name = name;
+            this.shown = name;
             this.help = help;
         }
 
@@ -72,6 +76,59 @@ public final class GuiMcplusCommands {
         return new GuiMcplusConsoleList(parent, title, options);
     }
 
+    /** Other players in the world (from the player list), or just you when you're alone. */
+    private static List<String> players(Minecraft mc, String except) {
+        List<String> out = new ArrayList<String>();
+        if (mc.thePlayer != null) {
+            for (Object o : mc.thePlayer.sendQueue.playerInfoList) {
+                String n = ((GuiPlayerInfo) o).name;
+                if (!n.equalsIgnoreCase(except)) {
+                    out.add(n);
+                }
+            }
+        }
+        return out;
+    }
+
+    /** A screen listing players; choosing one makes the entry from pick. */
+    private static McplusOption pickPlayer(String label, String title, String except, Function<String, McplusOption> pick, String help) {
+        return McplusOption.screen(label, s -> {
+            Minecraft mc = Minecraft.getMinecraft();
+            List<McplusOption> rows = new ArrayList<McplusOption>();
+            for (String n : players(mc, except)) {
+                rows.add(pick.apply(n));
+            }
+            if (rows.isEmpty()) {
+                rows.add(new McplusOption("No other players here", "Nobody else is in this world right now.") {
+                    @Override
+                    public String text(Minecraft m) {
+                        return "No other players here";
+                    }
+
+                    @Override
+                    public void click(Minecraft m, GuiScreen screen, int dir) {
+                    }
+                });
+            }
+            return list(s, title, rows);
+        }, help);
+    }
+
+    private static Cmd teleport(Minecraft mc) {
+        // our own servers know /teleport; other 1.6.4 servers only /tp
+        boolean ours = MinecraftServer.getServer() != null || McplusRoles.known();
+        String tp = ours ? "/teleport" : "/tp";
+        String me = mc.thePlayer != null ? mc.thePlayer.getCommandSenderName() : "";
+        Cmd c = new Cmd("tp", "Teleport yourself or other players.");
+        c.shown = ours ? "teleport" : "tp";
+        c.page(pickPlayer("Me to a Player", "Teleport to...", me, n -> entry(n, tp + " {me} " + n, true), "Choose who to go to."));
+        c.page(pickPlayer("A Player to Me", "Bring to you...", me, n -> entry(n, tp + " " + n + " {me}", true), "Choose who to bring to you."));
+        c.page(pickPlayer("A Player to Another", "Teleport who?", "", a -> pickPlayer(a, "Send " + a + " to...", a,
+            b -> entry(b, tp + " " + a + " " + b, true), "Then choose where they go."), "Choose who to move, then to whom."));
+        c.fill("Me to a Place...", tp + " {me} ", "Type x y z.");
+        return c;
+    }
+
     private static List<Cmd> all() {
         List<Cmd> c = new ArrayList<Cmd>();
         c.add(new Cmd("time", "Change the time of day.")
@@ -103,8 +160,7 @@ public final class GuiMcplusCommands {
         c.add(new Cmd("give", "Give items.").fill("Give Me...", "/give {me} ", "Type an item number, then how many.")
             .fill("Give a Player...", "/give ", "Player name, item number, how many."));
         c.add(new Cmd("clear", "Empty an inventory.").run("Clear My Inventory", "/clear").fill("Clear a Player's...", "/clear "));
-        c.add(new Cmd("tp", "Teleport.").fill("Me to a Player...", "/tp {me} ", "Type the player's name.")
-            .fill("Me to a Place...", "/tp {me} ", "Type x y z.").fill("A Player to Another...", "/tp "));
+        c.add(teleport(Minecraft.getMinecraft()));
         c.add(new Cmd("spawnpoint", "Where you come back after dying.").run("Here", "/spawnpoint").fill("For a Player...", "/spawnpoint "));
         c.add(new Cmd("setworldspawn", "Where new players start.").run("Here", "/setworldspawn"));
         c.add(new Cmd("xp", "Give experience.").run("5 Levels", "/xp 5L {me}").run("30 Levels", "/xp 30L {me}")
@@ -167,7 +223,8 @@ public final class GuiMcplusCommands {
     public static boolean available(Minecraft mc) {
         MinecraftServer server = MinecraftServer.getServer();
         if (server == null || mc.thePlayer == null || server.getConfigurationManager() == null) {
-            return mc.thePlayer != null;
+            // a world hosted by this game tells us who may use commands; elsewhere it's unknown
+            return mc.thePlayer != null && (!McplusRoles.known() || McplusRoles.mayUseCommands(mc.thePlayer.getCommandSenderName()));
         }
         return server.getConfigurationManager().isPlayerOpped(mc.thePlayer.getCommandSenderName());
     }
@@ -180,7 +237,7 @@ public final class GuiMcplusCommands {
             if (ok != null && !ok.contains(c.name)) {
                 continue;
             }
-            top.add(McplusOption.screen("/" + c.name, s -> list(s, "/" + c.name, c.entries), c.help));
+            top.add(McplusOption.screen("/" + c.shown, s -> list(s, "/" + c.shown, c.entries), c.help));
         }
         if (top.isEmpty()) {
             top.add(entry("No commands here (cheats are off)", "/help", true, "Turn on Allow Cheats when hosting, or open the world to", "LAN with cheats, to use commands."));
