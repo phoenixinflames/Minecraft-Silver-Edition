@@ -1,0 +1,16 @@
+--- a/src/net/minecraft/src/LanguageManager.java
++++ b/src/net/minecraft/src/LanguageManager.java
+@@ -24,11 +24,11 @@
+     public void parseLanguageMetadata(List var1) {
+         this.languageMap.clear();
+ 
+-        for (ResourcePack var3 : var1) {
++        for (ResourcePack var3 : (Iterable<ResourcePack>)var1) {
+             try {
+                 LanguageMetadataSection var4 = (LanguageMetadataSection)var3.getPackMetadata(this.field_135047_b, "language");
+                 if (var4 != null) {
+-                    for (Language var6 : var4.getLanguages()) {
++                    for (Language var6 : (Iterable<Language>)var4.getLanguages()) {
+                         if (!this.languageMap.containsKey(var6.getLanguageCode())) {
+                             this.languageMap.put(var6.getLanguageCode(), var6);
+                         }

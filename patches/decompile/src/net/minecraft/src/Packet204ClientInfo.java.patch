@@ -1,0 +1,20 @@
+--- a/src/net/minecraft/src/Packet204ClientInfo.java
++++ b/src/net/minecraft/src/Packet204ClientInfo.java
+@@ -24,7 +24,7 @@
+     }
+ 
+     @Override
+-    public void readPacketData(DataInput var1) {
++    public void readPacketData(DataInput var1) throws java.io.IOException {
+         this.language = readString(var1, 7);
+         this.renderDistance = var1.readByte();
+         byte var2 = var1.readByte();
+@@ -35,7 +35,7 @@
+     }
+ 
+     @Override
+-    public void writePacketData(DataOutput var1) {
++    public void writePacketData(DataOutput var1) throws java.io.IOException {
+         writeString(this.language, var1);
+         var1.writeByte(this.renderDistance);
+         var1.writeByte(this.chatVisisble | (this.chatColours ? 1 : 0) << 3);

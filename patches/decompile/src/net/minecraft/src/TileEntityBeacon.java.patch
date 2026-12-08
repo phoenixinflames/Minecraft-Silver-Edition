@@ -1,0 +1,17 @@
+--- a/src/net/minecraft/src/TileEntityBeacon.java
++++ b/src/net/minecraft/src/TileEntityBeacon.java
+@@ -37,12 +37,12 @@
+             var4.maxY = this.worldObj.getHeight();
+             List var5 = this.worldObj.getEntitiesWithinAABB(EntityPlayer.class, var4);
+ 
+-            for (EntityPlayer var7 : var5) {
++            for (EntityPlayer var7 : (Iterable<EntityPlayer>)var5) {
+                 var7.addPotionEffect(new PotionEffect(this.primaryEffect, 180, var3, true));
+             }
+ 
+             if (this.levels >= 4 && this.primaryEffect != this.secondaryEffect && this.secondaryEffect > 0) {
+-                for (EntityPlayer var9 : var5) {
++                for (EntityPlayer var9 : (Iterable<EntityPlayer>)var5) {
+                     var9.addPotionEffect(new PotionEffect(this.secondaryEffect, 180, 0, true));
+                 }
+             }

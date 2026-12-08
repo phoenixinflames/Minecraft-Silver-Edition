@@ -1,0 +1,58 @@
+--- a/src/net/minecraft/src/Entity.java
++++ b/src/net/minecraft/src/Entity.java
+@@ -351,6 +351,8 @@
+             this.posZ = (this.boundingBox.minZ + this.boundingBox.maxZ) / 2.0;
+         } else {
+             this.worldObj.theProfiler.startSection("move");
++            var1 = McplusWorldTypes.clampMove(this, var1, 0); // mcplus: island world edge
++            var5 = McplusWorldTypes.clampMove(this, var5, 2);
+             this.ySize *= 0.4F;
+             double var7 = this.posX;
+             double var9 = this.posY;
+@@ -984,6 +986,10 @@
+             var1.setInteger("PortalCooldown", this.timeUntilPortal);
+             var1.setLong("UUIDMost", this.entityUniqueID.getMostSignificantBits());
+             var1.setLong("UUIDLeast", this.entityUniqueID.getLeastSignificantBits());
++            // mcplus: the exact collision box. Rebuilding it from the position rounds a little, which
++            // could leave a mob a hair inside a fence or wall after reloading, and it slipped out (MC-2025).
++            AxisAlignedBB mcplusB = this.boundingBox;
++            var1.setTag("McplusBB", this.newDoubleNBTList(mcplusB.minX, mcplusB.minY, mcplusB.minZ, mcplusB.maxX, mcplusB.maxY, mcplusB.maxZ));
+             this.writeEntityToNBT(var1);
+             if (this.ridingEntity != null) {
+                 NBTTagCompound var2 = new NBTTagCompound("Riding");
+@@ -996,6 +1002,27 @@
+             CrashReportCategory var4 = var3.makeCategory("Entity being saved");
+             this.addEntityCrashInfo(var4);
+             throw new ReportedException(var3);
++        }
++    }
++
++    /** mcplus: puts back the saved collision box if it is the same box up to rounding (see writeToNBT). */
++    private void mcplusRestoreBox(NBTTagCompound tag) {
++        if (!tag.hasKey("McplusBB")) {
++            return;
++        }
++        NBTTagList l = tag.getTagList("McplusBB");
++        if (l.tagCount() != 6) {
++            return;
++        }
++        double[] v = new double[6];
++        for (int i = 0; i < 6; i++) {
++            v[i] = ((NBTTagDouble) l.tagAt(i)).data;
++        }
++        AxisAlignedBB b = this.boundingBox;
++        double eps = 1.0E-3;
++        if (Math.abs(v[0] - b.minX) < eps && Math.abs(v[1] - b.minY) < eps && Math.abs(v[2] - b.minZ) < eps
++            && Math.abs(v[3] - b.maxX) < eps && Math.abs(v[4] - b.maxY) < eps && Math.abs(v[5] - b.maxZ) < eps) {
++            b.setBounds(v[0], v[1], v[2], v[3], v[4], v[5]);
+         }
+     }
+ 
+@@ -1041,6 +1068,7 @@
+             if (this.shouldSetPosAfterLoading()) {
+                 this.setPosition(this.posX, this.posY, this.posZ);
+             }
++            this.mcplusRestoreBox(var1);
+         } catch (Throwable var5) {
+             CrashReport var3 = CrashReport.makeCrashReport(var5, "Loading entity NBT");
+             CrashReportCategory var4 = var3.makeCategory("Entity being loaded");

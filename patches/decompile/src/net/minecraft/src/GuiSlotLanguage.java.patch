@@ -1,0 +1,11 @@
+--- a/src/net/minecraft/src/GuiSlotLanguage.java
++++ b/src/net/minecraft/src/GuiSlotLanguage.java
+@@ -17,7 +17,7 @@
+         this.field_77251_g = Lists.newArrayList();
+         this.field_77253_h = Maps.newHashMap();
+ 
+-        for (Language var3 : GuiLanguage.func_135011_a(var1).getLanguages()) {
++        for (Language var3 : (Iterable<Language>)GuiLanguage.func_135011_a(var1).getLanguages()) {
+             this.field_77253_h.put(var3.getLanguageCode(), var3);
+             this.field_77251_g.add(var3.getLanguageCode());
+         }

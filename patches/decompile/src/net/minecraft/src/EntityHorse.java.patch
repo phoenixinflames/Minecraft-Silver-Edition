@@ -1,0 +1,11 @@
+--- a/src/net/minecraft/src/EntityHorse.java
++++ b/src/net/minecraft/src/EntityHorse.java
+@@ -382,7 +382,7 @@
+         double var4 = Double.MAX_VALUE;
+         Entity var6 = null;
+ 
+-        for (Entity var9 : this.worldObj.getEntitiesWithinAABBExcludingEntity(var1, var1.boundingBox.addCoord(var2, var2, var2), horseBreedingSelector)) {
++        for (Entity var9 : (Iterable<Entity>)this.worldObj.getEntitiesWithinAABBExcludingEntity(var1, var1.boundingBox.addCoord(var2, var2, var2), horseBreedingSelector)) {
+             double var10 = var9.getDistanceSq(var1.posX, var1.posY, var1.posZ);
+             if (var10 < var4) {
+                 var6 = var9;

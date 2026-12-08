@@ -1,0 +1,20 @@
+--- a/src/net/minecraft/src/GuiGameOver.java
++++ b/src/net/minecraft/src/GuiGameOver.java
+@@ -22,7 +22,7 @@
+             }
+         }
+ 
+-        for (GuiButton var2 : this.buttonList) {
++        for (GuiButton var2 : (Iterable<GuiButton>)this.buttonList) {
+             var2.enabled = false;
+         }
+     }
+@@ -78,7 +78,7 @@
+         super.updateScreen();
+         this.cooldownTimer++;
+         if (this.cooldownTimer == 20) {
+-            for (GuiButton var2 : this.buttonList) {
++            for (GuiButton var2 : (Iterable<GuiButton>)this.buttonList) {
+                 var2.enabled = true;
+             }
+         }

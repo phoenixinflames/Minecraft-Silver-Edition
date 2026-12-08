@@ -1,0 +1,25 @@
+--- a/src/net/minecraft/src/StatList.java
++++ b/src/net/minecraft/src/StatList.java
+@@ -63,19 +63,19 @@
+         if (blockStatsInitialized && itemStatsInitialized) {
+             HashSet var0 = new HashSet();
+ 
+-            for (IRecipe var2 : CraftingManager.getInstance().getRecipeList()) {
++            for (IRecipe var2 : (Iterable<IRecipe>)CraftingManager.getInstance().getRecipeList()) {
+                 if (var2.getRecipeOutput() != null) {
+                     var0.add(var2.getRecipeOutput().itemID);
+                 }
+             }
+ 
+-            for (ItemStack var6 : FurnaceRecipes.smelting().getSmeltingList().values()) {
++            for (ItemStack var6 : (Iterable<ItemStack>)FurnaceRecipes.smelting().getSmeltingList().values()) {
+                 var0.add(var6.itemID);
+             }
+ 
+             objectCraftStats = new StatBase[32000];
+ 
+-            for (Integer var7 : var0) {
++            for (Integer var7 : (Iterable<Integer>)var0) {
+                 if (Item.itemsList[var7] != null) {
+                     String var3 = StatCollector.translateToLocalFormatted("stat.craftItem", Item.itemsList[var7].getStatName());
+                     objectCraftStats[var7] = new StatCrafting(16842752 + var7, var3, var7).registerStat();

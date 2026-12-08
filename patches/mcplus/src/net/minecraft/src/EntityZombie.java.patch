@@ -1,0 +1,21 @@
+--- a/src/net/minecraft/src/EntityZombie.java
++++ b/src/net/minecraft/src/EntityZombie.java
+@@ -427,4 +427,18 @@
+ 
+         return var1;
+     }
++
++    /** mcplus: MC-4150, baby zombies dropped no loot or XP. 1.7 gives them loot and 2.5x XP (they are harder to hit). */
++    @Override
++    protected boolean mcplusCanDropLoot() {
++        return true;
++    }
++
++    @Override
++    protected int getExperiencePoints(EntityPlayer var1) {
++        if (this.isChild()) {
++            this.experienceValue = (int)(this.experienceValue * 2.5F);
++        }
++        return super.getExperiencePoints(var1);
++    }
+ }

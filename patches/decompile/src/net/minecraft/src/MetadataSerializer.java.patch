@@ -1,0 +1,20 @@
+--- a/src/net/minecraft/src/MetadataSerializer.java
++++ b/src/net/minecraft/src/MetadataSerializer.java
+@@ -10,7 +10,7 @@
+     private Gson gson;
+ 
+     public void registerMetadataSectionType(MetadataSectionSerializer var1, Class var2) {
+-        this.metadataSectionSerializerRegistry.putObject(var1.getSectionName(), new MetadataSerializerRegistration(this, var1, var2, null));
++        this.metadataSectionSerializerRegistry.putObject(var1.getSectionName(), new MetadataSerializerRegistration(this, var1, var2));
+         this.gsonBuilder.registerTypeAdapter(var2, var1);
+         this.gson = null;
+     }
+@@ -27,7 +27,7 @@
+             if (var3 == null) {
+                 throw new IllegalArgumentException("Don't know how to handle metadata section '" + var1 + "'");
+             } else {
+-                return this.getGson().fromJson(var2.getAsJsonObject(var1), var3.field_110500_b);
++                return (MetadataSection)this.getGson().fromJson(var2.getAsJsonObject(var1), var3.field_110500_b);
+             }
+         }
+     }

@@ -1,0 +1,17 @@
+--- a/src/net/minecraft/src/Packet10Flying.java
++++ b/src/net/minecraft/src/Packet10Flying.java
+@@ -27,12 +27,12 @@
+     }
+ 
+     @Override
+-    public void readPacketData(DataInput var1) {
++    public void readPacketData(DataInput var1) throws java.io.IOException {
+         this.onGround = var1.readUnsignedByte() != 0;
+     }
+ 
+     @Override
+-    public void writePacketData(DataOutput var1) {
++    public void writePacketData(DataOutput var1) throws java.io.IOException {
+         var1.write(this.onGround ? 1 : 0);
+     }
+ 

@@ -1,0 +1,384 @@
+--- a/src/net/minecraft/src/ChunkCache.java
++++ b/src/net/minecraft/src/ChunkCache.java
+@@ -7,8 +7,24 @@
+     private boolean isEmpty;
+     private World worldObj;
+ 
++    // mcplus: per-rebuild light cache (smooth lighting reads each position many times)
++    private int mcplusMinX;
++    private int mcplusMinY;
++    private int mcplusMinZ;
++    private int mcplusSizeX;
++    private int mcplusSizeY;
++    private int mcplusSizeZ;
++    private int[] mcplusLight;
++
+     public ChunkCache(World var1, int var2, int var3, int var4, int var5, int var6, int var7, int var8) {
+         this.worldObj = var1;
++        // one extra block each way: slabs, stairs and leaves look two blocks out from the chunk edge
++        this.mcplusMinX = var2 - 1;
++        this.mcplusMinY = var3 - 1;
++        this.mcplusMinZ = var4 - 1;
++        this.mcplusSizeX = var5 - var2 + 3;
++        this.mcplusSizeY = var6 - var3 + 3;
++        this.mcplusSizeZ = var7 - var4 + 3;
+         this.chunkX = var2 - var8 >> 4;
+         this.chunkZ = var4 - var8 >> 4;
+         int var9 = var5 + var8 >> 4;
+@@ -18,7 +34,9 @@
+ 
+         for (int var11 = this.chunkX; var11 <= var9; var11++) {
+             for (int var12 = this.chunkZ; var12 <= var10; var12++) {
+-                Chunk var13 = var1.getChunkFromChunkCoords(var11, var12);
++                // mcplus: never load or generate chunks just to build a path/render cache
++                // (wandering mobs near loaded edges used to trigger chunk generation)
++                Chunk var13 = var1.chunkExists(var11, var12) ? var1.getChunkFromChunkCoords(var11, var12) : new EmptyChunk(var1, var11, var12);
+                 if (var13 != null) {
+                     this.chunkArray[var11 - this.chunkX][var12 - this.chunkZ] = var13;
+                 }
+@@ -40,8 +58,106 @@
+         return this.isEmpty;
+     }
+ 
++    // mcplus: Sodium-style snapshot of the block ids this cache covers, read straight from the chunk
++    // sections once, so mesh building does array reads instead of chunk -> section -> array lookups.
++    private short[] mcplusIds;
++    /** Saved light of every snapshot position: sky << 4 | block, read in the same pass as the ids. */
++    private byte[] mcplusRaw;
++    /** Per block id: bit0 known, bit1 opaque cube, bit2 normal cube. Blocks never change, so one table for all. */
++    private static final byte[] mcplusProps = new byte[4096];
++
++    private boolean mcplusSmall() {
++        return this.mcplusSizeX * this.mcplusSizeY * this.mcplusSizeZ <= 32768;
++    }
++
++    private void mcplusSnapshot() {
++        int sx = this.mcplusSizeX;
++        int sy = this.mcplusSizeY;
++        int sz = this.mcplusSizeZ;
++        short[] ids = new short[sx * sy * sz];
++        byte[] raw = new byte[sx * sy * sz];
++        boolean noSky = this.worldObj.provider.hasNoSky;
++        for (int lz = 0; lz < sz; lz++) {
++            int z = this.mcplusMinZ + lz;
++            for (int lx = 0; lx < sx; lx++) {
++                int x = this.mcplusMinX + lx;
++                int cx = (x >> 4) - this.chunkX;
++                int cz = (z >> 4) - this.chunkZ;
++                if (cx < 0 || cx >= this.chunkArray.length || cz < 0 || cz >= this.chunkArray[cx].length) {
++                    continue;
++                }
++                Chunk c = this.chunkArray[cx][cz];
++                if (c == null) {
++                    continue;
++                }
++                ExtendedBlockStorage[] st = c.getBlockStorageArray();
++                boolean empty = c instanceof EmptyChunk;
++                for (int ly = 0; ly < sy; ly++) {
++                    int y = this.mcplusMinY + ly;
++                    if (y < 0 || y >= 256) {
++                        continue;
++                    }
++                    int i = (ly * sz + lz) * sx + lx;
++                    ExtendedBlockStorage s = st[y >> 4];
++                    if (s != null && !empty) {
++                        ids[i] = (short) s.getExtBlockID(x & 15, y & 15, z & 15);
++                        int sky = noSky ? 0 : s.getExtSkylightValue(x & 15, y & 15, z & 15);
++                        raw[i] = (byte) (sky << 4 | s.getExtBlocklightValue(x & 15, y & 15, z & 15));
++                    } else {
++                        // no section here (air): what Chunk.getSavedLightValue would say
++                        raw[i] = (byte) (c.getSavedLightValue(EnumSkyBlock.Sky, x & 15, y, z & 15) << 4 | c.getSavedLightValue(EnumSkyBlock.Block, x & 15, y, z & 15));
++                    }
++                }
++            }
++        }
++        this.mcplusRaw = raw;
++        this.mcplusIds = ids;
++    }
++
++    /** Saved light from the snapshot, or -1 when the position is outside it (y already clamped to 0-255). */
++    private int mcplusSaved(EnumSkyBlock type, int x, int y, int z) {
++        int lx = x - this.mcplusMinX;
++        int ly = y - this.mcplusMinY;
++        int lz = z - this.mcplusMinZ;
++        if (lx < 0 || ly < 0 || lz < 0 || lx >= this.mcplusSizeX || ly >= this.mcplusSizeY || lz >= this.mcplusSizeZ || !this.mcplusSmall()) {
++            return -1;
++        }
++        if (this.mcplusIds == null) {
++            this.mcplusSnapshot();
++        }
++        int v = this.mcplusRaw[(ly * this.mcplusSizeZ + lz) * this.mcplusSizeX + lx];
++        return type == EnumSkyBlock.Sky ? v >> 4 & 15 : v & 15;
++    }
++
++    private static int mcplusProps(int id) {
++        int p = mcplusProps[id];
++        if (p == 0) {
++            Block b = Block.blocksList[id];
++            p = 1;
++            if (b != null) {
++                if (b.isOpaqueCube()) {
++                    p |= 2;
++                }
++                if (b.blockMaterial.blocksMovement() && b.renderAsNormalBlock()) {
++                    p |= 4;
++                }
++            }
++            mcplusProps[id] = (byte) p;
++        }
++        return p;
++    }
++
+     @Override
+     public int getBlockId(int var1, int var2, int var3) {
++        int lx = var1 - this.mcplusMinX;
++        int ly = var2 - this.mcplusMinY;
++        int lz = var3 - this.mcplusMinZ;
++        if (lx >= 0 && ly >= 0 && lz >= 0 && lx < this.mcplusSizeX && ly < this.mcplusSizeY && lz < this.mcplusSizeZ && this.mcplusSmall()) {
++            if (this.mcplusIds == null) {
++                this.mcplusSnapshot();
++            }
++            return this.mcplusIds[(ly * this.mcplusSizeZ + lz) * this.mcplusSizeX + lx];
++        }
+         if (var2 < 0) {
+             return 0;
+         } else if (var2 >= 256) {
+@@ -60,6 +176,9 @@
+ 
+     @Override
+     public TileEntity getBlockTileEntity(int var1, int var2, int var3) {
++        if (mcplusOffThread()) {
++            return null; // tile entities live in the world's maps: main thread only
++        }
+         int var4 = (var1 >> 4) - this.chunkX;
+         int var5 = (var3 >> 4) - this.chunkZ;
+         return this.chunkArray[var4][var5].getChunkBlockTileEntity(var1 & 15, var2, var3 & 15);
+@@ -77,8 +196,30 @@
+ 
+     @Override
+     public int getLightBrightnessForSkyBlocks(int var1, int var2, int var3, int var4) {
+-        int var5 = this.getSkyBlockTypeBrightness(EnumSkyBlock.Sky, var1, var2, var3);
+-        int var6 = this.getSkyBlockTypeBrightness(EnumSkyBlock.Block, var1, var2, var3);
++        int var5;
++        int var6;
++        int lx = var1 - this.mcplusMinX;
++        int ly = var2 - this.mcplusMinY;
++        int lz = var3 - this.mcplusMinZ;
++        if (lx >= 0 && ly >= 0 && lz >= 0 && lx < this.mcplusSizeX && ly < this.mcplusSizeY && lz < this.mcplusSizeZ
++            && this.mcplusSizeX * this.mcplusSizeY * this.mcplusSizeZ <= 32768 && !McplusAutoTest.NO_LIGHT_CACHE) {
++            if (this.mcplusLight == null) {
++                this.mcplusLight = new int[this.mcplusSizeX * this.mcplusSizeY * this.mcplusSizeZ];
++                java.util.Arrays.fill(this.mcplusLight, -1);
++            }
++            int idx = (ly * this.mcplusSizeZ + lz) * this.mcplusSizeX + lx;
++            int packed = this.mcplusLight[idx];
++            if (packed < 0) {
++                packed = this.getSkyBlockTypeBrightness(EnumSkyBlock.Sky, var1, var2, var3) << 8
++                    | this.getSkyBlockTypeBrightness(EnumSkyBlock.Block, var1, var2, var3);
++                this.mcplusLight[idx] = packed;
++            }
++            var5 = packed >> 8;
++            var6 = packed & 255;
++        } else {
++            var5 = this.getSkyBlockTypeBrightness(EnumSkyBlock.Sky, var1, var2, var3);
++            var6 = this.getSkyBlockTypeBrightness(EnumSkyBlock.Block, var1, var2, var3);
++        }
+         if (var6 < var4) {
+             var6 = var4;
+         }
+@@ -171,21 +312,156 @@
+         return var4 == 0 ? Material.air : Block.blocksList[var4].blockMaterial;
+     }
+ 
++    private McplusBiomeBlend.Grid mcplusGrid;
++    private BiomeGenBase[] mcplusBiomes;
++    private int mcplusBiomeR = -1;
++    private int mcplusBX0;
++    private int mcplusBZ0;
++    private int mcplusBFull;
++    private Vec3Pool mcplusVecPool;
++
++    /** mcplus: true on a chunk build thread (the world itself must not be touched there). */
++    static boolean mcplusOffThread() {
++        return Thread.currentThread() instanceof McplusChunkBuilder.Worker;
++    }
++
++    /**
++     * mcplus: copies the biomes of this area (plus the blend radius) out of the world. Done on the main
++     * thread before a chunk is handed to a build thread, which then only reads this copy.
++     */
++    void mcplusPrepareBiomes(int r) {
++        int x0 = this.chunkX << 4;
++        int z0 = this.chunkZ << 4;
++        int size = Math.max(this.chunkArray.length, this.chunkArray.length > 0 ? this.chunkArray[0].length : 0) << 4;
++        int full = size + 2 * r;
++        // Which chunks are really loaded. (On the client, blockExists is always true and a missing chunk
++        // is a shared blank one whose biomes get made up from world generation with the wrong seed.)
++        int cx0 = (x0 - r) >> 4;
++        int cz0 = (z0 - r) >> 4;
++        int cw = ((x0 - r + full - 1) >> 4) - cx0 + 1;
++        Chunk[] chunks = new Chunk[cw * cw];
++        for (int i = 0; i < chunks.length; i++) {
++            Chunk c = this.worldObj.getChunkFromChunkCoords(cx0 + i % cw, cz0 + i / cw);
++            chunks[i] = c == null || c.isEmpty() ? null : c;
++        }
++        // the 16 sections of a column share one copy while the same chunks are loaded around it
++        long key = (long) x0 << 32 | (z0 & 0xFFFFFFFFL);
++        McplusBiomeCopy copy = mcplusBiomeCopies.get(key);
++        if (copy != null && copy.matches(this.worldObj, size, r, chunks)) {
++            this.mcplusUseBiomes(copy, x0, z0, r, full);
++            return;
++        }
++        BiomeGenBase[] biomes = new BiomeGenBase[full * full];
++        // middle chunk of this area: the one being built, always loaded
++        int mx = (x0 + size / 2) >> 4 << 4;
++        int mz = (z0 + size / 2) >> 4 << 4;
++        WorldChunkManager mgr = this.worldObj.provider.worldChunkMgr;
++        for (int dz = 0; dz < full; dz++) {
++            for (int dx = 0; dx < full; dx++) {
++                int bx = x0 - r + dx;
++                int bz = z0 - r + dz;
++                Chunk c = chunks[((bz >> 4) - cz0) * cw + (bx >> 4) - cx0];
++                if (c == null) {
++                    // not loaded yet: don't blend in made-up biomes, use the nearest edge of the middle chunk
++                    bx = Math.max(mx, Math.min(bx, mx + 15));
++                    bz = Math.max(mz, Math.min(bz, mz + 15));
++                    c = chunks[((bz >> 4) - cz0) * cw + (bx >> 4) - cx0];
++                }
++                biomes[dz * full + dx] = c != null ? c.getBiomeGenForWorldCoords(bx & 15, bz & 15, mgr) : this.worldObj.getBiomeGenForCoords(bx, bz);
++            }
++        }
++        copy = new McplusBiomeCopy(this.worldObj, size, r, chunks, biomes, new McplusBiomeBlend.Grid(x0, z0, size, r));
++        if (mcplusBiomeCopies.size() >= 512) {
++            mcplusBiomeCopies.clear();
++        }
++        mcplusBiomeCopies.put(key, copy);
++        this.mcplusUseBiomes(copy, x0, z0, r, full);
++    }
++
++    private void mcplusUseBiomes(McplusBiomeCopy copy, int x0, int z0, int r, int full) {
++        this.mcplusBiomes = copy.biomes;
++        this.mcplusBiomeR = r;
++        this.mcplusBX0 = x0 - r;
++        this.mcplusBZ0 = z0 - r;
++        this.mcplusBFull = full;
++        this.mcplusGrid = copy.grid;
++    }
++
++    /** mcplus: recent biome copies by area corner (main thread only). */
++    private static final java.util.HashMap<Long, McplusBiomeCopy> mcplusBiomeCopies = new java.util.HashMap<Long, McplusBiomeCopy>();
++
++    /** mcplus: a new world or new colour maps: drop the copies (they hold chunks and computed colours). */
++    static void mcplusClearBiomeCopies() {
++        mcplusBiomeCopies.clear();
++    }
++
++    /** mcplus: one area's biomes and blend grid, valid while the same chunk objects are loaded around it. */
++    private static final class McplusBiomeCopy {
++        final World world;
++        final int size;
++        final int r;
++        final Chunk[] chunks;
++        final int[] fills;
++        final BiomeGenBase[] biomes;
++        final McplusBiomeBlend.Grid grid;
++
++        McplusBiomeCopy(World world, int size, int r, Chunk[] chunks, BiomeGenBase[] biomes, McplusBiomeBlend.Grid grid) {
++            this.world = world;
++            this.size = size;
++            this.r = r;
++            this.chunks = chunks;
++            this.fills = new int[chunks.length];
++            for (int i = 0; i < chunks.length; i++) {
++                this.fills[i] = chunks[i] == null ? 0 : chunks[i].mcplusFills;
++            }
++            this.biomes = biomes;
++            this.grid = grid;
++        }
++
++        boolean matches(World w, int size, int r, Chunk[] chunks) {
++            if (w != this.world || size != this.size || r != this.r || chunks.length != this.chunks.length) {
++                return false;
++            }
++            for (int i = 0; i < chunks.length; i++) {
++                if (chunks[i] != this.chunks[i] || chunks[i] != null && chunks[i].mcplusFills != this.fills[i]) {
++                    return false; // other chunks, or one was refilled by the server
++                }
++            }
++            return true;
++        }
++    }
++
++    /** mcplus: blended biome colour for chunk rendering, or -1 if outside this cache. */
++    int mcplusBlend(int x, int z, int type, int r) {
++        if (this.mcplusBiomeR < 0 || this.mcplusBiomeR != r && !mcplusOffThread()) {
++            this.mcplusPrepareBiomes(r);
++        }
++        return this.mcplusGrid.get(this, this.mcplusBiomes, x, z, type);
++    }
++
+     @Override
+     public BiomeGenBase getBiomeGenForCoords(int var1, int var2) {
++        if (this.mcplusBiomes != null) {
++            int lx = var1 - this.mcplusBX0;
++            int lz = var2 - this.mcplusBZ0;
++            if (lx >= 0 && lz >= 0 && lx < this.mcplusBFull && lz < this.mcplusBFull) {
++                return this.mcplusBiomes[lz * this.mcplusBFull + lx];
++            }
++        }
++        if (mcplusOffThread()) {
++            return BiomeGenBase.plains;
++        }
+         return this.worldObj.getBiomeGenForCoords(var1, var2);
+     }
+ 
+     @Override
+     public boolean isBlockOpaqueCube(int var1, int var2, int var3) {
+-        Block var4 = Block.blocksList[this.getBlockId(var1, var2, var3)];
+-        return var4 == null ? false : var4.isOpaqueCube();
++        return (mcplusProps(this.getBlockId(var1, var2, var3)) & 2) != 0;
+     }
+ 
+     @Override
+     public boolean isBlockNormalCube(int var1, int var2, int var3) {
+-        Block var4 = Block.blocksList[this.getBlockId(var1, var2, var3)];
+-        return var4 == null ? false : var4.blockMaterial.blocksMovement() && var4.renderAsNormalBlock();
++        return (mcplusProps(this.getBlockId(var1, var2, var3)) & 4) != 0;
+     }
+ 
+     @Override
+@@ -196,6 +472,12 @@
+ 
+     @Override
+     public Vec3Pool getWorldVec3Pool() {
++        if (mcplusOffThread()) {
++            if (this.mcplusVecPool == null) {
++                this.mcplusVecPool = new Vec3Pool(300, 2000); // the world's pool is not thread safe
++            }
++            return this.mcplusVecPool;
++        }
+         return this.worldObj.getWorldVec3Pool();
+     }
+ 
+@@ -246,6 +528,10 @@
+ 
+             return var10;
+         } else {
++            int saved = this.mcplusSaved(var1, var2, var3, var4);
++            if (saved >= 0) {
++                return saved;
++            }
+             int var5 = (var2 >> 4) - this.chunkX;
+             int var6 = (var4 >> 4) - this.chunkZ;
+             return this.chunkArray[var5][var6].getSavedLightValue(var1, var2 & 15, var3, var4 & 15);
+@@ -262,6 +548,10 @@
+         }
+ 
+         if (var3 >= 0 && var3 < 256 && var2 >= -30000000 && var4 >= -30000000 && var2 < 30000000 && var4 <= 30000000) {
++            int saved = this.mcplusSaved(var1, var2, var3, var4);
++            if (saved >= 0) {
++                return saved;
++            }
+             int var5 = (var2 >> 4) - this.chunkX;
+             int var6 = (var4 >> 4) - this.chunkZ;
+             return this.chunkArray[var5][var6].getSavedLightValue(var1, var2 & 15, var3, var4 & 15);

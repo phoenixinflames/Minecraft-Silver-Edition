@@ -1,0 +1,171 @@
+--- a/src/net/minecraft/src/PlayerManager.java
++++ b/src/net/minecraft/src/PlayerManager.java
+@@ -9,12 +9,12 @@
+     private final LongHashMap playerInstances = new LongHashMap();
+     private final List chunkWatcherWithPlayers = new ArrayList();
+     private final List playerInstanceList = new ArrayList();
+-    private final int playerViewRadius;
++    private int playerViewRadius;
+     private long previousTotalWorldTime;
+     private final int[][] xzDirectionsConst = new int[][]{{1, 0}, {0, 1}, {-1, 0}, {0, -1}};
+ 
+     public PlayerManager(WorldServer var1, int var2) {
+-        if (var2 > 15) {
++        if (var2 > 32) {
+             throw new IllegalArgumentException("Too big view radius!");
+         }
+ 
+@@ -26,11 +26,93 @@
+         this.theWorldServer = var1;
+     }
+ 
++    /** -Dmcplus.vanillaload=true: load every chunk entering view at once (for comparison). */
++    static final boolean MCPLUS_VANILLA_LOAD = Boolean.getBoolean("mcplus.vanillaload");
++    /** mcplus: chunks that came into a player's view and still have to be loaded or generated. */
++    private final List<PlayerInstance> mcplusToLoad = new ArrayList<PlayerInstance>();
++    /** Self-test: chunks loaded through the queue. */
++    static int mcplusQueuedLoads;
++
++    void mcplusQueueLoad(PlayerInstance pi) {
++        this.mcplusToLoad.add(pi);
++    }
++
++    /**
++     * mcplus: vanilla loads (or generates) every chunk that comes into view in the tick the player
++     * crosses a chunk border: a whole row of 2*view+1 chunks, 33 at a view of 16, which froze the
++     * server for a few hundred ms each time a flying player crossed a chunk, and for seconds after a
++     * teleport. Now they load nearest to a player first, for up to budgetNanos per tick. Players get
++     * a chunk once it is loaded (EntityPlayerMP keeps the rest waiting).
++     */
++    private void mcplusLoadQueued(long budgetNanos) {
++        List<PlayerInstance> q = this.mcplusToLoad;
++        if (q.isEmpty()) {
++            return;
++        }
++        // drop chunks nobody watches any more, and ones loaded some other way
++        int n = 0;
++        for (int i = 0; i < q.size(); i++) {
++            PlayerInstance pi = q.get(i);
++            ChunkCoordIntPair c = PlayerInstance.getChunkLocation(pi);
++            if (this.playerInstances.getValueByKey(c.chunkXPos + 2147483647L | c.chunkZPos + 2147483647L << 32) == pi && !pi.mcplusLoaded()) {
++                q.set(n++, pi);
++            }
++        }
++        while (q.size() > n) {
++            q.remove(q.size() - 1);
++        }
++        if (n == 0) {
++            return;
++        }
++        final double[] dist = new double[n];
++        Integer[] order = new Integer[n];
++        for (int i = 0; i < n; i++) {
++            ChunkCoordIntPair c = PlayerInstance.getChunkLocation(q.get(i));
++            double best = Double.MAX_VALUE;
++            for (int j = 0; j < this.players.size(); j++) {
++                EntityPlayerMP p = (EntityPlayerMP)this.players.get(j);
++                double dx = c.chunkXPos * 16 + 8 - p.posX;
++                double dz = c.chunkZPos * 16 + 8 - p.posZ;
++                best = Math.min(best, dx * dx + dz * dz);
++            }
++            dist[i] = best;
++            order[i] = i;
++        }
++        java.util.Arrays.sort(order, new java.util.Comparator<Integer>() {
++            @Override
++            public int compare(Integer a, Integer b) {
++                return Double.compare(dist[a], dist[b]);
++            }
++        });
++        long end = System.nanoTime() + budgetNanos;
++        boolean[] done = new boolean[n];
++        for (int k = 0; k < n; k++) {
++            int i = order[k];
++            ChunkCoordIntPair c = PlayerInstance.getChunkLocation(q.get(i));
++            this.theWorldServer.theChunkProviderServer.loadChunk(c.chunkXPos, c.chunkZPos);
++            done[i] = true;
++            mcplusQueuedLoads++;
++            if (System.nanoTime() > end) {
++                break;
++            }
++        }
++        int m = 0;
++        for (int i = 0; i < n; i++) {
++            if (!done[i]) {
++                q.set(m++, q.get(i));
++            }
++        }
++        while (q.size() > m) {
++            q.remove(q.size() - 1);
++        }
++    }
++
+     public WorldServer getWorldServer() {
+         return this.theWorldServer;
+     }
+ 
+     public void updatePlayerInstances() {
++        this.mcplusLoadQueued(35000000L); // of the 50 ms a tick has
+         long var1 = this.theWorldServer.getTotalWorldTime();
+         if (var1 - this.previousTotalWorldTime > 8000L) {
+             this.previousTotalWorldTime = var1;
+@@ -53,6 +135,14 @@
+             if (!var6.canRespawnHere()) {
+                 this.theWorldServer.theChunkProviderServer.unloadAllChunks();
+             }
++        }
++    }
++
++    /** mcplus: send a chunk's current blocks and light again to everyone who already has it. */
++    public void mcplusResendChunk(int var1, int var2) {
++        PlayerInstance pi = this.getOrCreateChunkWatcher(var1, var2, false);
++        if (pi != null) {
++            pi.sendToAllPlayersWatchingChunk(new Packet51MapChunk(this.theWorldServer.getChunkFromChunkCoords(var1, var2), false, 0xFFFF));
+         }
+     }
+ 
+@@ -148,6 +238,44 @@
+         }
+ 
+         this.players.remove(var1);
++    }
++
++    /** mcplus: change the view radius while players are online (singleplayer render distance slider). */
++    public void mcplusSetViewRadius(int r) {
++        r = MathHelper.clamp_int(r, 3, 32);
++        int old = this.playerViewRadius;
++        if (r == old) {
++            return;
++        }
++        for (Object o : new java.util.ArrayList(this.players)) {
++            EntityPlayerMP p = (EntityPlayerMP) o;
++            int cx = (int) p.managedPosX >> 4;
++            int cz = (int) p.managedPosZ >> 4;
++            if (r > old) {
++                for (int x = cx - r; x <= cx + r; x++) {
++                    for (int z = cz - r; z <= cz + r; z++) {
++                        if (!this.overlaps(x, z, cx, cz, old)) {
++                            this.getOrCreateChunkWatcher(x, z, true).addPlayer(p);
++                        }
++                    }
++                }
++            } else {
++                for (int x = cx - old; x <= cx + old; x++) {
++                    for (int z = cz - old; z <= cz + old; z++) {
++                        if (!this.overlaps(x, z, cx, cz, r)) {
++                            PlayerInstance pi = this.getOrCreateChunkWatcher(x, z, false);
++                            if (pi != null) {
++                                pi.removePlayer(p);
++                            }
++                        }
++                    }
++                }
++            }
++        }
++        this.playerViewRadius = r;
++        for (Object o : this.players) {
++            this.filterChunkLoadQueue((EntityPlayerMP) o);
++        }
+     }
+ 
+     private boolean overlaps(int var1, int var2, int var3, int var4, int var5) {

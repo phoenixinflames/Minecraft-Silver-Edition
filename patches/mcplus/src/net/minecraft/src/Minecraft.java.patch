@@ -1,0 +1,630 @@
+--- a/src/net/minecraft/src/Minecraft.java
++++ b/src/net/minecraft/src/Minecraft.java
+@@ -30,7 +30,6 @@
+ import org.lwjgl.util.glu.GLU;
+ 
+ public class Minecraft implements IPlayerUsage {
+-    private static final ResourceLocation locationMojangPng = new ResourceLocation("textures/gui/title/mojang.png");
+     public static final boolean isRunningOnMac = Util.getOSType() == EnumOS.MACOS;
+     public static byte[] memoryReserve = new byte[10485760];
+     private static final List macDisplayModes = Lists.newArrayList(new DisplayMode(2560, 1600), new DisplayMode(2880, 1800));
+@@ -77,6 +76,10 @@
+     private final Proxy proxy;
+     private ISaveFormat saveLoader;
+     private static int debugFPS;
++
++    public static int mcplusFps() {
++        return debugFPS;
++    }
+     private int rightClickDelayTimer;
+     private boolean refreshTexturePacksScheduled;
+     public StatFileWriter statFileWriter;
+@@ -108,6 +111,7 @@
+         theMinecraft = this;
+         this.mcLogAgent = new LogAgent("Minecraft-Client", " [CLIENT]", new File(var6, "output-client.log").getAbsolutePath());
+         this.mcDataDir = var6;
++        mcplus.e4mc.E4mc.loadConfig(var6);
+         this.fileAssets = var7;
+         this.fileResourcepacks = var8;
+         this.launchedVersion = var10;
+@@ -183,22 +187,19 @@
+         }
+ 
+         Display.setResizable(true);
+-        Display.setTitle("Minecraft 1.6.4");
++        Display.setTitle("Minecraft Silver Edition"); // mcplus
+         this.getLogAgent().logInfo("LWJGL Version: " + Sys.getVersion());
+         if (Util.getOSType() != EnumOS.MACOS) {
+             try {
+-                Display.setIcon(
+-                    new ByteBuffer[]{
+-                        this.readImage(new File(this.fileAssets, "/icons/icon_16x16.png")), this.readImage(new File(this.fileAssets, "/icons/icon_32x32.png"))
+-                    }
+-                );
++                // mcplus: the Silver Edition block icon, from the game jar
++                Display.setIcon(new ByteBuffer[]{this.mcplusIcon(16), this.mcplusIcon(32), this.mcplusIcon(64), this.mcplusIcon(128)});
+             } catch (IOException var5) {
+                 var5.printStackTrace();
+             }
+         }
+ 
+         try {
+-            Display.create(new PixelFormat().withDepthBits(24));
++            Display.create(new PixelFormat().withDepthBits(24)); // mcplus: antialiasing is done in McplusMsaa, so it can change live
+         } catch (LWJGLException var4) {
+             var4.printStackTrace();
+ 
+@@ -273,16 +274,20 @@
+         if (this.serverName != null) {
+             this.displayGuiScreen(new GuiConnecting(new GuiMainMenu(), this, this.serverName, this.serverPort));
+         } else {
+-            this.displayGuiScreen(new GuiMainMenu());
++            this.displayGuiScreen(GuiMcplusSplash.first()); // mcplus: boot splash, then the menu
+         }
+ 
+         this.loadingScreen = new LoadingScreenRenderer(this);
+-        if (this.gameSettings.fullScreen && !this.fullscreen) {
+-            this.toggleFullscreen();
+-        }
++        if (this.fullscreen) {
++            this.mcplusWindowMode = 1; // started with --fullscreen
++        } else if (McplusOptions.windowMode != 0) {
++            this.mcplusSetWindowMode(McplusOptions.windowMode);
++        }
++        mcplusLoadResolutions(); // in the background, long before the Display page needs them
+     }
+ 
+     public void refreshResources() {
++        McplusPackWrap.generation++; // mcplus: look files up again (folder packs may have changed)
+         ArrayList var1 = Lists.newArrayList(this.defaultResourcePacks);
+ 
+         for (ResourcePackRepositoryEntry var3 : (Iterable<ResourcePackRepositoryEntry>)this.mcResourcePackRepository.getRepositoryEntries()) {
+@@ -300,8 +305,19 @@
+         this.defaultResourcePacks.add(this.mcDefaultResourcePack);
+     }
+ 
+-    private ByteBuffer readImage(File var1) throws IOException {
+-        BufferedImage var2 = ImageIO.read(var1);
++    private ByteBuffer mcplusIcon(int size) throws IOException {
++        java.io.InputStream in = Minecraft.class.getResourceAsStream("/mcplus/icon_" + size + ".png");
++        if (in == null) {
++            throw new IOException("missing icon " + size);
++        }
++        try {
++            return this.mcplusPixels(ImageIO.read(in));
++        } finally {
++            in.close();
++        }
++    }
++
++    private ByteBuffer mcplusPixels(BufferedImage var2) {
+         int[] var3 = var2.getRGB(0, 0, var2.getWidth(), var2.getHeight(), null, 0, var2.getWidth());
+         ByteBuffer var4 = ByteBuffer.allocate(4 * var3.length);
+ 
+@@ -345,37 +361,9 @@
+     }
+ 
+     private void loadScreen() throws LWJGLException {
+-        ScaledResolution var1 = new ScaledResolution(this.gameSettings, this.displayWidth, this.displayHeight);
++        // mcplus: plain black while loading; the Mojang splash (GuiMcplusSplash) fades in once loaded
++        GL11.glClearColor(0.0F, 0.0F, 0.0F, 1.0F);
+         GL11.glClear(16640);
+-        GL11.glMatrixMode(5889);
+-        GL11.glLoadIdentity();
+-        GL11.glOrtho(0.0, var1.getScaledWidth_double(), var1.getScaledHeight_double(), 0.0, 1000.0, 3000.0);
+-        GL11.glMatrixMode(5888);
+-        GL11.glLoadIdentity();
+-        GL11.glTranslatef(0.0F, 0.0F, -2000.0F);
+-        GL11.glViewport(0, 0, this.displayWidth, this.displayHeight);
+-        GL11.glClearColor(0.0F, 0.0F, 0.0F, 0.0F);
+-        GL11.glDisable(2896);
+-        GL11.glEnable(3553);
+-        GL11.glDisable(2912);
+-        this.renderEngine.bindTexture(locationMojangPng);
+-        Tessellator var2 = Tessellator.instance;
+-        var2.startDrawingQuads();
+-        var2.setColorOpaque_I(16777215);
+-        var2.addVertexWithUV(0.0, this.displayHeight, 0.0, 0.0, 0.0);
+-        var2.addVertexWithUV(this.displayWidth, this.displayHeight, 0.0, 0.0, 0.0);
+-        var2.addVertexWithUV(this.displayWidth, 0.0, 0.0, 0.0, 0.0);
+-        var2.addVertexWithUV(0.0, 0.0, 0.0, 0.0, 0.0);
+-        var2.draw();
+-        GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
+-        var2.setColorOpaque_I(16777215);
+-        short var3 = 256;
+-        short var4 = 256;
+-        this.scaledTessellator((var1.getScaledWidth() - var3) / 2, (var1.getScaledHeight() - var4) / 2, 0, 0, var3, var4);
+-        GL11.glDisable(2896);
+-        GL11.glDisable(2912);
+-        GL11.glEnable(3008);
+-        GL11.glAlphaFunc(516, 0.1F);
+         Display.update();
+     }
+ 
+@@ -534,6 +522,7 @@
+ 
+         long var6 = System.nanoTime();
+         this.mcProfiler.startSection("tick");
++        McplusController.frame(this); // mcplus: gamepad
+ 
+         for (int var3 = 0; var3 < this.timer.elapsedTicks; var3++) {
+             this.runTick();
+@@ -556,6 +545,7 @@
+         if (!Keyboard.isKeyDown(65)) {
+             Display.update();
+         }
++        McplusLagometer.frame();
+ 
+         if (this.thePlayer != null && this.thePlayer.isEntityInsideOpaqueBlock()) {
+             this.gameSettings.thirdPersonView = 0;
+@@ -564,14 +554,20 @@
+         this.mcProfiler.endSection();
+         if (!this.skipRenderWorld) {
+             this.mcProfiler.endStartSection("gameRenderer");
++            // mcplus: antialiasing, only in a world (the menu panorama copies the screen into a texture, which a multisampled buffer can't do)
++            McplusMsaa.begin(this.theWorld != null ? this.displayWidth : 0, this.displayHeight);
+             this.entityRenderer.updateCameraAndRender(this.timer.renderPartialTicks);
++            this.guiAchievement.updateAchievementWindow(); // mcplus: here, so it is drawn like the other menus
++            McplusGuiSS.end();
++            McplusMsaa.end();
++            McplusGamma.apply(this.displayWidth, this.displayHeight); // mcplus: console-style screen gamma
+             this.mcProfiler.endSection();
+         }
+ 
+         GL11.glFlush();
+         this.mcProfiler.endSection();
+-        if (!Display.isActive() && this.fullscreen) {
+-            this.toggleFullscreen();
++        if (!Display.isActive() && this.mcplusWindowMode == 1) {
++            this.mcplusSetWindowMode(0); // exclusive fullscreen drops to a window on alt-tab (vanilla behaviour, not saved)
+         }
+ 
+         if (this.gameSettings.showDebugInfo && this.gameSettings.showDebugProfilerChart) {
+@@ -586,7 +582,9 @@
+             this.prevFrameTime = System.nanoTime();
+         }
+ 
+-        this.guiAchievement.updateAchievementWindow();
++        if (this.skipRenderWorld) {
++            this.guiAchievement.updateAchievementWindow();
++        }
+         this.mcProfiler.startSection("root");
+         Thread.yield();
+         if (Keyboard.isKeyDown(65)) {
+@@ -594,6 +592,11 @@
+         }
+ 
+         this.screenshotListener();
++        McplusAutoTest.frame(this, this.timer.renderPartialTicks);
++        if (McplusAutoTest.wantShot) {
++            McplusAutoTest.wantShot = false;
++            ScreenShotHelper.saveScreenshot(this.mcDataDir, this.displayWidth, this.displayHeight);
++        }
+         if (!this.fullscreen && Display.wasResized()) {
+             this.displayWidth = Display.getWidth();
+             this.displayHeight = Display.getHeight();
+@@ -632,13 +635,20 @@
+         }
+ 
+         this.mcProfiler.endSection();
+-        if (this.getLimitFramerate() > 0) {
++        if (this.getLimitFramerate() == 2) {
++            // mcplus: menus without a world were capped at 35 fps, which made smooth scrolling choppy.
++            // Now up to 120 (or the player's lower cap); with VSync on the monitor already caps it.
++            if (!this.gameSettings.enableVsync) {
++                Display.sync(this.gameSettings.limitFramerate == 1 ? Math.min(120, McplusOptions.maxFps) : 120);
++            }
++        } else if (this.getLimitFramerate() > 0) {
+             Display.sync(EntityRenderer.performanceToFps(this.getLimitFramerate()));
+         }
+     }
+ 
+     private int getLimitFramerate() {
+-        return this.currentScreen != null && this.currentScreen instanceof GuiMainMenu ? 2 : this.gameSettings.limitFramerate;
++        // mcplus: MC-11037, every menu without a world (not just the title screen) is capped, so they don't max out the GPU
++        return this.currentScreen != null && (this.currentScreen instanceof GuiMainMenu || this.theWorld == null) ? 2 : this.gameSettings.limitFramerate;
+     }
+ 
+     public void freeMemory() {
+@@ -665,7 +675,7 @@
+     }
+ 
+     private void screenshotListener() {
+-        if (Keyboard.isKeyDown(60)) {
++        if (GameSettings.isKeyDown(this.gameSettings.keyBindScreenshot)) {
+             if (!this.isTakingScreenshot) {
+                 this.isTakingScreenshot = true;
+                 this.ingameGUI.getChatGUI().printChatMessage(ScreenShotHelper.saveScreenshot(this.mcDataDir, this.displayWidth, this.displayHeight));
+@@ -836,6 +846,7 @@
+             if (this.isSingleplayer() && !this.theIntegratedServer.getPublic()) {
+                 this.sndManager.pauseAllSounds();
+             }
++            McplusUiSound.pause(this); // mcplus: console sound when Console Sounds is on (after the pause, so it plays)
+         }
+     }
+ 
+@@ -919,46 +930,229 @@
+         }
+     }
+ 
+-    public void toggleFullscreen() {
++    /** mcplus: current window mode: 0 windowed, 1 fullscreen (exclusive), 2 borderless fullscreen. */
++    private int mcplusWindowMode;
++    private int mcplusWindowedW = 854;
++    private int mcplusWindowedH = 480;
++    private int mcplusWindowedX = -1;
++    private int mcplusWindowedY = -1;
++
++    public int mcplusGetWindowMode() {
++        return this.mcplusWindowMode;
++    }
++
++    /** mcplus: switches between windowed, exclusive fullscreen and borderless fullscreen. */
++    public void mcplusSetWindowMode(int mode) {
++        if (mode == this.mcplusWindowMode) {
++            return;
++        }
+         try {
+-            this.fullscreen = !this.fullscreen;
+-            if (this.fullscreen) {
+-                this.updateDisplayMode();
+-                this.displayWidth = Display.getDisplayMode().getWidth();
+-                this.displayHeight = Display.getDisplayMode().getHeight();
+-                if (this.displayWidth <= 0) {
+-                    this.displayWidth = 1;
+-                }
+-
+-                if (this.displayHeight <= 0) {
+-                    this.displayHeight = 1;
+-                }
++            if (this.mcplusWindowMode == 0 && Display.isCreated()) {
++                DisplayMode desk = Display.getDesktopDisplayMode();
++                // don't remember a window that already covers the screen (e.g. maximised)
++                if (Display.getWidth() < desk.getWidth() - 40 && Display.getHeight() < desk.getHeight() - 40) {
++                    this.mcplusWindowedW = Display.getWidth();
++                    this.mcplusWindowedH = Display.getHeight();
++                    this.mcplusWindowedX = Display.getX();
++                    this.mcplusWindowedY = Display.getY();
++                }
++            }
++            if (this.mcplusWindowMode == 1) {
++                Display.setFullscreen(false);
++            }
++            DisplayMode desk = Display.getDesktopDisplayMode();
++            if (mode == 1) {
++                System.setProperty("org.lwjgl.opengl.Window.undecorated", "false");
++                // one step at the desktop's own resolution and refresh rate: setting the size first and then
++                // going fullscreen recreated the window twice and could pick a different refresh rate
++                Display.setDisplayModeAndFullscreen(mcplusFullscreenMode());
++            } else if (mode == 2) {
++                // a non-resizable undecorated window exactly covering the screen
++                System.setProperty("org.lwjgl.opengl.Window.undecorated", "true");
++                Display.setResizable(false);
++                Display.setDisplayMode(new DisplayMode(desk.getWidth(), desk.getHeight()));
++                Display.setLocation(0, 0);
+             } else {
+-                Display.setDisplayMode(new DisplayMode(this.tempDisplayWidth, this.tempDisplayHeight));
+-                this.displayWidth = this.tempDisplayWidth;
+-                this.displayHeight = this.tempDisplayHeight;
+-                if (this.displayWidth <= 0) {
+-                    this.displayWidth = 1;
+-                }
+-
+-                if (this.displayHeight <= 0) {
+-                    this.displayHeight = 1;
+-                }
+-            }
+-
+-            if (this.currentScreen != null) {
+-                this.resize(this.displayWidth, this.displayHeight);
+-            }
+-
+-            Display.setFullscreen(this.fullscreen);
++                System.setProperty("org.lwjgl.opengl.Window.undecorated", "false");
++                int w = Math.min(this.mcplusWindowedW, desk.getWidth());
++                int h = Math.min(this.mcplusWindowedH, desk.getHeight());
++                Display.setDisplayMode(new DisplayMode(w, h));
++                if (this.mcplusWindowedX >= 0 && this.mcplusWindowedY >= 0) {
++                    Display.setLocation(this.mcplusWindowedX, this.mcplusWindowedY);
++                } else {
++                    Display.setLocation((desk.getWidth() - w) / 2, (desk.getHeight() - h) / 2);
++                }
++                Display.setResizable(true);
++            }
++            this.mcplusWindowMode = mode;
++            this.fullscreen = mode != 0;
++            DisplayMode m = Display.getDisplayMode();
++            this.resize(m.getWidth(), m.getHeight());
+             Display.setVSyncEnabled(this.gameSettings.enableVsync);
+             Display.update();
+-        } catch (Exception var2) {
+-            var2.printStackTrace();
+-        }
+-    }
+-
+-    private void resize(int var1, int var2) {
++            // the window was recreated: grab the mouse again if we are playing
++            if (this.inGameHasFocus) {
++                McplusMouse.setGrabbed(true);
++            }
++        } catch (Exception e) {
++            e.printStackTrace();
++        }
++    }
++
++    private static volatile java.util.List<DisplayMode> mcplusModes;
++    private static Thread mcplusModesThread;
++
++    /**
++     * mcplus: the screen's resolutions (one per size, desktop colour depth), smallest first; the desktop's own is last.
++     * Asking Windows for every display mode can take seconds and briefly stalls other apps, so it is done once in the
++     * background and remembered in config/mcplus-resolutions.txt until the desktop mode changes. Until it is ready only
++     * the desktop's own size is offered.
++     */
++    public static java.util.List<DisplayMode> mcplusResolutions() {
++        java.util.List<DisplayMode> l = mcplusModes;
++        if (l != null) {
++            return l;
++        }
++        mcplusLoadResolutions();
++        l = mcplusModes;
++        return l != null ? l : java.util.Collections.singletonList(Display.getDesktopDisplayMode());
++    }
++
++    /** mcplus: starts finding the resolutions (from the remembered list if the desktop is unchanged). */
++    public static synchronized void mcplusLoadResolutions() {
++        if (mcplusModes != null || mcplusModesThread != null) {
++            return;
++        }
++        final DisplayMode desk = Display.getDesktopDisplayMode();
++        final File cache = new File(getMinecraft().mcDataDir, "config/mcplus-resolutions.txt");
++        final String key = desk.getWidth() + "x" + desk.getHeight() + "x" + desk.getBitsPerPixel() + "@" + desk.getFrequency();
++        try {
++            java.util.List<String> lines = java.nio.file.Files.readAllLines(cache.toPath(), java.nio.charset.StandardCharsets.UTF_8);
++            if (!lines.isEmpty() && lines.get(0).equals(key)) {
++                java.util.List<DisplayMode> list = new java.util.ArrayList<DisplayMode>();
++                for (String line : lines.subList(1, lines.size())) {
++                    String[] p = line.split("[x@]");
++                    if (p.length == 3) {
++                        list.add(new DisplayMode(Integer.parseInt(p[0]), Integer.parseInt(p[1]))); // sizes only: fullscreen looks up the real mode
++                    }
++                }
++                list.add(desk);
++                mcplusModes = list;
++                return;
++            }
++        } catch (Exception e) {
++            // not remembered yet
++        }
++        mcplusModesThread = new Thread("mcplus display modes") {
++            @Override
++            public void run() {
++                java.util.List<DisplayMode> list = mcplusFindResolutions(desk);
++                StringBuilder sb = new StringBuilder(key).append('\n');
++                for (DisplayMode m : list) {
++                    if (m != desk) {
++                        sb.append(m.getWidth()).append('x').append(m.getHeight()).append('@').append(m.getFrequency()).append('\n');
++                    }
++                }
++                try {
++                    cache.getParentFile().mkdirs();
++                    java.nio.file.Files.write(cache.toPath(), sb.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));
++                } catch (Exception e) {
++                    // asked again next start
++                }
++                mcplusModes = list;
++            }
++        };
++        mcplusModesThread.setDaemon(true);
++        mcplusModesThread.start();
++    }
++
++    private static java.util.List<DisplayMode> mcplusFindResolutions(DisplayMode desk) {
++        java.util.List<DisplayMode> list = new java.util.ArrayList<DisplayMode>();
++        try {
++            java.util.Map<String, DisplayMode> bySize = new java.util.HashMap<String, DisplayMode>();
++            for (DisplayMode m : Display.getAvailableDisplayModes()) {
++                if (m.getBitsPerPixel() != desk.getBitsPerPixel() || m.getWidth() < 640 || m.getHeight() < 480
++                    || m.getWidth() > desk.getWidth() || m.getHeight() > desk.getHeight()
++                    || m.getWidth() == desk.getWidth() && m.getHeight() == desk.getHeight()) {
++                    continue;
++                }
++                String k = m.getWidth() + "x" + m.getHeight();
++                DisplayMode had = bySize.get(k);
++                // prefer the desktop's refresh rate, else the highest
++                if (had == null || had.getFrequency() != desk.getFrequency()
++                    && (m.getFrequency() == desk.getFrequency() || m.getFrequency() > had.getFrequency())) {
++                    bySize.put(k, m);
++                }
++            }
++            list.addAll(bySize.values());
++        } catch (Exception e) {
++            // only the desktop's
++        }
++        list.sort((a, b) -> a.getWidth() * a.getHeight() != b.getWidth() * b.getHeight()
++            ? Integer.compare(a.getWidth() * a.getHeight(), b.getWidth() * b.getHeight()) : Integer.compare(a.getWidth(), b.getWidth()));
++        list.add(desk);
++        return list;
++    }
++
++    /** mcplus: the chosen fullscreen mode (the desktop's own unless the Resolution option picks another). */
++    private static DisplayMode mcplusFullscreenMode() {
++        DisplayMode desk = Display.getDesktopDisplayMode();
++        if (McplusOptions.resolutionW <= 0 || McplusOptions.resolutionW == desk.getWidth() && McplusOptions.resolutionH == desk.getHeight()) {
++            return desk;
++        }
++        for (DisplayMode m : mcplusFindResolutions(desk)) { // the real fullscreen-capable mode (slow, only when one was picked)
++            if (m.getWidth() == McplusOptions.resolutionW && m.getHeight() == McplusOptions.resolutionH) {
++                return m;
++            }
++        }
++        return desk;
++    }
++
++    /** mcplus: Resolution option changed: fullscreen switches mode, a window takes that size. */
++    public void mcplusApplyResolution() {
++        try {
++            if (this.mcplusWindowMode == 1) {
++                Display.setDisplayModeAndFullscreen(mcplusFullscreenMode());
++            } else if (this.mcplusWindowMode == 0) {
++                DisplayMode desk = Display.getDesktopDisplayMode();
++                int w = McplusOptions.resolutionW > 0 ? McplusOptions.resolutionW : desk.getWidth() * 3 / 4;
++                int h = McplusOptions.resolutionH > 0 ? McplusOptions.resolutionH : desk.getHeight() * 3 / 4;
++                w = Math.min(w, desk.getWidth());
++                h = Math.min(h, desk.getHeight() - 40);
++                Display.setDisplayMode(new DisplayMode(w, h));
++                Display.setLocation((desk.getWidth() - w) / 2, Math.max(0, (desk.getHeight() - h) / 2 - 20));
++                this.mcplusWindowedW = w;
++                this.mcplusWindowedH = h;
++                this.mcplusWindowedX = -1;
++                this.mcplusWindowedY = -1;
++            } else {
++                return; // borderless always covers the screen
++            }
++            DisplayMode m = Display.getDisplayMode();
++            this.resize(m.getWidth(), m.getHeight());
++            Display.setVSyncEnabled(this.gameSettings.enableVsync);
++            Display.update();
++        } catch (Exception e) {
++            e.printStackTrace();
++        }
++    }
++
++    /** mcplus: sets and saves the window mode (options button). */
++    public void mcplusChooseWindowMode(int mode) {
++        if (mode != 0) {
++            McplusOptions.lastFullMode = mode;
++        }
++        McplusOptions.windowMode = mode;
++        this.gameSettings.fullScreen = mode != 0;
++        McplusOptions.save();
++        this.mcplusSetWindowMode(mode);
++    }
++
++    public void toggleFullscreen() {
++        this.mcplusChooseWindowMode(this.mcplusWindowMode == 0 ? (McplusOptions.lastFullMode == 1 ? 1 : 2) : 0);
++    }
++
++    void resize(int var1, int var2) { // mcplus: not private (self-test window sizes)
+         this.displayWidth = var1 <= 0 ? 1 : var1;
+         this.displayHeight = var2 <= 0 ? 1 : var2;
+         if (this.currentScreen != null) {
+@@ -970,6 +1164,11 @@
+     }
+ 
+     public void runTick() {
++        mcplus.e4mc.E4mc.clientTick(this);
++        McplusAutoTest.clientTick(this);
++        if (!(this.currentScreen instanceof GuiMcplusSplash)) {
++            this.sndManager.mcplusMenuMusic(this.theWorld == null); // mcplus: menu music, separate from the in-game music
++        }
+         if (this.rightClickDelayTimer > 0) {
+             this.rightClickDelayTimer--;
+         }
+@@ -1096,7 +1295,7 @@
+                 }
+ 
+                 if (Keyboard.getEventKeyState()) {
+-                    if (Keyboard.getEventKey() == 87) {
++                    if (Keyboard.getEventKey() == this.gameSettings.keyBindFullscreen.keyCode) {
+                         this.toggleFullscreen();
+                     } else {
+                         if (this.currentScreen != null) {
+@@ -1137,7 +1336,7 @@
+                                 this.gameSettings.saveOptions();
+                             }
+ 
+-                            if (Keyboard.getEventKey() == 59) {
++                            if (Keyboard.getEventKey() == this.gameSettings.keyBindHideGui.keyCode) {
+                                 this.gameSettings.hideGUI = !this.gameSettings.hideGUI;
+                             }
+ 
+@@ -1146,20 +1345,20 @@
+                                 this.gameSettings.showDebugProfilerChart = GuiScreen.isShiftKeyDown();
+                             }
+ 
+-                            if (Keyboard.getEventKey() == 63) {
++                            if (Keyboard.getEventKey() == this.gameSettings.keyBindTogglePerspective.keyCode) {
+                                 this.gameSettings.thirdPersonView++;
+                                 if (this.gameSettings.thirdPersonView > 2) {
+                                     this.gameSettings.thirdPersonView = 0;
+                                 }
+                             }
+ 
+-                            if (Keyboard.getEventKey() == 66) {
++                            if (Keyboard.getEventKey() == this.gameSettings.keyBindSmoothCamera.keyCode) {
+                                 this.gameSettings.smoothCamera = !this.gameSettings.smoothCamera;
+                             }
+                         }
+ 
+                         for (int var9 = 0; var9 < 9; var9++) {
+-                            if (Keyboard.getEventKey() == 2 + var9) {
++                            if (Keyboard.getEventKey() == this.gameSettings.keyBindsHotbar[var9].keyCode) {
+                                 this.thePlayer.inventory.currentItem = var9;
+                             }
+                         }
+@@ -1180,6 +1379,16 @@
+             }
+ 
+             boolean var11 = this.gameSettings.chatVisibility != 2;
++
++            while (this.gameSettings.keyBindPlayers.isPressed()) {
++                this.displayGuiScreen(new GuiMcplusPlayers()); // mcplus
++            }
++
++            while (this.gameSettings.keyBindCommands.isPressed()) {
++                if (GuiMcplusCommands.available(this)) {
++                    this.displayGuiScreen(GuiMcplusCommands.open(null)); // mcplus (cheats on only)
++                }
++            }
+ 
+             while (this.gameSettings.keyBindInventory.isPressed()) {
+                 if (this.playerController.func_110738_j()) {
+@@ -1325,6 +1534,9 @@
+         this.loadingScreen.displayProgressMessage(I18n.getString("menu.loadingLevel"));
+ 
+         while (!this.theIntegratedServer.serverIsInRunLoop()) {
++            if (this.theIntegratedServer.isServerStopped()) {
++                return; // mcplus: the server crashed while loading; the crash screen shows instead of waiting forever
++            }
+             String var6 = this.theIntegratedServer.getUserMessage();
+             if (var6 != null) {
+                 this.loadingScreen.resetProgresAndWorkingMessage(I18n.getString(var6));
+@@ -1350,6 +1562,29 @@
+ 
+     public void loadWorld(WorldClient var1) {
+         this.loadWorld(var1, "");
++    }
++
++    /**
++     * mcplus: waits until the single player server has stopped and saved. Vanilla returned to the
++     * menu at once while it was still saving in the background, so quickly reopening or deleting the
++     * world could lose chunks or fail.
++     */
++    private void mcplusWaitForServer(IntegratedServer server) {
++        long until = System.currentTimeMillis() + 60000L;
++        boolean shown = false;
++        while (!server.isServerStopped() && System.currentTimeMillis() < until) {
++            if (!shown && this.loadingScreen != null) {
++                this.loadingScreen.resetProgressAndMessage("Saving world");
++                this.loadingScreen.resetProgresAndWorkingMessage("");
++                shown = true;
++            }
++            try {
++                Thread.sleep(10L);
++            } catch (InterruptedException e) {
++                break;
++            }
++            Display.processMessages(); // keeps Windows from marking the window "not responding"
++        }
+     }
+ 
+     public void loadWorld(WorldClient var1, String var2) {
+@@ -1366,6 +1601,7 @@
+ 
+             if (this.theIntegratedServer != null) {
+                 this.theIntegratedServer.initiateShutdown();
++                this.mcplusWaitForServer(this.theIntegratedServer);
+             }
+ 
+             this.theIntegratedServer = null;

@@ -1,0 +1,20 @@
+--- a/src/net/minecraft/src/WeightedRandom.java
++++ b/src/net/minecraft/src/WeightedRandom.java
+@@ -7,7 +7,7 @@
+     public static int getTotalWeight(Collection var0) {
+         int var1 = 0;
+ 
+-        for (WeightedRandomItem var3 : var0) {
++        for (WeightedRandomItem var3 : (Iterable<WeightedRandomItem>)var0) {
+             var1 += var3.itemWeight;
+         }
+ 
+@@ -21,7 +21,7 @@
+ 
+         int var3 = var0.nextInt(var2);
+ 
+-        for (WeightedRandomItem var5 : var1) {
++        for (WeightedRandomItem var5 : (Iterable<WeightedRandomItem>)var1) {
+             var3 -= var5.itemWeight;
+             if (var3 < 0) {
+                 return var5;

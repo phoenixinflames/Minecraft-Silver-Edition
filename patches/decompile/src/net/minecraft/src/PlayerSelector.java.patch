@@ -1,0 +1,27 @@
+--- a/src/net/minecraft/src/PlayerSelector.java
++++ b/src/net/minecraft/src/PlayerSelector.java
+@@ -106,7 +106,7 @@
+             List var19 = MinecraftServer.getServer()
+                 .getConfigurationManager()
+                 .findPlayers(var11, var5, var6, var9, var10, var7, var8, var12, var13, var14, var16);
+-            return var19 != null && !var19.isEmpty() ? var19.toArray(new EntityPlayerMP[0]) : new EntityPlayerMP[0];
++            return var19 != null && !var19.isEmpty() ? (EntityPlayerMP[])var19.toArray(new EntityPlayerMP[0]) : new EntityPlayerMP[0];
+         }
+ 
+         if (!var4.equals("r")) {
+@@ -116,13 +116,13 @@
+         List var17 = MinecraftServer.getServer().getConfigurationManager().findPlayers(var11, var5, var6, 0, var10, var7, var8, var12, var13, var14, var16);
+         Collections.shuffle(var17);
+         var17 = var17.subList(0, Math.min(var9, var17.size()));
+-        return var17 != null && !var17.isEmpty() ? var17.toArray(new EntityPlayerMP[0]) : new EntityPlayerMP[0];
++        return var17 != null && !var17.isEmpty() ? (EntityPlayerMP[])var17.toArray(new EntityPlayerMP[0]) : new EntityPlayerMP[0];
+     }
+ 
+     public static Map func_96560_a(Map var0) {
+         HashMap var1 = new HashMap();
+ 
+-        for (String var3 : var0.keySet()) {
++        for (String var3 : (Iterable<String>)var0.keySet()) {
+             if (var3.startsWith("score_") && var3.length() > "score_".length()) {
+                 String var4 = var3.substring("score_".length());
+                 var1.put(var4, MathHelper.parseIntWithDefault((String)var0.get(var3), 1));

@@ -1,0 +1,253 @@
+--- a/src/net/minecraft/src/GuiIngame.java
++++ b/src/net/minecraft/src/GuiIngame.java
+@@ -7,6 +7,10 @@
+ import org.lwjgl.opengl.GL11;
+ 
+ public class GuiIngame extends Gui {
++    /** mcplus: lifts the hotbar, bars and chat a few pixels off the bottom edge (option Raised Hotbar). */
++    private static int hudRaise() {
++        return McplusOptions.raisedHotbar ? 3 : 0;
++    }
+     private static final ResourceLocation vignetteTexPath = new ResourceLocation("textures/misc/vignette.png");
+     private static final ResourceLocation widgetsTexPath = new ResourceLocation("textures/gui/widgets.png");
+     private static final ResourceLocation pumpkinBlurTexPath = new ResourceLocation("textures/misc/pumpkinblur.png");
+@@ -52,13 +56,19 @@
+             }
+         }
+ 
++        float mcplusA = this.mcplusHudAlpha();
+         if (!this.mc.playerController.enableEverythingIsScrewedUpMode()) {
+-            GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
++            GL11.glColor4f(1.0F, 1.0F, 1.0F, mcplusA);
+             this.mc.getTextureManager().bindTexture(widgetsTexPath);
+             InventoryPlayer var31 = this.mc.thePlayer.inventory;
+             this.zLevel = -90.0F;
+-            this.drawTexturedModalRect(var6 / 2 - 91, var7 - 22, 0, 0, 182, 22);
+-            this.drawTexturedModalRect(var6 / 2 - 91 - 1 + var31.currentItem * 20, var7 - 22 - 1, 0, 22, 24, 22);
++            if (mcplusA > 0.01F) {
++                GL11.glEnable(3042);
++                GL11.glBlendFunc(770, 771);
++                this.drawTexturedModalRect(var6 / 2 - 91, var7 - hudRaise() - 22, 0, 0, 182, 22);
++                this.drawTexturedModalRect(var6 / 2 - 91 - 1 + var31.currentItem * 20, var7 - hudRaise() - 22 - 1, 0, 22, 24, 22);
++            }
++            GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
+             this.mc.getTextureManager().bindTexture(icons);
+             GL11.glEnable(3042);
+             GL11.glBlendFunc(775, 769);
+@@ -67,8 +77,12 @@
+             this.mc.mcProfiler.startSection("bossHealth");
+             this.renderBossHealth();
+             this.mc.mcProfiler.endSection();
+-            if (this.mc.playerController.shouldDrawHUD()) {
+-                this.func_110327_a(var6, var7);
++            if (this.mc.playerController.shouldDrawHUD() && mcplusA > 0.01F) {
++                GL11.glEnable(3042);
++                GL11.glBlendFunc(770, 771);
++                GL11.glColor4f(1.0F, 1.0F, 1.0F, mcplusA);
++                this.func_110327_a(var6, var7 - hudRaise());
++                GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
+             }
+ 
+             GL11.glDisable(3042);
+@@ -76,10 +90,20 @@
+             GL11.glEnable(32826);
+             RenderHelper.enableGUIStandardItemLighting();
+ 
+-            for (int var11 = 0; var11 < 9; var11++) {
++            for (int var11 = 0; var11 < 9 && mcplusA > 0.01F; var11++) {
+                 int var12 = var6 / 2 - 90 + var11 * 20 + 2;
+-                int var13 = var7 - 16 - 3;
++                int var13 = var7 - hudRaise() - 16 - 3;
++                if (mcplusA < 1.0F) {
++                    // items draw solid, so fade them with a constant blend (the glint turns blending off: set it per slot)
++                    GL11.glEnable(3042);
++                    GL11.glBlendFunc(0x8003, 0x8004); // constant alpha, one minus constant alpha
++                    org.lwjgl.opengl.GL14.glBlendColor(1.0F, 1.0F, 1.0F, mcplusA);
++                }
+                 this.renderInventorySlot(var11, var12, var13, var1);
++            }
++            if (mcplusA < 1.0F) {
++                GL11.glBlendFunc(770, 771);
++                GL11.glDisable(3042);
+             }
+ 
+             RenderHelper.disableStandardItemLighting();
+@@ -113,40 +137,45 @@
+             float var37 = this.mc.thePlayer.getHorseJumpPower();
+             short var46 = 182;
+             int var14 = (int)(var37 * (var46 + 1));
+-            int var15 = var7 - 32 + 3;
++            int var15 = var7 - hudRaise() - 32 + 3;
+             this.drawTexturedModalRect(var35, var15, 0, 84, var46, 5);
+             if (var14 > 0) {
+                 this.drawTexturedModalRect(var35, var15, 0, 89, var14, 5);
+             }
+ 
+             this.mc.mcProfiler.endSection();
+-        } else if (this.mc.playerController.func_78763_f()) {
++        } else if (this.mc.playerController.func_78763_f() && mcplusA > 0.02F) {
+             this.mc.mcProfiler.startSection("expBar");
+             this.mc.getTextureManager().bindTexture(Gui.icons);
++            GL11.glEnable(3042);
++            GL11.glBlendFunc(770, 771);
++            GL11.glColor4f(1.0F, 1.0F, 1.0F, mcplusA);
+             int var38 = this.mc.thePlayer.xpBarCap();
+             if (var38 > 0) {
+                 short var47 = 182;
+                 int var53 = (int)(this.mc.thePlayer.experience * (var47 + 1));
+-                int var59 = var7 - 32 + 3;
++                int var59 = var7 - hudRaise() - 32 + 3;
+                 this.drawTexturedModalRect(var35, var59, 0, 64, var47, 5);
+                 if (var53 > 0) {
+                     this.drawTexturedModalRect(var35, var59, 0, 69, var53, 5);
+                 }
+             }
+ 
++            GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
+             this.mc.mcProfiler.endSection();
+             if (this.mc.thePlayer.experienceLevel > 0) {
+                 this.mc.mcProfiler.startSection("expLevel");
+                 boolean var48 = false;
+-                int var54 = var48 ? 16777215 : 8453920;
++                int var54 = (var48 ? 16777215 : 8453920) | Math.max(5, (int) (mcplusA * 255.0F)) << 24;
++                int mcplusShadow = Math.max(5, (int) (mcplusA * 255.0F)) << 24;
+                 String var60 = "" + this.mc.thePlayer.experienceLevel;
+                 int var16 = (var6 - var8.getStringWidth(var60)) / 2;
+-                int var17 = var7 - 31 - 4;
++                int var17 = var7 - hudRaise() - 31 - 4;
+                 boolean var18 = false;
+-                var8.drawString(var60, var16 + 1, var17, 0);
+-                var8.drawString(var60, var16 - 1, var17, 0);
+-                var8.drawString(var60, var16, var17 + 1, 0);
+-                var8.drawString(var60, var16, var17 - 1, 0);
++                var8.drawString(var60, var16 + 1, var17, mcplusShadow);
++                var8.drawString(var60, var16 - 1, var17, mcplusShadow);
++                var8.drawString(var60, var16, var17 + 1, mcplusShadow);
++                var8.drawString(var60, var16, var17 - 1, mcplusShadow);
+                 var8.drawString(var60, var16, var17, var54);
+                 this.mc.mcProfiler.endSection();
+             }
+@@ -157,7 +186,7 @@
+             if (this.remainingHighlightTicks > 0 && this.highlightingItemStack != null) {
+                 String var39 = this.highlightingItemStack.getDisplayName();
+                 int var49 = (var6 - var8.getStringWidth(var39)) / 2;
+-                int var55 = var7 - 59;
++                int var55 = var7 - hudRaise() - 59;
+                 if (!this.mc.playerController.shouldDrawHUD()) {
+                     var55 += 14;
+                 }
+@@ -194,10 +223,12 @@
+             this.mc.mcProfiler.endSection();
+         }
+ 
++        McplusLagometer.drawHud(this.mc, var8, var6, var7); // mcplus: FPS counter and lagometer
++
+         if (this.mc.gameSettings.showDebugInfo) {
+             this.mc.mcProfiler.startSection("debug");
+             GL11.glPushMatrix();
+-            var8.drawStringWithShadow("Minecraft 1.6.4 (" + this.mc.debug + ")", 2, 2, 16777215);
++            var8.drawStringWithShadow("Minecraft SE " + mcplus.Tweaks.VERSION + " (" + this.mc.debug + ")", 2, 2, 16777215);
+             var8.drawStringWithShadow(this.mc.debugInfoRenders(), 2, 12, 16777215);
+             var8.drawStringWithShadow(this.mc.getEntityDebug(), 2, 22, 16777215);
+             var8.drawStringWithShadow(this.mc.debugInfoEntities(), 2, 32, 16777215);
+@@ -274,7 +305,7 @@
+ 
+             if (var51 > 8) {
+                 GL11.glPushMatrix();
+-                GL11.glTranslatef(var6 / 2, var7 - 68, 0.0F);
++                GL11.glTranslatef(var6 / 2, var7 - hudRaise() - 68, 0.0F);
+                 GL11.glEnable(3042);
+                 GL11.glBlendFunc(770, 771);
+                 int var57 = 16777215;
+@@ -295,17 +326,20 @@
+             this.func_96136_a(var44, var7, var6, var8);
+         }
+ 
++        McplusPaperdoll.draw(this.mc, var1); // mcplus: console-style paperdoll
+         GL11.glEnable(3042);
+         GL11.glBlendFunc(770, 771);
+         GL11.glDisable(3008);
+         GL11.glPushMatrix();
+-        GL11.glTranslatef(0.0F, var7 - 48, 0.0F);
++        GL11.glTranslatef(0.0F, var7 - hudRaise() - 48, 0.0F);
+         this.mc.mcProfiler.startSection("chat");
+         this.persistantChatGUI.drawChat(this.updateCounter);
+         this.mc.mcProfiler.endSection();
+         GL11.glPopMatrix();
+         var44 = this.mc.theWorld.getScoreboard().func_96539_a(0);
+         if (this.mc.gameSettings.keyBindPlayerList.pressed
++            && this.mc.gameSettings.keyBindPlayerList.keyCode != this.mc.gameSettings.keyBindPlayers.keyCode // mcplus: the Players menu replaces it
++            && !(this.mc.currentScreen instanceof GuiMcplusPlayers)
+             && (!this.mc.isIntegratedServerRunning() || this.mc.thePlayer.sendQueue.playerInfoList.size() > 1 || var44 != null)) {
+             this.mc.mcProfiler.startSection("playerList");
+             NetClientHandler var52 = this.mc.thePlayer.sendQueue;
+@@ -667,6 +701,10 @@
+     }
+ 
+     private void renderVignette(float var1, int var2, int var3) {
++        if (!McplusOptions.vignette) {
++            GL11.glBlendFunc(770, 771);
++            return; // mcplus: Vignette option
++        }
+         var1 = 1.0F - var1;
+         if (var1 < 0.0F) {
+             var1 = 0.0F;
+@@ -726,6 +764,45 @@
+         GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
+     }
+ 
++    /** mcplus Fading Hotbar: when the hotbar, health, food, armour, air or XP last changed, and how visible it is now. */
++    private long mcplusHudChanged;
++    private long mcplusHudKey;
++    private float mcplusHudShown = 1.0F;
++    private long mcplusHudFrame;
++
++    private static final float MCPLUS_HUD_FADED = 0.4F;
++
++    private float mcplusHudAlpha() {
++        long now = System.currentTimeMillis();
++        long dt = this.mcplusHudFrame == 0L ? 0L : Math.min(200L, now - this.mcplusHudFrame);
++        this.mcplusHudFrame = now;
++        if (!McplusOptions.hotbarFade) {
++            this.mcplusHudShown = 1.0F;
++            return 1.0F;
++        }
++        EntityClientPlayerMP p = this.mc.thePlayer;
++        long key = p.inventory.currentItem;
++        for (int i = 0; i < 9; i++) {
++            ItemStack st = p.inventory.mainInventory[i];
++            key = key * 31L + (st == null ? 0 : st.itemID * 4099L + st.stackSize * 7L + st.getItemDamage());
++        }
++        key = key * 31L + (int) Math.ceil(p.getHealth());
++        key = key * 31L + p.getFoodStats().getFoodLevel();
++        key = key * 31L + p.getTotalArmorValue();
++        key = key * 31L + (p.isInsideOfMaterial(Material.water) ? p.getAir() / 30 : 300);
++        key = key * 31L + p.experienceLevel * 1000L + (int) (p.experience * 100.0F);
++        key = key * 31L + (p.ridingEntity != null ? 1 : 0);
++        if (key != this.mcplusHudKey) {
++            this.mcplusHudKey = key;
++            this.mcplusHudChanged = now;
++        }
++        // shown for 4 s after a change (and while low on health), fading in quickly and out slowly, like the console editions
++        boolean show = now - this.mcplusHudChanged < 4000L || p.getHealth() <= 6.0F || this.mc.currentScreen != null;
++        // fades only part way: still readable, just out of the way
++        this.mcplusHudShown = show ? Math.min(1.0F, this.mcplusHudShown + dt / 150.0F) : Math.max(MCPLUS_HUD_FADED, this.mcplusHudShown - dt / 1600.0F);
++        return this.mcplusHudShown;
++    }
++
+     private void renderInventorySlot(int var1, int var2, int var3, float var4) {
+         ItemStack var5 = this.mc.thePlayer.inventory.mainInventory[var1];
+         if (var5 != null) {
+@@ -743,6 +820,12 @@
+                 GL11.glPopMatrix();
+             }
+ 
++            if (this.mcplusHudShown < 1.0F && McplusOptions.hotbarFade) {
++                // the enchantment glint turns blending off: fade the count and durability bar too
++                GL11.glEnable(3042);
++                GL11.glBlendFunc(0x8003, 0x8004);
++                org.lwjgl.opengl.GL14.glBlendColor(1.0F, 1.0F, 1.0F, this.mcplusHudShown);
++            }
+             itemRenderer.renderItemOverlayIntoGUI(this.mc.fontRenderer, this.mc.getTextureManager(), var5, var2, var3);
+         }
+     }

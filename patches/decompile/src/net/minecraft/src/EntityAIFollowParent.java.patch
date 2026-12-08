@@ -1,0 +1,11 @@
+--- a/src/net/minecraft/src/EntityAIFollowParent.java
++++ b/src/net/minecraft/src/EntityAIFollowParent.java
+@@ -23,7 +23,7 @@
+         EntityAnimal var2 = null;
+         double var3 = Double.MAX_VALUE;
+ 
+-        for (EntityAnimal var6 : var1) {
++        for (EntityAnimal var6 : (Iterable<EntityAnimal>)var1) {
+             if (var6.getGrowingAge() >= 0) {
+                 double var7 = this.childAnimal.getDistanceSqToEntity(var6);
+                 if (!(var7 > var3)) {

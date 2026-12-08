@@ -1,0 +1,20 @@
+--- a/src/net/minecraft/src/RenderManager.java
++++ b/src/net/minecraft/src/RenderManager.java
+@@ -81,7 +81,7 @@
+         this.entityRenderMap.put(EntityHorse.class, new RenderHorse(new ModelHorse(), 0.75F));
+         this.entityRenderMap.put(EntityLightningBolt.class, new RenderLightningBolt());
+ 
+-        for (Render var2 : this.entityRenderMap.values()) {
++        for (Render var2 : (Iterable<Render>)this.entityRenderMap.values()) {
+             var2.setRenderManager(this);
+         }
+     }
+@@ -253,7 +253,7 @@
+     }
+ 
+     public void updateIcons(IconRegister var1) {
+-        for (Render var3 : this.entityRenderMap.values()) {
++        for (Render var3 : (Iterable<Render>)this.entityRenderMap.values()) {
+             var3.updateIcons(var1);
+         }
+     }

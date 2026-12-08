@@ -1,0 +1,20 @@
+--- a/src/net/minecraft/src/Packet250CustomPayload.java
++++ b/src/net/minecraft/src/Packet250CustomPayload.java
+@@ -23,7 +23,7 @@
+     }
+ 
+     @Override
+-    public void readPacketData(DataInput var1) {
++    public void readPacketData(DataInput var1) throws java.io.IOException {
+         this.channel = readString(var1, 20);
+         this.length = var1.readShort();
+         if (this.length > 0 && this.length < 32767) {
+@@ -33,7 +33,7 @@
+     }
+ 
+     @Override
+-    public void writePacketData(DataOutput var1) {
++    public void writePacketData(DataOutput var1) throws java.io.IOException {
+         writeString(this.channel, var1);
+         var1.writeShort((short)this.length);
+         if (this.data != null) {

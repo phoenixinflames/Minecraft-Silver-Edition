@@ -1,0 +1,18 @@
+--- a/src/net/minecraft/src/IntegratedServerListenThread.java
++++ b/src/net/minecraft/src/IntegratedServerListenThread.java
+@@ -42,6 +42,15 @@
+         }
+ 
+         return String.valueOf(this.myServerListenThread.getMyPort());
++    }
++
++    /** mcplus: stop taking new players over the network (the world goes back to single player). */
++    public void mcplusCloseLan() {
++        if (this.myServerListenThread != null) {
++            this.myServerListenThread.func_71768_b();
++            this.myServerListenThread.interrupt();
++            this.myServerListenThread = null;
++        }
+     }
+ 
+     @Override

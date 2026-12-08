@@ -1,0 +1,11 @@
+--- a/src/net/minecraft/src/TextureUtil.java
++++ b/src/net/minecraft/src/TextureUtil.java
+@@ -113,7 +113,7 @@
+         GL11.glBindTexture(3553, var0);
+     }
+ 
+-    public static int[] readImageData(ResourceManager var0, ResourceLocation var1) {
++    public static int[] readImageData(ResourceManager var0, ResourceLocation var1) throws java.io.IOException {
+         BufferedImage var2 = ImageIO.read(var0.getResource(var1).getInputStream());
+         int var3 = var2.getWidth();
+         int var4 = var2.getHeight();

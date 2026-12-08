@@ -1,0 +1,20 @@
+--- a/src/net/minecraft/src/NBTTagIntArray.java
++++ b/src/net/minecraft/src/NBTTagIntArray.java
+@@ -17,7 +17,7 @@
+     }
+ 
+     @Override
+-    void write(DataOutput var1) {
++    void write(DataOutput var1) throws java.io.IOException {
+         var1.writeInt(this.intArray.length);
+ 
+         for (int var2 = 0; var2 < this.intArray.length; var2++) {
+@@ -26,7 +26,7 @@
+     }
+ 
+     @Override
+-    void load(DataInput var1, int var2) {
++    void load(DataInput var1, int var2) throws java.io.IOException {
+         int var3 = var1.readInt();
+         this.intArray = new int[var3];
+ 

@@ -1,0 +1,110 @@
+--- a/src/net/minecraft/src/GuiSlot.java
++++ b/src/net/minecraft/src/GuiSlot.java
+@@ -19,6 +19,9 @@
+     private float initialClickY = -2.0F;
+     private float scrollMultiplier;
+     private float amountScrolled;
++    /** mcplus: smooth scrolling - the wheel moves this target and the list glides to it. */
++    private float mcplusTarget = Float.NaN;
++    private long mcplusLastNanos;
+     private int selectedElement = -1;
+     private long lastClicked;
+     private boolean showSelectionBox = true;
+@@ -86,6 +89,45 @@
+         int var5 = var2 - this.top - this.field_77242_t + (int)this.amountScrolled - 4;
+         int var6 = var5 / this.slotHeight;
+         return var1 >= var3 && var1 <= var4 && var6 >= 0 && var5 >= 0 && var6 < this.getSize() ? var6 : -1;
++    }
++
++    /** mcplus: whether the pad can select entry i (not e.g. the "Scanning for games" line). */
++    protected boolean mcplusNavigable(int i) {
++        return true;
++    }
++
++    /** mcplus: entries as D-pad targets {centre x, centre y, x, y, w, h, 1}; one past each edge so the list scrolls. */
++    void mcplusNavTargets(java.util.List<int[]> targets) {
++        int y0 = this.top + 4 - (int) this.amountScrolled + this.field_77242_t;
++        int h = this.slotHeight - 4;
++        int x = this.width / 2 - 110;
++        boolean before = false;
++        for (int i = 0; i < this.getSize(); i++) {
++            int y = y0 + i * this.slotHeight;
++            boolean inside = y >= this.top && y + h <= this.bottom;
++            if (!this.mcplusNavigable(i)) {
++                continue;
++            }
++            if (inside || (!before && y + h > this.bottom) || (y < this.top && y + this.slotHeight >= this.top)) {
++                targets.add(new int[] {x + 110, y + h / 2, x, y, 220, h, 1});
++                before |= y + h > this.bottom;
++            }
++        }
++    }
++
++    /** mcplus: scrolls so that y..y+h is inside the list; returns how far the entries moved up. */
++    int mcplusReveal(int y, int h) {
++        float d = 0.0F;
++        if (y < this.top) {
++            d = y - this.top - 2;
++        } else if (y + h > this.bottom) {
++            d = y + h - this.bottom + 2;
++        }
++        float old = this.amountScrolled;
++        this.amountScrolled += d;
++        this.mcplusTarget = Float.NaN;
++        this.bindAmountScrolled();
++        return Math.round(this.amountScrolled - old);
+     }
+ 
+     public void registerScrollButtons(int var1, int var2) {
+@@ -139,7 +181,9 @@
+         int var4 = this.getSize();
+         int var5 = this.getScrollBarX();
+         int var6 = var5 + 6;
+-        if (Mouse.isButtonDown(0)) {
++        McplusController.slotList = this; // mcplus: D-pad can pick entries
++        McplusController.slotListScreen = this.mc.currentScreen;
++        if (Mouse.isButtonDown(0) || McplusController.clickHeld(this.mc.currentScreen)) {
+             if (this.initialClickY == -1.0F) {
+                 boolean var16 = true;
+                 if (var2 >= this.top && var2 <= this.bottom) {
+@@ -187,6 +231,7 @@
+                     this.initialClickY = -2.0F;
+                 }
+             } else if (this.initialClickY >= 0.0F) {
++                this.mcplusTarget = Float.NaN;
+                 this.amountScrolled = this.amountScrolled - (var2 - this.initialClickY) * this.scrollMultiplier;
+                 this.initialClickY = var2;
+             }
+@@ -200,11 +245,31 @@
+                         var7 = 1;
+                     }
+ 
+-                    this.amountScrolled = this.amountScrolled + var7 * this.slotHeight / 2;
++                    float base = Float.isNaN(this.mcplusTarget) ? this.amountScrolled : this.mcplusTarget;
++                    this.mcplusTarget = base + var7 * this.slotHeight;
+                 }
+             }
+ 
++            if (McplusController.slotWheel != 0) { // mcplus: gamepad scrolling
++                float base = Float.isNaN(this.mcplusTarget) ? this.amountScrolled : this.mcplusTarget;
++                this.mcplusTarget = base - McplusController.slotWheel * this.slotHeight;
++                McplusController.slotWheel = 0;
++            }
++
+             this.initialClickY = -1.0F;
++        }
++
++        long now = System.nanoTime();
++        float dt = this.mcplusLastNanos == 0L ? 0.016F : Math.min(0.1F, (now - this.mcplusLastNanos) / 1.0E9F);
++        this.mcplusLastNanos = now;
++        if (!Float.isNaN(this.mcplusTarget)) {
++            float max = Math.max(0, this.func_77209_d());
++            this.mcplusTarget = Math.max(0.0F, Math.min(this.mcplusTarget, max));
++            this.amountScrolled += (this.mcplusTarget - this.amountScrolled) * (1.0F - (float) Math.exp(-dt * 16.0F));
++            if (Math.abs(this.mcplusTarget - this.amountScrolled) < 0.5F) {
++                this.amountScrolled = this.mcplusTarget;
++                this.mcplusTarget = Float.NaN;
++            }
+         }
+ 
+         this.bindAmountScrolled();

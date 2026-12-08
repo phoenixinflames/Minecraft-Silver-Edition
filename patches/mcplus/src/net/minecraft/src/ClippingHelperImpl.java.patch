@@ -1,0 +1,14 @@
+--- a/src/net/minecraft/src/ClippingHelperImpl.java
++++ b/src/net/minecraft/src/ClippingHelperImpl.java
+@@ -9,6 +9,11 @@
+     private FloatBuffer projectionMatrixBuffer = GLAllocation.createDirectFloatBuffer(16);
+     private FloatBuffer modelviewMatrixBuffer = GLAllocation.createDirectFloatBuffer(16);
+     private FloatBuffer field_78564_h = GLAllocation.createDirectFloatBuffer(16);
++
++    /** mcplus: the planes from the last getInstance() (this frame's), without re-reading the GL matrices. */
++    static float[][] mcplusPlanes() {
++        return instance.frustum;
++    }
+ 
+     public static ClippingHelper getInstance() {
+         instance.init();

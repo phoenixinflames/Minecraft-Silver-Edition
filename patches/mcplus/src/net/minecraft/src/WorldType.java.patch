@@ -1,0 +1,14 @@
+--- a/src/net/minecraft/src/WorldType.java
++++ b/src/net/minecraft/src/WorldType.java
+@@ -6,6 +6,11 @@
+     public static final WorldType FLAT = new WorldType(1, "flat");
+     public static final WorldType LARGE_BIOMES = new WorldType(2, "largeBiomes");
+     public static final WorldType DEFAULT_1_1 = new WorldType(8, "default_1_1", 0).setCanBeCreated(false);
++    // mcplus: extra world types (see McplusWorldTypes). Vanilla clients read unknown names as Default.
++    public static final WorldType MCPLUS_BETA = new WorldType(10, "beta173");
++    public static final WorldType MCPLUS_SMALL = new WorldType(11, "lceSmall");
++    public static final WorldType MCPLUS_MEDIUM = new WorldType(12, "lceMedium");
++    public static final WorldType MCPLUS_LARGE = new WorldType(13, "lceLarge");
+     private final int worldTypeId;
+     private final String worldType;
+     private final int generatorVersion;

@@ -1,0 +1,56 @@
+--- a/src/net/minecraft/src/EntityPlayerMP.java
++++ b/src/net/minecraft/src/EntityPlayerMP.java
+@@ -100,6 +100,7 @@
+ 
+     @Override
+     public void onUpdate() {
++        McplusWorldTypes.keepInside(this); // mcplus
+         this.theItemInWorldManager.updateBlockRemoving();
+         this.initialInvulnerability--;
+         this.openContainer.detectAndSendChanges();
+@@ -122,13 +123,25 @@
+             this.playerNetServerHandler.sendPacketToPlayer(new Packet29DestroyEntity(var2));
+         }
+ 
+-        if (!this.loadedChunks.isEmpty()) {
++        // mcplus: vanilla sends at most 5 chunks per tick (100 a second): after a teleport at render distance
++        // 12 that is 6+ seconds, at 32 over 40. The single player owner gets chunks through memory, so it
++        // gets more 5-chunk packets per tick, up to ~6 ms of server time. Network players keep vanilla's rate.
++        boolean mcplusLocal = this.playerNetServerHandler.netManager instanceof MemoryConnection;
++        long mcplusUntil = System.nanoTime() + 6000000L;
++        for (int mcplusBatch = 0; mcplusBatch < (mcplusLocal ? 12 : 1) && !this.loadedChunks.isEmpty()
++            && (mcplusBatch == 0 || System.nanoTime() < mcplusUntil); mcplusBatch++) {
+             ArrayList var6 = new ArrayList();
+             Iterator var7 = this.loadedChunks.iterator();
+             ArrayList var8 = new ArrayList();
+ 
+             while (var7.hasNext() && var6.size() < 5) {
+                 ChunkCoordIntPair var9 = (ChunkCoordIntPair)var7.next();
++                // mcplus: chunks now load over several ticks (PlayerManager): one not loaded yet stays
++                // in the list for later instead of never being sent
++                if (var9 != null && !PlayerManager.MCPLUS_VANILLA_LOAD
++                    && !((WorldServer)this.worldObj).theChunkProviderServer.chunkExists(var9.chunkXPos, var9.chunkZPos)) {
++                    continue;
++                }
+                 var7.remove();
+                 if (var9 != null && this.worldObj.blockExists(var9.chunkXPos << 4, 0, var9.chunkZPos << 4)) {
+                     var6.add(this.worldObj.getChunkFromChunkCoords(var9.chunkXPos, var9.chunkZPos));
+@@ -149,6 +162,8 @@
+                 for (Chunk var12 : (Iterable<Chunk>)var6) {
+                     this.getServerForPlayer().getEntityTracker().func_85172_a(this, var12);
+                 }
++            } else {
++                break; // mcplus: the rest aren't loaded yet
+             }
+         }
+ 
+@@ -660,6 +675,9 @@
+     public boolean canCommandSenderUseCommand(int var1, String var2) {
+         if ("seed".equals(var2) && !this.mcServer.isDedicatedServer()) {
+             return true;
++        } else if (!this.mcServer.isDedicatedServer() && this.username.equalsIgnoreCase(this.mcServer.getServerOwner())
++            && mcplus.Tweaks.HOST_COMMANDS.contains(var2)) {
++            return true;
+         } else if (!"tell".equals(var2) && !"help".equals(var2) && !"me".equals(var2)) {
+             return this.mcServer.getConfigurationManager().isPlayerOpped(this.username) ? this.mcServer.func_110455_j() >= var1 : false;
+         } else {

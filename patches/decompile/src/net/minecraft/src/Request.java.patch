@@ -1,0 +1,11 @@
+--- a/src/net/minecraft/src/Request.java
++++ b/src/net/minecraft/src/Request.java
+@@ -62,7 +62,7 @@
+         }
+     }
+ 
+-    private String func_96352_a(InputStream var1) {
++    private String func_96352_a(InputStream var1) throws IOException {
+         if (var1 == null) {
+             throw new IOException("No response (null)");
+         }

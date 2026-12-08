@@ -1,0 +1,15 @@
+--- a/src/net/minecraft/src/EntityAIMate.java
++++ b/src/net/minecraft/src/EntityAIMate.java
+@@ -92,8 +92,10 @@
+                     );
+             }
+ 
+-            this.theWorld
+-                .spawnEntityInWorld(new EntityXPOrb(this.theWorld, this.theAnimal.posX, this.theAnimal.posY, this.theAnimal.posZ, var2.nextInt(7) + 1));
++            if (this.theWorld.getGameRules().getGameRuleBooleanValue("doMobLoot")) { // mcplus: MC-28400
++                this.theWorld
++                    .spawnEntityInWorld(new EntityXPOrb(this.theWorld, this.theAnimal.posX, this.theAnimal.posY, this.theAnimal.posZ, var2.nextInt(7) + 1));
++            }
+         }
+     }
+ }

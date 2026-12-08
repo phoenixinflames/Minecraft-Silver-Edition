@@ -1,0 +1,971 @@
+--- a/src/net/minecraft/src/RenderGlobal.java
++++ b/src/net/minecraft/src/RenderGlobal.java
+@@ -67,8 +67,8 @@
+     public RenderGlobal(Minecraft var1) {
+         this.mc = var1;
+         this.renderEngine = var1.getTextureManager();
+-        byte var2 = 34;
+-        byte var3 = 32;
++        int var2 = 66; // mcplus: room for render distance 32 (65 x 65 x 16 sections)
++        int var3 = 16;
+         this.glRenderListBase = GLAllocation.generateDisplayLists(var2 * var2 * var3 * 3);
+         this.occlusionEnabled = OpenGlCapsChecker.checkARBOcclusion();
+         if (this.occlusionEnabled) {
+@@ -181,6 +181,7 @@
+         this.prevSortX = -9999.0;
+         this.prevSortY = -9999.0;
+         this.prevSortZ = -9999.0;
++        this.mcplusCloudFadeStart = -1L; // mcplus
+         RenderManager.instance.set(var1);
+         this.theWorld = var1;
+         this.globalRenderBlocks = new RenderBlocks(var1);
+@@ -191,26 +192,28 @@
+     }
+ 
+     public void loadRenderers() {
++        McplusChunkBuilder.cancelAll(); // mcplus: results for the old renderers are dropped
++        McplusChunkFade.reset(); // mcplus: the new renderers get the original display lists back
++        if (!McplusChunkVbo.on()) {
++            McplusChunkVbo.clear(); // switched to display lists: free the chunk buffers
++        }
+         if (this.theWorld != null) {
+             Block.leaves.setGraphicsLevel(this.mc.gameSettings.fancyGraphics);
+-            this.renderDistance = this.mc.gameSettings.renderDistance;
++            this.renderDistance = this.mc.gameSettings.mcplusRenderChunks;
+             if (this.worldRenderers != null) {
+                 for (int var1 = 0; var1 < this.worldRenderers.length; var1++) {
+                     this.worldRenderers[var1].stopRendering();
+                 }
+             }
+ 
+-            int var7 = 64 << 3 - this.renderDistance;
+-            if (var7 > 400) {
+-                var7 = 400;
+-            }
++            int var7 = this.renderDistance * 32; // mcplus: render distance slider is in chunks (radius)
+ 
+             this.renderChunksWide = var7 / 16 + 1;
+             this.renderChunksTall = 16;
+             this.renderChunksDeep = var7 / 16 + 1;
+             this.worldRenderers = new WorldRenderer[this.renderChunksWide * this.renderChunksTall * this.renderChunksDeep];
+             this.sortedWorldRenderers = new WorldRenderer[this.renderChunksWide * this.renderChunksTall * this.renderChunksDeep];
+-            byte var2 = 0;
++            int var2 = 0; // mcplus: decompiled as byte, which overflowed and gave chunks broken display lists
+             int var3 = 0;
+             this.minBlockX = 0;
+             this.minBlockY = 0;
+@@ -253,6 +256,7 @@
+                 }
+             }
+ 
++            this.mcplusCuller = new McplusCuller(this.worldRenderers, this.renderChunksWide, this.renderChunksTall, this.renderChunksDeep);
+             if (this.theWorld != null) {
+                 EntityLivingBase var9 = this.mc.renderViewEntity;
+                 if (var9 != null) {
+@@ -309,7 +313,7 @@
+             for (int var11 = 0; var11 < var5.size(); var11++) {
+                 Entity var13 = (Entity)var5.get(var11);
+                 boolean var8 = var13.isInRangeToRenderVec3D(var1)
+-                    && (var13.ignoreFrustumCheck || var2.isBoundingBoxInFrustum(var13.boundingBox) || var13.riddenByEntity == this.mc.thePlayer);
++                    && (var13.ignoreFrustumCheck || var2.isBoundingBoxInFrustum(var13.boundingBox) && this.mcplusEntitySeen(var13) || var13.riddenByEntity == this.mc.thePlayer);
+                 if (!var8 && var13 instanceof EntityLiving) {
+                     EntityLiving var9 = (EntityLiving)var13;
+                     if (var9.getLeashed() && var9.getLeashedToEntity() != null) {
+@@ -330,7 +334,10 @@
+             RenderHelper.enableStandardItemLighting();
+ 
+             for (int var12 = 0; var12 < this.tileEntities.size(); var12++) {
+-                TileEntityRenderer.instance.renderTileEntity((TileEntity)this.tileEntities.get(var12), var3);
++                TileEntity mcplusTe = (TileEntity)this.tileEntities.get(var12);
++                if (this.mcplusTileSeen(mcplusTe, var2)) { // mcplus: skip chests etc. off screen or behind solid ground
++                    TileEntityRenderer.instance.renderTileEntity(mcplusTe, var3);
++                }
+             }
+ 
+             this.mc.entityRenderer.disableLightmap(var3);
+@@ -441,7 +448,7 @@
+             }
+         }
+ 
+-        if (this.mc.gameSettings.renderDistance != this.renderDistance) {
++        if (this.mc.gameSettings.mcplusRenderChunks != this.renderDistance) {
+             this.loadRenderers();
+         }
+ 
+@@ -469,6 +476,14 @@
+         }
+ 
+         RenderHelper.disableStandardItemLighting();
++        if (var2 == 0) {
++            this.theWorld.theProfiler.endStartSection("mcplusCull");
++            long mcplusT0 = System.nanoTime();
++            this.mcplusCull(var33, var7, var9);
++            this.mcplusCullNanos += System.nanoTime() - mcplusT0;
++            this.mcplusCullCalls++;
++            this.theWorld.theProfiler.endStartSection("sortchunks");
++        }
+         int var17 = 0;
+         if (this.occlusionEnabled && this.mc.gameSettings.advancedOpengl && !this.mc.gameSettings.anaglyph && var2 == 0) {
+             int var18 = 0;
+@@ -583,30 +598,119 @@
+         }
+     }
+ 
++    // ---- mcplus: cave culling (McplusCuller) ----
++    McplusCuller mcplusCuller;
++    long mcplusCullNanos;
++    int mcplusCullCalls;
++
++    int mcplusRenderedCount() {
++        return this.renderersBeingRendered;
++    }
++
++    int mcplusEntitiesRendered() {
++        return this.countEntitiesRendered;
++    }
++
++    private boolean mcplusCulling() {
++        return this.mcplusCuller != null && !this.mcplusCuller.all;
++    }
++
++    /** True if cave culling found a path from the camera to this section (or culling is off). */
++    boolean mcplusSeen(WorldRenderer wr) {
++        return this.mcplusCuller == null || this.mcplusCuller.seen(wr);
++    }
++
++    /** mcplus: false if the entity is inside sections cave culling found hidden. Players always show (name tags). */
++    private boolean mcplusEntitySeen(Entity e) {
++        if (!this.mcplusCulling() || e instanceof EntityPlayer) {
++            return true;
++        }
++        AxisAlignedBB b = e.boundingBox;
++        if (b.maxX - b.minX > 16.0 || b.maxY - b.minY > 16.0 || b.maxZ - b.minZ > 16.0) {
++            return true;
++        }
++        int x0 = MathHelper.floor_double(b.minX) >> 4;
++        int y0 = MathHelper.floor_double(b.minY) >> 4;
++        int z0 = MathHelper.floor_double(b.minZ) >> 4;
++        int x1 = MathHelper.floor_double(b.maxX) >> 4;
++        int y1 = MathHelper.floor_double(b.maxY) >> 4;
++        int z1 = MathHelper.floor_double(b.maxZ) >> 4;
++        for (int x = x0; x <= x1; x++) {
++            for (int y = y0; y <= y1; y++) {
++                for (int z = z0; z <= z1; z++) {
++                    if (this.mcplusCuller.seenAt(x, y, z)) {
++                        return true;
++                    }
++                }
++            }
++        }
++        return false;
++    }
++
++    private final AxisAlignedBB mcplusTeBox = AxisAlignedBB.getBoundingBox(0, 0, 0, 0, 0, 0);
++
++    /** mcplus: vanilla drew every chest/sign/head within 64 blocks, even behind the camera. */
++    private boolean mcplusTileSeen(TileEntity te, ICamera cam) {
++        if (te instanceof TileEntityBeacon) {
++            return true; // its beam reaches far outside the block
++        }
++        this.mcplusTeBox.setBounds(te.xCoord - 1, te.yCoord - 1, te.zCoord - 1, te.xCoord + 2, te.yCoord + 2, te.zCoord + 2);
++        if (!cam.isBoundingBoxInFrustum(this.mcplusTeBox)) {
++            return false;
++        }
++        return !this.mcplusCulling() || this.mcplusCuller.seenAt(te.xCoord >> 4, te.yCoord >> 4, te.zCoord >> 4);
++    }
++
++    private void mcplusCull(double cx, double cy, double cz) {
++        if (this.mcplusCuller != null) {
++            this.mcplusCuller.cull(cx + ActiveRenderInfo.objectX, cy + ActiveRenderInfo.objectY, cz + ActiveRenderInfo.objectZ, cx, cy, cz, ClippingHelperImpl.mcplusPlanes());
++        }
++    }
++
++    /** mcplus: for the self-test. */
++    WorldRenderer[] mcplusRenderers() {
++        return this.worldRenderers;
++    }
++
++    private final java.util.List<WorldRenderer> mcplusFading = new java.util.ArrayList<WorldRenderer>();
++
+     private int renderSortedRenderers(int var1, int var2, int var3, double var4) {
+         this.glRenderLists.clear();
++        this.mcplusFading.clear();
++        boolean mcplusGhosts = var1 == 0 && McplusChunkFade.hasGhosts(); // fading-out chunks: once per pass
+         int var6 = 0;
++        WorldRenderer[] mcplusSrc = this.sortedWorldRenderers;
++        if (this.mcplusCulling()) {
++            // mcplus: only the sections the cave culling walk reached, near to far
++            mcplusSrc = this.mcplusCuller.visible;
++            var1 = 0;
++            var2 = this.mcplusCuller.visibleCount;
++        }
+ 
+         for (int var7 = var1; var7 < var2; var7++) {
+             if (var3 == 0) {
+                 this.renderersLoaded++;
+-                if (this.sortedWorldRenderers[var7].skipRenderPass[var3]) {
++                if (mcplusSrc[var7].skipRenderPass[var3]) {
+                     this.renderersSkippingRenderPass++;
+-                } else if (!this.sortedWorldRenderers[var7].isInFrustum) {
++                } else if (!mcplusSrc[var7].isInFrustum) {
+                     this.renderersBeingClipped++;
+-                } else if (this.occlusionEnabled && !this.sortedWorldRenderers[var7].isVisible) {
++                } else if (this.occlusionEnabled && !mcplusSrc[var7].isVisible) {
+                     this.renderersBeingOccluded++;
+                 } else {
+                     this.renderersBeingRendered++;
+                 }
+             }
+ 
+-            if (!this.sortedWorldRenderers[var7].skipRenderPass[var3]
+-                && this.sortedWorldRenderers[var7].isInFrustum
+-                && (!this.occlusionEnabled || this.sortedWorldRenderers[var7].isVisible)) {
+-                int var8 = this.sortedWorldRenderers[var7].getGLCallListForPass(var3);
++            if (!mcplusSrc[var7].skipRenderPass[var3]
++                && mcplusSrc[var7].isInFrustum
++                && (!this.occlusionEnabled || mcplusSrc[var7].isVisible)) {
++                int var8 = mcplusSrc[var7].getGLCallListForPass(var3);
+                 if (var8 >= 0) {
+-                    this.glRenderLists.add(this.sortedWorldRenderers[var7]);
++                    if (mcplusSrc[var7].mcplusFade() < 1.0F) {
++                        this.mcplusFading.add(mcplusSrc[var7]); // mcplus: drawn last, faded
++                    } else {
++                        this.glRenderLists.add(mcplusSrc[var7]);
++                    }
+                     var6++;
+                 }
+             }
+@@ -641,17 +745,64 @@
+         }
+ 
+         this.renderAllRenderLists(var3, var4);
++        if (mcplusGhosts || !this.mcplusFading.isEmpty()) {
++            McplusChunkFade.draw(this.mc, this.mcplusFading, mcplusGhosts, var3, var4, var20, var10, var12);
++        }
+         return var6;
+     }
+ 
++    static final boolean MCPLUS_NOTERRAIN = Boolean.getBoolean("mcplus.noterrain");
++    static final boolean MCPLUS_TINY = Boolean.getBoolean("mcplus.tinyviewport");
++    static long mcplusTerrainNanos;
++    static int mcplusTerrainCalls;
++
++    // mcplus self-test: GPU time of the terrain draws (timer queries, read a few frames later)
++    private static int[] mcplusGpuQ;
++    private static int mcplusGpuIdx;
++    static long mcplusGpuNanos;
++    static int mcplusGpuSamples;
++
+     public void renderAllRenderLists(int var1, double var2) {
++        if (MCPLUS_NOTERRAIN) {
++            return;
++        }
++        boolean mcplusTime = McplusAutoTest.GPU_TIMING && org.lwjgl.opengl.GLContext.getCapabilities().OpenGL33;
++        if (mcplusTime) {
++            if (mcplusGpuQ == null) {
++                mcplusGpuQ = new int[8];
++                for (int i = 0; i < 8; i++) {
++                    mcplusGpuQ[i] = org.lwjgl.opengl.GL15.glGenQueries();
++                }
++            }
++            int q = mcplusGpuQ[mcplusGpuIdx & 7];
++            if (mcplusGpuIdx >= 8) {
++                mcplusGpuNanos += org.lwjgl.opengl.GL33.glGetQueryObjectui64(q, org.lwjgl.opengl.GL15.GL_QUERY_RESULT);
++                mcplusGpuSamples++;
++            }
++            org.lwjgl.opengl.GL15.glBeginQuery(org.lwjgl.opengl.GL33.GL_TIME_ELAPSED, q);
++        }
++        long t0 = System.nanoTime();
+         this.mc.entityRenderer.enableLightmap(var2);
+-
++        if (MCPLUS_TINY) {
++            GL11.glViewport(0, 0, 8, 8);
++        }
++
++        McplusChunkVbo.begin();
+         for (int var4 = 0; var4 < this.allRenderLists.length; var4++) {
+             this.allRenderLists[var4].func_78419_a();
+         }
+-
++        McplusChunkVbo.end();
++
++        if (MCPLUS_TINY) {
++            GL11.glViewport(0, 0, this.mc.displayWidth, this.mc.displayHeight);
++        }
+         this.mc.entityRenderer.disableLightmap(var2);
++        if (mcplusTime) {
++            org.lwjgl.opengl.GL15.glEndQuery(org.lwjgl.opengl.GL33.GL_TIME_ELAPSED);
++            mcplusGpuIdx++;
++        }
++        mcplusTerrainNanos += System.nanoTime() - t0;
++        mcplusTerrainCalls++;
+     }
+ 
+     public void updateClouds() {
+@@ -735,7 +886,9 @@
+             GL11.glDepthMask(false);
+             GL11.glEnable(2912);
+             GL11.glColor3f(var3, var4, var5);
+-            GL11.glCallList(this.glSkyList);
++            if (McplusOptions.sky != 2) {
++                GL11.glCallList(this.glSkyList);
++            }
+             GL11.glDisable(2912);
+             GL11.glDisable(3008);
+             GL11.glEnable(3042);
+@@ -790,7 +943,7 @@
+             GL11.glTranslatef(var28, var29, var32);
+             GL11.glRotatef(-90.0F, 0.0F, 1.0F, 0.0F);
+             GL11.glRotatef(this.theWorld.getCelestialAngle(var1) * 360.0F, 1.0F, 0.0F, 0.0F);
+-            float var35 = 30.0F;
++            float var35 = McplusOptions.sky == 0 ? 30.0F : 0.0F; // mcplus: Sun & Moon OFF draws nothing
+             this.renderEngine.bindTexture(locationSunPng);
+             var23.startDrawingQuads();
+             var23.addVertexWithUV(-var35, 100.0, -var35, 0.0, 0.0);
+@@ -798,7 +951,7 @@
+             var23.addVertexWithUV(var35, 100.0, var35, 1.0, 1.0);
+             var23.addVertexWithUV(-var35, 100.0, var35, 0.0, 1.0);
+             var23.draw();
+-            var35 = 20.0F;
++            var35 = McplusOptions.sky == 0 ? 20.0F : 0.0F;
+             this.renderEngine.bindTexture(locationMoonPhasesPng);
+             int var39 = this.theWorld.getMoonPhase();
+             int var41 = var39 % 4;
+@@ -815,7 +968,7 @@
+             var23.draw();
+             GL11.glDisable(3553);
+             float var20 = this.theWorld.getStarBrightness(var1) * var26;
+-            if (var20 > 0.0F) {
++            if (var20 > 0.0F && McplusOptions.sky == 0) {
+                 GL11.glColor4f(var20, var20, var20, var20);
+                 GL11.glCallList(this.starGLCallList);
+             }
+@@ -877,15 +1030,81 @@
+         }
+     }
+ 
++    /** mcplus: clouds fade in after joining a world when Chunk Fade-In is on (start time, -1 = not yet drawn). */
++    private long mcplusCloudFadeStart = -1L;
++    float mcplusCloudAlpha = 1.0F; // mcplus: clouds are solid (vanilla 0.8 let the sunset glow shine through them); only the join fade makes them see-through
++
++    /** mcplus: cloud colour for the next vertices, and how far the cloud tiles reach (where they'd pop in). */
++    private float mcplusCloudR, mcplusCloudG, mcplusCloudB, mcplusCloudReach;
++
++    /**
++     * mcplus: fancy clouds come in 8x8 tiles fixed to the cloud map. Like chunks (Chunk Fade-In on), a tile
++     * coming into range fades in and one leaving fades out (the ring just outside the range is still drawn
++     * while it does). Each tile's opacity is kept (the map repeats every 32 tiles).
++     */
++    private final float[] mcplusTileAlpha = new float[1024];
++    private final int[] mcplusTileFrame = new int[1024];
++    private int mcplusCloudFrame;
++    private long mcplusCloudLast;
++    private float mcplusCloudTile = 1.0F;
++    private int mcplusCloudList = -1;
++    private int[] mcplusCloudKey;
++    /** Bumped to force the cloud display list to be rebuilt. */
++    int mcplusCloudKeyBase;
++
++    /** Moves a tile's opacity towards shown (inRange) or gone over the fade time; called once a frame per tile. */
++    private float mcplusTileFade(int tx, int tz, boolean inRange, float step) {
++        int k = (tx & 31) << 5 | tz & 31;
++        float a = this.mcplusTileFrame[k] >= this.mcplusCloudFrame - 1 ? this.mcplusTileAlpha[k] : 0.0F; // unseen last frame: starts hidden
++        a = step <= 0.0F ? (inRange ? 1.0F : 0.0F) : Math.max(0.0F, Math.min(1.0F, a + (inRange ? step : -step)));
++        this.mcplusTileAlpha[k] = a;
++        this.mcplusTileFrame[k] = this.mcplusCloudFrame;
++        return a * a * (3.0F - 2.0F * a);
++    }
++
++    private void mcplusCloudRgb(float r, float g, float b) {
++        this.mcplusCloudR = r;
++        this.mcplusCloudG = g;
++        this.mcplusCloudB = b;
++    }
++
++    /**
++     * mcplus: a cloud vertex. With Chunk Fade-In on, clouds fade out towards the edge of the cloud area
++     * (a circle) instead of new cloud tiles popping in at a square edge as you move.
++     */
++    private void mcplusCloudVertex(Tessellator t, double x, double y, double z, double u, double v) {
++        float a = this.mcplusCloudAlpha * this.mcplusCloudTile;
++        if (this.mcplusCloudReach > 0.0F) {
++            float f = (float) ((this.mcplusCloudReach - Math.sqrt(x * x + z * z)) / (this.mcplusCloudReach * 0.3F));
++            f = Math.max(0.0F, Math.min(1.0F, f));
++            a *= f * f * (3.0F - 2.0F * f);
++        }
++        t.setColorRGBA_F(this.mcplusCloudR, this.mcplusCloudG, this.mcplusCloudB, a);
++        t.addVertexWithUV(x, y, z, u, v);
++    }
++
+     public void renderClouds(float var1) {
+         if (this.mc.theWorld.provider.isSurfaceWorld()) {
+-            if (this.mc.gameSettings.fancyGraphics) {
++            long mcplusNow = System.currentTimeMillis();
++            if (this.mcplusCloudFadeStart < 0L) {
++                if (this.mc.currentScreen instanceof GuiDownloadTerrain) {
++                    return; // the fade starts once the world is actually visible
++                }
++                this.mcplusCloudFadeStart = mcplusNow;
++            }
++            long mcplusDur = McplusChunkFade.durationMs() * 3L; // clouds are huge: a slower fade looks right
++            float mcplusA = mcplusDur <= 0L ? 1.0F : Math.min(1.0F, (mcplusNow - this.mcplusCloudFadeStart) / (float) mcplusDur);
++            this.mcplusCloudAlpha = mcplusA * mcplusA * (3.0F - 2.0F * mcplusA);
++            if (this.mcplusCloudAlpha <= 0.01F) {
++                return;
++            }
++            if (McplusOptions.clouds == 0) {
+                 this.renderCloudsFancy(var1);
+             } else {
+                 GL11.glDisable(2884);
+                 float var2 = (float)(this.mc.renderViewEntity.lastTickPosY + (this.mc.renderViewEntity.posY - this.mc.renderViewEntity.lastTickPosY) * var1);
+                 byte var3 = 32;
+-                int var4 = 256 / var3;
++                int var4 = Math.max(2, (McplusOptions.cloudDistance * 16 + var3 - 1) / var3); // mcplus: Cloud Distance
+                 Tessellator var5 = Tessellator.instance;
+                 this.renderEngine.bindTexture(locationCloudsPng);
+                 GL11.glEnable(3042);
+@@ -915,14 +1134,16 @@
+                 float var20 = (float)(var13 * var24);
+                 float var21 = (float)(var15 * var24);
+                 var5.startDrawingQuads();
+-                var5.setColorRGBA_F(var7, var8, var9, 0.8F);
++                this.mcplusCloudRgb(var7, var8, var9);
++                this.mcplusCloudReach = var3 * var4;
++                this.mcplusCloudTile = 1.0F;
+ 
+                 for (int var22 = -var3 * var4; var22 < var3 * var4; var22 += var3) {
+                     for (int var23 = -var3 * var4; var23 < var3 * var4; var23 += var3) {
+-                        var5.addVertexWithUV(var22 + 0, var19, var23 + var3, (var22 + 0) * var24 + var20, (var23 + var3) * var24 + var21);
+-                        var5.addVertexWithUV(var22 + var3, var19, var23 + var3, (var22 + var3) * var24 + var20, (var23 + var3) * var24 + var21);
+-                        var5.addVertexWithUV(var22 + var3, var19, var23 + 0, (var22 + var3) * var24 + var20, (var23 + 0) * var24 + var21);
+-                        var5.addVertexWithUV(var22 + 0, var19, var23 + 0, (var22 + 0) * var24 + var20, (var23 + 0) * var24 + var21);
++                        this.mcplusCloudVertex(var5, var22 + 0, var19, var23 + var3, (var22 + 0) * var24 + var20, (var23 + var3) * var24 + var21);
++                        this.mcplusCloudVertex(var5, var22 + var3, var19, var23 + var3, (var22 + var3) * var24 + var20, (var23 + var3) * var24 + var21);
++                        this.mcplusCloudVertex(var5, var22 + var3, var19, var23 + 0, (var22 + var3) * var24 + var20, (var23 + 0) * var24 + var21);
++                        this.mcplusCloudVertex(var5, var22 + 0, var19, var23 + 0, (var22 + 0) * var24 + var20, (var23 + 0) * var24 + var21);
+                     }
+                 }
+ 
+@@ -976,10 +1197,198 @@
+         float var22 = (float)(var8 - MathHelper.floor_double(var8));
+         float var23 = (float)(var10 - MathHelper.floor_double(var10));
+         byte var24 = 8;
+-        byte var25 = 4;
++        int var25 = Math.max(2, (McplusOptions.cloudDistance * 16 + 95) / 96); // mcplus: Cloud Distance (tiles of 8 cells of 12 blocks)
+         float var26 = 9.765625E-4F;
+         GL11.glScalef(var4, 1.0F, var4);
+-
++        this.mcplusCloudReach = var25 * var24; // fade out towards the edge (cloud cells), so nothing pops in there
++        // mcplus: tiles fixed to the cloud map (vanilla's moved with you, so their content slid in at the edge)
++        int mcplusBX = MathHelper.floor_double(var8);
++        int mcplusBZ = MathHelper.floor_double(var10);
++        long mcplusNow = System.currentTimeMillis();
++        long mcplusDur = McplusOptions.chunkFade > 0 ? McplusChunkFade.durationMs() * 2L : 0L;
++        float mcplusStep = mcplusDur <= 0L ? 0.0F : Math.min(1.0F, (this.mcplusCloudLast == 0L ? 0L : mcplusNow - this.mcplusCloudLast) / (float) mcplusDur);
++        this.mcplusCloudLast = mcplusNow;
++        this.mcplusCloudFrame++;
++        // mcplus: the tile opacities for this frame
++        int mcplusRow = var25 * 2 + 2;
++        float[] mcplusAlpha = new float[mcplusRow * mcplusRow];
++        for (int var28 = -var25; var28 <= var25 + 1; var28++) {
++            for (int var29 = -var25; var29 <= var25 + 1; var29++) {
++                boolean in = var28 > -var25 && var28 <= var25 && var29 > -var25 && var29 <= var25;
++                mcplusAlpha[(var28 + var25) * mcplusRow + var29 + var25] = this.mcplusTileFade((mcplusBX >> 3) + var28, (mcplusBZ >> 3) + var29, in, mcplusStep);
++            }
++        }
++        // mcplus: the geometry only changes with the tile grid, the sides shown, the colour and the opacities
++        // (all as the bytes the vertices hold), so it is kept in a display list; the drift is a translate.
++        boolean mcplusBelow = var12 > -var5 - 1.0F;
++        boolean mcplusAbove = var12 <= var5 + 1.0F;
++        int[] mcplusKey = new int[7 + mcplusAlpha.length];
++        mcplusKey[6 + mcplusAlpha.length] = var25;
++        mcplusKey[0] = mcplusBX;
++        mcplusKey[1] = mcplusBZ;
++        mcplusKey[2] = (mcplusBelow ? 1 : 0) | (mcplusAbove ? 2 : 0) | (this.mc.gameSettings.anaglyph ? 4 : 0);
++        mcplusKey[3] = (int) (var16 * 255.0F) << 16 | (int) (var17 * 255.0F) << 8 | (int) (var18 * 255.0F);
++        mcplusKey[4] = (int) (this.mcplusCloudAlpha * 255.0F);
++        mcplusKey[5] = this.mcplusCloudKeyBase;
++        for (int i = 0; i < mcplusAlpha.length; i++) {
++            mcplusKey[6 + i] = (int) (mcplusAlpha[i] * this.mcplusCloudAlpha * 255.0F);
++        }
++        if (this.mcplusCloudList < 0) {
++            this.mcplusCloudList = GLAllocation.generateDisplayLists(1);
++        }
++        if (!java.util.Arrays.equals(mcplusKey, this.mcplusCloudKey)) {
++            this.mcplusCloudKey = mcplusKey;
++            float mcplusY0 = 0.0F;
++            GL11.glNewList(this.mcplusCloudList, GL11.GL_COMPILE);
++            var3.startDrawingQuads();
++            for (int var28 = -var25; var28 <= var25 + 1; var28++) {
++                for (int var29 = -var25; var29 <= var25 + 1; var29++) {
++                    float var30 = var28 * var24 - (mcplusBX & 7);
++                    float var31 = var29 * var24 - (mcplusBZ & 7);
++                    this.mcplusCloudTile = mcplusAlpha[(var28 + var25) * mcplusRow + var29 + var25];
++                    if (this.mcplusCloudTile <= 0.0F) {
++                        continue;
++                    }
++                    boolean var12below = mcplusBelow;
++                    boolean var12above = mcplusAbove;
++                    float var32 = var30; // mcplus: drawn at the tile grid; the drift is a translate
++                    float var33 = var31;
++                    if (var12below) {
++                        this.mcplusCloudRgb(var16 * 0.7F, var17 * 0.7F, var18 * 0.7F);
++                        var3.setNormal(0.0F, -1.0F, 0.0F);
++                        this.mcplusCloudVertex(var3, var32 + 0.0F, mcplusY0 + 0.0F, var33 + var24, (var30 + 0.0F) * var41 + var37, (var31 + var24) * var41 + var39);
++                        this.mcplusCloudVertex(var3, var32 + var24, mcplusY0 + 0.0F, var33 + var24, (var30 + var24) * var41 + var37, (var31 + var24) * var41 + var39);
++                        this.mcplusCloudVertex(var3, var32 + var24, mcplusY0 + 0.0F, var33 + 0.0F, (var30 + var24) * var41 + var37, (var31 + 0.0F) * var41 + var39);
++                        this.mcplusCloudVertex(var3, var32 + 0.0F, mcplusY0 + 0.0F, var33 + 0.0F, (var30 + 0.0F) * var41 + var37, (var31 + 0.0F) * var41 + var39);
++                    }
++
++                    if (var12above) {
++                        this.mcplusCloudRgb(var16, var17, var18);
++                        var3.setNormal(0.0F, 1.0F, 0.0F);
++                        this.mcplusCloudVertex(var3, var32 + 0.0F, mcplusY0 + var5 - var26, var33 + var24, (var30 + 0.0F) * var41 + var37, (var31 + var24) * var41 + var39);
++                        this.mcplusCloudVertex(var3, 
++                            var32 + var24, mcplusY0 + var5 - var26, var33 + var24, (var30 + var24) * var41 + var37, (var31 + var24) * var41 + var39
++                        );
++                        this.mcplusCloudVertex(var3, var32 + var24, mcplusY0 + var5 - var26, var33 + 0.0F, (var30 + var24) * var41 + var37, (var31 + 0.0F) * var41 + var39);
++                        this.mcplusCloudVertex(var3, var32 + 0.0F, mcplusY0 + var5 - var26, var33 + 0.0F, (var30 + 0.0F) * var41 + var37, (var31 + 0.0F) * var41 + var39);
++                    }
++
++                    this.mcplusCloudRgb(var16 * 0.9F, var17 * 0.9F, var18 * 0.9F);
++                    if (var28 > -1) {
++                        var3.setNormal(-1.0F, 0.0F, 0.0F);
++
++                        for (int var34 = 0; var34 < var24; var34++) {
++                            this.mcplusCloudVertex(var3, 
++                                var32 + var34 + 0.0F, mcplusY0 + 0.0F, var33 + var24, (var30 + var34 + 0.5F) * var41 + var37, (var31 + var24) * var41 + var39
++                            );
++                            this.mcplusCloudVertex(var3, 
++                                var32 + var34 + 0.0F, mcplusY0 + var5, var33 + var24, (var30 + var34 + 0.5F) * var41 + var37, (var31 + var24) * var41 + var39
++                            );
++                            this.mcplusCloudVertex(var3, 
++                                var32 + var34 + 0.0F, mcplusY0 + var5, var33 + 0.0F, (var30 + var34 + 0.5F) * var41 + var37, (var31 + 0.0F) * var41 + var39
++                            );
++                            this.mcplusCloudVertex(var3, 
++                                var32 + var34 + 0.0F, mcplusY0 + 0.0F, var33 + 0.0F, (var30 + var34 + 0.5F) * var41 + var37, (var31 + 0.0F) * var41 + var39
++                            );
++                        }
++                    }
++
++                    if (var28 <= 1) {
++                        var3.setNormal(1.0F, 0.0F, 0.0F);
++
++                        for (int var42 = 0; var42 < var24; var42++) {
++                            this.mcplusCloudVertex(var3, 
++                                var32 + var42 + 1.0F - var26,
++                                mcplusY0 + 0.0F,
++                                var33 + var24,
++                                (var30 + var42 + 0.5F) * var41 + var37,
++                                (var31 + var24) * var41 + var39
++                            );
++                            this.mcplusCloudVertex(var3, 
++                                var32 + var42 + 1.0F - var26,
++                                mcplusY0 + var5,
++                                var33 + var24,
++                                (var30 + var42 + 0.5F) * var41 + var37,
++                                (var31 + var24) * var41 + var39
++                            );
++                            this.mcplusCloudVertex(var3, 
++                                var32 + var42 + 1.0F - var26,
++                                mcplusY0 + var5,
++                                var33 + 0.0F,
++                                (var30 + var42 + 0.5F) * var41 + var37,
++                                (var31 + 0.0F) * var41 + var39
++                            );
++                            this.mcplusCloudVertex(var3, 
++                                var32 + var42 + 1.0F - var26,
++                                mcplusY0 + 0.0F,
++                                var33 + 0.0F,
++                                (var30 + var42 + 0.5F) * var41 + var37,
++                                (var31 + 0.0F) * var41 + var39
++                            );
++                        }
++                    }
++
++                    this.mcplusCloudRgb(var16 * 0.8F, var17 * 0.8F, var18 * 0.8F);
++                    if (var29 > -1) {
++                        var3.setNormal(0.0F, 0.0F, -1.0F);
++
++                        for (int var43 = 0; var43 < var24; var43++) {
++                            this.mcplusCloudVertex(var3, 
++                                var32 + 0.0F, mcplusY0 + var5, var33 + var43 + 0.0F, (var30 + 0.0F) * var41 + var37, (var31 + var43 + 0.5F) * var41 + var39
++                            );
++                            this.mcplusCloudVertex(var3, 
++                                var32 + var24, mcplusY0 + var5, var33 + var43 + 0.0F, (var30 + var24) * var41 + var37, (var31 + var43 + 0.5F) * var41 + var39
++                            );
++                            this.mcplusCloudVertex(var3, 
++                                var32 + var24, mcplusY0 + 0.0F, var33 + var43 + 0.0F, (var30 + var24) * var41 + var37, (var31 + var43 + 0.5F) * var41 + var39
++                            );
++                            this.mcplusCloudVertex(var3, 
++                                var32 + 0.0F, mcplusY0 + 0.0F, var33 + var43 + 0.0F, (var30 + 0.0F) * var41 + var37, (var31 + var43 + 0.5F) * var41 + var39
++                            );
++                        }
++                    }
++
++                    if (var29 <= 1) {
++                        var3.setNormal(0.0F, 0.0F, 1.0F);
++
++                        for (int var44 = 0; var44 < var24; var44++) {
++                            this.mcplusCloudVertex(var3, 
++                                var32 + 0.0F,
++                                mcplusY0 + var5,
++                                var33 + var44 + 1.0F - var26,
++                                (var30 + 0.0F) * var41 + var37,
++                                (var31 + var44 + 0.5F) * var41 + var39
++                            );
++                            this.mcplusCloudVertex(var3, 
++                                var32 + var24,
++                                mcplusY0 + var5,
++                                var33 + var44 + 1.0F - var26,
++                                (var30 + var24) * var41 + var37,
++                                (var31 + var44 + 0.5F) * var41 + var39
++                            );
++                            this.mcplusCloudVertex(var3, 
++                                var32 + var24,
++                                mcplusY0 + 0.0F,
++                                var33 + var44 + 1.0F - var26,
++                                (var30 + var24) * var41 + var37,
++                                (var31 + var44 + 0.5F) * var41 + var39
++                            );
++                            this.mcplusCloudVertex(var3, 
++                                var32 + 0.0F,
++                                mcplusY0 + 0.0F,
++                                var33 + var44 + 1.0F - var26,
++                                (var30 + 0.0F) * var41 + var37,
++                                (var31 + var44 + 0.5F) * var41 + var39
++                            );
++                        }
++                    }
++                }
++            }
++            var3.draw();
++            GL11.glEndList();
++        }
++        GL11.glPushMatrix();
++        GL11.glTranslatef(-var22, var12, -var23);
+         for (int var27 = 0; var27 < 2; var27++) {
+             if (var27 == 0) {
+                 GL11.glColorMask(false, false, false, false);
+@@ -992,152 +1401,126 @@
+             } else {
+                 GL11.glColorMask(true, true, true, true);
+             }
+-
+-            for (int var28 = -var25 + 1; var28 <= var25; var28++) {
+-                for (int var29 = -var25 + 1; var29 <= var25; var29++) {
+-                    var3.startDrawingQuads();
+-                    float var30 = var28 * var24;
+-                    float var31 = var29 * var24;
+-                    float var32 = var30 - var22;
+-                    float var33 = var31 - var23;
+-                    if (var12 > -var5 - 1.0F) {
+-                        var3.setColorRGBA_F(var16 * 0.7F, var17 * 0.7F, var18 * 0.7F, 0.8F);
+-                        var3.setNormal(0.0F, -1.0F, 0.0F);
+-                        var3.addVertexWithUV(var32 + 0.0F, var12 + 0.0F, var33 + var24, (var30 + 0.0F) * var41 + var37, (var31 + var24) * var41 + var39);
+-                        var3.addVertexWithUV(var32 + var24, var12 + 0.0F, var33 + var24, (var30 + var24) * var41 + var37, (var31 + var24) * var41 + var39);
+-                        var3.addVertexWithUV(var32 + var24, var12 + 0.0F, var33 + 0.0F, (var30 + var24) * var41 + var37, (var31 + 0.0F) * var41 + var39);
+-                        var3.addVertexWithUV(var32 + 0.0F, var12 + 0.0F, var33 + 0.0F, (var30 + 0.0F) * var41 + var37, (var31 + 0.0F) * var41 + var39);
+-                    }
+-
+-                    if (var12 <= var5 + 1.0F) {
+-                        var3.setColorRGBA_F(var16, var17, var18, 0.8F);
+-                        var3.setNormal(0.0F, 1.0F, 0.0F);
+-                        var3.addVertexWithUV(var32 + 0.0F, var12 + var5 - var26, var33 + var24, (var30 + 0.0F) * var41 + var37, (var31 + var24) * var41 + var39);
+-                        var3.addVertexWithUV(
+-                            var32 + var24, var12 + var5 - var26, var33 + var24, (var30 + var24) * var41 + var37, (var31 + var24) * var41 + var39
+-                        );
+-                        var3.addVertexWithUV(var32 + var24, var12 + var5 - var26, var33 + 0.0F, (var30 + var24) * var41 + var37, (var31 + 0.0F) * var41 + var39);
+-                        var3.addVertexWithUV(var32 + 0.0F, var12 + var5 - var26, var33 + 0.0F, (var30 + 0.0F) * var41 + var37, (var31 + 0.0F) * var41 + var39);
+-                    }
+-
+-                    var3.setColorRGBA_F(var16 * 0.9F, var17 * 0.9F, var18 * 0.9F, 0.8F);
+-                    if (var28 > -1) {
+-                        var3.setNormal(-1.0F, 0.0F, 0.0F);
+-
+-                        for (int var34 = 0; var34 < var24; var34++) {
+-                            var3.addVertexWithUV(
+-                                var32 + var34 + 0.0F, var12 + 0.0F, var33 + var24, (var30 + var34 + 0.5F) * var41 + var37, (var31 + var24) * var41 + var39
+-                            );
+-                            var3.addVertexWithUV(
+-                                var32 + var34 + 0.0F, var12 + var5, var33 + var24, (var30 + var34 + 0.5F) * var41 + var37, (var31 + var24) * var41 + var39
+-                            );
+-                            var3.addVertexWithUV(
+-                                var32 + var34 + 0.0F, var12 + var5, var33 + 0.0F, (var30 + var34 + 0.5F) * var41 + var37, (var31 + 0.0F) * var41 + var39
+-                            );
+-                            var3.addVertexWithUV(
+-                                var32 + var34 + 0.0F, var12 + 0.0F, var33 + 0.0F, (var30 + var34 + 0.5F) * var41 + var37, (var31 + 0.0F) * var41 + var39
+-                            );
+-                        }
+-                    }
+-
+-                    if (var28 <= 1) {
+-                        var3.setNormal(1.0F, 0.0F, 0.0F);
+-
+-                        for (int var42 = 0; var42 < var24; var42++) {
+-                            var3.addVertexWithUV(
+-                                var32 + var42 + 1.0F - var26,
+-                                var12 + 0.0F,
+-                                var33 + var24,
+-                                (var30 + var42 + 0.5F) * var41 + var37,
+-                                (var31 + var24) * var41 + var39
+-                            );
+-                            var3.addVertexWithUV(
+-                                var32 + var42 + 1.0F - var26,
+-                                var12 + var5,
+-                                var33 + var24,
+-                                (var30 + var42 + 0.5F) * var41 + var37,
+-                                (var31 + var24) * var41 + var39
+-                            );
+-                            var3.addVertexWithUV(
+-                                var32 + var42 + 1.0F - var26,
+-                                var12 + var5,
+-                                var33 + 0.0F,
+-                                (var30 + var42 + 0.5F) * var41 + var37,
+-                                (var31 + 0.0F) * var41 + var39
+-                            );
+-                            var3.addVertexWithUV(
+-                                var32 + var42 + 1.0F - var26,
+-                                var12 + 0.0F,
+-                                var33 + 0.0F,
+-                                (var30 + var42 + 0.5F) * var41 + var37,
+-                                (var31 + 0.0F) * var41 + var39
+-                            );
+-                        }
+-                    }
+-
+-                    var3.setColorRGBA_F(var16 * 0.8F, var17 * 0.8F, var18 * 0.8F, 0.8F);
+-                    if (var29 > -1) {
+-                        var3.setNormal(0.0F, 0.0F, -1.0F);
+-
+-                        for (int var43 = 0; var43 < var24; var43++) {
+-                            var3.addVertexWithUV(
+-                                var32 + 0.0F, var12 + var5, var33 + var43 + 0.0F, (var30 + 0.0F) * var41 + var37, (var31 + var43 + 0.5F) * var41 + var39
+-                            );
+-                            var3.addVertexWithUV(
+-                                var32 + var24, var12 + var5, var33 + var43 + 0.0F, (var30 + var24) * var41 + var37, (var31 + var43 + 0.5F) * var41 + var39
+-                            );
+-                            var3.addVertexWithUV(
+-                                var32 + var24, var12 + 0.0F, var33 + var43 + 0.0F, (var30 + var24) * var41 + var37, (var31 + var43 + 0.5F) * var41 + var39
+-                            );
+-                            var3.addVertexWithUV(
+-                                var32 + 0.0F, var12 + 0.0F, var33 + var43 + 0.0F, (var30 + 0.0F) * var41 + var37, (var31 + var43 + 0.5F) * var41 + var39
+-                            );
+-                        }
+-                    }
+-
+-                    if (var29 <= 1) {
+-                        var3.setNormal(0.0F, 0.0F, 1.0F);
+-
+-                        for (int var44 = 0; var44 < var24; var44++) {
+-                            var3.addVertexWithUV(
+-                                var32 + 0.0F,
+-                                var12 + var5,
+-                                var33 + var44 + 1.0F - var26,
+-                                (var30 + 0.0F) * var41 + var37,
+-                                (var31 + var44 + 0.5F) * var41 + var39
+-                            );
+-                            var3.addVertexWithUV(
+-                                var32 + var24,
+-                                var12 + var5,
+-                                var33 + var44 + 1.0F - var26,
+-                                (var30 + var24) * var41 + var37,
+-                                (var31 + var44 + 0.5F) * var41 + var39
+-                            );
+-                            var3.addVertexWithUV(
+-                                var32 + var24,
+-                                var12 + 0.0F,
+-                                var33 + var44 + 1.0F - var26,
+-                                (var30 + var24) * var41 + var37,
+-                                (var31 + var44 + 0.5F) * var41 + var39
+-                            );
+-                            var3.addVertexWithUV(
+-                                var32 + 0.0F,
+-                                var12 + 0.0F,
+-                                var33 + var44 + 1.0F - var26,
+-                                (var30 + 0.0F) * var41 + var37,
+-                                (var31 + var44 + 0.5F) * var41 + var39
+-                            );
+-                        }
+-                    }
+-
+-                    var3.draw();
+-                }
+-            }
+-        }
++            GL11.glCallList(this.mcplusCloudList);
++        }
++        GL11.glPopMatrix();
+ 
+         GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
+         GL11.glDisable(3042);
+         GL11.glEnable(2884);
++    }
++
++    /**
++     * mcplus: Sodium-style chunk rebuild scheduling. Chunks within 16 blocks are always rebuilt
++     * (block edits show at once); the rest go nearest-visible-first until the time budget runs out.
++     * Vanilla rebuilt every nearby chunk plus about one far chunk per pass, so terrain filled in
++     * slowly at high FPS and in bursts at low FPS.
++     */
++    public int mcplusQueueSize() {
++        return this.worldRenderersToUpdate.size();
++    }
++
++    /** mcplus: a chunk whose background build failed goes back in the queue. */
++    void mcplusRequeue(WorldRenderer wr) {
++        if (!this.worldRenderersToUpdate.contains(wr)) {
++            this.worldRenderersToUpdate.add(wr);
++        }
++    }
++
++    private WorldRenderer[] mcplusFar = new WorldRenderer[0];
++    private double[] mcplusKey = new double[0];
++    private int[] mcplusHeap = new int[0];
++
++    private static void mcplusSiftDown(int[] heap, double[] key, int i, int size) {
++        int v = heap[i];
++        double kv = key[v];
++        while (true) {
++            int c = i * 2 + 1;
++            if (c >= size) {
++                break;
++            }
++            if (c + 1 < size && key[heap[c + 1]] < key[heap[c]]) {
++                c++;
++            }
++            if (key[heap[c]] >= kv) {
++                break;
++            }
++            heap[i] = heap[c];
++            i = c;
++        }
++        heap[i] = v;
++    }
++
++    public void mcplusUpdateRenderers(EntityLivingBase e, long deadline) {
++        boolean threaded = McplusChunkBuilder.enabled();
++        if (threaded || McplusChunkBuilder.inFlight() > 0) { // results still arrive after switching it off
++            this.theWorld.theProfiler.startSection("mcplusChunkUploads");
++            McplusChunkBuilder.uploadFinished(this, deadline);
++            this.theWorld.theProfiler.endSection();
++        }
++        List queue = this.worldRenderersToUpdate;
++        if (queue.isEmpty()) {
++            return;
++        }
++        this.theWorld.theProfiler.startSection("mcplusChunkUpdates");
++        WorldRenderer[] far = this.mcplusFar;
++        if (far.length < queue.size()) {
++            far = this.mcplusFar = new WorldRenderer[queue.size() + queue.size() / 2];
++            this.mcplusKey = new double[far.length];
++            this.mcplusHeap = new int[far.length];
++        }
++        int n = 0;
++        int built = 0;
++        for (int i = 0; i < queue.size(); i++) {
++            WorldRenderer r = (WorldRenderer)queue.get(i);
++            if (r == null || !r.needsUpdate) {
++                continue;
++            }
++            if (r.distanceToEntitySquared(e) <= 256.0F) {
++                r.updateRenderer();
++                r.needsUpdate = false;
++                built++;
++            } else {
++                far[n++] = r;
++            }
++        }
++        queue.clear();
++        if (n > 0 && (!threaded || McplusChunkBuilder.canSubmit())) { // builders busy: nothing to pick this frame
++            // Priority: visible chunks first, then nearest. A heap gives the next best in log(n), so a
++            // long queue (high render distance) costs little even when many are taken per frame.
++            double[] key = this.mcplusKey;
++            int[] heap = this.mcplusHeap;
++            for (int k = 0; k < n; k++) {
++                WorldRenderer r = far[k];
++                key[k] = r.distanceToEntitySquared(e) + (r.isInFrustum && this.mcplusSeen(r) ? 0.0 : 1.0E12);
++                heap[k] = k;
++            }
++            int size = n;
++            for (int k = size / 2 - 1; k >= 0; k--) {
++                mcplusSiftDown(heap, key, k, size);
++            }
++            while (size > 0 && (built == 0 || System.nanoTime() < deadline) && (!threaded || McplusChunkBuilder.canSubmit())) {
++                int best = heap[0];
++                heap[0] = heap[--size];
++                mcplusSiftDown(heap, key, 0, size);
++                WorldRenderer r = far[best];
++                if (threaded) {
++                    McplusChunkBuilder.submit(r); // built on a background thread, uploaded in a later frame
++                } else {
++                    r.updateRenderer();
++                    r.needsUpdate = false;
++                }
++                far[best] = null;
++                built++;
++            }
++        }
++        for (int k = 0; k < n; k++) {
++            if (far[k] != null) {
++                queue.add(far[k]);
++                far[k] = null;
++            }
++        }
++        this.theWorld.theProfiler.endSection();
+     }
+ 
+     public boolean updateRenderers(EntityLivingBase var1, boolean var2) {
+@@ -1368,7 +1751,17 @@
+         var2.draw();
+     }
+ 
++    /** mcplus: -Dmcplus.debugdirty=true: the self-test lists what marked chunks for rebuilding while standing still. */
++    static final boolean DBG_DIRTY = Boolean.getBoolean("mcplus.debugdirty");
++    static final java.util.concurrent.ConcurrentHashMap<String, Integer> DBG = new java.util.concurrent.ConcurrentHashMap<String, Integer>();
++
+     public void markBlocksForUpdate(int var1, int var2, int var3, int var4, int var5, int var6) {
++        if (DBG_DIRTY) {
++            StackTraceElement[] st = new Throwable().getStackTrace();
++            StringBuilder sb = new StringBuilder();
++            for (int i = 1; i < Math.min(6, st.length); i++) sb.append(st[i].getClassName().replace("net.minecraft.src.", "")).append('.').append(st[i].getMethodName()).append(' ');
++            DBG.merge(sb.toString(), 1, Integer::sum);
++        }
+         int var7 = MathHelper.bucketInt(var1, 16);
+         int var8 = MathHelper.bucketInt(var2, 16);
+         int var9 = MathHelper.bucketInt(var3, 16);
+@@ -1421,10 +1814,16 @@
+     }
+ 
+     public void clipRenderersByFrustum(ICamera var1, float var2) {
++        if (this.mcplusCulling()) {
++            return; // mcplus: the cave culling walk tests the sections it reaches itself
++        }
+         for (int var3 = 0; var3 < this.worldRenderers.length; var3++) {
+             if (!this.worldRenderers[var3].skipAllRenderPasses() && (!this.worldRenderers[var3].isInFrustum || (var3 + this.frustumCheckOffset & 15) == 0)) {
+                 this.worldRenderers[var3].updateInFrustum(var1);
+             }
++        }
++        if (this.mcplusCuller != null) {
++            this.mcplusCuller.dirty = true; // mcplus: the walk's isInFrustum flags were changed
+         }
+ 
+         this.frustumCheckOffset++;
+@@ -1462,6 +1861,9 @@
+     }
+ 
+     public EntityFX doSpawnParticle(String var1, double var2, double var4, double var6, double var8, double var10, double var12) {
++        if (!McplusOptions.particleAllowed(var1)) {
++            return null; // mcplus: Animations settings
++        }
+         if (this.mc != null && this.mc.renderViewEntity != null && this.mc.effectRenderer != null) {
+             int var14 = this.mc.gameSettings.particleSetting;
+             if (var14 == 1 && this.theWorld.rand.nextInt(3) == 0) {
+@@ -1606,6 +2008,7 @@
+ 
+     public void deleteAllDisplayLists() {
+         GLAllocation.deleteDisplayLists(this.glRenderListBase);
++        McplusChunkVbo.clear();
+     }
+ 
+     @Override

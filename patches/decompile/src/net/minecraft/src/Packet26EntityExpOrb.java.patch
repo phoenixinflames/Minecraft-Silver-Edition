@@ -1,0 +1,20 @@
+--- a/src/net/minecraft/src/Packet26EntityExpOrb.java
++++ b/src/net/minecraft/src/Packet26EntityExpOrb.java
+@@ -22,7 +22,7 @@
+     }
+ 
+     @Override
+-    public void readPacketData(DataInput var1) {
++    public void readPacketData(DataInput var1) throws java.io.IOException {
+         this.entityId = var1.readInt();
+         this.posX = var1.readInt();
+         this.posY = var1.readInt();
+@@ -31,7 +31,7 @@
+     }
+ 
+     @Override
+-    public void writePacketData(DataOutput var1) {
++    public void writePacketData(DataOutput var1) throws java.io.IOException {
+         var1.writeInt(this.entityId);
+         var1.writeInt(this.posX);
+         var1.writeInt(this.posY);

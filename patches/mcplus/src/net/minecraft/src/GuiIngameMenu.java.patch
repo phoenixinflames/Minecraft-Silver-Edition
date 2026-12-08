@@ -1,0 +1,87 @@
+--- a/src/net/minecraft/src/GuiIngameMenu.java
++++ b/src/net/minecraft/src/GuiIngameMenu.java
+@@ -8,20 +8,32 @@
+     public void initGui() {
+         this.updateCounter2 = 0;
+         this.buttonList.clear();
+-        byte var1 = -16;
+-        byte var2 = 98;
+-        this.buttonList.add(new GuiButton(1, this.width / 2 - 100, this.height / 4 + 120 + var1, I18n.getString("menu.returnToMenu")));
++        // mcplus: one long bar each, top to bottom, the whole menu centred
++        int x = this.width / 2 - 100;
++        int y = this.mcplusTop();
++        this.buttonList.add(new GuiButton(1, x, y + 5 * 24 + 8, I18n.getString("menu.returnToMenu")));
+         if (!this.mc.isIntegratedServerRunning()) {
+             ((GuiButton)this.buttonList.get(0)).displayString = I18n.getString("menu.disconnect");
+         }
+ 
+-        this.buttonList.add(new GuiButton(4, this.width / 2 - 100, this.height / 4 + 24 + var1, I18n.getString("menu.returnToGame")));
+-        this.buttonList.add(new GuiButton(0, this.width / 2 - 100, this.height / 4 + 96 + var1, 98, 20, I18n.getString("menu.options")));
++        this.buttonList.add(new GuiButton(4, x, y, I18n.getString("menu.returnToGame")));
++        this.buttonList.add(new GuiButton(5, x, y + 24, I18n.getString("gui.achievements")));
++        this.buttonList.add(new GuiButton(6, x, y + 48, I18n.getString("gui.stats")));
++        this.buttonList.add(new GuiButton(0, x, y + 72, I18n.getString("menu.options")));
+         GuiButton var3;
+-        this.buttonList.add(var3 = new GuiButton(7, this.width / 2 + 2, this.height / 4 + 96 + var1, 98, 20, I18n.getString("menu.shareToLan")));
+-        this.buttonList.add(new GuiButton(5, this.width / 2 - 100, this.height / 4 + 48 + var1, 98, 20, I18n.getString("gui.achievements")));
+-        this.buttonList.add(new GuiButton(6, this.width / 2 + 2, this.height / 4 + 48 + var1, 98, 20, I18n.getString("gui.stats")));
+-        var3.enabled = this.mc.isSingleplayer() && !this.mc.getIntegratedServer().getPublic();
++        this.buttonList.add(var3 = new GuiButton(7, x, y + 96, I18n.getString("menu.shareToLan")));
++        // mcplus: while hosted, the same button asks whether to stop hosting
++        var3.enabled = this.mc.isSingleplayer();
++    }
++
++    /** mcplus: answer to "Stop hosting your world?". */
++    @Override
++    public void confirmClicked(boolean yes, int id) {
++        if (id == 70 && yes && this.mc.getIntegratedServer() != null) {
++            this.mc.getIntegratedServer().mcplusStopHosting = true;
++            this.mc.ingameGUI.getChatGUI().printChatMessage("§eYour world is no longer hosted. §fOnly you are playing now.");
++        }
++        this.mc.displayGuiScreen(this);
+     }
+ 
+     @Override
+@@ -46,13 +58,18 @@
+                 this.mc.sndManager.resumeAllSounds();
+                 break;
+             case 5:
+-                this.mc.displayGuiScreen(new GuiAchievements(this.mc.statFileWriter));
++                this.mc.displayGuiScreen(new GuiAchievements(this.mc.statFileWriter, this));
+                 break;
+             case 6:
+                 this.mc.displayGuiScreen(new GuiStats(this, this.mc.statFileWriter));
+                 break;
+             case 7:
+-                this.mc.displayGuiScreen(new GuiShareToLan(this));
++                if (this.mc.getIntegratedServer() != null && this.mc.getIntegratedServer().getPublic()) {
++                    this.mc.displayGuiScreen(new GuiYesNo(this, "Stop hosting your world?",
++                        "Are you sure? Everyone who joined will be disconnected.", "Stop Hosting", I18n.getString("gui.cancel"), 70));
++                } else {
++                    this.mc.displayGuiScreen(new GuiShareToLan(this));
++                }
+         }
+     }
+ 
+@@ -62,10 +79,20 @@
+         this.updateCounter++;
+     }
+ 
++    /** mcplus: the first button's top: the title (20) and six buttons with a gap before the last (156) centred. */
++    private int mcplusTop() {
++        return Math.max(22, (this.height - 176) / 2 + 20);
++    }
++
++    @Override
++    Object[] mcplusPrompts() {
++        return new Object[] {McplusController.A, "Select", McplusController.B, "Back"};
++    }
++
+     @Override
+     public void drawScreen(int var1, int var2, float var3) {
+         this.drawDefaultBackground();
+-        this.drawCenteredString(this.fontRenderer, "Game menu", this.width / 2, 40, 16777215);
++        this.drawCenteredString(this.fontRenderer, "Game menu", this.width / 2, this.mcplusTop() - 20, 16777215);
+         super.drawScreen(var1, var2, var3);
+     }
+ }

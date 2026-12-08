@@ -1,0 +1,16 @@
+--- a/src/net/minecraft/src/LayeredTexture.java
++++ b/src/net/minecraft/src/LayeredTexture.java
+@@ -15,11 +15,11 @@
+     }
+ 
+     @Override
+-    public void loadTexture(ResourceManager var1) {
++    public void loadTexture(ResourceManager var1) throws IOException {
+         BufferedImage var2 = null;
+ 
+         try {
+-            for (String var4 : this.layeredTextureNames) {
++            for (String var4 : (Iterable<String>)this.layeredTextureNames) {
+                 if (var4 != null) {
+                     InputStream var5 = var1.getResource(new ResourceLocation(var4)).getInputStream();
+                     BufferedImage var6 = ImageIO.read(var5);

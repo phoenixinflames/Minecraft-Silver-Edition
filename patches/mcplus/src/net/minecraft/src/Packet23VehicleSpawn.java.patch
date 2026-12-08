@@ -1,0 +1,27 @@
+--- a/src/net/minecraft/src/Packet23VehicleSpawn.java
++++ b/src/net/minecraft/src/Packet23VehicleSpawn.java
+@@ -4,6 +4,14 @@
+ import java.io.DataOutput;
+ 
+ public class Packet23VehicleSpawn extends Packet {
++    /**
++     * mcplus: exact position, set by the server. Never sent over a network (vanilla format is kept);
++     * in single player the client gets this very object and uses it instead of the 1/32-block rounded ints.
++     */
++    public double mcplusX = Double.NaN;
++    public double mcplusY = Double.NaN;
++    public double mcplusZ = Double.NaN;
++
+     public int entityId;
+     public int xPosition;
+     public int yPosition;
+@@ -28,6 +36,9 @@
+         this.xPosition = MathHelper.floor_double(var1.posX * 32.0);
+         this.yPosition = MathHelper.floor_double(var1.posY * 32.0);
+         this.zPosition = MathHelper.floor_double(var1.posZ * 32.0);
++        this.mcplusX = var1.posX;
++        this.mcplusY = var1.posY;
++        this.mcplusZ = var1.posZ;
+         this.pitch = MathHelper.floor_float(var1.rotationPitch * 256.0F / 360.0F);
+         this.yaw = MathHelper.floor_float(var1.rotationYaw * 256.0F / 360.0F);
+         this.type = var2;

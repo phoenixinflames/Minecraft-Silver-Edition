@@ -1,0 +1,18 @@
+--- a/src/net/minecraft/src/ChunkProviderClient.java
++++ b/src/net/minecraft/src/ChunkProviderClient.java
+@@ -26,6 +26,7 @@
+         }
+ 
+         this.chunkMapping.remove(ChunkCoordIntPair.chunkXZ2Int(var1, var2));
++        this.worldObj.mcplusChunkEpoch++;
+         this.chunkListing.remove(var3);
+     }
+ 
+@@ -33,6 +34,7 @@
+     public Chunk loadChunk(int var1, int var2) {
+         Chunk var3 = new Chunk(this.worldObj, var1, var2);
+         this.chunkMapping.add(ChunkCoordIntPair.chunkXZ2Int(var1, var2), var3);
++        this.worldObj.mcplusChunkEpoch++; // mcplus: the light window may hold the blank chunk that stood in for it
+         var3.isChunkLoaded = true;
+         return var3;
+     }

@@ -1,0 +1,36 @@
+--- a/src/net/minecraft/src/WorldGenMinable.java
++++ b/src/net/minecraft/src/WorldGenMinable.java
+@@ -26,6 +26,10 @@
+         double var13 = var5 + 8 - MathHelper.cos(var6) * this.numberOfBlocks / 8.0F;
+         double var15 = var4 + var2.nextInt(3) - 2;
+         double var17 = var4 + var2.nextInt(3) - 2;
++        // mcplus: the vein's blocks are read through the last chunk instead of a lookup per block
++        Chunk chunk = null;
++        int chunkX = 0;
++        int chunkZ = 0;
+ 
+         for (int var19 = 0; var19 <= this.numberOfBlocks; var19++) {
+             double var20 = var7 + (var9 - var7) * var19 / this.numberOfBlocks;
+@@ -49,7 +53,21 @@
+                         if (var39 * var39 + var42 * var42 < 1.0) {
+                             for (int var44 = var34; var44 <= var37; var44++) {
+                                 double var45 = (var44 + 0.5 - var24) / (var28 / 2.0);
+-                                if (var39 * var39 + var42 * var42 + var45 * var45 < 1.0 && var1.getBlockId(var38, var41, var44) == this.blockToReplace) {
++                                if (var39 * var39 + var42 * var42 + var45 * var45 < 1.0) {
++                                    int id;
++                                    if (var41 < 0 || var41 >= 256 || World.mcplusVanillaLight) {
++                                        id = var1.getBlockId(var38, var41, var44);
++                                    } else {
++                                        if (chunk == null || chunkX != var38 >> 4 || chunkZ != var44 >> 4) {
++                                            chunkX = var38 >> 4;
++                                            chunkZ = var44 >> 4;
++                                            chunk = var1.getChunkFromChunkCoords(chunkX, chunkZ);
++                                        }
++                                        id = chunk.getBlockID(var38 & 15, var41, var44 & 15);
++                                    }
++                                    if (id != this.blockToReplace) {
++                                        continue;
++                                    }
+                                     var1.setBlock(var38, var41, var44, this.minableBlockId, 0, 2);
+                                 }
+                             }

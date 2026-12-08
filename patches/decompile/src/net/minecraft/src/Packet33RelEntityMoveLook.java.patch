@@ -1,0 +1,20 @@
+--- a/src/net/minecraft/src/Packet33RelEntityMoveLook.java
++++ b/src/net/minecraft/src/Packet33RelEntityMoveLook.java
+@@ -19,7 +19,7 @@
+     }
+ 
+     @Override
+-    public void readPacketData(DataInput var1) {
++    public void readPacketData(DataInput var1) throws java.io.IOException {
+         super.readPacketData(var1);
+         this.xPosition = var1.readByte();
+         this.yPosition = var1.readByte();
+@@ -29,7 +29,7 @@
+     }
+ 
+     @Override
+-    public void writePacketData(DataOutput var1) {
++    public void writePacketData(DataOutput var1) throws java.io.IOException {
+         super.writePacketData(var1);
+         var1.writeByte(this.xPosition);
+         var1.writeByte(this.yPosition);

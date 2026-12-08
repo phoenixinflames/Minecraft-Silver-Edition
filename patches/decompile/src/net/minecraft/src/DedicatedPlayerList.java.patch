@@ -1,0 +1,20 @@
+--- a/src/net/minecraft/src/DedicatedPlayerList.java
++++ b/src/net/minecraft/src/DedicatedPlayerList.java
+@@ -91,7 +91,7 @@
+         try {
+             PrintWriter var1 = new PrintWriter(new FileWriter(this.opsList, false));
+ 
+-            for (String var3 : this.getOps()) {
++            for (String var3 : (Iterable<String>)this.getOps()) {
+                 var1.println(var3);
+             }
+ 
+@@ -121,7 +121,7 @@
+         try {
+             PrintWriter var1 = new PrintWriter(new FileWriter(this.whiteList, false));
+ 
+-            for (String var3 : this.getWhiteListedPlayers()) {
++            for (String var3 : (Iterable<String>)this.getWhiteListedPlayers()) {
+                 var1.println(var3);
+             }
+ 

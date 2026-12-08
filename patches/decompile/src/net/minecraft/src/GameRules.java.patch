@@ -1,0 +1,29 @@
+--- a/src/net/minecraft/src/GameRules.java
++++ b/src/net/minecraft/src/GameRules.java
+@@ -43,7 +43,7 @@
+     public NBTTagCompound writeGameRulesToNBT() {
+         NBTTagCompound var1 = new NBTTagCompound("GameRules");
+ 
+-        for (String var3 : this.theGameRules.keySet()) {
++        for (String var3 : (Iterable<String>)this.theGameRules.keySet()) {
+             GameRuleValue var4 = (GameRuleValue)this.theGameRules.get(var3);
+             var1.setString(var3, var4.getGameRuleStringValue());
+         }
+@@ -52,7 +52,7 @@
+     }
+ 
+     public void readGameRulesFromNBT(NBTTagCompound var1) {
+-        for (NBTBase var4 : var1.getTags()) {
++        for (NBTBase var4 : (Iterable<NBTBase>)var1.getTags()) {
+             String var5 = var4.getName();
+             String var6 = var1.getString(var4.getName());
+             this.setOrCreateGameRule(var5, var6);
+@@ -60,7 +60,7 @@
+     }
+ 
+     public String[] getRules() {
+-        return this.theGameRules.keySet().toArray(new String[0]);
++        return (String[])this.theGameRules.keySet().toArray(new String[0]);
+     }
+ 
+     public boolean hasRule(String var1) {

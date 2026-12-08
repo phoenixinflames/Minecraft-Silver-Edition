@@ -1,0 +1,21 @@
+--- a/src/net/minecraft/src/RenderBiped.java
++++ b/src/net/minecraft/src/RenderBiped.java
+@@ -208,10 +208,14 @@
+                 GL11.glRotatef(20.0F, 0.0F, 0.0F, 1.0F);
+             }
+ 
+-            this.renderManager.itemRenderer.renderItem(var1, var4, 0);
+-            if (var4.getItem().requiresMultipleRenderPasses()) {
+-                this.renderManager.itemRenderer.renderItem(var1, var4, 1);
+-            }
++            // mcplus: MC-1865, colour each pass (spawn eggs, firework stars, dyed armour were pure white)
++            int passes = var4.getItem().requiresMultipleRenderPasses() ? 2 : 1;
++            for (int pass = 0; pass < passes; pass++) {
++                int c = var4.getItem().getColorFromItemStack(var4, pass);
++                GL11.glColor4f((c >> 16 & 255) / 255.0F, (c >> 8 & 255) / 255.0F, (c & 255) / 255.0F, 1.0F);
++                this.renderManager.itemRenderer.renderItem(var1, var4, pass);
++            }
++            GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
+ 
+             GL11.glPopMatrix();
+         }

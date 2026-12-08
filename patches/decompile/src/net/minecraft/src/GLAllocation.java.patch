@@ -1,0 +1,11 @@
+--- a/src/net/minecraft/src/GLAllocation.java
++++ b/src/net/minecraft/src/GLAllocation.java
+@@ -34,7 +34,7 @@
+     }
+ 
+     public static synchronized void deleteTexturesAndDisplayLists() {
+-        for (Entry var1 : field_74531_a.entrySet()) {
++        for (Entry var1 : (Iterable<Entry>)field_74531_a.entrySet()) {
+             GL11.glDeleteLists((Integer)var1.getKey(), (Integer)var1.getValue());
+         }
+ 

@@ -1,0 +1,18 @@
+--- a/src/net/minecraft/src/Packet208SetDisplayObjective.java
++++ b/src/net/minecraft/src/Packet208SetDisplayObjective.java
+@@ -20,13 +20,13 @@
+     }
+ 
+     @Override
+-    public void readPacketData(DataInput var1) {
++    public void readPacketData(DataInput var1) throws java.io.IOException {
+         this.scoreboardPosition = var1.readByte();
+         this.scoreName = readString(var1, 16);
+     }
+ 
+     @Override
+-    public void writePacketData(DataOutput var1) {
++    public void writePacketData(DataOutput var1) throws java.io.IOException {
+         var1.writeByte(this.scoreboardPosition);
+         writeString(this.scoreName, var1);
+     }

@@ -1,0 +1,11 @@
+--- a/src/net/minecraft/src/EntityItem.java
++++ b/src/net/minecraft/src/EntityItem.java
+@@ -90,7 +90,7 @@
+     }
+ 
+     private void searchForOtherItemsNearby() {
+-        for (EntityItem var2 : this.worldObj.getEntitiesWithinAABB(EntityItem.class, this.boundingBox.expand(0.5, 0.0, 0.5))) {
++        for (EntityItem var2 : (Iterable<EntityItem>)this.worldObj.getEntitiesWithinAABB(EntityItem.class, this.boundingBox.expand(0.5, 0.0, 0.5))) {
+             this.combineItems(var2);
+         }
+     }

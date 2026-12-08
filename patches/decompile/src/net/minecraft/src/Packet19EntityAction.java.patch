@@ -1,0 +1,19 @@
+--- a/src/net/minecraft/src/Packet19EntityAction.java
++++ b/src/net/minecraft/src/Packet19EntityAction.java
+@@ -22,14 +22,14 @@
+     }
+ 
+     @Override
+-    public void readPacketData(DataInput var1) {
++    public void readPacketData(DataInput var1) throws java.io.IOException {
+         this.entityId = var1.readInt();
+         this.action = var1.readByte();
+         this.auxData = var1.readInt();
+     }
+ 
+     @Override
+-    public void writePacketData(DataOutput var1) {
++    public void writePacketData(DataOutput var1) throws java.io.IOException {
+         var1.writeInt(this.entityId);
+         var1.writeByte(this.action);
+         var1.writeInt(this.auxData);

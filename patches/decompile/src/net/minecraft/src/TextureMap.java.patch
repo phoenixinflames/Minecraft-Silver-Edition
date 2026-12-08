@@ -1,0 +1,47 @@
+--- a/src/net/minecraft/src/TextureMap.java
++++ b/src/net/minecraft/src/TextureMap.java
+@@ -31,7 +31,7 @@
+     }
+ 
+     @Override
+-    public void loadTexture(ResourceManager var1) {
++    public void loadTexture(ResourceManager var1) throws IOException {
+         this.initMissingImage();
+         this.loadTextureAtlas(var1);
+     }
+@@ -42,7 +42,7 @@
+         this.mapUploadedSprites.clear();
+         this.listAnimatedSprites.clear();
+ 
+-        for (Entry var5 : this.mapRegisteredSprites.entrySet()) {
++        for (Entry var5 : (Iterable<Entry>)this.mapRegisteredSprites.entrySet()) {
+             ResourceLocation var6 = new ResourceLocation((String)var5.getKey());
+             TextureAtlasSprite var7 = (TextureAtlasSprite)var5.getValue();
+             ResourceLocation var8 = new ResourceLocation(var6.getResourceDomain(), String.format("%s/%s%s", this.basePath, var6.getResourcePath(), ".png"));
+@@ -71,7 +71,7 @@
+         TextureUtil.allocateTexture(this.getGlTextureId(), var3.getCurrentWidth(), var3.getCurrentHeight());
+         HashMap var15 = Maps.newHashMap(this.mapRegisteredSprites);
+ 
+-        for (TextureAtlasSprite var18 : var3.getStichSlots()) {
++        for (TextureAtlasSprite var18 : (Iterable<TextureAtlasSprite>)var3.getStichSlots()) {
+             String var20 = var18.getIconName();
+             var15.remove(var20);
+             this.mapUploadedSprites.put(var20, var18);
+@@ -95,7 +95,7 @@
+             }
+         }
+ 
+-        for (TextureAtlasSprite var19 : var15.values()) {
++        for (TextureAtlasSprite var19 : (Iterable<TextureAtlasSprite>)var15.values()) {
+             var19.copyFrom(this.missingImage);
+         }
+     }
+@@ -132,7 +132,7 @@
+     public void updateAnimations() {
+         TextureUtil.bindTexture(this.getGlTextureId());
+ 
+-        for (TextureAtlasSprite var2 : this.listAnimatedSprites) {
++        for (TextureAtlasSprite var2 : (Iterable<TextureAtlasSprite>)this.listAnimatedSprites) {
+             var2.updateAnimation();
+         }
+     }

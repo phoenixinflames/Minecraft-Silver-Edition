@@ -1,0 +1,72 @@
+--- a/src/net/minecraft/src/DataWatcher.java
++++ b/src/net/minecraft/src/DataWatcher.java
+@@ -104,9 +104,9 @@
+         return this.objectChanged;
+     }
+ 
+-    public static void writeObjectsInListToStream(List var0, DataOutput var1) {
++    public static void writeObjectsInListToStream(List var0, DataOutput var1) throws java.io.IOException {
+         if (var0 != null) {
+-            for (WatchableObject var3 : var0) {
++            for (WatchableObject var3 : (Iterable<WatchableObject>)var0) {
+                 writeWatchableObject(var1, var3);
+             }
+         }
+@@ -119,7 +119,7 @@
+         if (this.objectChanged) {
+             this.lock.readLock().lock();
+ 
+-            for (WatchableObject var3 : this.watchedObjects.values()) {
++            for (WatchableObject var3 : (Iterable<WatchableObject>)this.watchedObjects.values()) {
+                 if (var3.isWatched()) {
+                     var3.setWatched(false);
+                     if (var1 == null) {
+@@ -137,10 +137,10 @@
+         return var1;
+     }
+ 
+-    public void writeWatchableObjects(DataOutput var1) {
++    public void writeWatchableObjects(DataOutput var1) throws java.io.IOException {
+         this.lock.readLock().lock();
+ 
+-        for (WatchableObject var3 : this.watchedObjects.values()) {
++        for (WatchableObject var3 : (Iterable<WatchableObject>)this.watchedObjects.values()) {
+             writeWatchableObject(var1, var3);
+         }
+ 
+@@ -152,7 +152,7 @@
+         ArrayList var1 = null;
+         this.lock.readLock().lock();
+ 
+-        for (WatchableObject var3 : this.watchedObjects.values()) {
++        for (WatchableObject var3 : (Iterable<WatchableObject>)this.watchedObjects.values()) {
+             if (var1 == null) {
+                 var1 = new ArrayList();
+             }
+@@ -164,7 +164,7 @@
+         return var1;
+     }
+ 
+-    private static void writeWatchableObject(DataOutput var0, WatchableObject var1) {
++    private static void writeWatchableObject(DataOutput var0, WatchableObject var1) throws java.io.IOException {
+         int var2 = (var1.getObjectType() << 5 | var1.getDataValueId() & 31) & 0xFF;
+         var0.writeByte(var2);
+         switch (var1.getObjectType()) {
+@@ -195,7 +195,7 @@
+         }
+     }
+ 
+-    public static List readWatchableObjects(DataInput var0) {
++    public static List readWatchableObjects(DataInput var0) throws java.io.IOException {
+         ArrayList var1 = null;
+ 
+         for (byte var2 = var0.readByte(); var2 != 127; var2 = var0.readByte()) {
+@@ -241,7 +241,7 @@
+     public void updateWatchedObjectsFromList(List var1) {
+         this.lock.writeLock().lock();
+ 
+-        for (WatchableObject var3 : var1) {
++        for (WatchableObject var3 : (Iterable<WatchableObject>)var1) {
+             WatchableObject var4 = (WatchableObject)this.watchedObjects.get(var3.getDataValueId());
+             if (var4 != null) {
+                 var4.setObject(var3.getObject());

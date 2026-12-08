@@ -1,0 +1,11 @@
+--- a/src/net/minecraft/src/InventoryEffectRenderer.java
++++ b/src/net/minecraft/src/InventoryEffectRenderer.java
+@@ -40,7 +40,7 @@
+                 var5 = 132 / (var4.size() - 1);
+             }
+ 
+-            for (PotionEffect var7 : this.mc.thePlayer.getActivePotionEffects()) {
++            for (PotionEffect var7 : (Iterable<PotionEffect>)this.mc.thePlayer.getActivePotionEffects()) {
+                 Potion var8 = Potion.potionTypes[var7.getPotionID()];
+                 GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
+                 this.mc.getTextureManager().bindTexture(field_110408_a);

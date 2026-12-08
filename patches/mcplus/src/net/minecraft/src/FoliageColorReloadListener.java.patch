@@ -1,0 +1,9 @@
+--- a/src/net/minecraft/src/FoliageColorReloadListener.java
++++ b/src/net/minecraft/src/FoliageColorReloadListener.java
+@@ -11,5 +11,6 @@
+             ColorizerFoliage.setFoliageBiomeColorizer(TextureUtil.readImageData(var1, field_130079_a));
+         } catch (IOException var3) {
+         }
++        ChunkCache.mcplusClearBiomeCopies(); // mcplus: cached colours were made with the old map
+     }
+ }

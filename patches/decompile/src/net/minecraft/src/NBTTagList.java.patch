@@ -1,0 +1,29 @@
+--- a/src/net/minecraft/src/NBTTagList.java
++++ b/src/net/minecraft/src/NBTTagList.java
+@@ -18,7 +18,7 @@
+     }
+ 
+     @Override
+-    void write(DataOutput var1) {
++    void write(DataOutput var1) throws java.io.IOException {
+         if (!this.tagList.isEmpty()) {
+             this.tagType = ((NBTBase)this.tagList.get(0)).getId();
+         } else {
+@@ -34,7 +34,7 @@
+     }
+ 
+     @Override
+-    void load(DataInput var1, int var2) {
++    void load(DataInput var1, int var2) throws java.io.IOException {
+         if (var2 > 512) {
+             throw new RuntimeException("Tried to read NBT tag with too high complexity, depth > 512");
+         }
+@@ -82,7 +82,7 @@
+         NBTTagList var1 = new NBTTagList(this.getName());
+         var1.tagType = this.tagType;
+ 
+-        for (NBTBase var3 : this.tagList) {
++        for (NBTBase var3 : (Iterable<NBTBase>)this.tagList) {
+             NBTBase var4 = var3.copy();
+             var1.tagList.add(var4);
+         }

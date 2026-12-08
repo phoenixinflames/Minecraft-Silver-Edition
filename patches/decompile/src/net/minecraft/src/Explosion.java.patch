@@ -1,0 +1,20 @@
+--- a/src/net/minecraft/src/Explosion.java
++++ b/src/net/minecraft/src/Explosion.java
+@@ -141,7 +141,7 @@
+         }
+ 
+         if (this.isSmoking) {
+-            for (ChunkPosition var3 : this.affectedBlockPositions) {
++            for (ChunkPosition var3 : (Iterable<ChunkPosition>)this.affectedBlockPositions) {
+                 int var4 = var3.x;
+                 int var5 = var3.y;
+                 int var6 = var3.z;
+@@ -190,7 +190,7 @@
+         }
+ 
+         if (this.isFlaming) {
+-            for (ChunkPosition var25 : this.affectedBlockPositions) {
++            for (ChunkPosition var25 : (Iterable<ChunkPosition>)this.affectedBlockPositions) {
+                 int var26 = var25.x;
+                 int var27 = var25.y;
+                 int var28 = var25.z;

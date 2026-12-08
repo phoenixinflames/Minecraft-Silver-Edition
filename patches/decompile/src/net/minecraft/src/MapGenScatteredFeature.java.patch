@@ -1,0 +1,20 @@
+--- a/src/net/minecraft/src/MapGenScatteredFeature.java
++++ b/src/net/minecraft/src/MapGenScatteredFeature.java
+@@ -22,7 +22,7 @@
+     public MapGenScatteredFeature(Map var1) {
+         this();
+ 
+-        for (Entry var3 : var1.entrySet()) {
++        for (Entry var3 : (Iterable<Entry>)var1.entrySet()) {
+             if (((String)var3.getKey()).equals("distance")) {
+                 this.maxDistanceBetweenScatteredFeatures = MathHelper.parseIntWithDefaultAndMax(
+                     (String)var3.getValue(), this.maxDistanceBetweenScatteredFeatures, this.minDistanceBetweenScatteredFeatures + 1
+@@ -60,7 +60,7 @@
+         if (var1 == var5 && var2 == var6) {
+             BiomeGenBase var8 = this.worldObj.getWorldChunkManager().getBiomeGenAt(var1 * 16 + 8, var2 * 16 + 8);
+ 
+-            for (BiomeGenBase var10 : biomelist) {
++            for (BiomeGenBase var10 : (Iterable<BiomeGenBase>)biomelist) {
+                 if (var8 == var10) {
+                     return true;
+                 }

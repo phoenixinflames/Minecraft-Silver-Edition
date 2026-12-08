@@ -1,0 +1,11 @@
+--- a/src/net/minecraft/src/ServerList.java
++++ b/src/net/minecraft/src/ServerList.java
+@@ -35,7 +35,7 @@
+         try {
+             NBTTagList var1 = new NBTTagList();
+ 
+-            for (ServerData var3 : this.servers) {
++            for (ServerData var3 : (Iterable<ServerData>)this.servers) {
+                 var1.appendTag(var3.getNBTCompound());
+             }
+ 

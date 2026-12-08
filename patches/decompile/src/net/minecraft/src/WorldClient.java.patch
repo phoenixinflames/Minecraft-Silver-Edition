@@ -1,0 +1,11 @@
+--- a/src/net/minecraft/src/WorldClient.java
++++ b/src/net/minecraft/src/WorldClient.java
+@@ -67,7 +67,7 @@
+ 
+         int var1 = 0;
+ 
+-        for (ChunkCoordIntPair var3 : this.activeChunkSet) {
++        for (ChunkCoordIntPair var3 : (Iterable<ChunkCoordIntPair>)this.activeChunkSet) {
+             if (!this.previousActiveChunkSet.contains(var3)) {
+                 int var4 = var3.chunkXPos * 16;
+                 int var5 = var3.chunkZPos * 16;

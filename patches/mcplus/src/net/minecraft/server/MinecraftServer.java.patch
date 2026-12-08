@@ -1,0 +1,58 @@
+--- a/src/net/minecraft/server/MinecraftServer.java
++++ b/src/net/minecraft/server/MinecraftServer.java
+@@ -62,7 +62,7 @@
+     public WorldServer[] worldServers;
+     private ServerConfigurationManager serverConfigManager;
+     private boolean serverRunning = true;
+-    private boolean serverStopped;
++    private volatile boolean serverStopped; // mcplus: volatile, the client waits on it when quitting
+     private int tickCounter;
+     protected Proxy serverProxy = Proxy.NO_PROXY;
+     public String currentTask;
+@@ -248,6 +248,21 @@
+         }
+     }
+ 
++    /** mcplus: autosave without writing every chunk in one tick (WorldServer.mcplusAutosave). */
++    private void mcplusAutosaveAll() {
++        if (!this.worldIsBeingDeleted) {
++            for (net.minecraft.src.WorldServer w : this.worldServers) {
++                if (w != null) {
++                    try {
++                        w.mcplusAutosave();
++                    } catch (net.minecraft.src.MinecraftException e) {
++                        this.getLogAgent().logWarning(e.getMessage());
++                    }
++                }
++            }
++        }
++    }
++
+     public void stopServer() {
+         if (!this.worldIsBeingDeleted) {
+             this.getLogAgent().logInfo("Stopping server");
+@@ -383,12 +398,22 @@
+         }
+ 
+         this.theProfiler.startSection("root");
++        net.minecraft.src.McplusAutoTest.serverTick(this);
+         this.updateTimeLightAndEntities();
+-        if (this.tickCounter % 900 == 0) {
++        if (this.tickCounter % net.minecraft.src.McplusOptions.AUTOSAVE_TICKS[Math.max(0, Math.min(3, net.minecraft.src.McplusOptions.autosave))] == 0) { // mcplus: Autosave
+             this.theProfiler.startSection("save");
+             this.serverConfigManager.saveAllPlayerData();
+-            this.saveAllWorlds(true);
++            if (Boolean.getBoolean("mcplus.vanillasave")) {
++                this.saveAllWorlds(true); // for comparison in the hosting test
++            } else {
++                this.mcplusAutosaveAll();
++            }
+             this.theProfiler.endSection();
++        }
++        for (net.minecraft.src.WorldServer w : this.worldServers) {
++            if (w != null && !this.worldIsBeingDeleted) {
++                w.mcplusAutosaveStep(3000000L); // mcplus: at most 3 ms of chunk saving per world per tick
++            }
+         }
+ 
+         this.theProfiler.startSection("tallying");

@@ -1,0 +1,17 @@
+--- a/src/net/minecraft/src/RenderList.java
++++ b/src/net/minecraft/src/RenderList.java
+@@ -51,7 +51,13 @@
+                     (float)(this.field_78427_b - this.field_78426_e),
+                     (float)(this.field_78428_c - this.field_78423_f)
+                 );
+-                GL11.glCallLists(this.field_78424_g);
++                if (McplusChunkVbo.on()) {
++                    // mcplus: chunk vertex buffers, by display list id
++                    IntBuffer ids = this.field_78424_g;
++                    McplusChunkVbo.drawAll(ids, ids.position(), ids.limit());
++                } else {
++                    GL11.glCallLists(this.field_78424_g);
++                }
+                 GL11.glPopMatrix();
+             }
+         }

@@ -1,0 +1,28 @@
+--- a/src/net/minecraft/src/GuiEnchantment.java
++++ b/src/net/minecraft/src/GuiEnchantment.java
+@@ -64,11 +64,11 @@
+         GL11.glPushMatrix();
+         GL11.glLoadIdentity();
+         ScaledResolution var6 = new ScaledResolution(this.mc.gameSettings, this.mc.displayWidth, this.mc.displayHeight);
+-        GL11.glViewport(
+-            (var6.getScaledWidth() - 320) / 2 * var6.getScaleFactor(),
+-            (var6.getScaledHeight() - 240) / 2 * var6.getScaleFactor(),
+-            320 * var6.getScaleFactor(),
+-            240 * var6.getScaleFactor()
++        McplusGuiSS.viewport(
++            (int) ((var6.getScaledWidth() - 320) / 2 * var6.mcplusScale()),
++            (int) ((var6.getScaledHeight() - 240) / 2 * var6.mcplusScale()),
++            (int) (320 * var6.mcplusScale()),
++            (int) (240 * var6.mcplusScale())
+         );
+         GL11.glTranslatef(-0.34F, 0.23F, 0.0F);
+         Project.gluPerspective(90.0F, 1.3333334F, 9.0F, 80.0F);
+@@ -112,7 +112,7 @@
+         GL11.glDisable(32826);
+         RenderHelper.disableStandardItemLighting();
+         GL11.glMatrixMode(5889);
+-        GL11.glViewport(0, 0, this.mc.displayWidth, this.mc.displayHeight);
++        McplusGuiSS.viewport(0, 0, this.mc.displayWidth, this.mc.displayHeight);
+         GL11.glPopMatrix();
+         GL11.glMatrixMode(5888);
+         GL11.glPopMatrix();

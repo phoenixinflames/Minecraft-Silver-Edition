@@ -1,0 +1,19 @@
+--- a/src/net/minecraft/src/Packet5PlayerInventory.java
++++ b/src/net/minecraft/src/Packet5PlayerInventory.java
+@@ -18,14 +18,14 @@
+     }
+ 
+     @Override
+-    public void readPacketData(DataInput var1) {
++    public void readPacketData(DataInput var1) throws java.io.IOException {
+         this.entityID = var1.readInt();
+         this.slot = var1.readShort();
+         this.itemSlot = readItemStack(var1);
+     }
+ 
+     @Override
+-    public void writePacketData(DataOutput var1) {
++    public void writePacketData(DataOutput var1) throws java.io.IOException {
+         var1.writeInt(this.entityID);
+         var1.writeShort(this.slot);
+         writeItemStack(this.itemSlot, var1);

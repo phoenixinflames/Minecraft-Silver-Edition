@@ -1,0 +1,10 @@
+--- a/src/net/minecraft/src/WorldServerMulti.java
++++ b/src/net/minecraft/src/WorldServerMulti.java
+@@ -11,6 +11,6 @@
+     }
+ 
+     @Override
+-    protected void saveLevel() {
++    protected void saveLevel() throws MinecraftException {
+     }
+ }

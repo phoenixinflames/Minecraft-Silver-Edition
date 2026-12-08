@@ -1,0 +1,15 @@
+--- a/src/net/minecraft/src/TextureAtlasSprite.java
++++ b/src/net/minecraft/src/TextureAtlasSprite.java
+@@ -115,7 +115,11 @@
+             this.tickCounter = 0;
+             int var3 = this.animationMetadata.getFrameIndex(this.frameCounter);
+             if (var1 != var3 && var3 >= 0 && var3 < this.framesTextureData.size()) {
+-                TextureUtil.uploadTextureSub((int[])this.framesTextureData.get(var3), this.width, this.height, this.originX, this.originY, false, false);
++                if (McplusMipmaps.inBlocksAtlas) {
++                    McplusMipmaps.uploadSprite((int[])this.framesTextureData.get(var3), this.width, this.height, this.originX, this.originY);
++                } else {
++                    TextureUtil.uploadTextureSub((int[])this.framesTextureData.get(var3), this.width, this.height, this.originX, this.originY, false, false);
++                }
+             }
+         }
+     }

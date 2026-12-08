@@ -1,0 +1,11 @@
+--- a/src/net/minecraft/src/FontRenderer.java
++++ b/src/net/minecraft/src/FontRenderer.java
+@@ -548,7 +548,7 @@
+     }
+ 
+     private void renderSplitString(String var1, int var2, int var3, int var4, boolean var5) {
+-        for (String var8 : this.listFormattedStringToWidth(var1, var4)) {
++        for (String var8 : (Iterable<String>)this.listFormattedStringToWidth(var1, var4)) {
+             this.renderStringAligned(var8, var2, var3, var4, this.textColor, var5);
+             var3 += this.FONT_HEIGHT;
+         }

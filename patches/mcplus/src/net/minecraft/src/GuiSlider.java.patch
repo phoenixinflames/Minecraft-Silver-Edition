@@ -1,0 +1,21 @@
+--- a/src/net/minecraft/src/GuiSlider.java
++++ b/src/net/minecraft/src/GuiSlider.java
+@@ -63,6 +63,18 @@
+     }
+ 
+     @Override
++    float mcplusSliderValue(Minecraft mc) {
++        return this.sliderValue;
++    }
++
++    @Override
++    void mcplusSetSlider(Minecraft mc, float v) {
++        this.sliderValue = v;
++        mc.gameSettings.setOptionFloatValue(this.idFloat, v);
++        this.displayString = mc.gameSettings.getKeyBinding(this.idFloat);
++    }
++
++    @Override
+     public void mouseReleased(int var1, int var2) {
+         this.dragging = false;
+     }

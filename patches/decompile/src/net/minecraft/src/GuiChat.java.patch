@@ -1,0 +1,11 @@
+--- a/src/net/minecraft/src/GuiChat.java
++++ b/src/net/minecraft/src/GuiChat.java
+@@ -172,7 +172,7 @@
+         if (this.field_73904_o.size() > 1) {
+             StringBuilder var4 = new StringBuilder();
+ 
+-            for (String var6 : this.field_73904_o) {
++            for (String var6 : (Iterable<String>)this.field_73904_o) {
+                 if (var4.length() > 0) {
+                     var4.append(", ");
+                 }

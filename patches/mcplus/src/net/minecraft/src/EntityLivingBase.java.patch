@@ -1,0 +1,219 @@
+--- a/src/net/minecraft/src/EntityLivingBase.java
++++ b/src/net/minecraft/src/EntityLivingBase.java
+@@ -199,6 +199,8 @@
+ 
+         if (this.entityLivingToAttack != null && !this.entityLivingToAttack.isEntityAlive()) {
+             this.setRevengeTarget(null);
++        } else if (this.entityLivingToAttack != null && this.ticksExisted - this.revengeTimer > 100) {
++            this.setRevengeTarget(null); // mcplus: MC-22927, animals hit once panicked forever (1.7 forgets after 5 s)
+         }
+ 
+         this.updatePotionEffects();
+@@ -214,12 +216,17 @@
+         return false;
+     }
+ 
++    /** mcplus: babies drop nothing, except baby zombies (MC-4150, as in 1.7). */
++    protected boolean mcplusCanDropLoot() {
++        return !this.isChild();
++    }
++
+     protected void onDeathUpdate() {
+         this.deathTime++;
+         if (this.deathTime == 20) {
+             if (!this.worldObj.isRemote
+                 && (this.recentlyHit > 0 || this.isPlayer())
+-                && !this.isChild()
++                && this.mcplusCanDropLoot()
+                 && this.worldObj.getGameRules().getGameRuleBooleanValue("doMobLoot")) {
+                 int var1 = this.getExperiencePoints(this.attackingPlayer);
+ 
+@@ -622,6 +629,14 @@
+             } else {
+                 this.attackedAtYaw = (int)(Math.random() * 2.0) * 180;
+             }
++            if (this instanceof EntityPlayerMP) {
++                // mcplus: since 1.3 the client never learnt where a hit came from, so the hurt camera tilt
++                // always leaned the same way. Clients without this mod ignore the extra packet.
++                EntityPlayerMP mcplusP = (EntityPlayerMP) this;
++                int bits = Float.floatToIntBits(this.attackedAtYaw);
++                mcplusP.playerNetServerHandler.sendPacketToPlayer(new Packet250CustomPayload("MCPLUS|Hurt",
++                    new byte[] {(byte) (bits >>> 24), (byte) (bits >>> 16), (byte) (bits >>> 8), (byte) bits}));
++            }
+         }
+ 
+         if (this.getHealth() <= 0.0F) {
+@@ -671,7 +686,7 @@
+                 var4 = EnchantmentHelper.getLootingModifier((EntityLivingBase)var2);
+             }
+ 
+-            if (!this.isChild() && this.worldObj.getGameRules().getGameRuleBooleanValue("doMobLoot")) {
++            if (this.mcplusCanDropLoot() && this.worldObj.getGameRules().getGameRuleBooleanValue("doMobLoot")) {
+                 this.dropFewItems(this.recentlyHit > 0, var4);
+                 this.dropEquipment(this.recentlyHit > 0, var4);
+                 if (this.recentlyHit > 0) {
+@@ -702,6 +717,11 @@
+             this.motionZ -= var5 / var7 * var8;
+             if (this.motionY > 0.4F) {
+                 this.motionY = 0.4F;
++            }
++            if (this.worldObj instanceof WorldServer && !(this instanceof EntityPlayer)) {
++                // mcplus: send the push now, with the hurt flash; the tracker only sent it a tick later,
++                // after the mob had already made its first knockback move
++                ((WorldServer) this.worldObj).getEntityTracker().sendPacketToAllAssociatedPlayers(this, new Packet28EntityVelocity(this));
+             }
+         }
+     }
+@@ -1094,14 +1114,12 @@
+ 
+                 if (this.worldObj.isRemote
+                     && (
+-                        !this.worldObj.blockExists((int)this.posX, 0, (int)this.posZ)
+-                            || !this.worldObj.getChunkFromBlockCoords((int)this.posX, (int)this.posZ).isChunkLoaded
++                        !this.worldObj.blockExists(MathHelper.floor_double(this.posX), 0, MathHelper.floor_double(this.posZ))
++                            || !this.worldObj.getChunkFromBlockCoords(MathHelper.floor_double(this.posX), MathHelper.floor_double(this.posZ)).isChunkLoaded
+                     )) {
+-                    if (this.posY > 0.0) {
+-                        this.motionY = -0.1;
+-                    } else {
+-                        this.motionY = 0.0;
+-                    }
++                    // mcplus: vanilla sank 0.1 blocks a tick while the chunk underneath hadn't arrived, so a slow
++                    // chunk left you half inside the ground. Wait in place instead (as newer versions do).
++                    this.motionY = 0.0;
+                 } else {
+                     this.motionY -= 0.08;
+                 }
+@@ -1183,6 +1201,21 @@
+                 }
+             }
+ 
++            this.mcplusSyncEquipment();
++        }
++
++        this.mcplusAfterEquipment();
++    }
++
++    /**
++     * mcplus: applies attribute changes of newly held/worn items now (server). Vanilla only did this
++     * once per tick, so attacking right after switching items used the old item's damage (MC-28289).
++     */
++    void mcplusSyncEquipment() {
++        if (this.worldObj.isRemote) {
++            return;
++        }
++        {
+             for (int var2 = 0; var2 < 5; var2++) {
+                 ItemStack var3 = this.previousEquipment[var2];
+                 ItemStack var4 = this.getCurrentItemOrArmor(var2);
+@@ -1202,7 +1235,9 @@
+                 }
+             }
+         }
+-
++    }
++
++    private void mcplusAfterEquipment() {
+         this.onLivingUpdate();
+         double var9 = this.posX - this.prevPosX;
+         double var10 = this.posZ - this.prevPosZ;
+@@ -1297,7 +1332,28 @@
+             this.jumpTicks--;
+         }
+ 
+-        if (this.newPosRotationIncrements > 0) {
++        boolean mcplusPred = this.mcplusPredict > 0 && this.mcplusIsRemoteMob();
++        if (mcplusPred) {
++            // mcplus: knockback is simulated here; the server's positions only turn the mob meanwhile
++            if (this.newPosRotationIncrements > 0) {
++                double var7 = MathHelper.wrapAngleTo180_double(this.newRotationYaw - this.rotationYaw);
++                this.rotationYaw = (float)(this.rotationYaw + var7 / this.newPosRotationIncrements);
++                this.rotationPitch = (float)(this.rotationPitch + (this.newRotationPitch - this.rotationPitch) / this.newPosRotationIncrements);
++                this.setRotation(this.rotationYaw, this.rotationPitch);
++                this.newPosRotationIncrements = 0;
++            }
++            if (--this.mcplusPredict == 0) {
++                // glide to where the server has it (its last move, else the position it was spawned with)
++                if (!this.mcplusGotPos) {
++                    this.newPosX = this.serverPosX / 32.0;
++                    this.newPosY = this.serverPosY / 32.0;
++                    this.newPosZ = this.serverPosZ / 32.0;
++                    this.newRotationYaw = this.rotationYaw;
++                    this.newRotationPitch = this.rotationPitch;
++                }
++                this.newPosRotationIncrements = 3;
++            }
++        } else if (this.newPosRotationIncrements > 0) {
+             double var1 = this.posX + (this.newPosX - this.posX) / this.newPosRotationIncrements;
+             double var3 = this.posY + (this.newPosY - this.posY) / this.newPosRotationIncrements;
+             double var5 = this.posZ + (this.newPosZ - this.posZ) / this.newPosRotationIncrements;
+@@ -1362,7 +1418,15 @@
+         this.moveStrafing *= 0.98F;
+         this.moveForward *= 0.98F;
+         this.randomYawVelocity *= 0.9F;
+-        this.moveEntityWithHeading(this.moveStrafing, this.moveForward);
++        if (this.mcplusIsRemoteMob() && !mcplusPred) {
++            // mcplus: the server owns this mob's position; running client physics on top of the
++            // interpolation made mobs jitter and snap back. Only knockback is simulated (mcplusKnock).
++            this.mcplusUpdateLimbSwing();
++            // on the ground or not, from the blocks under it (chickens flap their wings in the air)
++            this.onGround = !this.worldObj.getCollidingBoundingBoxes(this, this.boundingBox.copy().offset(0.0, -0.08, 0.0)).isEmpty();
++        } else {
++            this.moveEntityWithHeading(this.moveStrafing, this.moveForward);
++        }
+         this.worldObj.theProfiler.endSection();
+         this.worldObj.theProfiler.startSection("push");
+         if (!this.worldObj.isRemote) {
+@@ -1408,6 +1472,28 @@
+         this.newRotationYaw = var7;
+         this.newRotationPitch = var8;
+         this.newPosRotationIncrements = var9;
++        this.mcplusGotPos = true;
++    }
++
++    /** mcplus: ticks left of client-side knockback simulation, and whether the server ever sent a move (newPos is set). */
++    private int mcplusPredict;
++    private boolean mcplusGotPos;
++
++    /**
++     * mcplus: a velocity packet arrived. Remote mobs don't run physics (the server moves them), so knockback
++     * only showed once the next positions came and were smoothed, several ticks late. Right after a hit,
++     * the push is simulated here at once for up to 10 ticks, then the mob glides to the server's position.
++     */
++    /** mcplus: off for comparisons (self-test, -Dmcplus.noknockpredict=true). */
++    static boolean mcplusNoKnockPredict = Boolean.getBoolean("mcplus.noknockpredict");
++
++    void mcplusKnock() {
++        if (!mcplusNoKnockPredict && this.mcplusIsRemoteMob() && this.hurtTime == this.maxHurtTime && this.hurtTime > 0
++            && this.motionY > 0.3 && this.motionY < 0.401 && this.motionX * this.motionX + this.motionZ * this.motionZ > 0.01) {
++            // knockback's own push (sent with the hurt status, up by 0.3-0.4), not a normal velocity update or a jump
++            this.mcplusPredict = 10;
++            this.newPosRotationIncrements = 0;
++        }
+     }
+ 
+     protected void updateAITick() {
+@@ -1497,6 +1583,23 @@
+         return this.worldObj.clip(var4, var6);
+     }
+ 
++    /** mcplus: a mob on the client whose movement comes from the server (not ridden by us, not a player). */
++    protected boolean mcplusIsRemoteMob() {
++        return this.worldObj.isRemote && !this.isClientWorld() && !(this instanceof EntityPlayer) && !(this.riddenByEntity instanceof EntityPlayerSP);
++    }
++
++    private void mcplusUpdateLimbSwing() {
++        this.prevLimbSwingAmount = this.limbSwingAmount;
++        double dx = this.posX - this.prevPosX;
++        double dz = this.posZ - this.prevPosZ;
++        float f = MathHelper.sqrt_double(dx * dx + dz * dz) * 4.0F;
++        if (f > 1.0F) {
++            f = 1.0F;
++        }
++        this.limbSwingAmount = this.limbSwingAmount + (f - this.limbSwingAmount) * 0.4F;
++        this.limbSwing = this.limbSwing + this.limbSwingAmount;
++    }
++
+     public boolean isClientWorld() {
+         return !this.worldObj.isRemote;
+     }

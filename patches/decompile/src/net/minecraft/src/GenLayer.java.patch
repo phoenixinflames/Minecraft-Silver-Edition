@@ -1,0 +1,20 @@
+--- a/src/net/minecraft/src/GenLayer.java
++++ b/src/net/minecraft/src/GenLayer.java
+@@ -29,7 +29,7 @@
+         var5 = GenLayerZoom.magnify(1000L, var5, var4 + 2);
+         var5 = new GenLayerRiver(1L, var5);
+         var5 = new GenLayerSmooth(1000L, var5);
+-        GenLayerRiverMix var6 = var18;
++        GenLayer var6 = var18;
+         var6 = GenLayerZoom.magnify(1000L, var6, 0);
+         var6 = new GenLayerBiome(200L, var6, var2);
+         var6 = GenLayerZoom.magnify(1000L, var6, 2);
+@@ -52,7 +52,7 @@
+ 
+         var6 = new GenLayerSmooth(1000L, var6);
+         var6 = new GenLayerRiverMix(100L, var6, var5);
+-        GenLayerRiverMix var30 = var6;
++        GenLayer var30 = var6;
+         GenLayerVoronoiZoom var8 = new GenLayerVoronoiZoom(10L, var6);
+         var6.initWorldGenSeed(var0);
+         var8.initWorldGenSeed(var0);

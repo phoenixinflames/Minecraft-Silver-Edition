@@ -1,0 +1,64 @@
+--- a/src/net/minecraft/src/ModelRenderer.java
++++ b/src/net/minecraft/src/ModelRenderer.java
+@@ -88,22 +88,14 @@
+                     this.compileDisplayList(var1);
+                 }
+ 
+-                GL11.glTranslatef(this.offsetX, this.offsetY, this.offsetZ);
++                boolean mcplusOffset = this.offsetX != 0.0F || this.offsetY != 0.0F || this.offsetZ != 0.0F;
++                if (mcplusOffset) {
++                    GL11.glTranslatef(this.offsetX, this.offsetY, this.offsetZ);
++                }
+                 if (this.rotateAngleX != 0.0F || this.rotateAngleY != 0.0F || this.rotateAngleZ != 0.0F) {
+                     GL11.glPushMatrix();
+-                    GL11.glTranslatef(this.rotationPointX * var1, this.rotationPointY * var1, this.rotationPointZ * var1);
+-                    if (this.rotateAngleZ != 0.0F) {
+-                        GL11.glRotatef(this.rotateAngleZ * (180.0F / (float)Math.PI), 0.0F, 0.0F, 1.0F);
+-                    }
+-
+-                    if (this.rotateAngleY != 0.0F) {
+-                        GL11.glRotatef(this.rotateAngleY * (180.0F / (float)Math.PI), 0.0F, 1.0F, 0.0F);
+-                    }
+-
+-                    if (this.rotateAngleX != 0.0F) {
+-                        GL11.glRotatef(this.rotateAngleX * (180.0F / (float)Math.PI), 1.0F, 0.0F, 0.0F);
+-                    }
+-
++                    // mcplus: translate and the three rotations as one matrix (one GL call instead of up to four)
++                    mcplusMultMatrix(this.rotationPointX * var1, this.rotationPointY * var1, this.rotationPointZ * var1, this.rotateAngleX, this.rotateAngleY, this.rotateAngleZ);
+                     GL11.glCallList(this.displayList);
+                     if (this.childModels != null) {
+                         for (int var4 = 0; var4 < this.childModels.size(); var4++) {
+@@ -131,9 +123,31 @@
+                     GL11.glTranslatef(-this.rotationPointX * var1, -this.rotationPointY * var1, -this.rotationPointZ * var1);
+                 }
+ 
+-                GL11.glTranslatef(-this.offsetX, -this.offsetY, -this.offsetZ);
++                if (mcplusOffset) {
++                    GL11.glTranslatef(-this.offsetX, -this.offsetY, -this.offsetZ);
++                }
+             }
+         }
++    }
++
++    private static final java.nio.FloatBuffer mcplusMatrix = GLAllocation.createDirectFloatBuffer(16);
++
++    /** mcplus: multiplies by translate(t) * rotZ(az) * rotY(ay) * rotX(ax), what vanilla did in separate calls. */
++    private static void mcplusMultMatrix(float tx, float ty, float tz, float ax, float ay, float az) {
++        float cx = (float) Math.cos(ax);
++        float sx = (float) Math.sin(ax);
++        float cy = (float) Math.cos(ay);
++        float sy = (float) Math.sin(ay);
++        float cz = (float) Math.cos(az);
++        float sz = (float) Math.sin(az);
++        java.nio.FloatBuffer m = mcplusMatrix;
++        m.clear();
++        // column-major
++        m.put(0, cz * cy).put(1, sz * cy).put(2, -sy).put(3, 0.0F);
++        m.put(4, cz * sy * sx - sz * cx).put(5, sz * sy * sx + cz * cx).put(6, cy * sx).put(7, 0.0F);
++        m.put(8, cz * sy * cx + sz * sx).put(9, sz * sy * cx - cz * sx).put(10, cy * cx).put(11, 0.0F);
++        m.put(12, tx).put(13, ty).put(14, tz).put(15, 1.0F);
++        GL11.glMultMatrix(m);
+     }
+ 
+     public void renderWithRotation(float var1) {

@@ -1,0 +1,39 @@
+--- a/src/net/minecraft/src/GuiInventory.java
++++ b/src/net/minecraft/src/GuiInventory.java
+@@ -6,24 +6,32 @@
+     private float xSize_lo;
+     private float ySize_lo;
+ 
++    /** mcplus: the controller's inventory button in creative opens this (armour, crafting) instead of the item list. */
++    private boolean mcplusKeep;
++
+     public GuiInventory(EntityPlayer var1) {
+         super(var1.inventoryContainer);
+         this.allowUserInput = true;
+         var1.addStat(AchievementList.openInventory, 1);
+     }
+ 
++    GuiInventory(EntityPlayer p, boolean keepInCreative) {
++        this(p);
++        this.mcplusKeep = keepInCreative;
++    }
++
+     @Override
+     public void updateScreen() {
+-        if (this.mc.playerController.isInCreativeMode()) {
+-            this.mc.displayGuiScreen(new GuiContainerCreative(this.mc.thePlayer));
++        if (this.mc.playerController.isInCreativeMode() && !this.mcplusKeep) {
++            this.mc.displayGuiScreen(McplusConsoleUi.on() ? new GuiMcplusCreative(this.mc.thePlayer) : new GuiContainerCreative(this.mc.thePlayer));
+         }
+     }
+ 
+     @Override
+     public void initGui() {
+         this.buttonList.clear();
+-        if (this.mc.playerController.isInCreativeMode()) {
+-            this.mc.displayGuiScreen(new GuiContainerCreative(this.mc.thePlayer));
++        if (this.mc.playerController.isInCreativeMode() && !this.mcplusKeep) {
++            this.mc.displayGuiScreen(McplusConsoleUi.on() ? new GuiMcplusCreative(this.mc.thePlayer) : new GuiContainerCreative(this.mc.thePlayer));
+         } else {
+             super.initGui();
+         }

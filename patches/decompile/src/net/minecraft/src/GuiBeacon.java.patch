@@ -1,0 +1,11 @@
+--- a/src/net/minecraft/src/GuiBeacon.java
++++ b/src/net/minecraft/src/GuiBeacon.java
+@@ -132,7 +132,7 @@
+         this.drawCenteredString(this.fontRenderer, I18n.getString("tile.beacon.primary"), 62, 10, 14737632);
+         this.drawCenteredString(this.fontRenderer, I18n.getString("tile.beacon.secondary"), 169, 10, 14737632);
+ 
+-        for (GuiButton var4 : this.buttonList) {
++        for (GuiButton var4 : (Iterable<GuiButton>)this.buttonList) {
+             if (var4.func_82252_a()) {
+                 var4.func_82251_b(var1 - this.guiLeft, var2 - this.guiTop);
+                 break;

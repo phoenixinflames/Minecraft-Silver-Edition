@@ -1,0 +1,11 @@
+--- a/src/net/minecraft/src/AnimationMetadataSection.java
++++ b/src/net/minecraft/src/AnimationMetadataSection.java
+@@ -54,7 +54,7 @@
+     public Set getFrameIndexSet() {
+         HashSet var1 = Sets.newHashSet();
+ 
+-        for (AnimationFrame var3 : this.animationFrames) {
++        for (AnimationFrame var3 : (Iterable<AnimationFrame>)this.animationFrames) {
+             var1.add(var3.getFrameIndex());
+         }
+ 

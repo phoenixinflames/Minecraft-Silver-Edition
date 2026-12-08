@@ -1,0 +1,27 @@
+--- a/src/net/minecraft/src/RConOutputStream.java
++++ b/src/net/minecraft/src/RConOutputStream.java
+@@ -12,20 +12,20 @@
+         this.output = new DataOutputStream(this.byteArrayOutput);
+     }
+ 
+-    public void writeByteArray(byte[] var1) {
++    public void writeByteArray(byte[] var1) throws java.io.IOException {
+         this.output.write(var1, 0, var1.length);
+     }
+ 
+-    public void writeString(String var1) {
++    public void writeString(String var1) throws java.io.IOException {
+         this.output.writeBytes(var1);
+         this.output.write(0);
+     }
+ 
+-    public void writeInt(int var1) {
++    public void writeInt(int var1) throws java.io.IOException {
+         this.output.write(var1);
+     }
+ 
+-    public void writeShort(short var1) {
++    public void writeShort(short var1) throws java.io.IOException {
+         this.output.writeShort(Short.reverseBytes(var1));
+     }
+ 

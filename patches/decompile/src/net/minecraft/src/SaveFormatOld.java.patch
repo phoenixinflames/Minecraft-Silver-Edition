@@ -1,0 +1,11 @@
+--- a/src/net/minecraft/src/SaveFormatOld.java
++++ b/src/net/minecraft/src/SaveFormatOld.java
+@@ -18,7 +18,7 @@
+     }
+ 
+     @Override
+-    public List getSaveList() {
++    public List getSaveList() throws AnvilConverterException {
+         ArrayList var1 = new ArrayList();
+ 
+         for (int var2 = 0; var2 < 5; var2++) {

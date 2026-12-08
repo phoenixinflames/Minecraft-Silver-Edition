@@ -1,0 +1,20 @@
+--- a/src/net/minecraft/src/Packet29DestroyEntity.java
++++ b/src/net/minecraft/src/Packet29DestroyEntity.java
+@@ -14,7 +14,7 @@
+     }
+ 
+     @Override
+-    public void readPacketData(DataInput var1) {
++    public void readPacketData(DataInput var1) throws java.io.IOException {
+         this.entityId = new int[var1.readByte()];
+ 
+         for (int var2 = 0; var2 < this.entityId.length; var2++) {
+@@ -23,7 +23,7 @@
+     }
+ 
+     @Override
+-    public void writePacketData(DataOutput var1) {
++    public void writePacketData(DataOutput var1) throws java.io.IOException {
+         var1.writeByte(this.entityId.length);
+ 
+         for (int var2 = 0; var2 < this.entityId.length; var2++) {

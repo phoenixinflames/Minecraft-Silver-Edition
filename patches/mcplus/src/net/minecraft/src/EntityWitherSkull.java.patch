@@ -1,0 +1,12 @@
+--- a/src/net/minecraft/src/EntityWitherSkull.java
++++ b/src/net/minecraft/src/EntityWitherSkull.java
+@@ -29,7 +29,8 @@
+     @Override
+     public float getBlockExplosionResistance(Explosion var1, World var2, int var3, int var4, int var5, Block var6) {
+         float var7 = super.getBlockExplosionResistance(var1, var2, var3, var4, var5, var6);
+-        if (this.isInvulnerable() && var6 != Block.bedrock && var6 != Block.endPortal && var6 != Block.endPortalFrame) {
++        if (this.isInvulnerable() && var6 != Block.bedrock && var6 != Block.endPortal && var6 != Block.endPortalFrame
++            && var6 != Block.commandBlock) { // mcplus: MC-29279
+             var7 = Math.min(0.8F, var7);
+         }
+ 

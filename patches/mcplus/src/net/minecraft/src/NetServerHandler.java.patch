@@ -1,0 +1,21 @@
+--- a/src/net/minecraft/src/NetServerHandler.java
++++ b/src/net/minecraft/src/NetServerHandler.java
+@@ -224,14 +224,16 @@
+                 var17 = var9 - this.playerEntity.posZ;
+                 var25 = var39 * var39 + var15 * var15 + var17 * var17;
+                 boolean var31 = false;
+-                if (var25 > 0.0625 && !this.playerEntity.isPlayerSleeping() && !this.playerEntity.theItemInWorldManager.isCreative()) {
++                // mcplus: the single player host is trusted (it is the same game): no rubber-banding when the server lags behind
++                boolean mcplusHost = this.mcServer.isSinglePlayer() && this.mcServer.getServerOwner().equals(this.playerEntity.getCommandSenderName());
++                if (var25 > 0.0625 && !this.playerEntity.isPlayerSleeping() && !this.playerEntity.theItemInWorldManager.isCreative() && !mcplusHost) {
+                     var31 = true;
+                     this.mcServer.getLogAgent().logWarning(this.playerEntity.getCommandSenderName() + " moved wrongly!");
+                 }
+ 
+                 this.playerEntity.setPositionAndRotation(var5, var7, var9, var11, var12);
+                 boolean var32 = var2.getCollidingBoundingBoxes(this.playerEntity, this.playerEntity.boundingBox.copy().contract(var27, var27, var27)).isEmpty();
+-                if (var28 && (var31 || !var32) && !this.playerEntity.isPlayerSleeping()) {
++                if (var28 && (var31 || !var32) && !this.playerEntity.isPlayerSleeping() && !mcplusHost) {
+                     this.setPlayerLocation(this.lastPosX, this.lastPosY, this.lastPosZ, var11, var12);
+                     return;
+                 }

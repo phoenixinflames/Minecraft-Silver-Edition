@@ -1,0 +1,11 @@
+--- a/src/net/minecraft/src/BlockChest.java
++++ b/src/net/minecraft/src/BlockChest.java
+@@ -379,7 +379,7 @@
+     }
+ 
+     private static boolean isOcelotBlockingChest(World var0, int var1, int var2, int var3) {
+-        for (EntityOcelot var5 : var0.getEntitiesWithinAABB(
++        for (EntityOcelot var5 : (Iterable<EntityOcelot>)var0.getEntitiesWithinAABB(
+             EntityOcelot.class, AxisAlignedBB.getAABBPool().getAABB(var1, var2 + 1, var3, var1 + 1, var2 + 2, var3 + 1)
+         )) {
+             EntityOcelot var6 = var5;

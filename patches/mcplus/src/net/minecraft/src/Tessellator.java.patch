@@ -1,0 +1,81 @@
+--- a/src/net/minecraft/src/Tessellator.java
++++ b/src/net/minecraft/src/Tessellator.java
+@@ -32,6 +32,11 @@
+     private boolean isColorDisabled;
+     private int drawMode;
+     private double xOffset;
++
++    /** mcplus: true when vertices go to the screen as given (no capture, no translation), so they can be cached. */
++    boolean mcplusPlain() {
++        return this.mcplusCapture == null && !this.isDrawing && this.xOffset == 0.0 && this.yOffset == 0.0 && this.zOffset == 0.0;
++    }
+     private double yOffset;
+     private double zOffset;
+     private int normal;
+@@ -42,6 +47,46 @@
+     private int vboIndex;
+     private int vboCount = 10;
+     private int bufferSize;
++
++    /** mcplus: when set (build threads), draw() appends the vertices here instead of drawing them. */
++    java.util.List<int[]> mcplusCapture;
++
++    /** mcplus: the tessellator for the current thread (chunk build threads have their own). */
++    public static Tessellator mcplusGet() {
++        Thread t = Thread.currentThread();
++        return t instanceof McplusChunkBuilder.Worker ? ((McplusChunkBuilder.Worker) t).tess : instance;
++    }
++
++    boolean mcplusIsDrawing() {
++        return this.isDrawing;
++    }
++
++    /** Drops a half-finished draw (a build thread failed part way). */
++    void mcplusAbort() {
++        this.isDrawing = false;
++        this.reset();
++    }
++
++    static Tessellator mcplusNewWorker() {
++        return new Tessellator(1048576);
++    }
++
++    /** mcplus: draws vertices captured on a build thread (main thread, inside the chunk's display list). */
++    void mcplusReplay(int[] seg) {
++        this.reset();
++        this.isDrawing = true;
++        this.vertexCount = seg[0];
++        this.addedVertices = seg[0];
++        int f = seg[1];
++        this.hasTexture = (f & 1) != 0;
++        this.hasBrightness = (f & 2) != 0;
++        this.hasColor = (f & 4) != 0;
++        this.hasNormals = (f & 8) != 0;
++        this.drawMode = f >> 8;
++        this.rawBufferIndex = seg.length - 2;
++        System.arraycopy(seg, 2, this.rawBuffer, 0, this.rawBufferIndex);
++        this.draw();
++    }
+ 
+     private Tessellator(int var1) {
+         this.bufferSize = var1;
+@@ -63,6 +108,19 @@
+         }
+ 
+         this.isDrawing = false;
++        if (this.mcplusCapture != null) {
++            // mcplus: build thread: keep the vertices for the main thread to draw into the display list
++            int bytes = this.rawBufferIndex * 4;
++            if (this.vertexCount > 0) {
++                int[] seg = new int[this.rawBufferIndex + 2];
++                seg[0] = this.vertexCount;
++                seg[1] = (this.hasTexture ? 1 : 0) | (this.hasBrightness ? 2 : 0) | (this.hasColor ? 4 : 0) | (this.hasNormals ? 8 : 0) | this.drawMode << 8;
++                System.arraycopy(this.rawBuffer, 0, seg, 2, this.rawBufferIndex);
++                this.mcplusCapture.add(seg);
++            }
++            this.reset();
++            return bytes;
++        }
+         if (this.vertexCount > 0) {
+             ((Buffer)this.intBuffer).clear();
+             this.intBuffer.put(this.rawBuffer, 0, this.rawBufferIndex);

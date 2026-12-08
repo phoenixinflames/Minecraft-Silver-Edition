@@ -1,0 +1,25 @@
+--- a/src/net/minecraft/src/RConThreadClient.java
++++ b/src/net/minecraft/src/RConThreadClient.java
+@@ -92,7 +92,7 @@
+         }
+     }
+ 
+-    private void sendResponse(int var1, int var2, String var3) {
++    private void sendResponse(int var1, int var2, String var3) throws IOException {
+         ByteArrayOutputStream var4 = new ByteArrayOutputStream(1248);
+         DataOutputStream var5 = new DataOutputStream(var4);
+         byte[] var6 = var3.getBytes("UTF-8");
+@@ -105,11 +105,11 @@
+         this.clientSocket.getOutputStream().write(var4.toByteArray());
+     }
+ 
+-    private void sendLoginFailedResponse() {
++    private void sendLoginFailedResponse() throws IOException {
+         this.sendResponse(-1, 2, "");
+     }
+ 
+-    private void sendMultipacketResponse(int var1, String var2) {
++    private void sendMultipacketResponse(int var1, String var2) throws IOException {
+         int var3 = var2.length();
+ 
+         do {

@@ -1,0 +1,21 @@
+--- a/src/net/minecraft/src/ServerConfigurationManager.java
++++ b/src/net/minecraft/src/ServerConfigurationManager.java
+@@ -389,6 +389,8 @@
+             var3.theProfiler.startSection("placing");
+             var5 = MathHelper.clamp_int((int)var5, -29999872, 29999872);
+             var7 = MathHelper.clamp_int((int)var7, -29999872, 29999872);
++            var5 = McplusWorldTypes.clampInside(var4, (int)var5, 24); // mcplus: island worlds
++            var7 = McplusWorldTypes.clampInside(var4, (int)var7, 24);
+             if (var1.isEntityAlive()) {
+                 var4.spawnEntityInWorld(var1);
+                 var1.setLocationAndAngles(var5, var1.posY, var7, var1.rotationYaw, var1.rotationPitch);
+@@ -637,6 +639,9 @@
+         if (var2.isRaining()) {
+             var1.playerNetServerHandler.sendPacketToPlayer(new Packet70GameEvent(1, 0));
+         }
++        if (var2.getWorldInfo().isThundering()) {
++            var1.playerNetServerHandler.sendPacketToPlayer(new Packet70GameEvent(101, 0)); // mcplus: MC-673
++        }
+     }
+ 
+     public void syncPlayerInventory(EntityPlayerMP var1) {

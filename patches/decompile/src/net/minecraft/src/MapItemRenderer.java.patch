@@ -1,0 +1,11 @@
+--- a/src/net/minecraft/src/MapItemRenderer.java
++++ b/src/net/minecraft/src/MapItemRenderer.java
+@@ -64,7 +64,7 @@
+         var2.bindTexture(field_111277_a);
+         int var19 = 0;
+ 
+-        for (MapCoord var21 : var3.playersVisibleOnMap.values()) {
++        for (MapCoord var21 : (Iterable<MapCoord>)var3.playersVisibleOnMap.values()) {
+             GL11.glPushMatrix();
+             GL11.glTranslatef(var15 + var21.centerX / 2.0F + 64.0F, var16 + var21.centerZ / 2.0F + 64.0F, -0.02F);
+             GL11.glRotatef(var21.iconRotation * 360 / 16.0F, 0.0F, 0.0F, 1.0F);

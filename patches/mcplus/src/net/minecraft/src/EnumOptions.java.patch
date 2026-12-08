@@ -1,0 +1,13 @@
+--- a/src/net/minecraft/src/EnumOptions.java
++++ b/src/net/minecraft/src/EnumOptions.java
+@@ -32,7 +32,9 @@
+     CHAT_SCALE("options.chat.scale", true, false),
+     CHAT_WIDTH("options.chat.width", true, false),
+     CHAT_HEIGHT_FOCUSED("options.chat.height.focused", true, false),
+-    CHAT_HEIGHT_UNFOCUSED("options.chat.height.unfocused", true, false);
++    CHAT_HEIGHT_UNFOCUSED("options.chat.height.unfocused", true, false),
++    MCPLUS_RENDER_CHUNKS("options.renderDistance", true, false),
++    MCPLUS_BIOME_BLEND("options.mcplus.biomeBlend", false, false);
+ 
+     private final boolean enumFloat;
+     private final boolean enumBoolean;

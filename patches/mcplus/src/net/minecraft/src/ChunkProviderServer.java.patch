@@ -1,0 +1,175 @@
+--- a/src/net/minecraft/src/ChunkProviderServer.java
++++ b/src/net/minecraft/src/ChunkProviderServer.java
+@@ -2,12 +2,28 @@
+ 
+ import java.io.IOException;
+ import java.util.ArrayList;
+-import java.util.HashSet;
+ import java.util.List;
+ import java.util.Set;
+ 
+ public class ChunkProviderServer implements IChunkProvider {
+-    private Set chunksToUnload = new HashSet();
++    // mcplus: insertion-ordered, well-hashed (Long keys collided along diagonals)
++    private Set chunksToUnload = new java.util.LinkedHashSet();
++    // mcplus: direct-mapped cache in front of the hash map (64x64 slots by chunk x/z, enough for render
++    // distance 32). A slot with a key and no chunk means "not loaded": lighting and world generation
++    // ask about missing neighbours at the edge of the loaded area all the time. The slot is updated
++    // where chunks are added to and removed from the map, so the answer is never stale.
++    private final long[] mcplusKeys = mcplusNewKeys();
++    private final Chunk[] mcplusChunks = new Chunk[4096];
++
++    private static long[] mcplusNewKeys() {
++        long[] a = new long[4096];
++        java.util.Arrays.fill(a, Long.MIN_VALUE);
++        return a;
++    }
++
++    private static int mcplusSlot(int x, int z) {
++        return (x & 63) | (z & 63) << 6;
++    }
+     private Chunk defaultEmptyChunk;
+     private IChunkProvider currentChunkProvider;
+     private IChunkLoader currentChunkLoader;
+@@ -25,7 +41,15 @@
+ 
+     @Override
+     public boolean chunkExists(int var1, int var2) {
+-        return this.loadedChunkHashMap.containsItem(ChunkCoordIntPair.chunkXZ2Int(var1, var2));
++        long k = ChunkCoordIntPair.chunkXZ2Int(var1, var2);
++        int slot = mcplusSlot(var1, var2);
++        if (this.mcplusKeys[slot] == k) {
++            return this.mcplusChunks[slot] != null;
++        }
++        Chunk c = (Chunk)this.loadedChunkHashMap.getValueByKey(k);
++        this.mcplusKeys[slot] = k;
++        this.mcplusChunks[slot] = c;
++        return c != null;
+     }
+ 
+     public void unloadChunksIfNotNearSpawn(int var1, int var2) {
+@@ -35,10 +59,10 @@
+             int var5 = var2 * 16 + 8 - var3.posZ;
+             short var6 = 128;
+             if (var4 < -var6 || var4 > var6 || var5 < -var6 || var5 > var6) {
+-                this.chunksToUnload.add(ChunkCoordIntPair.chunkXZ2Int(var1, var2));
++                this.chunksToUnload.add(new McplusChunkKey(ChunkCoordIntPair.chunkXZ2Int(var1, var2)));
+             }
+         } else {
+-            this.chunksToUnload.add(ChunkCoordIntPair.chunkXZ2Int(var1, var2));
++            this.chunksToUnload.add(new McplusChunkKey(ChunkCoordIntPair.chunkXZ2Int(var1, var2)));
+         }
+     }
+ 
+@@ -51,7 +75,7 @@
+     @Override
+     public Chunk loadChunk(int var1, int var2) {
+         long var3 = ChunkCoordIntPair.chunkXZ2Int(var1, var2);
+-        this.chunksToUnload.remove(var3);
++        this.chunksToUnload.remove(new McplusChunkKey(var3));
+         Chunk var5 = (Chunk)this.loadedChunkHashMap.getValueByKey(var3);
+         if (var5 == null) {
+             var5 = this.safeLoadChunk(var1, var2);
+@@ -73,6 +97,9 @@
+             }
+ 
+             this.loadedChunkHashMap.add(var3, var5);
++            int slot = mcplusSlot(var1, var2);
++            this.mcplusKeys[slot] = var3;
++            this.mcplusChunks[slot] = var5;
+             this.loadedChunks.add(var5);
+             if (var5 != null) {
+                 var5.onChunkLoad();
+@@ -86,7 +113,16 @@
+ 
+     @Override
+     public Chunk provideChunk(int var1, int var2) {
+-        Chunk var3 = (Chunk)this.loadedChunkHashMap.getValueByKey(ChunkCoordIntPair.chunkXZ2Int(var1, var2));
++        long k = ChunkCoordIntPair.chunkXZ2Int(var1, var2);
++        int slot = mcplusSlot(var1, var2);
++        Chunk var3;
++        if (this.mcplusKeys[slot] == k) {
++            var3 = this.mcplusChunks[slot];
++        } else {
++            var3 = (Chunk)this.loadedChunkHashMap.getValueByKey(k);
++            this.mcplusKeys[slot] = k;
++            this.mcplusChunks[slot] = var3;
++        }
+         if (var3 == null) {
+             return !this.worldObj.findingSpawnPoint && !this.loadChunkOnProvideRequest ? this.defaultEmptyChunk : this.loadChunk(var1, var2);
+         } else {
+@@ -172,6 +208,43 @@
+         return true;
+     }
+ 
++    /** mcplus: autosave spread over ticks (see mcplusAutosaveStep). */
++    private int mcplusSaveCursor = -1;
++    private long mcplusSaveStart;
++    /** Self-test: chunks written by spread autosaves. */
++    static int mcplusSpreadSaved;
++
++    /** mcplus: starts an autosave pass; the chunks are written over the next ticks. */
++    void mcplusStartAutosave() {
++        this.mcplusSaveCursor = 0;
++        this.mcplusSaveStart = this.worldObj.getTotalWorldTime();
++    }
++
++    /**
++     * mcplus: vanilla autosave wrote every loaded chunk (every one with an entity in it, so nearly
++     * all) in one tick: with two players and a far view that's 1-2 s of frozen server and a burst
++     * of thousands of queued packets afterwards. Now each tick writes chunks for at most budgetNanos
++     * until the pass is done. A chunk unloaded before its turn is saved by the unload, as before.
++     */
++    void mcplusAutosaveStep(long budgetNanos) {
++        if (this.mcplusSaveCursor < 0) {
++            return;
++        }
++        long end = System.nanoTime() + budgetNanos;
++        while (this.mcplusSaveCursor < this.loadedChunks.size()) {
++            Chunk c = (Chunk)this.loadedChunks.get(this.mcplusSaveCursor++);
++            if (c.isModified || c.hasEntities && c.lastSaveTime < this.mcplusSaveStart) {
++                this.safeSaveChunk(c);
++                c.isModified = false;
++                mcplusSpreadSaved++;
++                if (System.nanoTime() > end) {
++                    return;
++                }
++            }
++        }
++        this.mcplusSaveCursor = -1;
++    }
++
+     @Override
+     public void saveExtraData() {
+         if (this.currentChunkLoader != null) {
+@@ -184,14 +257,28 @@
+         if (!this.worldObj.canNotSave) {
+             for (int var1 = 0; var1 < 100; var1++) {
+                 if (!this.chunksToUnload.isEmpty()) {
+-                    Long var2 = (Long)this.chunksToUnload.iterator().next();
++                    java.util.Iterator mcplusIt = this.chunksToUnload.iterator();
++                    long var2 = ((McplusChunkKey)mcplusIt.next()).key;
++                    mcplusIt.remove();
+                     Chunk var3 = (Chunk)this.loadedChunkHashMap.getValueByKey(var2);
++                    int slot = mcplusSlot((int)var2, (int)(var2 >>> 32));
++                    if (this.mcplusKeys[slot] == var2) {
++                        this.mcplusChunks[slot] = null;
++                        this.mcplusKeys[slot] = Long.MIN_VALUE;
++                    }
++                    if (var3 == null) {
++                        continue; // mcplus: vanilla crashed here if a queued chunk was already gone
++                    }
+                     var3.onChunkUnload();
+                     this.safeSaveChunk(var3);
+                     this.safeSaveExtraChunkData(var3);
+-                    this.chunksToUnload.remove(var2);
+                     this.loadedChunkHashMap.remove(var2);
+                     this.loadedChunks.remove(var3);
++                    this.worldObj.mcplusChunkEpoch++;
++                    if (this.mcplusKeys[slot] == var2) { // again: saving may have looked the chunk up
++                        this.mcplusChunks[slot] = null;
++                        this.mcplusKeys[slot] = Long.MIN_VALUE;
++                    }
+                 }
+             }
+ 

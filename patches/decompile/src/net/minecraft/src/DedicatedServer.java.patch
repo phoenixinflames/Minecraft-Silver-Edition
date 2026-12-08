@@ -1,0 +1,20 @@
+--- a/src/net/minecraft/src/DedicatedServer.java
++++ b/src/net/minecraft/src/DedicatedServer.java
+@@ -27,7 +27,7 @@
+     }
+ 
+     @Override
+-    protected boolean startServer() {
++    protected boolean startServer() throws IOException {
+         DedicatedServerCommandThread var1 = new DedicatedServerCommandThread(this);
+         var1.setDaemon(true);
+         var1.start();
+@@ -193,7 +193,7 @@
+     }
+ 
+     @Override
+-    protected void updateTimeLightAndEntities() {
++    public void updateTimeLightAndEntities() {
+         super.updateTimeLightAndEntities();
+         this.executePendingCommands();
+     }

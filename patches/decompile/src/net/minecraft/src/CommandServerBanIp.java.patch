@@ -1,0 +1,11 @@
+--- a/src/net/minecraft/src/CommandServerBanIp.java
++++ b/src/net/minecraft/src/CommandServerBanIp.java
+@@ -71,7 +71,7 @@
+         String[] var6 = new String[var5.size()];
+         int var7 = 0;
+ 
+-        for (EntityPlayerMP var9 : var5) {
++        for (EntityPlayerMP var9 : (Iterable<EntityPlayerMP>)var5) {
+             var9.playerNetServerHandler.kickPlayerFromServer("You have been IP banned.");
+             var6[var7++] = var9.getEntityName();
+         }

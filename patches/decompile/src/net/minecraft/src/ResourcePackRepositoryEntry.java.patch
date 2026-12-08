@@ -1,0 +1,11 @@
+--- a/src/net/minecraft/src/ResourcePackRepositoryEntry.java
++++ b/src/net/minecraft/src/ResourcePackRepositoryEntry.java
+@@ -20,7 +20,7 @@
+         this.resourcePackFile = var2;
+     }
+ 
+-    public void updateResourcePack() {
++    public void updateResourcePack() throws IOException {
+         this.reResourcePack = this.resourcePackFile.isDirectory() ? new FolderResourcePack(this.resourcePackFile) : new FileResourcePack(this.resourcePackFile);
+         this.rePackMetadataSection = (PackMetadataSection)this.reResourcePack.getPackMetadata(this.reResourcePackRepository.rprMetadataSerializer, "pack");
+ 

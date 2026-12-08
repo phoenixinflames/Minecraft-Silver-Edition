@@ -1,0 +1,14 @@
+--- a/src/net/minecraft/src/ChatClickData.java
++++ b/src/net/minecraft/src/ChatClickData.java
+@@ -21,6 +21,11 @@
+         this.field_78313_e = var4;
+         this.field_78310_f = var1.trimStringToWidth(var2.getChatLineString(), var3);
+         this.clickedUrl = this.findClickedUrl();
++    }
++
++    /** mcplus: the chat line clicked (one wrapped piece of a message). */
++    ChatLine mcplusLine() {
++        return this.line;
+     }
+ 
+     public String getClickedUrl() {

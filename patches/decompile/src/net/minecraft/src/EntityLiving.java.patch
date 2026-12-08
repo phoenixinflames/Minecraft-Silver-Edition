@@ -1,0 +1,20 @@
+--- a/src/net/minecraft/src/EntityLiving.java
++++ b/src/net/minecraft/src/EntityLiving.java
+@@ -280,7 +280,7 @@
+         super.onLivingUpdate();
+         this.worldObj.theProfiler.startSection("looting");
+         if (!this.worldObj.isRemote && this.canPickUpLoot() && !this.dead && this.worldObj.getGameRules().getGameRuleBooleanValue("mobGriefing")) {
+-            for (EntityItem var3 : this.worldObj.getEntitiesWithinAABB(EntityItem.class, this.boundingBox.expand(1.0, 0.0, 1.0))) {
++            for (EntityItem var3 : (Iterable<EntityItem>)this.worldObj.getEntitiesWithinAABB(EntityItem.class, this.boundingBox.expand(1.0, 0.0, 1.0))) {
+                 if (!var3.isDead && var3.getEntityItem() != null) {
+                     ItemStack var4 = var3.getEntityItem();
+                     int var5 = getArmorPosition(var4);
+@@ -813,7 +813,7 @@
+             if (this.field_110170_bx.hasKey("UUIDMost") && this.field_110170_bx.hasKey("UUIDLeast")) {
+                 UUID var5 = new UUID(this.field_110170_bx.getLong("UUIDMost"), this.field_110170_bx.getLong("UUIDLeast"));
+ 
+-                for (EntityLivingBase var8 : this.worldObj.getEntitiesWithinAABB(EntityLivingBase.class, this.boundingBox.expand(10.0, 10.0, 10.0))) {
++                for (EntityLivingBase var8 : (Iterable<EntityLivingBase>)this.worldObj.getEntitiesWithinAABB(EntityLivingBase.class, this.boundingBox.expand(10.0, 10.0, 10.0))) {
+                     if (var8.getUniqueID().equals(var5)) {
+                         this.leashedToEntity = var8;
+                         break;

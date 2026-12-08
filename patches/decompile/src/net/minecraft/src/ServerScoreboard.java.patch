@@ -1,0 +1,33 @@
+--- a/src/net/minecraft/src/ServerScoreboard.java
++++ b/src/net/minecraft/src/ServerScoreboard.java
+@@ -137,7 +137,7 @@
+             }
+         }
+ 
+-        for (Score var4 : this.func_96534_i(var1)) {
++        for (Score var4 : (Iterable<Score>)this.func_96534_i(var1)) {
+             var2.add(new Packet207SetScore(var4, 0));
+         }
+ 
+@@ -147,8 +147,8 @@
+     public void func_96549_e(ScoreObjective var1) {
+         List var2 = this.func_96550_d(var1);
+ 
+-        for (EntityPlayerMP var4 : this.field_96555_a.getConfigurationManager().playerEntityList) {
+-            for (Packet var6 : var2) {
++        for (EntityPlayerMP var4 : (Iterable<EntityPlayerMP>)this.field_96555_a.getConfigurationManager().playerEntityList) {
++            for (Packet var6 : (Iterable<Packet>)var2) {
+                 var4.playerNetServerHandler.sendPacketToPlayer(var6);
+             }
+         }
+@@ -172,8 +172,8 @@
+     public void func_96546_g(ScoreObjective var1) {
+         List var2 = this.func_96548_f(var1);
+ 
+-        for (EntityPlayerMP var4 : this.field_96555_a.getConfigurationManager().playerEntityList) {
+-            for (Packet var6 : var2) {
++        for (EntityPlayerMP var4 : (Iterable<EntityPlayerMP>)this.field_96555_a.getConfigurationManager().playerEntityList) {
++            for (Packet var6 : (Iterable<Packet>)var2) {
+                 var4.playerNetServerHandler.sendPacketToPlayer(var6);
+             }
+         }

@@ -1,0 +1,20 @@
+--- a/src/net/minecraft/src/Packet11PlayerPosition.java
++++ b/src/net/minecraft/src/Packet11PlayerPosition.java
+@@ -18,7 +18,7 @@
+     }
+ 
+     @Override
+-    public void readPacketData(DataInput var1) {
++    public void readPacketData(DataInput var1) throws java.io.IOException {
+         this.xPosition = var1.readDouble();
+         this.yPosition = var1.readDouble();
+         this.stance = var1.readDouble();
+@@ -27,7 +27,7 @@
+     }
+ 
+     @Override
+-    public void writePacketData(DataOutput var1) {
++    public void writePacketData(DataOutput var1) throws java.io.IOException {
+         var1.writeDouble(this.xPosition);
+         var1.writeDouble(this.yPosition);
+         var1.writeDouble(this.stance);

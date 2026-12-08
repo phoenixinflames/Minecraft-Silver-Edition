@@ -1,0 +1,29 @@
+--- a/src/net/minecraft/src/CallableSuspiciousClasses.java
++++ b/src/net/minecraft/src/CallableSuspiciousClasses.java
+@@ -15,7 +15,7 @@
+         this.theCrashReport = var1;
+     }
+ 
+-    public String callSuspiciousClasses() {
++    public String callSuspiciousClasses() throws SecurityException, NoSuchFieldException, IllegalAccessException, IllegalArgumentException {
+         StringBuilder var1 = new StringBuilder();
+         Field var2 = ClassLoader.class.getDeclaredField("classes");
+         var2.setAccessible(true);
+@@ -26,7 +26,7 @@
+         String var7 = "";
+         Collections.sort(var3, new ComparatorClassSorter(this));
+ 
+-        for (Class var9 : var3) {
++        for (Class var9 : (Iterable<Class>)var3) {
+             if (var9 != null) {
+                 String var10 = var9.getCanonicalName();
+                 if (var10 != null
+@@ -103,7 +103,7 @@
+ 
+     // $VF: synthetic method
+     @Override
+-    public Object call() {
++    public Object call() throws Exception {
+         return this.callSuspiciousClasses();
+     }
+ }

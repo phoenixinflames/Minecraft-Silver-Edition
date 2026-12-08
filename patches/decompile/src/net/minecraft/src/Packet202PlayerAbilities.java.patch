@@ -1,0 +1,20 @@
+--- a/src/net/minecraft/src/Packet202PlayerAbilities.java
++++ b/src/net/minecraft/src/Packet202PlayerAbilities.java
+@@ -24,7 +24,7 @@
+     }
+ 
+     @Override
+-    public void readPacketData(DataInput var1) {
++    public void readPacketData(DataInput var1) throws java.io.IOException {
+         byte var2 = var1.readByte();
+         this.setDisableDamage((var2 & 1) > 0);
+         this.setFlying((var2 & 2) > 0);
+@@ -35,7 +35,7 @@
+     }
+ 
+     @Override
+-    public void writePacketData(DataOutput var1) {
++    public void writePacketData(DataOutput var1) throws java.io.IOException {
+         byte var2 = 0;
+         if (this.getDisableDamage()) {
+             var2 = (byte)(var2 | 1);

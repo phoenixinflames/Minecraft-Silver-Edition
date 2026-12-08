@@ -1,0 +1,32 @@
+--- a/src/net/minecraft/src/ModifiableAttributeInstance.java
++++ b/src/net/minecraft/src/ModifiableAttributeInstance.java
+@@ -112,7 +112,7 @@
+     public void func_142049_d() {
+         Collection var1 = this.func_111122_c();
+         if (var1 != null) {
+-            for (AttributeModifier var3 : new ArrayList(var1)) {
++            for (AttributeModifier var3 : (Iterable<AttributeModifier>)new ArrayList(var1)) {
+                 this.removeModifier(var3);
+             }
+         }
+@@ -131,17 +131,17 @@
+     private double func_111129_g() {
+         double var1 = this.getBaseValue();
+ 
+-        for (AttributeModifier var4 : this.func_111130_a(0)) {
++        for (AttributeModifier var4 : (Iterable<AttributeModifier>)this.func_111130_a(0)) {
+             var1 += var4.getAmount();
+         }
+ 
+         double var7 = var1;
+ 
+-        for (AttributeModifier var6 : this.func_111130_a(1)) {
++        for (AttributeModifier var6 : (Iterable<AttributeModifier>)this.func_111130_a(1)) {
+             var7 += var1 * var6.getAmount();
+         }
+ 
+-        for (AttributeModifier var9 : this.func_111130_a(2)) {
++        for (AttributeModifier var9 : (Iterable<AttributeModifier>)this.func_111130_a(2)) {
+             var7 *= 1.0 + var9.getAmount();
+         }
+ 

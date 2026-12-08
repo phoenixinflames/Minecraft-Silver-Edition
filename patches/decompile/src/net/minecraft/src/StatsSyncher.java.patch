@@ -1,0 +1,20 @@
+--- a/src/net/minecraft/src/StatsSyncher.java
++++ b/src/net/minecraft/src/StatsSyncher.java
+@@ -94,7 +94,7 @@
+         return null;
+     }
+ 
+-    private void func_77421_a(Map var1, File var2, File var3, File var4) {
++    private void func_77421_a(Map var1, File var2, File var3, File var4) throws java.io.IOException {
+         PrintWriter var5 = new PrintWriter(new FileWriter(var3, false));
+ 
+         try {
+@@ -205,7 +205,7 @@
+     }
+ 
+     // $VF: synthetic method
+-    static void func_77414_a(StatsSyncher var0, Map var1, File var2, File var3, File var4) {
++    static void func_77414_a(StatsSyncher var0, Map var1, File var2, File var3, File var4) throws java.io.IOException {
+         var0.func_77421_a(var1, var2, var3, var4);
+     }
+ 

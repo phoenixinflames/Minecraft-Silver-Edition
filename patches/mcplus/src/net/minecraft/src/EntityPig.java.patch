@@ -1,0 +1,10 @@
+--- a/src/net/minecraft/src/EntityPig.java
++++ b/src/net/minecraft/src/EntityPig.java
+@@ -133,6 +133,7 @@
+         if (!this.worldObj.isRemote) {
+             EntityPigZombie var2 = new EntityPigZombie(this.worldObj);
+             var2.setLocationAndAngles(this.posX, this.posY, this.posZ, this.rotationYaw, this.rotationPitch);
++            var2.setCurrentItemOrArmor(0, new ItemStack(Item.swordGold)); // mcplus: MC-10257, was unarmed
+             this.worldObj.spawnEntityInWorld(var2);
+             this.setDead();
+         }

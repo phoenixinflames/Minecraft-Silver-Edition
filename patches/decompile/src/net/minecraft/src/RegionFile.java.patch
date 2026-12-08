@@ -1,0 +1,34 @@
+--- a/src/net/minecraft/src/RegionFile.java
++++ b/src/net/minecraft/src/RegionFile.java
+@@ -195,7 +195,7 @@
+         }
+     }
+ 
+-    private void write(int var1, byte[] var2, int var3) {
++    private void write(int var1, byte[] var2, int var3) throws IOException {
+         this.dataFile.seek(var1 * 4096);
+         this.dataFile.writeInt(var3 + 1);
+         this.dataFile.writeByte(2);
+@@ -214,19 +214,19 @@
+         return this.getOffset(var1, var2) != 0;
+     }
+ 
+-    private void setOffset(int var1, int var2, int var3) {
++    private void setOffset(int var1, int var2, int var3) throws IOException {
+         this.offsets[var1 + var2 * 32] = var3;
+         this.dataFile.seek((var1 + var2 * 32) * 4);
+         this.dataFile.writeInt(var3);
+     }
+ 
+-    private void setChunkTimestamp(int var1, int var2, int var3) {
++    private void setChunkTimestamp(int var1, int var2, int var3) throws IOException {
+         this.chunkTimestamps[var1 + var2 * 32] = var3;
+         this.dataFile.seek(4096 + (var1 + var2 * 32) * 4);
+         this.dataFile.writeInt(var3);
+     }
+ 
+-    public void close() {
++    public void close() throws IOException {
+         if (this.dataFile != null) {
+             this.dataFile.close();
+         }

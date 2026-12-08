@@ -1,0 +1,11 @@
+--- a/src/net/minecraft/src/BlockTripWire.java
++++ b/src/net/minecraft/src/BlockTripWire.java
+@@ -144,7 +144,7 @@
+             AxisAlignedBB.getAABBPool().getAABB(var2 + this.minX, var3 + this.minY, var4 + this.minZ, var2 + this.maxX, var3 + this.maxY, var4 + this.maxZ)
+         );
+         if (!var8.isEmpty()) {
+-            for (Entity var10 : var8) {
++            for (Entity var10 : (Iterable<Entity>)var8) {
+                 if (!var10.doesEntityNotTriggerPressurePlate()) {
+                     var7 = true;
+                     break;

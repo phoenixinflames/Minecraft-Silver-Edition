@@ -1,0 +1,11 @@
+--- a/src/net/minecraft/src/GuiNewChat.java
++++ b/src/net/minecraft/src/GuiNewChat.java
+@@ -117,7 +117,7 @@
+             this.deleteChatLine(var2);
+         }
+ 
+-        for (String var8 : this.mc.fontRenderer.listFormattedStringToWidth(var1, MathHelper.floor_float(this.func_96126_f() / this.func_96131_h()))) {
++        for (String var8 : (Iterable<String>)this.mc.fontRenderer.listFormattedStringToWidth(var1, MathHelper.floor_float(this.func_96126_f() / this.func_96131_h()))) {
+             if (var5 && this.field_73768_d > 0) {
+                 this.field_73769_e = true;
+                 this.scroll(1);

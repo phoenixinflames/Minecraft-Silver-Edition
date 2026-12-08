@@ -1,0 +1,11 @@
+--- a/src/net/minecraft/src/ItemLeash.java
++++ b/src/net/minecraft/src/ItemLeash.java
+@@ -31,7 +31,7 @@
+             EntityLiving.class, AxisAlignedBB.getAABBPool().getAABB(var2 - var7, var3 - var7, var4 - var7, var2 + var7, var3 + var7, var4 + var7)
+         );
+         if (var9 != null) {
+-            for (EntityLiving var11 : var9) {
++            for (EntityLiving var11 : (Iterable<EntityLiving>)var9) {
+                 if (var11.getLeashed() && var11.getLeashedToEntity() == var0) {
+                     if (var5 == null) {
+                         var5 = EntityLeashKnot.func_110129_a(var1, var2, var3, var4);

@@ -1,0 +1,12 @@
+--- a/src/net/minecraft/src/GuiMultiplayer.java
++++ b/src/net/minecraft/src/GuiMultiplayer.java
+@@ -97,6 +97,9 @@
+     @Override
+     protected void actionPerformed(GuiButton var1) {
+         if (var1.enabled) {
++            if ((var1.id == 2 || var1.id == 7) && (this.selectedServer < 0 || this.selectedServer >= this.internetServerList.countServers())) {
++                return; // mcplus: MC-12731, Edit/Delete on a LAN world (not a saved server) crashed the game
++            }
+             if (var1.id == 2) {
+                 String var2 = this.internetServerList.getServerData(this.selectedServer).serverName;
+                 if (var2 != null) {

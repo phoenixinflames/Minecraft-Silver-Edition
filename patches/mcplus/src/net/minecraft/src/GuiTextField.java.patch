@@ -1,0 +1,20 @@
+--- a/src/net/minecraft/src/GuiTextField.java
++++ b/src/net/minecraft/src/GuiTextField.java
+@@ -14,6 +14,8 @@
+     private boolean enableBackgroundDrawing = true;
+     private boolean canLoseFocus = true;
+     private boolean isFocused;
++    /** mcplus: full-height bar cursor even at the end (search boxes; vanilla draws "_" there). */
++    public boolean mcplusBar;
+     private boolean isEnabled = true;
+     private int lineScrollOffset;
+     private int cursorPosition;
+@@ -329,7 +331,7 @@
+             }
+ 
+             if (var6) {
+-                if (var14) {
++                if (var14 || this.mcplusBar) {
+                     Gui.drawRect(var11, var8 - 1, var11 + 1, var8 + 1 + this.fontRenderer.FONT_HEIGHT, -3092272);
+                 } else {
+                     this.fontRenderer.drawStringWithShadow("_", var11, var8, var1);

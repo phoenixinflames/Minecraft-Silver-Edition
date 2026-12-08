@@ -1,0 +1,20 @@
+--- a/src/net/minecraft/src/RConThreadBase.java
++++ b/src/net/minecraft/src/RConThreadBase.java
+@@ -110,7 +110,7 @@
+     protected void closeAllSockets_do(boolean var1) {
+         int var2 = 0;
+ 
+-        for (DatagramSocket var4 : this.socketList) {
++        for (DatagramSocket var4 : (Iterable<DatagramSocket>)this.socketList) {
+             if (this.closeSocket(var4, false)) {
+                 var2++;
+             }
+@@ -118,7 +118,7 @@
+ 
+         this.socketList.clear();
+ 
+-        for (ServerSocket var6 : this.serverSocketList) {
++        for (ServerSocket var6 : (Iterable<ServerSocket>)this.serverSocketList) {
+             if (this.closeServerSocket_do(var6, false)) {
+                 var2++;
+             }

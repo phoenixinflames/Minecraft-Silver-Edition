@@ -1,0 +1,33 @@
+--- a/src/net/minecraft/src/Chunk.java
++++ b/src/net/minecraft/src/Chunk.java
+@@ -157,6 +157,18 @@
+         }
+     }
+ 
++    /** mcplus: true once the one-time relight after generation has run (saved with the chunk). */
++    public boolean mcplusLightFixed;
++
++    /** mcplus: queue a sky-light gap check for every column of this chunk. */
++    public void mcplusFlagAllGaps() {
++        for (int x = 0; x < 16; x++) {
++            for (int z = 0; z < 16; z++) {
++                this.propagateSkylightOcclusion(x, z);
++            }
++        }
++    }
++
+     private void propagateSkylightOcclusion(int var1, int var2) {
+         this.updateSkylightColumns[var1 + var2 * 16] = true;
+         this.isGapLightingUpdated = true;
+@@ -790,7 +802,11 @@
+         this.storageArrays = var1;
+     }
+ 
++    /** mcplus: bumped whenever the client fills this chunk from a packet (its biomes may have changed). */
++    int mcplusFills;
++
+     public void fillChunk(byte[] var1, int var2, int var3, boolean var4) {
++        this.mcplusFills++;
+         int var5 = 0;
+         boolean var6 = !this.worldObj.provider.hasNoSky;
+ 

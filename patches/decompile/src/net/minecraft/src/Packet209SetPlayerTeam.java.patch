@@ -1,0 +1,29 @@
+--- a/src/net/minecraft/src/Packet209SetPlayerTeam.java
++++ b/src/net/minecraft/src/Packet209SetPlayerTeam.java
+@@ -47,7 +47,7 @@
+     }
+ 
+     @Override
+-    public void readPacketData(DataInput var1) {
++    public void readPacketData(DataInput var1) throws java.io.IOException {
+         this.teamName = readString(var1, 16);
+         this.mode = var1.readByte();
+         if (this.mode == 0 || this.mode == 2) {
+@@ -67,7 +67,7 @@
+     }
+ 
+     @Override
+-    public void writePacketData(DataOutput var1) {
++    public void writePacketData(DataOutput var1) throws java.io.IOException {
+         writeString(this.teamName, var1);
+         var1.writeByte(this.mode);
+         if (this.mode == 0 || this.mode == 2) {
+@@ -80,7 +80,7 @@
+         if (this.mode == 0 || this.mode == 3 || this.mode == 4) {
+             var1.writeShort(this.playerNames.size());
+ 
+-            for (String var3 : this.playerNames) {
++            for (String var3 : (Iterable<String>)this.playerNames) {
+                 writeString(var3, var1);
+             }
+         }

@@ -1,0 +1,11 @@
+--- a/src/net/minecraft/src/BlockBed.java
++++ b/src/net/minecraft/src/BlockBed.java
+@@ -35,7 +35,7 @@
+             if (isBedOccupied(var10)) {
+                 EntityPlayer var22 = null;
+ 
+-                for (EntityPlayer var25 : var1.playerEntities) {
++                for (EntityPlayer var25 : (Iterable<EntityPlayer>)var1.playerEntities) {
+                     if (var25.isPlayerSleeping()) {
+                         ChunkCoordinates var14 = var25.playerLocation;
+                         if (var14.posX == var2 && var14.posY == var3 && var14.posZ == var4) {

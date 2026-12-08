@@ -1,0 +1,38 @@
+--- a/src/net/minecraft/src/Scoreboard.java
++++ b/src/net/minecraft/src/Scoreboard.java
+@@ -62,7 +62,7 @@
+     public Collection func_96534_i(ScoreObjective var1) {
+         ArrayList var2 = new ArrayList();
+ 
+-        for (Map var4 : this.field_96544_c.values()) {
++        for (Map var4 : (Iterable<Map>)this.field_96544_c.values()) {
+             Score var5 = (Score)var4.get(var1);
+             if (var5 != null) {
+                 var2.add(var5);
+@@ -92,7 +92,7 @@
+         Collection var1 = this.field_96544_c.values();
+         ArrayList var2 = new ArrayList();
+ 
+-        for (Map var4 : var1) {
++        for (Map var4 : (Iterable<Map>)var1) {
+             var2.addAll(var4.values());
+         }
+ 
+@@ -122,7 +122,7 @@
+             var5.remove(var1);
+         }
+ 
+-        for (Map var4 : this.field_96544_c.values()) {
++        for (Map var4 : (Iterable<Map>)this.field_96544_c.values()) {
+             var4.remove(var1);
+         }
+ 
+@@ -156,7 +156,7 @@
+     public void func_96511_d(ScorePlayerTeam var1) {
+         this.field_96542_e.remove(var1.func_96661_b());
+ 
+-        for (String var3 : var1.getMembershipCollection()) {
++        for (String var3 : (Iterable<String>)var1.getMembershipCollection()) {
+             this.teamMemberships.remove(var3);
+         }
+ 

@@ -1,0 +1,29 @@
+--- a/src/net/minecraft/src/EntityLeashKnot.java
++++ b/src/net/minecraft/src/EntityLeashKnot.java
+@@ -66,7 +66,7 @@
+                         .getAABB(this.posX - var4, this.posY - var4, this.posZ - var4, this.posX + var4, this.posY + var4, this.posZ + var4)
+                 );
+             if (var6 != null) {
+-                for (EntityLiving var8 : var6) {
++                for (EntityLiving var8 : (Iterable<EntityLiving>)var6) {
+                     if (var8.getLeashed() && var8.getLeashedToEntity() == var1) {
+                         var8.setLeashedToEntity(this, true);
+                         var3 = true;
+@@ -86,7 +86,7 @@
+                             .getAABB(this.posX - var9, this.posY - var9, this.posZ - var9, this.posX + var9, this.posY + var9, this.posZ + var9)
+                     );
+                 if (var10 != null) {
+-                    for (EntityLiving var12 : var10) {
++                    for (EntityLiving var12 : (Iterable<EntityLiving>)var10) {
+                         if (var12.getLeashed() && var12.getLeashedToEntity() == this) {
+                             var12.clearLeashed(true, false);
+                         }
+@@ -117,7 +117,7 @@
+         );
+         Object var5 = null;
+         if (var4 != null) {
+-            for (EntityLeashKnot var7 : var4) {
++            for (EntityLeashKnot var7 : (Iterable<EntityLeashKnot>)var4) {
+                 if (var7.xPosition == var1 && var7.yPosition == var2 && var7.zPosition == var3) {
+                     return var7;
+                 }

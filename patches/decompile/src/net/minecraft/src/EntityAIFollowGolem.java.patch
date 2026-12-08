@@ -1,0 +1,11 @@
+--- a/src/net/minecraft/src/EntityAIFollowGolem.java
++++ b/src/net/minecraft/src/EntityAIFollowGolem.java
+@@ -28,7 +28,7 @@
+             return false;
+         }
+ 
+-        for (EntityIronGolem var3 : var1) {
++        for (EntityIronGolem var3 : (Iterable<EntityIronGolem>)var1) {
+             if (var3.getHoldRoseTick() > 0) {
+                 this.theGolem = var3;
+                 break;

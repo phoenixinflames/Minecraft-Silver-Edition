@@ -1,0 +1,11 @@
+--- a/src/net/minecraft/src/SoundPoolURLConnection.java
++++ b/src/net/minecraft/src/SoundPoolURLConnection.java
+@@ -20,7 +20,7 @@
+     }
+ 
+     @Override
+-    public InputStream getInputStream() {
++    public InputStream getInputStream() throws java.io.IOException {
+         return SoundPool.func_110655_a(this.theSoundPool).getResource(this.field_110659_b).getInputStream();
+     }
+ 

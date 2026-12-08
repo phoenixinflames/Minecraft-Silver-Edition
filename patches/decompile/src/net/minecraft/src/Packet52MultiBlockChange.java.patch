@@ -1,0 +1,20 @@
+--- a/src/net/minecraft/src/Packet52MultiBlockChange.java
++++ b/src/net/minecraft/src/Packet52MultiBlockChange.java
+@@ -55,7 +55,7 @@
+     }
+ 
+     @Override
+-    public void readPacketData(DataInput var1) {
++    public void readPacketData(DataInput var1) throws IOException {
+         this.xPosition = var1.readInt();
+         this.zPosition = var1.readInt();
+         this.size = var1.readShort() & '\uffff';
+@@ -67,7 +67,7 @@
+     }
+ 
+     @Override
+-    public void writePacketData(DataOutput var1) {
++    public void writePacketData(DataOutput var1) throws IOException {
+         var1.writeInt(this.xPosition);
+         var1.writeInt(this.zPosition);
+         var1.writeShort((short)this.size);

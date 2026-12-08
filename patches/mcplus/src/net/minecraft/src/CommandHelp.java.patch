@@ -1,0 +1,12 @@
+--- a/src/net/minecraft/src/CommandHelp.java
++++ b/src/net/minecraft/src/CommandHelp.java
+@@ -37,6 +37,9 @@
+         try {
+             var6 = var2.length == 0 ? 0 : parseIntBounded(var1, var2[0], 1, var5 + 1) - 1;
+         } catch (NumberInvalidException var10) {
++            if (var2[0].matches("-?[0-9]+")) {
++                throw var10; // mcplus: MC-12769 a page number out of range says so, not "unknown command"
++            }
+             Map var8 = this.getCommands();
+             ICommand var9 = (ICommand)var8.get(var2[0]);
+             if (var9 != null) {

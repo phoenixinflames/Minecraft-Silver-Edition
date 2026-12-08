@@ -1,0 +1,20 @@
+--- a/src/net/minecraft/src/Block.java
++++ b/src/net/minecraft/src/Block.java
+@@ -75,7 +75,7 @@
+         .disableStats()
+         .setTextureName("water_still");
+     public static final BlockFluid lavaMoving = (BlockFluid)new BlockFlowing(10, Material.lava)
+-        .setHardness(0.0F)
++        .setHardness(100.0F) // mcplus: MC-30070, was 0 so TNT destroyed flowing lava (still lava had 100)
+         .setLightValue(1.0F)
+         .setUnlocalizedName("lava")
+         .disableStats()
+@@ -1299,7 +1299,7 @@
+     }
+ 
+     public float getAmbientOcclusionLightValue(IBlockAccess var1, int var2, int var3, int var4) {
+-        return var1.isBlockNormalCube(var2, var3, var4) ? 0.2F : 1.0F;
++        return var1.isBlockNormalCube(var2, var3, var4) ? 1.0F - 0.8F * McplusOptions.aoLevel : 1.0F; // mcplus: Smooth Lighting Level
+     }
+ 
+     public void onFallenUpon(World var1, int var2, int var3, int var4, Entity var5, float var6) {

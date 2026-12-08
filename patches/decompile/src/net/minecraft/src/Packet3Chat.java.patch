@@ -1,0 +1,17 @@
+--- a/src/net/minecraft/src/Packet3Chat.java
++++ b/src/net/minecraft/src/Packet3Chat.java
+@@ -32,12 +32,12 @@
+     }
+ 
+     @Override
+-    public void readPacketData(DataInput var1) {
++    public void readPacketData(DataInput var1) throws java.io.IOException {
+         this.message = readString(var1, 32767);
+     }
+ 
+     @Override
+-    public void writePacketData(DataOutput var1) {
++    public void writePacketData(DataOutput var1) throws java.io.IOException {
+         writeString(this.message, var1);
+     }
+ 

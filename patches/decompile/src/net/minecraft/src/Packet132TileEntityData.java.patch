@@ -1,0 +1,20 @@
+--- a/src/net/minecraft/src/Packet132TileEntityData.java
++++ b/src/net/minecraft/src/Packet132TileEntityData.java
+@@ -24,7 +24,7 @@
+     }
+ 
+     @Override
+-    public void readPacketData(DataInput var1) {
++    public void readPacketData(DataInput var1) throws java.io.IOException {
+         this.xPosition = var1.readInt();
+         this.yPosition = var1.readShort();
+         this.zPosition = var1.readInt();
+@@ -33,7 +33,7 @@
+     }
+ 
+     @Override
+-    public void writePacketData(DataOutput var1) {
++    public void writePacketData(DataOutput var1) throws java.io.IOException {
+         var1.writeInt(this.xPosition);
+         var1.writeShort(this.yPosition);
+         var1.writeInt(this.zPosition);

@@ -1,0 +1,253 @@
+package net.minecraft.src;
+
+/**
+ * mcplus: cave culling and the per-frame list of sections to draw.
+ *
+ * Each frame a breadth-first walk starts at the camera's section and moves to neighbouring sections
+ * that are inside the view frustum, only through faces whose open space connects (McplusVisGraph),
+ * and never back towards the camera. Sections it doesn't reach are hidden behind solid blocks.
+ * The walk also replaces vanilla's "test every section against the frustum, then go through every
+ * section to find what to draw": its output is the draw list, already ordered near to far.
+ *
+ * Everything the walk reads lives in flat arrays indexed by grid slot (a WorldRenderer never changes
+ * slot, only position), so it doesn't chase thousands of objects through memory every frame.
+ */
+final class McplusCuller {
+    private static final int[] DX = {0, 0, 0, 0, -1, 1};
+    private static final int[] DY = {-1, 1, 0, 0, 0, 0};
+    private static final int[] DZ = {0, 0, -1, 1, 0, 0};
+    /** Half size of the box tested against the frustum (vanilla pads sections by 6 blocks). */
+    private static final float HALF = 14.0F;
+
+    private final int w;
+    private final int h;
+    private final int d;
+    private final WorldRenderer[] slots;
+    private final long[] vis;
+    private final boolean[] geometry;
+    private final int[] secX;
+    private final int[] secZ;
+    private final int[] frame;
+    private final int[] queue;
+    private final int[] info;
+    /** Frame in which a section was found outside the frustum (so it isn't tested again from another side). */
+    private final int[] outside;
+    /** This frame's frustum planes as a*x + b*y + c*z + k over section origins (see prepare). */
+    private final double[] plane = new double[24];
+    private int curFrame;
+    /** Last walk's inputs: the same inputs and no section changed means the same result. */
+    boolean dirty = true;
+    private final double[] lastIn = new double[6];
+    private final float[] lastPlanes = new float[24];
+    /** Walks skipped because nothing changed (self-test). */
+    int skipped;
+    /** True when culling is off (or the camera is outside the world): everything counts as seen. */
+    boolean all = true;
+    /** Sections with something to draw, reached this frame, near to far. */
+    final WorldRenderer[] visible;
+    int visibleCount;
+    /** Sections the walk reached (including empty ones), for the self-test. */
+    int reached;
+
+    McplusCuller(WorldRenderer[] renderers, int w, int h, int d) {
+        this.w = w;
+        this.h = h;
+        this.d = d;
+        int n = renderers.length;
+        this.slots = renderers;
+        this.vis = new long[n];
+        this.geometry = new boolean[n];
+        this.secX = new int[n];
+        this.secZ = new int[n];
+        this.frame = new int[n];
+        this.queue = new int[n];
+        this.info = new int[n];
+        this.outside = new int[n];
+        this.visible = new WorldRenderer[n];
+        for (int i = 0; i < n; i++) {
+            WorldRenderer wr = renderers[i];
+            wr.mcplusCuller = this;
+            wr.mcplusSlot = i;
+            this.frame[i] = -1;
+            this.outside[i] = -1;
+            this.changed(wr);
+        }
+    }
+
+    /** A renderer moved or was rebuilt (main thread). */
+    void changed(WorldRenderer wr) {
+        this.dirty = true;
+        int s = wr.mcplusSlot;
+        this.vis[s] = wr.mcplusVis;
+        this.geometry[s] = !wr.skipRenderPass[0] || !wr.skipRenderPass[1];
+        this.secX[s] = wr.posX >> 4;
+        this.secZ[s] = wr.posZ >> 4;
+    }
+
+    /** Grid slot holding this section, or -1 if it isn't in the grid right now. */
+    int slot(int x, int y, int z) {
+        if (y < 0 || y >= this.h) {
+            return -1;
+        }
+        int s = (Math.floorMod(z, this.d) * this.h + y) * this.w + Math.floorMod(x, this.w);
+        return this.secX[s] == x && this.secZ[s] == z ? s : -1;
+    }
+
+    boolean seen(WorldRenderer wr) {
+        return this.all || this.frame[wr.mcplusSlot] == this.curFrame;
+    }
+
+    /** False only for a section in the grid that the walk didn't reach. */
+    boolean seenAt(int x, int y, int z) {
+        if (this.all) {
+            return true;
+        }
+        int s = this.slot(x, y, z);
+        return s < 0 || this.frame[s] == this.curFrame;
+    }
+
+    /**
+     * Folds everything per-frame into the planes: the camera offset, the plane distance, and the
+     * "most positive corner" of a section's padded box, so each test is a plane dot its origin.
+     */
+    private void prepare(float[][] f, double fx, double fy, double fz) {
+        double[] q = this.plane;
+        for (int i = 0; i < 6; i++) {
+            float[] p = f[i];
+            double a = p[0];
+            double b = p[1];
+            double c = p[2];
+            q[i * 4] = a;
+            q[i * 4 + 1] = b;
+            q[i * 4 + 2] = c;
+            // section centre = origin + 8, relative to the player
+            q[i * 4 + 3] = p[3] + (Math.abs(a) + Math.abs(b) + Math.abs(c)) * HALF + a * (8.0 - fx) + b * (8.0 - fy) + c * (8.0 - fz);
+        }
+    }
+
+    private boolean same(double cx, double cy, double cz, double fx, double fy, double fz, float[][] planes) {
+        double[] l = this.lastIn;
+        if (l[0] != cx || l[1] != cy || l[2] != cz || l[3] != fx || l[4] != fy || l[5] != fz) {
+            return false;
+        }
+        for (int i = 0; i < 6; i++) {
+            for (int j = 0; j < 4; j++) {
+                if (this.lastPlanes[i * 4 + j] != planes[i][j]) {
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
+
+    private void remember(double cx, double cy, double cz, double fx, double fy, double fz, float[][] planes) {
+        double[] l = this.lastIn;
+        l[0] = cx;
+        l[1] = cy;
+        l[2] = cz;
+        l[3] = fx;
+        l[4] = fy;
+        l[5] = fz;
+        for (int i = 0; i < 6; i++) {
+            for (int j = 0; j < 4; j++) {
+                this.lastPlanes[i * 4 + j] = planes[i][j];
+            }
+        }
+    }
+
+    private boolean inFrustum(int x, int y, int z) {
+        double[] q = this.plane;
+        for (int i = 0; i < 24; i += 4) {
+            if (!(q[i] * x + q[i + 1] * y + q[i + 2] * z + q[i + 3] > 0.0)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
+     * Runs the walk for this frame from the camera at cx/cy/cz. The frustum planes are relative to
+     * fx/fy/fz (the player's position; in third person the camera sits behind it). Returns false if
+     * culling can't run here (the caller then draws the vanilla way).
+     */
+    boolean cull(double cx, double cy, double cz, double fx, double fy, double fz, float[][] planes) {
+        if (!this.dirty && !this.all && McplusOptions.caveCulling && this.same(cx, cy, cz, fx, fy, fz, planes)) {
+            // standing still and nothing rebuilt: same walk (vanilla's frustum pass, which changes isInFrustum,
+            // only runs while the walk is off and then marks this dirty)
+            this.skipped++;
+            return true;
+        }
+        this.dirty = false;
+        this.remember(cx, cy, cz, fx, fy, fz, planes);
+        this.curFrame++;
+        this.visibleCount = 0;
+        this.reached = 0;
+        int frameNo = this.curFrame;
+        int sx = MathHelper.floor_double(cx) >> 4;
+        int sy = MathHelper.floor_double(cy) >> 4;
+        int sz = MathHelper.floor_double(cz) >> 4;
+        int start = McplusOptions.caveCulling ? this.slot(sx, sy, sz) : -1;
+        if (start < 0) {
+            this.all = true; // off, or above/below the world
+            return false;
+        }
+        this.all = false;
+        int[] q = this.queue;
+        int[] in = this.info; // bits 0-5: directions travelled, bits 8-10: face entered by (7 = start)
+        int head = 0;
+        int tail = 0;
+        this.frame[start] = frameNo;
+        q[tail] = start;
+        in[tail++] = 7 << 8;
+        this.prepare(planes, fx, fy, fz);
+        int[] out = this.outside;
+        while (head < tail) {
+            int s = q[head];
+            int inf = in[head++];
+            if (this.geometry[s]) {
+                WorldRenderer wr = this.slots[s];
+                wr.isInFrustum = true;
+                this.visible[this.visibleCount++] = wr;
+            }
+            int dirs = inf & 63;
+            int entered = inf >> 8;
+            long v = this.vis[s];
+            int x = this.secX[s];
+            int z = this.secZ[s];
+            int ix = s % this.w;
+            int iy = s / this.w % this.h;
+            int iz = s / (this.w * this.h);
+            for (int dir = 0; dir < 6; dir++) {
+                if ((dirs >> (dir ^ 1) & 1) != 0) {
+                    continue; // never back towards the camera
+                }
+                if (entered != 7 && (v >>> (entered * 6 + dir) & 1L) == 0L) {
+                    continue;
+                }
+                int ny = iy + DY[dir];
+                if (ny < 0 || ny >= this.h) {
+                    continue;
+                }
+                int nix = ix + DX[dir];
+                int niz = iz + DZ[dir];
+                nix = nix < 0 ? this.w - 1 : nix == this.w ? 0 : nix;
+                niz = niz < 0 ? this.d - 1 : niz == this.d ? 0 : niz;
+                int n = (niz * this.h + ny) * this.w + nix;
+                int nx = x + DX[dir];
+                int nz = z + DZ[dir];
+                if (this.secX[n] != nx || this.secZ[n] != nz || this.frame[n] == frameNo || out[n] == frameNo) {
+                    continue; // outside the loaded grid, already reached, or already found off screen
+                }
+                if (!this.inFrustum(nx << 4, ny << 4, nz << 4)) {
+                    out[n] = frameNo;
+                    continue;
+                }
+                this.frame[n] = frameNo;
+                q[tail] = n;
+                in[tail++] = (dirs | 1 << dir) | (dir ^ 1) << 8;
+            }
+        }
+        this.reached = tail;
+        return true;
+    }
+}

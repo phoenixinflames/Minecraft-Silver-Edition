@@ -1,0 +1,11 @@
+--- a/src/net/minecraft/src/ResourcePackRepositoryFilter.java
++++ b/src/net/minecraft/src/ResourcePackRepositoryFilter.java
+@@ -8,6 +8,8 @@
+     public boolean accept(File var1) {
+         boolean var2 = var1.isFile() && var1.getName().endsWith(".zip");
+         boolean var3 = var1.isDirectory() && new File(var1, "pack.mcmeta").isFile();
++        // mcplus: old texture pack folders (pack.txt, terrain.png or textures/) too
++        var3 |= var1.isDirectory() && (new File(var1, "pack.txt").isFile() || new File(var1, "terrain.png").isFile() || new File(var1, "textures").isDirectory());
+         return var2 || var3;
+     }
+ }

@@ -1,0 +1,17 @@
+--- a/src/net/minecraft/src/NBTTagShort.java
++++ b/src/net/minecraft/src/NBTTagShort.java
+@@ -16,12 +16,12 @@
+     }
+ 
+     @Override
+-    void write(DataOutput var1) {
++    void write(DataOutput var1) throws java.io.IOException {
+         var1.writeShort(this.data);
+     }
+ 
+     @Override
+-    void load(DataInput var1, int var2) {
++    void load(DataInput var1, int var2) throws java.io.IOException {
+         this.data = var1.readShort();
+     }
+ 

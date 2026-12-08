@@ -1,0 +1,65 @@
+--- a/resources/assets/minecraft/lang/en_US.lang
++++ b/resources/assets/minecraft/lang/en_US.lang
+@@ -35,7 +35,7 @@
+ menu.convertingLevel=Converting world
+ menu.simulating=Simulating the world for a bit
+ menu.respawning=Respawning
+-menu.shareToLan=Open to LAN
++menu.shareToLan=Host World
+ 
+ selectWorld.title=Select World
+ selectWorld.empty=empty
+@@ -109,6 +109,10 @@
+ generator.default=Default
+ generator.flat=Superflat
+ generator.largeBiomes=Large Biomes
++generator.beta173=Beta 1.7.3
++generator.lceSmall=Small Island
++generator.lceMedium=Medium Island
++generator.lceLarge=Large Island
+ 
+ selectServer.title=Select Server
+ selectServer.empty=empty
+@@ -128,9 +132,9 @@
+ addServer.enterIp=Server Address
+ addServer.add=Done
+ addServer.hideAddress=Hide Address
+-lanServer.title=LAN World
++lanServer.title=Host World
+ lanServer.scanning=Scanning for games on your local network
+-lanServer.start=Start LAN World
++lanServer.start=Host World
+ lanServer.otherPlayers=Settings for Other Players
+ mcoServer.title=Minecraft Online World
+ 
+@@ -293,9 +297,30 @@
+ key.fog=Toggle Fog
+ key.sneak=Sneak
+ key.playerlist=List Players
++key.mcplus.players=Players Menu
++key.mcplus.commands=Commands Menu
++mcplus.players.title=Players
+ key.attack=Attack
+ key.use=Use Item
+ key.pickItem=Pick Block
++key.mcplus.sprint=Sprint
++options.mcplus.biomeBlend=Biome Blend
++key.mcplus.sortInventory=Sort Inventory
++key.mcplus.screenshot=Take Screenshot
++key.mcplus.togglePerspective=Toggle Perspective
++key.mcplus.smoothCamera=Toggle Cinematic Camera
++key.mcplus.fullscreen=Toggle Fullscreen
++key.mcplus.hideGui=Hide HUD
++key.mcplus.zoom=Zoom
++key.mcplus.hotbar.1=Hotbar Slot 1
++key.mcplus.hotbar.2=Hotbar Slot 2
++key.mcplus.hotbar.3=Hotbar Slot 3
++key.mcplus.hotbar.4=Hotbar Slot 4
++key.mcplus.hotbar.5=Hotbar Slot 5
++key.mcplus.hotbar.6=Hotbar Slot 6
++key.mcplus.hotbar.7=Hotbar Slot 7
++key.mcplus.hotbar.8=Hotbar Slot 8
++key.mcplus.hotbar.9=Hotbar Slot 9
+ key.mouseButton=Button %1$s
+ key.command=Command
+ 

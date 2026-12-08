@@ -1,0 +1,11 @@
+--- a/src/net/minecraft/src/EntityAIPlay.java
++++ b/src/net/minecraft/src/EntityAIPlay.java
+@@ -27,7 +27,7 @@
+         List var1 = this.villagerObj.worldObj.getEntitiesWithinAABB(EntityVillager.class, this.villagerObj.boundingBox.expand(6.0, 3.0, 6.0));
+         double var2 = Double.MAX_VALUE;
+ 
+-        for (EntityVillager var5 : var1) {
++        for (EntityVillager var5 : (Iterable<EntityVillager>)var1) {
+             if (var5 != this.villagerObj && !var5.isPlaying() && var5.getGrowingAge() < 0) {
+                 double var6 = var5.getDistanceSqToEntity(this.villagerObj);
+                 if (!(var6 > var2)) {

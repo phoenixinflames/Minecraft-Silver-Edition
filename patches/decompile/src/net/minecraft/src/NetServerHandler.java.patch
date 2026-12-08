@@ -1,0 +1,11 @@
+--- a/src/net/minecraft/src/NetServerHandler.java
++++ b/src/net/minecraft/src/NetServerHandler.java
+@@ -765,7 +765,7 @@
+     public void handleAutoComplete(Packet203AutoComplete var1) {
+         StringBuilder var2 = new StringBuilder();
+ 
+-        for (String var4 : this.mcServer.getPossibleCompletions(this.playerEntity, var1.getText())) {
++        for (String var4 : (Iterable<String>)this.mcServer.getPossibleCompletions(this.playerEntity, var1.getText())) {
+             if (var2.length() > 0) {
+                 var2.append("\u0000");
+             }

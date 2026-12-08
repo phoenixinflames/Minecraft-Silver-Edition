@@ -1,0 +1,17 @@
+--- a/src/net/minecraft/src/Packet255KickDisconnect.java
++++ b/src/net/minecraft/src/Packet255KickDisconnect.java
+@@ -14,12 +14,12 @@
+     }
+ 
+     @Override
+-    public void readPacketData(DataInput var1) {
++    public void readPacketData(DataInput var1) throws java.io.IOException {
+         this.reason = readString(var1, 256);
+     }
+ 
+     @Override
+-    public void writePacketData(DataOutput var1) {
++    public void writePacketData(DataOutput var1) throws java.io.IOException {
+         writeString(this.reason, var1);
+     }
+ 

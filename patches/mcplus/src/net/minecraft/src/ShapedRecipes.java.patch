@@ -1,0 +1,22 @@
+--- a/src/net/minecraft/src/ShapedRecipes.java
++++ b/src/net/minecraft/src/ShapedRecipes.java
+@@ -14,6 +14,19 @@
+         this.recipeHeight = var2;
+         this.recipeItems = var3;
+         this.recipeOutput = var4;
++    }
++
++    /** mcplus: for the console crafting menu. */
++    int mcplusWidth() {
++        return this.recipeWidth;
++    }
++
++    int mcplusHeight() {
++        return this.recipeHeight;
++    }
++
++    ItemStack[] mcplusItems() {
++        return this.recipeItems;
+     }
+ 
+     @Override

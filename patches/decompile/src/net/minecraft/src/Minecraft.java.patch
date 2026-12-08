@@ -1,0 +1,66 @@
+--- a/src/net/minecraft/src/Minecraft.java
++++ b/src/net/minecraft/src/Minecraft.java
+@@ -160,7 +160,7 @@
+         this.serverPort = var2;
+     }
+ 
+-    private void startGame() {
++    private void startGame() throws LWJGLException {
+         this.gameSettings = new GameSettings(this, this.mcDataDir);
+         if (this.gameSettings.overrideHeight > 0 && this.gameSettings.overrideWidth > 0) {
+             this.displayWidth = this.gameSettings.overrideWidth;
+@@ -285,7 +285,7 @@
+     public void refreshResources() {
+         ArrayList var1 = Lists.newArrayList(this.defaultResourcePacks);
+ 
+-        for (ResourcePackRepositoryEntry var3 : this.mcResourcePackRepository.getRepositoryEntries()) {
++        for (ResourcePackRepositoryEntry var3 : (Iterable<ResourcePackRepositoryEntry>)this.mcResourcePackRepository.getRepositoryEntries()) {
+             var1.add(var3.getResourcePack());
+         }
+ 
+@@ -300,7 +300,7 @@
+         this.defaultResourcePacks.add(this.mcDefaultResourcePack);
+     }
+ 
+-    private ByteBuffer readImage(File var1) {
++    private ByteBuffer readImage(File var1) throws IOException {
+         BufferedImage var2 = ImageIO.read(var1);
+         int[] var3 = var2.getRGB(0, 0, var2.getWidth(), var2.getHeight(), null, 0, var2.getWidth());
+         ByteBuffer var4 = ByteBuffer.allocate(4 * var3.length);
+@@ -313,15 +313,15 @@
+         return var4;
+     }
+ 
+-    private void updateDisplayMode() {
++    private void updateDisplayMode() throws LWJGLException {
+         HashSet var1 = new HashSet();
+         Collections.addAll(var1, Display.getAvailableDisplayModes());
+         DisplayMode var2 = Display.getDesktopDisplayMode();
+         if (!var1.contains(var2) && Util.getOSType() == EnumOS.MACOS) {
+-            for (DisplayMode var4 : macDisplayModes) {
++            for (DisplayMode var4 : (Iterable<DisplayMode>)macDisplayModes) {
+                 boolean var5 = true;
+ 
+-                for (DisplayMode var7 : var1) {
++                for (DisplayMode var7 : (Iterable<DisplayMode>)var1) {
+                     if (var7.getBitsPerPixel() == 32 && var7.getWidth() == var4.getWidth() && var7.getHeight() == var4.getHeight()) {
+                         var5 = false;
+                         break;
+@@ -329,7 +329,7 @@
+                 }
+ 
+                 if (!var5) {
+-                    for (DisplayMode var9 : var1) {
++                    for (DisplayMode var9 : (Iterable<DisplayMode>)var1) {
+                         if (var9.getBitsPerPixel() == 32 && var9.getWidth() == var4.getWidth() / 2 && var9.getHeight() == var4.getHeight() / 2) {
+                             var2 = var9;
+                             break;
+@@ -344,7 +344,7 @@
+         this.displayHeight = var2.getHeight();
+     }
+ 
+-    private void loadScreen() {
++    private void loadScreen() throws LWJGLException {
+         ScaledResolution var1 = new ScaledResolution(this.gameSettings, this.displayWidth, this.displayHeight);
+         GL11.glClear(16640);
+         GL11.glMatrixMode(5889);

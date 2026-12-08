@@ -1,0 +1,289 @@
+--- a/src/net/minecraft/src/GuiChat.java
++++ b/src/net/minecraft/src/GuiChat.java
+@@ -16,6 +16,15 @@
+     private URI clickedURI;
+     protected GuiTextField inputField;
+     private String defaultInputFieldText = "";
++    // mcplus: command suggestions popup (like newer versions)
++    private final List<String> mcSugg = new ArrayList<String>();
++    private int mcSel;
++    private int mcScroll;
++    private String mcLastText;
++    private final java.util.ArrayDeque<String> mcRequests = new java.util.ArrayDeque<String>(); // texts we asked the server to complete, oldest first
++    private boolean mcHidden;
++    private int mcSuggStart = -1; // where the word the suggestions are for starts
++    private static final int MC_MAX_SHOWN = 10;
+ 
+     public GuiChat() {
+     }
+@@ -45,10 +54,121 @@
+     @Override
+     public void updateScreen() {
+         this.inputField.updateCursorCounter();
++        this.mcUpdateSuggestions();
++    }
++
++    private int mcTokenStart() {
++        String t = this.inputField.getText();
++        int c = Math.min(this.inputField.getCursorPosition(), t.length());
++        return t.lastIndexOf(' ', c - 1) + 1;
++    }
++
++    private String mcToken() {
++        String t = this.inputField.getText();
++        int c = Math.min(this.inputField.getCursorPosition(), t.length());
++        return t.substring(Math.min(this.mcTokenStart(), c), c);
++    }
++
++    private void mcUpdateSuggestions() {
++        String text = this.inputField.getText().substring(0, Math.min(this.inputField.getCursorPosition(), this.inputField.getText().length()));
++        if (text.equals(this.mcLastText)) {
++            return;
++        }
++        this.mcLastText = text;
++        this.mcHidden = false;
++        if (!text.startsWith("/") || this.mc.thePlayer == null) {
++            this.mcSugg.clear();
++            return;
++        }
++        this.mcFilter();
++        this.mcRequests.add(text);
++        this.mc.thePlayer.sendQueue.addToSendQueue(new Packet203AutoComplete(text));
++    }
++
++    /** Drops suggestions that no longer match what is typed. */
++    private void mcFilter() {
++        if (this.mcTokenStart() != this.mcSuggStart) {
++            this.mcSugg.clear(); // a new word was started: old suggestions are for another argument
++        }
++        String tok = this.mcToken().toLowerCase();
++        for (int i = this.mcSugg.size() - 1; i >= 0; i--) {
++            if (!this.mcSugg.get(i).toLowerCase().startsWith(tok)) {
++                this.mcSugg.remove(i);
++            }
++        }
++        this.mcSel = Math.min(this.mcSel, Math.max(0, this.mcSugg.size() - 1));
++        this.mcScroll = Math.max(0, Math.min(this.mcScroll, this.mcSugg.size() - MC_MAX_SHOWN));
++    }
++
++    /** The suggestions to show now (empty when there is nothing useful to show). */
++    private List<String> mcVisible() {
++        if (this.mcHidden || this.mcSugg.isEmpty()) {
++            return java.util.Collections.<String>emptyList();
++        }
++        if (this.mcSugg.size() == 1 && this.mcSugg.get(0).equalsIgnoreCase(this.mcToken())) {
++            return java.util.Collections.<String>emptyList();
++        }
++        return this.mcSugg;
++    }
++
++    private void mcAccept(String s) {
++        String t = this.inputField.getText();
++        int c = Math.min(this.inputField.getCursorPosition(), t.length());
++        int start = this.mcTokenStart();
++        String nt = t.substring(0, start) + s + t.substring(c);
++        this.inputField.setText(nt);
++        this.inputField.setCursorPosition(start + s.length());
++    }
++
++    private void mcMove(int d) {
++        int n = this.mcSugg.size();
++        this.mcSel = ((this.mcSel + d) % n + n) % n;
++        if (this.mcSel < this.mcScroll) {
++            this.mcScroll = this.mcSel;
++        } else if (this.mcSel >= this.mcScroll + MC_MAX_SHOWN) {
++            this.mcScroll = this.mcSel - MC_MAX_SHOWN + 1;
++        }
++    }
++
++    /** Usage line for the command being typed (singleplayer / LAN host only). */
++    private String mcUsage() {
++        String t = this.inputField.getText();
++        if (!t.startsWith("/") || !this.mc.isIntegratedServerRunning() || net.minecraft.server.MinecraftServer.getServer() == null) {
++            return null;
++        }
++        int sp = t.indexOf(' ');
++        String name = (sp < 0 ? t.substring(1) : t.substring(1, sp)).toLowerCase();
++        if (name.isEmpty()) {
++            return null;
++        }
++        net.minecraft.server.MinecraftServer srv = net.minecraft.server.MinecraftServer.getServer();
++        Object cmd = srv.getCommandManager().getCommands().get(name);
++        if (cmd == null) {
++            return sp < 0 && !this.mcVisible().isEmpty() ? null : "\u00a7cUnknown command: /" + name;
++        }
++        if (sp < 0) {
++            return null;
++        }
++        return "\u00a77" + I18n.getString(((ICommand) cmd).getCommandUsage(srv));
+     }
+ 
+     @Override
+     protected void keyTyped(char var1, int var2) {
++        List<String> vis = this.mcVisible();
++        if (!vis.isEmpty()) {
++            if (var2 == 15) { // Tab: take the highlighted suggestion
++                this.mcAccept(vis.get(this.mcSel));
++                return;
++            }
++            if (var2 == 200 || var2 == 208) {
++                this.mcMove(var2 == 200 ? -1 : 1);
++                return;
++            }
++            if (var2 == 1) {
++                this.mcHidden = true;
++                return;
++            }
++        }
+         this.field_73905_m = false;
+         if (var2 == 15) {
+             this.completePlayerName();
+@@ -81,10 +201,9 @@
+         }
+     }
+ 
+-    @Override
+-    public void handleMouseInput() {
++    private void mcHandleMouseInputVanilla(int wheel) {
+         super.handleMouseInput();
+-        int var1 = Mouse.getEventDWheel();
++        int var1 = wheel;
+         if (var1 != 0) {
+             if (var1 > 1) {
+                 var1 = 1;
+@@ -104,8 +223,26 @@
+ 
+     @Override
+     protected void mouseClicked(int var1, int var2, int var3) {
++        if (var3 == 0) {
++            int idx = this.mcSuggestionAt(var1, var2);
++            if (idx >= 0) {
++                this.mcAccept(this.mcSugg.get(idx));
++                return;
++            }
++        }
++        if (var3 == 0) {
++            // mcplus: clicking a link or server address copies it (like newer versions)
++            ChatClickData cd = this.mc.ingameGUI.getChatGUI().func_73766_a(McplusMouse.x(), McplusMouse.y());
++            String link = cd == null ? null : McplusGui.copyable(this.mc.ingameGUI.getChatGUI().mcplusWholeWord(cd));
++            if (link != null) {
++                setClipboardString(link);
++                this.mc.sndManager.playSoundFX("random.click", 1.0F, 1.0F);
++                this.mc.ingameGUI.getChatGUI().printChatMessageWithOptionalDeletion("\u00a77Copied to clipboard: \u00a7f" + link, 0x6d637063);
++                return;
++            }
++        }
+         if (var3 == 0 && this.mc.gameSettings.chatLinks) {
+-            ChatClickData var4 = this.mc.ingameGUI.getChatGUI().func_73766_a(Mouse.getX(), Mouse.getY());
++            ChatClickData var4 = this.mc.ingameGUI.getChatGUI().func_73766_a(McplusMouse.x(), McplusMouse.y());
+             if (var4 != null) {
+                 URI var5 = var4.getURI();
+                 if (var5 != null) {
+@@ -224,9 +361,107 @@
+         drawRect(2, this.height - 14, this.width - 2, this.height - 2, Integer.MIN_VALUE);
+         this.inputField.drawTextBox();
+         super.drawScreen(var1, var2, var3);
++        this.mcDrawSuggestions(var1, var2);
++        ChatClickData cd = this.mc.ingameGUI.getChatGUI().func_73766_a(McplusMouse.x(), McplusMouse.y());
++        if (cd != null && McplusGui.copyable(this.mc.ingameGUI.getChatGUI().mcplusWholeWord(cd)) != null) {
++            McplusGui.drawTooltip(this, this.fontRenderer, java.util.Arrays.asList("Click to copy"), var1, var2, this.width, this.height);
++        }
++    }
++
++    private int mcBoxX() {
++        String t = this.inputField.getText();
++        return 4 + this.fontRenderer.getStringWidth(t.substring(0, Math.min(this.mcTokenStart(), t.length()))) - 1;
++    }
++
++    private int mcBoxWidth(List<String> vis) {
++        int w = 0;
++        for (String s : vis) {
++            w = Math.max(w, this.fontRenderer.getStringWidth(s));
++        }
++        return w + 4;
++    }
++
++    private int mcSuggestionAt(int mx, int my) {
++        List<String> vis = this.mcVisible();
++        if (vis.isEmpty()) {
++            return -1;
++        }
++        int shown = Math.min(MC_MAX_SHOWN, vis.size());
++        int x = this.mcBoxX();
++        int bottom = this.height - 15;
++        int top = bottom - shown * 12;
++        if (mx < x || mx >= x + this.mcBoxWidth(vis) || my < top || my >= bottom) {
++            return -1;
++        }
++        return this.mcScroll + (my - top) / 12;
++    }
++
++    private void mcDrawSuggestions(int mx, int my) {
++        List<String> vis = this.mcVisible();
++        int bottom = this.height - 15;
++        if (vis.isEmpty()) {
++            String usage = this.mcUsage();
++            if (usage != null) {
++                int w = this.fontRenderer.getStringWidth(usage);
++                drawRect(this.mcBoxX(), bottom - 12, this.mcBoxX() + w + 4, bottom, 0xD0000000);
++                this.fontRenderer.drawStringWithShadow(usage, this.mcBoxX() + 2, bottom - 10, -1);
++            }
++            return;
++        }
++        int shown = Math.min(MC_MAX_SHOWN, vis.size());
++        int x = this.mcBoxX();
++        int w = this.mcBoxWidth(vis);
++        int top = bottom - shown * 12;
++        int hover = this.mcSuggestionAt(mx, my);
++        drawRect(x, top, x + w, bottom, 0xD0000000);
++        for (int i = 0; i < shown; i++) {
++            int idx = this.mcScroll + i;
++            int col = idx == this.mcSel ? 0xFFFF55 : (idx == hover ? 0xFFFFFF : 0xAAAAAA);
++            this.fontRenderer.drawStringWithShadow(vis.get(idx), x + 2, top + i * 12 + 2, col);
++        }
++        if (this.mcScroll > 0) {
++            drawRect(x, top - 1, x + w, top, 0xFFAAAAAA);
++        }
++        if (this.mcScroll + shown < vis.size()) {
++            drawRect(x, bottom - 1, x + w, bottom, 0xFFAAAAAA);
++        }
++    }
++
++    @Override
++    public void handleMouseInput() {
++        int wheel = Mouse.getEventDWheel();
++        if (wheel != 0 && !this.mcVisible().isEmpty()) {
++            int mx = McplusMouse.eventX() * this.width / this.mc.displayWidth;
++            int my = this.height - McplusMouse.eventY() * this.height / this.mc.displayHeight - 1;
++            if (this.mcSuggestionAt(mx, my) >= 0 || my >= this.height - 15 - MC_MAX_SHOWN * 12) {
++                this.mcMove(wheel > 0 ? -1 : 1);
++                return;
++            }
++        }
++        this.mcHandleMouseInputVanilla(wheel);
+     }
+ 
+     public void func_73894_a(String[] var1) {
++        if (!this.mcRequests.isEmpty() && !this.field_73905_m) {
++            String forText = this.mcRequests.poll();
++            String now = this.inputField.getText().substring(0, Math.min(this.inputField.getCursorPosition(), this.inputField.getText().length()));
++            if (!forText.equals(now)) {
++                return; // an answer for text that has changed since (e.g. "/weather" after typing a space)
++            }
++            java.util.TreeSet<String> set = new java.util.TreeSet<String>(String.CASE_INSENSITIVE_ORDER);
++            for (String s : var1) {
++                if (s.length() > 0) {
++                    set.add(s);
++                }
++            }
++            this.mcSugg.clear();
++            this.mcSugg.addAll(set);
++            this.mcSuggStart = this.mcTokenStart();
++            this.mcSel = 0;
++            this.mcScroll = 0;
++            this.mcFilter();
++            return;
++        }
+         if (this.field_73905_m) {
+             this.field_73904_o.clear();
+ 

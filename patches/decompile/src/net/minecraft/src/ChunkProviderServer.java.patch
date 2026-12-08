@@ -1,0 +1,11 @@
+--- a/src/net/minecraft/src/ChunkProviderServer.java
++++ b/src/net/minecraft/src/ChunkProviderServer.java
+@@ -43,7 +43,7 @@
+     }
+ 
+     public void unloadAllChunks() {
+-        for (Chunk var2 : this.loadedChunks) {
++        for (Chunk var2 : (Iterable<Chunk>)this.loadedChunks) {
+             this.unloadChunksIfNotNearSpawn(var2.xPosition, var2.zPosition);
+         }
+     }

@@ -1,0 +1,43 @@
+--- a/src/net/minecraft/src/ResourcePackRepository.java
++++ b/src/net/minecraft/src/ResourcePackRepository.java
+@@ -24,9 +24,13 @@
+         this.fixDirResourcepacks();
+         this.updateRepositoryEntriesAll();
+ 
+-        for (ResourcePackRepositoryEntry var6 : (Iterable<ResourcePackRepositoryEntry>)this.repositoryEntriesAll) {
+-            if (var6.getResourcePackName().equals(var4.skin)) {
+-                this.repositoryEntries.add(var6);
++        // mcplus: a stack of packs (McplusOptions.resourcePacks, bottom first); older options name one pack
++        String[] names = McplusOptions.resourcePacks.isEmpty() ? new String[]{var4.skin} : McplusOptions.resourcePacks.split("[|]");
++        for (String n : names) {
++            for (ResourcePackRepositoryEntry var6 : (Iterable<ResourcePackRepositoryEntry>)this.repositoryEntriesAll) {
++                if (var6.getResourcePackName().equals(n) && !this.repositoryEntries.contains(var6)) {
++                    this.repositoryEntries.add(var6);
++                }
+             }
+         }
+     }
+@@ -85,6 +89,23 @@
+         Collections.addAll(this.repositoryEntries, var1);
+     }
+ 
++    /** mcplus: sets the stack (bottom first) and remembers it. */
++    public void mcplusSetEntries(List entries, GameSettings settings) {
++        this.repositoryEntries.clear();
++        this.repositoryEntries.addAll(entries);
++        StringBuilder b = new StringBuilder();
++        for (Object o : entries) {
++            if (b.length() > 0) {
++                b.append('|');
++            }
++            b.append(((ResourcePackRepositoryEntry) o).getResourcePackName());
++        }
++        McplusOptions.resourcePacks = b.toString();
++        McplusOptions.save();
++        settings.skin = entries.isEmpty() ? "Default" : ((ResourcePackRepositoryEntry) entries.get(entries.size() - 1)).getResourcePackName();
++        settings.saveOptions();
++    }
++
+     public File getDirResourcepacks() {
+         return this.dirResourcepacks;
+     }

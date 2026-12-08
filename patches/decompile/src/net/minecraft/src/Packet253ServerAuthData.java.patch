@@ -1,0 +1,19 @@
+--- a/src/net/minecraft/src/Packet253ServerAuthData.java
++++ b/src/net/minecraft/src/Packet253ServerAuthData.java
+@@ -19,14 +19,14 @@
+     }
+ 
+     @Override
+-    public void readPacketData(DataInput var1) {
++    public void readPacketData(DataInput var1) throws java.io.IOException {
+         this.serverId = readString(var1, 20);
+         this.publicKey = CryptManager.decodePublicKey(readBytesFromStream(var1));
+         this.verifyToken = readBytesFromStream(var1);
+     }
+ 
+     @Override
+-    public void writePacketData(DataOutput var1) {
++    public void writePacketData(DataOutput var1) throws java.io.IOException {
+         writeString(this.serverId, var1);
+         writeByteArray(var1, this.publicKey.getEncoded());
+         writeByteArray(var1, this.verifyToken);

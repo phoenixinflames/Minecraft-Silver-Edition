@@ -1,0 +1,9 @@
+Minecraft Silver Edition contains no Minecraft code or assets. The launcher downloads Minecraft 1.6.4 from
+Mojang, and the game patches it in memory when it starts (changed classes ship as binary patches).
+
+The launcher also downloads these libraries from Maven Central for online LAN (e4mc):
+
+Netty 4.1.122.Final and netty-incubator-codec-quic 0.0.73.Final
+Copyright The Netty Project. Licensed under the Apache License, Version 2.0:
+https://www.apache.org/licenses/LICENSE-2.0
+Source: https://github.com/netty/netty and https://github.com/netty/netty-incubator-codec-quic

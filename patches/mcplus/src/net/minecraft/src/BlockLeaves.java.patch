@@ -1,0 +1,24 @@
+--- a/src/net/minecraft/src/BlockLeaves.java
++++ b/src/net/minecraft/src/BlockLeaves.java
+@@ -46,20 +46,7 @@
+             return ColorizerFoliage.getFoliageColorBirch();
+         }
+ 
+-        int var6 = 0;
+-        int var7 = 0;
+-        int var8 = 0;
+-
+-        for (int var9 = -1; var9 <= 1; var9++) {
+-            for (int var10 = -1; var10 <= 1; var10++) {
+-                int var11 = var1.getBiomeGenForCoords(var2 + var10, var4 + var9).getBiomeFoliageColor();
+-                var6 += (var11 & 0xFF0000) >> 16;
+-                var7 += (var11 & 0xFF00) >> 8;
+-                var8 += var11 & 0xFF;
+-            }
+-        }
+-
+-        return (var6 / 9 & 0xFF) << 16 | (var7 / 9 & 0xFF) << 8 | var8 / 9 & 0xFF;
++        return McplusBiomeBlend.color(var1, var2, var4, McplusBiomeBlend.FOLIAGE); // mcplus: smooth biome blend
+     }
+ 
+     @Override

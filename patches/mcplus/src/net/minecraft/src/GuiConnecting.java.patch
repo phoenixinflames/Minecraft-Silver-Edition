@@ -1,0 +1,23 @@
+--- a/src/net/minecraft/src/GuiConnecting.java
++++ b/src/net/minecraft/src/GuiConnecting.java
+@@ -37,6 +37,8 @@
+     protected void keyTyped(char var1, int var2) {
+     }
+ 
++    private final long mcplusOpened = Minecraft.getSystemTime();
++
+     @Override
+     public void initGui() {
+         this.buttonList.clear();
+@@ -45,6 +47,11 @@
+ 
+     @Override
+     protected void actionPerformed(GuiButton var1) {
++        // mcplus: MC-3575 the server list handles a double-click while drawing, so the same mouse press
++        // then reached this screen and hit Cancel. Ignore clicks in the first 300 ms.
++        if (Minecraft.getSystemTime() - this.mcplusOpened < 300L) {
++            return;
++        }
+         if (var1.id == 0) {
+             this.cancelled = true;
+             if (this.clientHandler != null) {

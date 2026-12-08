@@ -1,0 +1,11 @@
+--- a/src/net/minecraft/src/StructureComponent.java
++++ b/src/net/minecraft/src/StructureComponent.java
+@@ -54,7 +54,7 @@
+     }
+ 
+     public static StructureComponent findIntersecting(List var0, StructureBoundingBox var1) {
+-        for (StructureComponent var3 : var0) {
++        for (StructureComponent var3 : (Iterable<StructureComponent>)var0) {
+             if (var3.getBoundingBox() != null && var3.getBoundingBox().intersectsWith(var1)) {
+                 return var3;
+             }

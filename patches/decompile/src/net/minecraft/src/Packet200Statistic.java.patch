@@ -1,0 +1,18 @@
+--- a/src/net/minecraft/src/Packet200Statistic.java
++++ b/src/net/minecraft/src/Packet200Statistic.java
+@@ -21,13 +21,13 @@
+     }
+ 
+     @Override
+-    public void readPacketData(DataInput var1) {
++    public void readPacketData(DataInput var1) throws java.io.IOException {
+         this.statisticId = var1.readInt();
+         this.amount = var1.readInt();
+     }
+ 
+     @Override
+-    public void writePacketData(DataOutput var1) {
++    public void writePacketData(DataOutput var1) throws java.io.IOException {
+         var1.writeInt(this.statisticId);
+         var1.writeInt(this.amount);
+     }

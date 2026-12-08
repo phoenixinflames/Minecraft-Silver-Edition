@@ -1,0 +1,112 @@
+--- a/src/net/minecraft/src/NetClientHandler.java
++++ b/src/net/minecraft/src/NetClientHandler.java
+@@ -143,6 +143,11 @@
+         double var2 = var1.xPosition / 32.0;
+         double var4 = var1.yPosition / 32.0;
+         double var6 = var1.zPosition / 32.0;
++        if (MCPLUS_EXACT && !Double.isNaN(var1.mcplusX) && var1.type != 71 && var1.type != 77) {
++            var2 = var1.mcplusX; // mcplus: exact position (single player), not rounded to 1/32 block
++            var4 = var1.mcplusY;
++            var6 = var1.mcplusZ;
++        }
+         Entity var8 = null;
+         if (var1.type == 10) {
+             var8 = EntityMinecart.createMinecart(this.worldClient, var2, var4, var6, var1.throwerEntityId);
+@@ -274,6 +279,9 @@
+         Entity var2 = this.getEntityByID(var1.entityId);
+         if (var2 != null) {
+             var2.setVelocity(var1.motionX / 8000.0, var1.motionY / 8000.0, var1.motionZ / 8000.0);
++            if (var2 instanceof EntityLivingBase) {
++                ((EntityLivingBase) var2).mcplusKnock(); // mcplus
++            }
+         }
+     }
+ 
+@@ -321,6 +329,11 @@
+             double var3 = var2.serverPosX / 32.0;
+             double var5 = var2.serverPosY / 32.0 + 0.015625;
+             double var7 = var2.serverPosZ / 32.0;
++            if (MCPLUS_EXACT && !Double.isNaN(var1.mcplusX)) {
++                var3 = var1.mcplusX; // mcplus: exact (single player): no 1/64 lift to hide rounding either
++                var5 = var1.mcplusY;
++                var7 = var1.mcplusZ;
++            }
+             float var9 = var1.yaw * 360 / 256.0F;
+             float var10 = var1.pitch * 360 / 256.0F;
+             var2.setPositionAndRotation2(var3, var5, var7, var9, var10, 3);
+@@ -344,6 +357,11 @@
+             double var3 = var2.serverPosX / 32.0;
+             double var5 = var2.serverPosY / 32.0;
+             double var7 = var2.serverPosZ / 32.0;
++            if (MCPLUS_EXACT && !Double.isNaN(var1.mcplusX)) {
++                var3 = var1.mcplusX; // mcplus: exact position (single player)
++                var5 = var1.mcplusY;
++                var7 = var1.mcplusZ;
++            }
+             float var9 = var1.rotating ? var1.yaw * 360 / 256.0F : var2.rotationYaw;
+             float var10 = var1.rotating ? var1.pitch * 360 / 256.0F : var2.rotationPitch;
+             var2.setPositionAndRotation2(var3, var5, var7, var9, var10, 3);
+@@ -445,6 +463,7 @@
+ 
+         if (var2 != null) {
+             var2.fillChunk(var1.getCompressedChunkData(), var1.yChMin, var1.yChMax, var1.includeInitialize);
++            McplusClientLight.chunkReceived(var1.xCh, var1.zCh); // mcplus
+             this.worldClient.markBlockRangeForRenderUpdate(var1.xCh << 4, 0, var1.zCh << 4, (var1.xCh << 4) + 15, 256, (var1.zCh << 4) + 15);
+             if (!var1.includeInitialize || !(this.worldClient.provider instanceof WorldProviderSurface)) {
+                 var2.resetRelightChecks();
+@@ -454,6 +473,9 @@
+ 
+     @Override
+     public void handleBlockChange(Packet53BlockChange var1) {
++        if (RenderGlobal.DBG_DIRTY) {
++            RenderGlobal.DBG.merge("block " + this.worldClient.getBlockId(var1.xPosition, var1.yPosition, var1.zPosition) + ":" + this.worldClient.getBlockMetadata(var1.xPosition, var1.yPosition, var1.zPosition) + " -> " + var1.type + ":" + var1.metadata, 1, Integer::sum);
++        }
+         this.worldClient.setBlockAndMetadataAndInvalidate(var1.xPosition, var1.yPosition, var1.zPosition, var1.type, var1.metadata);
+     }
+ 
+@@ -569,6 +591,11 @@
+         double var2 = var1.xPosition / 32.0;
+         double var4 = var1.yPosition / 32.0;
+         double var6 = var1.zPosition / 32.0;
++        if (MCPLUS_EXACT && !Double.isNaN(var1.mcplusX)) {
++            var2 = var1.mcplusX; // mcplus: exact position (single player)
++            var4 = var1.mcplusY;
++            var6 = var1.mcplusZ;
++        }
+         float var8 = var1.yaw * 360 / 256.0F;
+         float var9 = var1.pitch * 360 / 256.0F;
+         EntityLivingBase var10 = (EntityLivingBase)EntityList.createEntityByID(var1.type, this.mc.theWorld);
+@@ -952,6 +979,7 @@
+ 
+             if (var5 != null) {
+                 var5.fillChunk(var1.getChunkCompressedData(var2), var1.field_73590_a[var2], var1.field_73588_b[var2], true);
++                McplusClientLight.chunkReceived(var3, var4); // mcplus
+                 this.worldClient.markBlockRangeForRenderUpdate(var3 << 4, 0, var4 << 4, (var3 << 4) + 15, 256, (var4 << 4) + 15);
+                 if (!(this.worldClient.provider instanceof WorldProviderSurface)) {
+                     var5.resetRelightChecks();
+@@ -980,6 +1008,8 @@
+         } else if (var3 == 2) {
+             this.worldClient.getWorldInfo().setRaining(false);
+             this.worldClient.setRainStrength(1.0F);
++        } else if (var3 == 101 || var3 == 102) {
++            this.worldClient.getWorldInfo().setThundering(var3 == 101); // mcplus: MC-673, thunder from the server
+         } else if (var3 == 3) {
+             this.mc.playerController.setGameType(EnumGameType.getByID(var4));
+         } else if (var3 == 4) {
+@@ -1104,8 +1134,16 @@
+         this.mc.theWorld.playSound(var1.getEffectX(), var1.getEffectY(), var1.getEffectZ(), var1.getSoundName(), var1.getVolume(), var1.getPitch(), false);
+     }
+ 
++    /** mcplus: exact entity positions in single player (off only for the self-test comparison). */
++    static final boolean MCPLUS_EXACT = !Boolean.getBoolean("mcplus.noexactpos");
++
+     @Override
+     public void handleCustomPayload(Packet250CustomPayload var1) {
++        if ("MCPLUS|Hurt".equals(var1.channel) && var1.data != null && var1.data.length == 4 && this.mc.thePlayer != null) {
++            byte[] d = var1.data; // mcplus: direction of the last hit, for the hurt camera tilt
++            this.mc.thePlayer.attackedAtYaw = Float.intBitsToFloat((d[0] & 255) << 24 | (d[1] & 255) << 16 | (d[2] & 255) << 8 | d[3] & 255);
++            return;
++        }
+         if ("MC|TrList".equals(var1.channel)) {
+             DataInputStream var2 = new DataInputStream(new ByteArrayInputStream(var1.data));
+ 

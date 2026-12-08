@@ -1,0 +1,20 @@
+--- a/src/net/minecraft/src/Packet133TileEditorOpen.java
++++ b/src/net/minecraft/src/Packet133TileEditorOpen.java
+@@ -25,7 +25,7 @@
+     }
+ 
+     @Override
+-    public void readPacketData(DataInput var1) {
++    public void readPacketData(DataInput var1) throws java.io.IOException {
+         this.field_142037_a = var1.readByte();
+         this.field_142035_b = var1.readInt();
+         this.field_142036_c = var1.readInt();
+@@ -33,7 +33,7 @@
+     }
+ 
+     @Override
+-    public void writePacketData(DataOutput var1) {
++    public void writePacketData(DataOutput var1) throws java.io.IOException {
+         var1.writeByte(this.field_142037_a);
+         var1.writeInt(this.field_142035_b);
+         var1.writeInt(this.field_142036_c);

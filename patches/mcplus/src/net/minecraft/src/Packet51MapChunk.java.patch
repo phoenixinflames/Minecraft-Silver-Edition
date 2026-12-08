@@ -1,0 +1,53 @@
+--- a/src/net/minecraft/src/Packet51MapChunk.java
++++ b/src/net/minecraft/src/Packet51MapChunk.java
+@@ -28,16 +28,28 @@
+         this.zCh = var1.zPosition;
+         this.includeInitialize = var2;
+         Packet51MapChunkData var4 = getMapChunkData(var1, var2, var3);
+-        Deflater var5 = new Deflater(-1);
+         this.yChMax = var4.chunkHasAddSectionFlag;
+         this.yChMin = var4.chunkExistFlag;
++        this.compressedChunkData = var4.compressedData;
++        // mcplus: compressed only when it really goes over a network (writePacketData). In single
++        // player the packet object is handed straight to the client, which never used the compressed copy.
++        this.mcplusSize = 17 + var4.compressedData.length / 4;
++    }
+ 
++    /** mcplus: stable size estimate for queue accounting (the real size is only known once compressed). */
++    private int mcplusSize;
++
++    private synchronized void mcplusCompress() {
++        if (this.chunkData != null) {
++            return;
++        }
++        Deflater var5 = new Deflater(-1);
+         try {
+-            this.compressedChunkData = var4.compressedData;
+-            var5.setInput(var4.compressedData, 0, var4.compressedData.length);
++            var5.setInput(this.compressedChunkData, 0, this.compressedChunkData.length);
+             var5.finish();
+-            this.chunkData = new byte[var4.compressedData.length];
+-            this.tempLength = var5.deflate(this.chunkData);
++            byte[] out = new byte[this.compressedChunkData.length + this.compressedChunkData.length / 500 + 64];
++            this.tempLength = var5.deflate(out);
++            this.chunkData = out;
+         } finally {
+             var5.end();
+         }
+@@ -87,6 +99,7 @@
+         var1.writeBoolean(this.includeInitialize);
+         var1.writeShort((short)(this.yChMin & 65535));
+         var1.writeShort((short)(this.yChMax & 65535));
++        this.mcplusCompress();
+         var1.writeInt(this.tempLength);
+         var1.write(this.chunkData, 0, this.tempLength);
+     }
+@@ -98,7 +111,7 @@
+ 
+     @Override
+     public int getPacketSize() {
+-        return 17 + this.tempLength;
++        return this.mcplusSize != 0 ? this.mcplusSize : 17 + this.tempLength;
+     }
+ 
+     public byte[] getCompressedChunkData() {

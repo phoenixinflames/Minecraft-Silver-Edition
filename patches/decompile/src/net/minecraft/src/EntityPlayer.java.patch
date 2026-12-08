@@ -1,0 +1,11 @@
+--- a/src/net/minecraft/src/EntityPlayer.java
++++ b/src/net/minecraft/src/EntityPlayer.java
+@@ -439,7 +439,7 @@
+             this.addStat(StatList.mobKillsStat, 1);
+         }
+ 
+-        for (ScoreObjective var5 : var3) {
++        for (ScoreObjective var5 : (Iterable<ScoreObjective>)var3) {
+             Score var6 = this.getWorldScoreboard().func_96529_a(this.getEntityName(), var5);
+             var6.func_96648_a();
+         }

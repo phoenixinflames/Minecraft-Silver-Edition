@@ -1,0 +1,20 @@
+--- a/src/net/minecraft/src/ComponentNetherBridgePiece.java
++++ b/src/net/minecraft/src/ComponentNetherBridgePiece.java
+@@ -37,7 +37,7 @@
+         boolean var2 = false;
+         int var3 = 0;
+ 
+-        for (StructureNetherBridgePieceWeight var5 : var1) {
++        for (StructureNetherBridgePieceWeight var5 : (Iterable<StructureNetherBridgePieceWeight>)var1) {
+             if (var5.field_78824_d > 0 && var5.field_78827_c < var5.field_78824_d) {
+                 var2 = true;
+             }
+@@ -59,7 +59,7 @@
+             var12++;
+             int var13 = var4.nextInt(var10);
+ 
+-            for (StructureNetherBridgePieceWeight var15 : var2) {
++            for (StructureNetherBridgePieceWeight var15 : (Iterable<StructureNetherBridgePieceWeight>)var2) {
+                 var13 -= var15.field_78826_b;
+                 if (var13 < 0) {
+                     if (!var15.func_78822_a(var9) || var15 == var1.theNetherBridgePieceWeight && !var15.field_78825_e) {

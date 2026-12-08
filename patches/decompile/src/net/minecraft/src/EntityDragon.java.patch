@@ -1,0 +1,20 @@
+--- a/src/net/minecraft/src/EntityDragon.java
++++ b/src/net/minecraft/src/EntityDragon.java
+@@ -312,7 +312,7 @@
+             EntityEnderCrystal var3 = null;
+             double var4 = Double.MAX_VALUE;
+ 
+-            for (EntityEnderCrystal var7 : var2) {
++            for (EntityEnderCrystal var7 : (Iterable<EntityEnderCrystal>)var2) {
+                 double var8 = var7.getDistanceSqToEntity(this);
+                 if (var8 < var4) {
+                     var4 = var8;
+@@ -328,7 +328,7 @@
+         double var2 = (this.dragonPartBody.boundingBox.minX + this.dragonPartBody.boundingBox.maxX) / 2.0;
+         double var4 = (this.dragonPartBody.boundingBox.minZ + this.dragonPartBody.boundingBox.maxZ) / 2.0;
+ 
+-        for (Entity var7 : var1) {
++        for (Entity var7 : (Iterable<Entity>)var1) {
+             if (var7 instanceof EntityLivingBase) {
+                 double var8 = var7.posX - var2;
+                 double var10 = var7.posZ - var4;

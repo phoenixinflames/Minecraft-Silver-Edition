@@ -1,0 +1,17 @@
+--- a/src/net/minecraft/src/Packet30Entity.java
++++ b/src/net/minecraft/src/Packet30Entity.java
+@@ -4,6 +4,14 @@
+ import java.io.DataOutput;
+ 
+ public class Packet30Entity extends Packet {
++    /**
++     * mcplus: exact position, set by the server. Never sent over a network (vanilla format is kept);
++     * in single player the client gets this very object and uses it instead of the 1/32-block rounded ints.
++     */
++    public double mcplusX = Double.NaN;
++    public double mcplusY = Double.NaN;
++    public double mcplusZ = Double.NaN;
++
+     public int entityId;
+     public byte xPosition;
+     public byte yPosition;

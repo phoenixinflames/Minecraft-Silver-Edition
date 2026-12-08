@@ -1,0 +1,20 @@
+--- a/src/net/minecraft/src/Packet17Sleep.java
++++ b/src/net/minecraft/src/Packet17Sleep.java
+@@ -22,7 +22,7 @@
+     }
+ 
+     @Override
+-    public void readPacketData(DataInput var1) {
++    public void readPacketData(DataInput var1) throws java.io.IOException {
+         this.entityID = var1.readInt();
+         this.field_73622_e = var1.readByte();
+         this.bedX = var1.readInt();
+@@ -31,7 +31,7 @@
+     }
+ 
+     @Override
+-    public void writePacketData(DataOutput var1) {
++    public void writePacketData(DataOutput var1) throws java.io.IOException {
+         var1.writeInt(this.entityID);
+         var1.writeByte(this.field_73622_e);
+         var1.writeInt(this.bedX);

@@ -1,0 +1,38 @@
+--- a/src/net/minecraft/src/EntityBoat.java
++++ b/src/net/minecraft/src/EntityBoat.java
+@@ -262,7 +262,7 @@
+             }
+ 
+             this.moveEntity(this.motionX, this.motionY, this.motionZ);
+-            if (!this.isCollidedHorizontally || !(var23 > 0.2)) {
++            if (!this.isCollidedHorizontally || !(var23 > 0.2) || this.mcplusHitLilyPads()) {
+                 this.motionX *= 0.99F;
+                 this.motionY *= 0.95F;
+                 this.motionZ *= 0.99F;
+@@ -330,6 +330,26 @@
+         }
+     }
+ 
++    /** mcplus: MC-16435 a boat running into lily pads breaks them instead of itself (server only). */
++    private boolean mcplusHitLilyPads() {
++        if (this.worldObj.isRemote) {
++            return false;
++        }
++        AxisAlignedBB bb = this.boundingBox.expand(0.2, 0.0, 0.2);
++        boolean hit = false;
++        for (int x = MathHelper.floor_double(bb.minX); x <= MathHelper.floor_double(bb.maxX); x++) {
++            for (int y = MathHelper.floor_double(bb.minY); y <= MathHelper.floor_double(bb.maxY); y++) {
++                for (int z = MathHelper.floor_double(bb.minZ); z <= MathHelper.floor_double(bb.maxZ); z++) {
++                    if (this.worldObj.getBlockId(x, y, z) == Block.waterlily.blockID) {
++                        this.worldObj.destroyBlock(x, y, z, true);
++                        hit = true;
++                    }
++                }
++            }
++        }
++        return hit;
++    }
++
+     @Override
+     public void updateRiderPosition() {
+         if (this.riddenByEntity != null) {

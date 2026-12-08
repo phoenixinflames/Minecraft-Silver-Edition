@@ -1,0 +1,18 @@
+--- a/src/net/minecraft/src/AnvilChunkLoader.java
++++ b/src/net/minecraft/src/AnvilChunkLoader.java
+@@ -163,6 +163,7 @@
+         var3.setLong("LastUpdate", var2.getTotalWorldTime());
+         var3.setIntArray("HeightMap", var1.heightMap);
+         var3.setBoolean("TerrainPopulated", var1.isTerrainPopulated);
++        var3.setBoolean("McplusLight", var1.mcplusLightFixed);
+         var3.setLong("InhabitedTime", var1.inhabitedTime);
+         ExtendedBlockStorage[] var4 = var1.getBlockStorageArray();
+         NBTTagList var5 = new NBTTagList("Sections");
+@@ -240,6 +241,7 @@
+         Chunk var5 = new Chunk(var1, var3, var4);
+         var5.heightMap = var2.getIntArray("HeightMap");
+         var5.isTerrainPopulated = var2.getBoolean("TerrainPopulated");
++        var5.mcplusLightFixed = var2.getBoolean("McplusLight");
+         var5.inhabitedTime = var2.getLong("InhabitedTime");
+         NBTTagList var6 = var2.getTagList("Sections");
+         byte var7 = 16;

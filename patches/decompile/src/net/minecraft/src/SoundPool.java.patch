@@ -1,0 +1,11 @@
+--- a/src/net/minecraft/src/SoundPool.java
++++ b/src/net/minecraft/src/SoundPool.java
+@@ -46,7 +46,7 @@
+         }
+     }
+ 
+-    private URL func_110654_c(String var1) {
++    private URL func_110654_c(String var1) throws MalformedURLException {
+         ResourceLocation var2 = new ResourceLocation(var1);
+         String var3 = String.format("%s:%s:%s/%s", "mcsounddomain", var2.getResourceDomain(), this.soundType, var2.getResourcePath());
+         SoundPoolProtocolHandler var4 = new SoundPoolProtocolHandler(this);

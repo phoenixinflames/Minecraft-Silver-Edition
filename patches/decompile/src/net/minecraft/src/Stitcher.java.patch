@@ -1,0 +1,27 @@
+--- a/src/net/minecraft/src/Stitcher.java
++++ b/src/net/minecraft/src/Stitcher.java
+@@ -46,7 +46,7 @@
+     }
+ 
+     public void doStitch() {
+-        StitchHolder[] var1 = this.setStitchHolders.toArray(new StitchHolder[this.setStitchHolders.size()]);
++        StitchHolder[] var1 = (StitchHolder[])this.setStitchHolders.toArray(new StitchHolder[this.setStitchHolders.size()]);
+         Arrays.sort(var1);
+ 
+         for (StitchHolder var5 : var1) {
+@@ -70,13 +70,13 @@
+     public List getStichSlots() {
+         ArrayList var1 = Lists.newArrayList();
+ 
+-        for (StitchSlot var3 : this.stitchSlots) {
++        for (StitchSlot var3 : (Iterable<StitchSlot>)this.stitchSlots) {
+             var3.getAllStitchSlots(var1);
+         }
+ 
+         ArrayList var7 = Lists.newArrayList();
+ 
+-        for (StitchSlot var4 : var1) {
++        for (StitchSlot var4 : (Iterable<StitchSlot>)var1) {
+             StitchHolder var5 = var4.getStitchHolder();
+             TextureAtlasSprite var6 = var5.getAtlasSprite();
+             var6.initSprite(this.currentWidth, this.currentHeight, var4.getOriginX(), var4.getOriginY(), var5.isRotated());

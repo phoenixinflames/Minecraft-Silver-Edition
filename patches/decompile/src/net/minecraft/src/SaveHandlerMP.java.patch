@@ -1,0 +1,11 @@
+--- a/src/net/minecraft/src/SaveHandlerMP.java
++++ b/src/net/minecraft/src/SaveHandlerMP.java
+@@ -9,7 +9,7 @@
+     }
+ 
+     @Override
+-    public void checkSessionLock() {
++    public void checkSessionLock() throws MinecraftException {
+     }
+ 
+     @Override

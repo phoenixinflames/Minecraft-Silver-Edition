@@ -1,0 +1,283 @@
+--- a/src/net/minecraft/src/WorldServer.java
++++ b/src/net/minecraft/src/WorldServer.java
+@@ -46,6 +46,10 @@
+             this.entityIdMap = new IntHashMap();
+         }
+ 
++        if (this.mcplusTicksByChunk == null) {
++            this.mcplusTicksByChunk = new java.util.HashMap<Long, java.util.HashSet<NextTickListEntry>>();
++        }
++
+         if (this.pendingTickListEntriesHashSet == null) {
+             this.pendingTickListEntriesHashSet = new HashSet();
+         }
+@@ -192,6 +196,7 @@
+         super.tickBlocksAndAmbiance();
+         int var1 = 0;
+         int var2 = 0;
++        int mcplusRelightBudget = 4;
+ 
+         for (ChunkCoordIntPair var4 : (Iterable<ChunkCoordIntPair>)this.activeChunkSet) {
+             int var5 = var4.chunkXPos * 16;
+@@ -200,6 +205,9 @@
+             Chunk var7 = this.getChunkFromChunkCoords(var4.chunkXPos, var4.chunkZPos);
+             this.moodSoundAndLightCheck(var5, var6, var7);
+             this.theProfiler.endStartSection("tickChunk");
++            if (mcplusRelightBudget > 0 && McplusLight.needsRelight(this, var7)) {
++                mcplusRelightBudget--;
++            }
+             var7.updateSkylight();
+             this.theProfiler.endStartSection("thunder");
+             if (this.rand.nextInt(100000) == 0 && this.isRaining() && this.isThundering()) {
+@@ -262,6 +270,7 @@
+ 
+             this.theProfiler.endSection();
+         }
++        McplusLight.flush(this);
+     }
+ 
+     @Override
+@@ -306,6 +315,7 @@
+             if (!this.pendingTickListEntriesHashSet.contains(var7)) {
+                 this.pendingTickListEntriesHashSet.add(var7);
+                 this.pendingTickListEntriesTreeSet.add(var7);
++                this.mcplusTickIndexAdd(var7);
+             }
+         }
+     }
+@@ -321,6 +331,7 @@
+         if (!this.pendingTickListEntriesHashSet.contains(var7)) {
+             this.pendingTickListEntriesHashSet.add(var7);
+             this.pendingTickListEntriesTreeSet.add(var7);
++            this.mcplusTickIndexAdd(var7);
+         }
+     }
+ 
+@@ -341,8 +352,52 @@
+         this.updateEntityTick = 0;
+     }
+ 
++    /** mcplus: self-test asks for mcplusTickStats; the server thread answers in its next tick. */
++    volatile boolean mcplusStatsWanted;
++    volatile String mcplusStats;
++    volatile boolean mcplusGenTestWanted;
++    volatile String mcplusGenTest;
++
++    /** mcplus: self-test, pending block ticks by block id (most common first). Server thread only. */
++    String mcplusTickStats() {
++        java.util.Map<Integer, Integer> m = new java.util.HashMap<Integer, Integer>();
++        long due = 0;
++        for (Object o : this.pendingTickListEntriesTreeSet) {
++            NextTickListEntry e = (NextTickListEntry)o;
++            m.merge(e.blockID, 1, Integer::sum);
++            if (e.scheduledTime <= this.worldInfo.getWorldTotalTime()) {
++                due++;
++            }
++        }
++        java.util.List<java.util.Map.Entry<Integer, Integer>> l = new java.util.ArrayList<java.util.Map.Entry<Integer, Integer>>(m.entrySet());
++        l.sort((x, y) -> y.getValue() - x.getValue());
++        long soonest = this.pendingTickListEntriesTreeSet.isEmpty() ? 0 : ((NextTickListEntry)this.pendingTickListEntriesTreeSet.first()).scheduledTime - this.worldInfo.getWorldTotalTime();
++        long latest = this.pendingTickListEntriesTreeSet.isEmpty() ? 0 : ((NextTickListEntry)this.pendingTickListEntriesTreeSet.last()).scheduledTime - this.worldInfo.getWorldTotalTime();
++        java.util.Map<String, Integer> ents = new java.util.HashMap<String, Integer>();
++        for (Object o : this.loadedEntityList) {
++            ents.merge(o.getClass().getSimpleName(), 1, Integer::sum);
++        }
++        java.util.List<java.util.Map.Entry<String, Integer>> el = new java.util.ArrayList<java.util.Map.Entry<String, Integer>>(ents.entrySet());
++        el.sort((x, y) -> y.getValue() - x.getValue());
++        return "entities " + el.subList(0, Math.min(5, el.size())) + "; " + this.pendingTickListEntriesTreeSet.size() + " pending (" + due + " overdue, due in " + soonest + ".." + latest + " ticks), by block " + l.subList(0, Math.min(6, l.size()));
++    }
++
++    /** mcplus: self-test work that must run on the server thread (spawning, setting blocks). */
++    final java.util.concurrent.ConcurrentLinkedQueue<Runnable> mcplusTasks = new java.util.concurrent.ConcurrentLinkedQueue<Runnable>();
++
+     @Override
+     public boolean tickUpdates(boolean var1) {
++        for (Runnable r; (r = this.mcplusTasks.poll()) != null; ) {
++            r.run();
++        }
++        if (this.mcplusStatsWanted) {
++            this.mcplusStats = this.mcplusTickStats();
++            this.mcplusStatsWanted = false;
++        }
++        if (this.mcplusGenTestWanted) {
++            this.mcplusGenTest = McplusGenTest.run(this) + "\nportal self-test: " + McplusGenTest.portalTest(this) + "\nchunk loading benchmark: " + McplusGenTest.loadBench(this);
++            this.mcplusGenTestWanted = false;
++        }
+         int var2 = this.pendingTickListEntriesTreeSet.size();
+         if (var2 != this.pendingTickListEntriesHashSet.size()) {
+             throw new IllegalStateException("TickNextTick list out of synch");
+@@ -362,6 +417,7 @@
+ 
+             this.pendingTickListEntriesTreeSet.remove(var4);
+             this.pendingTickListEntriesHashSet.remove(var4);
++            this.mcplusTickIndexRemove(var4);
+             this.pendingTickListEntriesThisTick.add(var4);
+         }
+ 
+@@ -405,6 +461,36 @@
+         return !this.pendingTickListEntriesTreeSet.isEmpty();
+     }
+ 
++    // mcplus: per-chunk index of scheduled block updates. Vanilla scanned every pending
++    // update in the world for every chunk saved/unloaded (O(chunks x updates)), which was
++    // the biggest cause of lag spikes while exploring.
++    // No initializer: World's constructor already generates chunks (spawn search) before this
++    // class's field initializers run, and a lava/water spring there schedules updates. Set up in
++    // initialize(), like vanilla's own tick sets (an initializer would also wipe those entries).
++    private java.util.HashMap<Long, java.util.HashSet<NextTickListEntry>> mcplusTicksByChunk;
++
++    private static long mcplusChunkKey(int blockX, int blockZ) {
++        return ChunkCoordIntPair.chunkXZ2Int(blockX >> 4, blockZ >> 4);
++    }
++
++    private void mcplusTickIndexAdd(NextTickListEntry e) {
++        Long k = mcplusChunkKey(e.xCoord, e.zCoord);
++        java.util.HashSet<NextTickListEntry> set = this.mcplusTicksByChunk.get(k);
++        if (set == null) {
++            set = new java.util.HashSet<NextTickListEntry>();
++            this.mcplusTicksByChunk.put(k, set);
++        }
++        set.add(e);
++    }
++
++    private void mcplusTickIndexRemove(NextTickListEntry e) {
++        Long k = mcplusChunkKey(e.xCoord, e.zCoord);
++        java.util.HashSet<NextTickListEntry> set = this.mcplusTicksByChunk.get(k);
++        if (set != null && set.remove(e) && set.isEmpty()) {
++            this.mcplusTicksByChunk.remove(k);
++        }
++    }
++
+     @Override
+     public List getPendingBlockUpdates(Chunk var1, boolean var2) {
+         ArrayList var3 = null;
+@@ -414,31 +500,50 @@
+         int var7 = (var4.chunkZPos << 4) - 2;
+         int var8 = var7 + 16 + 2;
+ 
+-        for (int var9 = 0; var9 < 2; var9++) {
+-            Iterator var10;
+-            if (var9 == 0) {
+-                var10 = this.pendingTickListEntriesTreeSet.iterator();
+-            } else {
+-                var10 = this.pendingTickListEntriesThisTick.iterator();
+-                if (!this.pendingTickListEntriesThisTick.isEmpty()) {
+-                    System.out.println(this.pendingTickListEntriesThisTick.size());
+-                }
+-            }
+-
+-            while (var10.hasNext()) {
+-                NextTickListEntry var11 = (NextTickListEntry)var10.next();
+-                if (var11.xCoord >= var5 && var11.xCoord < var6 && var11.zCoord >= var7 && var11.zCoord < var8) {
+-                    if (var2) {
+-                        this.pendingTickListEntriesHashSet.remove(var11);
+-                        var10.remove();
++        // Same bounds as vanilla; the area spans at most the 3x3 chunks around this one.
++        ArrayList<NextTickListEntry> found = null;
++        for (int cx = var4.chunkXPos - 1; cx <= var4.chunkXPos + 1; cx++) {
++            for (int cz = var4.chunkZPos - 1; cz <= var4.chunkZPos + 1; cz++) {
++                java.util.HashSet<NextTickListEntry> set = this.mcplusTicksByChunk.get(ChunkCoordIntPair.chunkXZ2Int(cx, cz));
++                if (set == null) {
++                    continue;
++                }
++                for (NextTickListEntry e : set) {
++                    if (e.xCoord >= var5 && e.xCoord < var6 && e.zCoord >= var7 && e.zCoord < var8) {
++                        if (found == null) {
++                            found = new ArrayList<NextTickListEntry>();
++                        }
++                        found.add(e);
+                     }
+-
+-                    if (var3 == null) {
+-                        var3 = new ArrayList();
+-                    }
+-
+-                    var3.add(var11);
+-                }
++                }
++            }
++        }
++        if (found != null) {
++            java.util.Collections.sort(found); // vanilla returned them in TreeSet order
++            for (NextTickListEntry e : found) {
++                if (var2) {
++                    this.pendingTickListEntriesHashSet.remove(e);
++                    this.pendingTickListEntriesTreeSet.remove(e);
++                    this.mcplusTickIndexRemove(e);
++                }
++            }
++            var3 = new ArrayList(found);
++        }
++
++        Iterator var10 = this.pendingTickListEntriesThisTick.iterator();
++        while (var10.hasNext()) {
++            NextTickListEntry var11 = (NextTickListEntry)var10.next();
++            if (var11.xCoord >= var5 && var11.xCoord < var6 && var11.zCoord >= var7 && var11.zCoord < var8) {
++                if (var2) {
++                    this.pendingTickListEntriesHashSet.remove(var11);
++                    var10.remove();
++                }
++
++                if (var3 == null) {
++                    var3 = new ArrayList();
++                }
++
++                var3.add(var11);
+             }
+         }
+ 
+@@ -487,6 +592,10 @@
+     protected void initialize(WorldSettings var1) {
+         if (this.entityIdMap == null) {
+             this.entityIdMap = new IntHashMap();
++        }
++
++        if (this.mcplusTicksByChunk == null) {
++            this.mcplusTicksByChunk = new java.util.HashMap<Long, java.util.HashSet<NextTickListEntry>>();
+         }
+ 
+         if (this.pendingTickListEntriesHashSet == null) {
+@@ -525,6 +634,8 @@
+             while (!this.provider.canCoordinateBeSpawn(var6, var8)) {
+                 var6 += var4.nextInt(64) - var4.nextInt(64);
+                 var8 += var4.nextInt(64) - var4.nextInt(64);
++                var6 = McplusWorldTypes.clampInside(this, var6, 48); // mcplus: stay on the island
++                var8 = McplusWorldTypes.clampInside(this, var8, 48);
+                 if (++var9 == 1000) {
+                     break;
+                 }
+@@ -567,6 +678,20 @@
+             }
+ 
+             this.chunkProvider.saveChunks(var1, var2);
++        }
++    }
++
++    /** mcplus: autosave: level data now, chunks spread over the next ticks. */
++    public void mcplusAutosave() throws MinecraftException {
++        if (this.chunkProvider.canSave()) {
++            this.saveLevel();
++            this.theChunkProviderServer.mcplusStartAutosave();
++        }
++    }
++
++    public void mcplusAutosaveStep(long budgetNanos) {
++        if (this.chunkProvider.canSave()) {
++            this.theChunkProviderServer.mcplusAutosaveStep(budgetNanos);
+         }
+     }
+ 
+@@ -700,7 +825,13 @@
+     @Override
+     protected void updateWeather() {
+         boolean var1 = this.isRaining();
++        boolean mcplusThunder = this.worldInfo.isThundering();
+         super.updateWeather();
++        if (mcplusThunder != this.worldInfo.isThundering()) {
++            // mcplus: MC-673, clients were never told about thunder, so storms didn't darken the sky.
++            // Event types 101/102 are ignored by vanilla clients.
++            this.mcServer.getConfigurationManager().sendPacketToAllPlayersInDimension(new Packet70GameEvent(mcplusThunder ? 102 : 101, 0), this.provider.dimensionId);
++        }
+         if (var1 != this.isRaining()) {
+             if (var1) {
+                 this.mcServer.getConfigurationManager().sendPacketToAllPlayers(new Packet70GameEvent(2, 0));

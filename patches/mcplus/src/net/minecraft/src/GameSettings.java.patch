@@ -1,0 +1,222 @@
+--- a/src/net/minecraft/src/GameSettings.java
++++ b/src/net/minecraft/src/GameSettings.java
+@@ -33,6 +33,11 @@
+     public boolean viewBobbing = true;
+     public boolean anaglyph;
+     public boolean advancedOpengl;
++    /** mcplus: render distance in chunks (2-16) and borderless fullscreen. */
++    public int mcplusRenderChunks = 12;
++    public boolean mcplusBorderless = true;
++    /** mcplus: biome blend radius (0 = off, 5 = 11x11). */
++    public int mcplusBiomeBlend = 5;
+     public int limitFramerate = 1;
+     public boolean fancyGraphics = true;
+     public int ambientOcclusion = 2;
+@@ -56,7 +61,7 @@
+     public int overrideHeight;
+     public boolean heldItemTooltips = true;
+     public float chatScale = 1.0F;
+-    public float chatWidth = 1.0F;
++    public float chatWidth = 280.0F / 600.0F; // mcplus: 40 to 640 px (vanilla stopped at 320); this is 320
+     public float chatHeightUnfocused = 0.44366196F;
+     public float chatHeightFocused = 1.0F;
+     public KeyBinding keyBindForward = new KeyBinding("key.forward", 17);
+@@ -71,8 +76,24 @@
+     public KeyBinding keyBindAttack = new KeyBinding("key.attack", -100);
+     public KeyBinding keyBindUseItem = new KeyBinding("key.use", -99);
+     public KeyBinding keyBindPlayerList = new KeyBinding("key.playerlist", 15);
++    public KeyBinding keyBindPlayers = new KeyBinding("key.mcplus.players", 25); // P: the console-style Players menu
++    public KeyBinding keyBindCommands = new KeyBinding("key.mcplus.commands", 24); // O: the Commands menu
+     public KeyBinding keyBindPickBlock = new KeyBinding("key.pickItem", -98);
+     public KeyBinding keyBindCommand = new KeyBinding("key.command", 53);
++    public KeyBinding keyBindSortInventory = new KeyBinding("key.mcplus.sortInventory", 19);
++    public KeyBinding keyBindSprint = new KeyBinding("key.mcplus.sprint", 29); // left Ctrl
++    // mcplus: keys that used to be hard-coded
++    public KeyBinding keyBindScreenshot = new KeyBinding("key.mcplus.screenshot", 60);
++    public KeyBinding keyBindTogglePerspective = new KeyBinding("key.mcplus.togglePerspective", 63);
++    public KeyBinding keyBindSmoothCamera = new KeyBinding("key.mcplus.smoothCamera", 66);
++    public KeyBinding keyBindFullscreen = new KeyBinding("key.mcplus.fullscreen", 87);
++    public KeyBinding keyBindHideGui = new KeyBinding("key.mcplus.hideGui", 59);
++    public KeyBinding keyBindZoom = new KeyBinding("key.mcplus.zoom", 46); // C
++    public KeyBinding[] keyBindsHotbar = {
++        new KeyBinding("key.mcplus.hotbar.1", 2), new KeyBinding("key.mcplus.hotbar.2", 3), new KeyBinding("key.mcplus.hotbar.3", 4),
++        new KeyBinding("key.mcplus.hotbar.4", 5), new KeyBinding("key.mcplus.hotbar.5", 6), new KeyBinding("key.mcplus.hotbar.6", 7),
++        new KeyBinding("key.mcplus.hotbar.7", 8), new KeyBinding("key.mcplus.hotbar.8", 9), new KeyBinding("key.mcplus.hotbar.9", 10)
++    };
+     public KeyBinding[] keyBindings = new KeyBinding[]{
+         this.keyBindAttack,
+         this.keyBindUseItem,
+@@ -86,8 +107,21 @@
+         this.keyBindInventory,
+         this.keyBindChat,
+         this.keyBindPlayerList,
++        this.keyBindPlayers,
++        this.keyBindCommands,
+         this.keyBindPickBlock,
+-        this.keyBindCommand
++        this.keyBindCommand,
++        this.keyBindSprint,
++        this.keyBindSortInventory,
++        this.keyBindScreenshot,
++        this.keyBindTogglePerspective,
++        this.keyBindSmoothCamera,
++        this.keyBindFullscreen,
++        this.keyBindHideGui,
++        this.keyBindZoom,
++        this.keyBindsHotbar[0], this.keyBindsHotbar[1], this.keyBindsHotbar[2],
++        this.keyBindsHotbar[3], this.keyBindsHotbar[4], this.keyBindsHotbar[5],
++        this.keyBindsHotbar[6], this.keyBindsHotbar[7], this.keyBindsHotbar[8]
+     };
+     protected Minecraft mc;
+     private File optionsFile;
+@@ -112,6 +146,21 @@
+         this.mc = var1;
+         this.optionsFile = new File(var2, "options.txt");
+         this.loadOptions();
++        this.mcplusSyncRenderDistance();
++        this.anaglyph = false; // mcplus: 3D anaglyph option removed (replaced by Biome Blend)
++        this.advancedOpengl = false; // mcplus: Advanced OpenGL (occlusion queries) removed, like newer versions
++        McplusOptions.load(var2);
++        if (!McplusOptions.wasLoaded()) {
++            // first run with optionsplus.txt: carry over the vanilla choices
++            McplusOptions.windowMode = this.fullScreen ? 2 : 0; // fullscreen becomes borderless by default
++            McplusOptions.maxFps = this.enableVsync ? 0 : this.limitFramerate == 0 ? 260 : performanceFps(this.limitFramerate);
++        }
++        this.fullScreen = McplusOptions.windowMode != 0;
++        McplusOptions.applyMaxFps(this, false);
++    }
++
++    private static int performanceFps(int v) {
++        return v == 1 ? 120 : v == 2 ? 40 : 200;
+     }
+ 
+     public GameSettings() {
+@@ -162,6 +211,11 @@
+             this.gammaSetting = var2;
+         }
+ 
++        if (var1 == EnumOptions.MCPLUS_RENDER_CHUNKS) {
++            this.mcplusRenderChunks = 2 + Math.round(var2 * 30.0F);
++            this.mcplusSyncRenderDistance();
++        }
++
+         if (var1 == EnumOptions.CHAT_OPACITY) {
+             this.chatOpacity = var2;
+             this.mc.ingameGUI.getChatGUI().func_96132_b();
+@@ -211,6 +265,11 @@
+ 
+         if (var1 == EnumOptions.RENDER_CLOUDS) {
+             this.clouds = !this.clouds;
++        }
++
++        if (var1 == EnumOptions.MCPLUS_BIOME_BLEND) {
++            this.mcplusBiomeBlend = (this.mcplusBiomeBlend + var2) % 8;
++            this.mc.renderGlobal.loadRenderers();
+         }
+ 
+         if (var1 == EnumOptions.ADVANCED_OPENGL) {
+@@ -288,7 +347,16 @@
+         this.saveOptions();
+     }
+ 
++    /** mcplus: keeps the old Far/Normal/Short/Tiny value (fog, clouds, server packet) in step with the chunk slider. */
++    public void mcplusSyncRenderDistance() {
++        int c = this.mcplusRenderChunks;
++        this.renderDistance = c >= 12 ? 0 : c >= 7 ? 1 : c >= 4 ? 2 : 3;
++    }
++
+     public float getOptionFloatValue(EnumOptions var1) {
++        if (var1 == EnumOptions.MCPLUS_RENDER_CHUNKS) {
++            return (this.mcplusRenderChunks - 2) / 30.0F;
++        }
+         if (var1 == EnumOptions.FOV) {
+             return this.fovSetting;
+         } else if (var1 == EnumOptions.GAMMA) {
+@@ -359,6 +427,9 @@
+         String var2 = I18n.getString(var1.getEnumString()) + ": ";
+         if (var1.getEnumFloat()) {
+             float var5 = this.getOptionFloatValue(var1);
++            if (var1 == EnumOptions.MCPLUS_RENDER_CHUNKS) {
++                return var2 + this.mcplusRenderChunks + " chunks";
++            }
+             if (var1 == EnumOptions.SENSITIVITY) {
+                 if (var5 == 0.0F) {
+                     return var2 + I18n.getString("options.sensitivity.min");
+@@ -398,6 +469,11 @@
+                 return var2 + getTranslation(RENDER_DISTANCES, this.renderDistance);
+             }
+ 
++            if (var1 == EnumOptions.MCPLUS_BIOME_BLEND) {
++                int d = this.mcplusBiomeBlend * 2 + 1;
++                return var2 + (this.mcplusBiomeBlend == 0 ? I18n.getString("options.off") : d + "x" + d);
++            }
++
+             if (var1 == EnumOptions.DIFFICULTY) {
+                 return var2 + getTranslation(DIFFICULTIES, this.difficulty);
+             }
+@@ -489,6 +565,18 @@
+ 
+                     if (var3[0].equals("anaglyph3d")) {
+                         this.anaglyph = var3[1].equals("true");
++                    }
++
++                    if (var3[0].equals("mcplusRenderChunks")) {
++                        this.mcplusRenderChunks = MathHelper.clamp_int(Integer.parseInt(var3[1]), 2, 32);
++                    }
++
++                    if (var3[0].equals("mcplusBiomeBlend")) {
++                        this.mcplusBiomeBlend = MathHelper.clamp_int(Integer.parseInt(var3[1]), 0, 7);
++                    }
++
++                    if (var3[0].equals("mcplusBorderless")) {
++                        this.mcplusBorderless = var3[1].equals("true");
+                     }
+ 
+                     if (var3[0].equals("advancedOpengl")) {
+@@ -614,6 +702,11 @@
+                     }
+ 
+                     if (var3[0].equals("chatWidth")) {
++                        // mcplus: vanilla's 40-320 px value, moved onto the wider 40-640 px slider
++                        this.chatWidth = this.parseFloat(var3[1]) * 280.0F / 600.0F;
++                    }
++
++                    if (var3[0].equals("mcplusChatWidth")) {
+                         this.chatWidth = this.parseFloat(var3[1]);
+                     }
+ 
+@@ -644,6 +737,7 @@
+     }
+ 
+     public void saveOptions() {
++        McplusOptions.save();
+         try {
+             PrintWriter var1 = new PrintWriter(new FileWriter(this.optionsFile));
+             var1.println("music:" + this.musicVolume);
+@@ -658,6 +752,8 @@
+             var1.println("bobView:" + this.viewBobbing);
+             var1.println("anaglyph3d:" + this.anaglyph);
+             var1.println("advancedOpengl:" + this.advancedOpengl);
++            var1.println("mcplusRenderChunks:" + this.mcplusRenderChunks);
++            var1.println("mcplusBiomeBlend:" + this.mcplusBiomeBlend);
+             var1.println("fpsLimit:" + this.limitFramerate);
+             var1.println("difficulty:" + this.difficulty);
+             var1.println("fancyGraphics:" + this.fancyGraphics);
+@@ -686,7 +782,8 @@
+             var1.println("chatHeightFocused:" + this.chatHeightFocused);
+             var1.println("chatHeightUnfocused:" + this.chatHeightUnfocused);
+             var1.println("chatScale:" + this.chatScale);
+-            var1.println("chatWidth:" + this.chatWidth);
++            var1.println("chatWidth:" + Math.min(1.0F, this.chatWidth * 600.0F / 280.0F));
++            var1.println("mcplusChatWidth:" + this.chatWidth);
+ 
+             for (int var2 = 0; var2 < this.keyBindings.length; var2++) {
+                 var1.println("key_" + this.keyBindings[var2].keyDescription + ":" + this.keyBindings[var2].keyCode);
+@@ -713,6 +810,6 @@
+     }
+ 
+     public boolean shouldRenderClouds() {
+-        return this.renderDistance < 2 && this.clouds;
++        return McplusOptions.clouds != 2; // mcplus: Details > Clouds (any render distance)
+     }
+ }

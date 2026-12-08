@@ -1,0 +1,11 @@
+--- a/src/net/minecraft/src/IntegratedPlayerList.java
++++ b/src/net/minecraft/src/IntegratedPlayerList.java
+@@ -8,7 +8,7 @@
+ 
+     public IntegratedPlayerList(IntegratedServer var1) {
+         super(var1);
+-        this.viewDistance = 10;
++        this.viewDistance = MathHelper.clamp_int(Minecraft.getMinecraft().gameSettings.mcplusRenderChunks, 3, 32); // mcplus: follows the render distance slider
+     }
+ 
+     @Override

@@ -1,0 +1,29 @@
+--- a/src/net/minecraft/src/Packet60Explosion.java
++++ b/src/net/minecraft/src/Packet60Explosion.java
+@@ -32,7 +32,7 @@
+     }
+ 
+     @Override
+-    public void readPacketData(DataInput var1) {
++    public void readPacketData(DataInput var1) throws java.io.IOException {
+         this.explosionX = var1.readDouble();
+         this.explosionY = var1.readDouble();
+         this.explosionZ = var1.readDouble();
+@@ -56,7 +56,7 @@
+     }
+ 
+     @Override
+-    public void writePacketData(DataOutput var1) {
++    public void writePacketData(DataOutput var1) throws java.io.IOException {
+         var1.writeDouble(this.explosionX);
+         var1.writeDouble(this.explosionY);
+         var1.writeDouble(this.explosionZ);
+@@ -66,7 +66,7 @@
+         int var3 = (int)this.explosionY;
+         int var4 = (int)this.explosionZ;
+ 
+-        for (ChunkPosition var6 : this.chunkPositionRecords) {
++        for (ChunkPosition var6 : (Iterable<ChunkPosition>)this.chunkPositionRecords) {
+             int var7 = var6.x - var2;
+             int var8 = var6.y - var3;
+             int var9 = var6.z - var4;

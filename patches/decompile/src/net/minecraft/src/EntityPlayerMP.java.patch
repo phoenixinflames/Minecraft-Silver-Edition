@@ -1,0 +1,34 @@
+--- a/src/net/minecraft/src/EntityPlayerMP.java
++++ b/src/net/minecraft/src/EntityPlayerMP.java
+@@ -142,11 +142,11 @@
+             if (!var6.isEmpty()) {
+                 this.playerNetServerHandler.sendPacketToPlayer(new Packet56MapChunks(var6));
+ 
+-                for (TileEntity var5 : var8) {
++                for (TileEntity var5 : (Iterable<TileEntity>)var8) {
+                     this.sendTileEntityToPlayer(var5);
+                 }
+ 
+-                for (Chunk var12 : var6) {
++                for (Chunk var12 : (Iterable<Chunk>)var6) {
+                     this.getServerForPlayer().getEntityTracker().func_85172_a(this, var12);
+                 }
+             }
+@@ -186,7 +186,7 @@
+             if (this.getHealth() + this.getAbsorptionAmount() != this.field_130068_bO) {
+                 this.field_130068_bO = this.getHealth() + this.getAbsorptionAmount();
+ 
+-                for (ScoreObjective var9 : this.getWorldScoreboard().func_96520_a(ScoreObjectiveCriteria.health)) {
++                for (ScoreObjective var9 : (Iterable<ScoreObjective>)this.getWorldScoreboard().func_96520_a(ScoreObjectiveCriteria.health)) {
+                     this.getWorldScoreboard().func_96529_a(this.getEntityName(), var9).func_96651_a(Arrays.asList(this));
+                 }
+             }
+@@ -210,7 +210,7 @@
+             this.inventory.dropAllItems();
+         }
+ 
+-        for (ScoreObjective var4 : this.worldObj.getScoreboard().func_96520_a(ScoreObjectiveCriteria.deathCount)) {
++        for (ScoreObjective var4 : (Iterable<ScoreObjective>)this.worldObj.getScoreboard().func_96520_a(ScoreObjectiveCriteria.deathCount)) {
+             Score var5 = this.getWorldScoreboard().func_96529_a(this.getEntityName(), var4);
+             var5.func_96648_a();
+         }

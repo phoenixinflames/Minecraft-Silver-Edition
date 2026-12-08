@@ -1,0 +1,38 @@
+--- a/src/net/minecraft/src/EntityAITasks.java
++++ b/src/net/minecraft/src/EntityAITasks.java
+@@ -39,7 +39,7 @@
+     public void onUpdateTasks() {
+         ArrayList var1 = new ArrayList();
+         if (this.tickCount++ % this.tickRate == 0) {
+-            for (EntityAITaskEntry var3 : this.taskEntries) {
++            for (EntityAITaskEntry var3 : (Iterable<EntityAITaskEntry>)this.taskEntries) {
+                 boolean var4 = this.executingTaskEntries.contains(var3);
+                 if (var4) {
+                     if (this.canUse(var3) && this.canContinue(var3)) {
+@@ -69,7 +69,7 @@
+ 
+         this.theProfiler.startSection("goalStart");
+ 
+-        for (EntityAITaskEntry var9 : var1) {
++        for (EntityAITaskEntry var9 : (Iterable<EntityAITaskEntry>)var1) {
+             this.theProfiler.startSection(var9.action.getClass().getSimpleName());
+             var9.action.startExecuting();
+             this.theProfiler.endSection();
+@@ -78,7 +78,7 @@
+         this.theProfiler.endSection();
+         this.theProfiler.startSection("goalTick");
+ 
+-        for (EntityAITaskEntry var10 : this.executingTaskEntries) {
++        for (EntityAITaskEntry var10 : (Iterable<EntityAITaskEntry>)this.executingTaskEntries) {
+             var10.action.updateTask();
+         }
+ 
+@@ -95,7 +95,7 @@
+     private boolean canUse(EntityAITaskEntry var1) {
+         this.theProfiler.startSection("canUse");
+ 
+-        for (EntityAITaskEntry var3 : this.taskEntries) {
++        for (EntityAITaskEntry var3 : (Iterable<EntityAITaskEntry>)this.taskEntries) {
+             if (var3 != var1) {
+                 if (var1.priority >= var3.priority) {
+                     if (this.executingTaskEntries.contains(var3) && !this.areTasksCompatible(var1, var3)) {

@@ -1,0 +1,20 @@
+--- a/src/net/minecraft/src/Packet100OpenWindow.java
++++ b/src/net/minecraft/src/Packet100OpenWindow.java
+@@ -33,7 +33,7 @@
+     }
+ 
+     @Override
+-    public void readPacketData(DataInput var1) {
++    public void readPacketData(DataInput var1) throws java.io.IOException {
+         this.windowId = var1.readByte() & 255;
+         this.inventoryType = var1.readByte() & 255;
+         this.windowTitle = readString(var1, 32);
+@@ -45,7 +45,7 @@
+     }
+ 
+     @Override
+-    public void writePacketData(DataOutput var1) {
++    public void writePacketData(DataOutput var1) throws java.io.IOException {
+         var1.writeByte(this.windowId & 0xFF);
+         var1.writeByte(this.inventoryType & 0xFF);
+         writeString(this.windowTitle, var1);

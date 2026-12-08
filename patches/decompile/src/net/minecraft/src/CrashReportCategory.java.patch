@@ -1,0 +1,11 @@
+--- a/src/net/minecraft/src/CrashReportCategory.java
++++ b/src/net/minecraft/src/CrashReportCategory.java
+@@ -146,7 +146,7 @@
+         var1.append("-- ").append(this.field_85076_b).append(" --\n");
+         var1.append("Details:");
+ 
+-        for (CrashReportCategoryEntry var3 : this.field_85077_c) {
++        for (CrashReportCategoryEntry var3 : (Iterable<CrashReportCategoryEntry>)this.field_85077_c) {
+             var1.append("\n\t");
+             var1.append(var3.func_85089_a());
+             var1.append(": ");

@@ -1,0 +1,39 @@
+--- a/src/net/minecraft/src/Packet44UpdateAttributes.java
++++ b/src/net/minecraft/src/Packet44UpdateAttributes.java
+@@ -17,14 +17,14 @@
+     public Packet44UpdateAttributes(int var1, Collection var2) {
+         this.field_111005_a = var1;
+ 
+-        for (AttributeInstance var4 : var2) {
++        for (AttributeInstance var4 : (Iterable<AttributeInstance>)var2) {
+             this.field_111004_b
+                 .add(new Packet44UpdateAttributesSnapshot(this, var4.func_111123_a().getAttributeUnlocalizedName(), var4.getBaseValue(), var4.func_111122_c()));
+         }
+     }
+ 
+     @Override
+-    public void readPacketData(DataInput var1) {
++    public void readPacketData(DataInput var1) throws java.io.IOException {
+         this.field_111005_a = var1.readInt();
+         int var2 = var1.readInt();
+ 
+@@ -44,16 +44,16 @@
+     }
+ 
+     @Override
+-    public void writePacketData(DataOutput var1) {
++    public void writePacketData(DataOutput var1) throws java.io.IOException {
+         var1.writeInt(this.field_111005_a);
+         var1.writeInt(this.field_111004_b.size());
+ 
+-        for (Packet44UpdateAttributesSnapshot var3 : this.field_111004_b) {
++        for (Packet44UpdateAttributesSnapshot var3 : (Iterable<Packet44UpdateAttributesSnapshot>)this.field_111004_b) {
+             writeString(var3.func_142040_a(), var1);
+             var1.writeDouble(var3.func_142041_b());
+             var1.writeShort(var3.func_142039_c().size());
+ 
+-            for (AttributeModifier var5 : var3.func_142039_c()) {
++            for (AttributeModifier var5 : (Iterable<AttributeModifier>)var3.func_142039_c()) {
+                 var1.writeLong(var5.getID().getMostSignificantBits());
+                 var1.writeLong(var5.getID().getLeastSignificantBits());
+                 var1.writeDouble(var5.getAmount());

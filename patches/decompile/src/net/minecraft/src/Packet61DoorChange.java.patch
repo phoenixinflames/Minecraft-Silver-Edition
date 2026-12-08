@@ -1,0 +1,20 @@
+--- a/src/net/minecraft/src/Packet61DoorChange.java
++++ b/src/net/minecraft/src/Packet61DoorChange.java
+@@ -24,7 +24,7 @@
+     }
+ 
+     @Override
+-    public void readPacketData(DataInput var1) {
++    public void readPacketData(DataInput var1) throws java.io.IOException {
+         this.sfxID = var1.readInt();
+         this.posX = var1.readInt();
+         this.posY = var1.readByte() & 255;
+@@ -34,7 +34,7 @@
+     }
+ 
+     @Override
+-    public void writePacketData(DataOutput var1) {
++    public void writePacketData(DataOutput var1) throws java.io.IOException {
+         var1.writeInt(this.sfxID);
+         var1.writeInt(this.posX);
+         var1.writeByte(this.posY & 0xFF);

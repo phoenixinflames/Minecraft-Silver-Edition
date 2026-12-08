@@ -1,0 +1,20 @@
+--- a/src/net/minecraft/src/Potion.java
++++ b/src/net/minecraft/src/Potion.java
+@@ -204,7 +204,7 @@
+     }
+ 
+     public void removeAttributesModifiersFromEntity(EntityLivingBase var1, BaseAttributeMap var2, int var3) {
+-        for (Entry var5 : this.field_111188_I.entrySet()) {
++        for (Entry var5 : (Iterable<Entry>)this.field_111188_I.entrySet()) {
+             AttributeInstance var6 = var2.getAttributeInstance((Attribute)var5.getKey());
+             if (var6 != null) {
+                 var6.removeModifier((AttributeModifier)var5.getValue());
+@@ -213,7 +213,7 @@
+     }
+ 
+     public void applyAttributesModifiersToEntity(EntityLivingBase var1, BaseAttributeMap var2, int var3) {
+-        for (Entry var5 : this.field_111188_I.entrySet()) {
++        for (Entry var5 : (Iterable<Entry>)this.field_111188_I.entrySet()) {
+             AttributeInstance var6 = var2.getAttributeInstance((Attribute)var5.getKey());
+             if (var6 != null) {
+                 AttributeModifier var7 = (AttributeModifier)var5.getValue();

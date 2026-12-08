@@ -1,0 +1,18 @@
+--- a/src/net/minecraft/src/Packet4UpdateTime.java
++++ b/src/net/minecraft/src/Packet4UpdateTime.java
+@@ -22,13 +22,13 @@
+     }
+ 
+     @Override
+-    public void readPacketData(DataInput var1) {
++    public void readPacketData(DataInput var1) throws java.io.IOException {
+         this.worldAge = var1.readLong();
+         this.time = var1.readLong();
+     }
+ 
+     @Override
+-    public void writePacketData(DataOutput var1) {
++    public void writePacketData(DataOutput var1) throws java.io.IOException {
+         var1.writeLong(this.worldAge);
+         var1.writeLong(this.time);
+     }

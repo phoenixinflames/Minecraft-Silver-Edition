@@ -1,0 +1,20 @@
+--- a/src/net/minecraft/src/Packet23VehicleSpawn.java
++++ b/src/net/minecraft/src/Packet23VehicleSpawn.java
+@@ -68,7 +68,7 @@
+     }
+ 
+     @Override
+-    public void readPacketData(DataInput var1) {
++    public void readPacketData(DataInput var1) throws java.io.IOException {
+         this.entityId = var1.readInt();
+         this.type = var1.readByte();
+         this.xPosition = var1.readInt();
+@@ -85,7 +85,7 @@
+     }
+ 
+     @Override
+-    public void writePacketData(DataOutput var1) {
++    public void writePacketData(DataOutput var1) throws java.io.IOException {
+         var1.writeInt(this.entityId);
+         var1.writeByte(this.type);
+         var1.writeInt(this.xPosition);

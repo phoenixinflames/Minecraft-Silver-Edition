@@ -1,0 +1,18 @@
+--- a/src/net/minecraft/src/Packet107CreativeSetSlot.java
++++ b/src/net/minecraft/src/Packet107CreativeSetSlot.java
+@@ -21,13 +21,13 @@
+     }
+ 
+     @Override
+-    public void readPacketData(DataInput var1) {
++    public void readPacketData(DataInput var1) throws java.io.IOException {
+         this.slot = var1.readShort();
+         this.itemStack = readItemStack(var1);
+     }
+ 
+     @Override
+-    public void writePacketData(DataOutput var1) {
++    public void writePacketData(DataOutput var1) throws java.io.IOException {
+         var1.writeShort(this.slot);
+         writeItemStack(this.itemStack, var1);
+     }

@@ -1,0 +1,20 @@
+--- a/src/net/minecraft/src/GuiIngame.java
++++ b/src/net/minecraft/src/GuiIngame.java
+@@ -384,7 +384,7 @@
+         if (var6.size() <= 15) {
+             int var7 = var4.getStringWidth(var1.getDisplayName());
+ 
+-            for (Score var9 : var6) {
++            for (Score var9 : (Iterable<Score>)var6) {
+                 ScorePlayerTeam var10 = var5.getPlayersTeam(var9.getPlayerName());
+                 String var11 = ScorePlayerTeam.formatPlayerName(var10, var9.getPlayerName()) + ": " + EnumChatFormatting.RED + var9.getScorePoints();
+                 var7 = Math.max(var7, var4.getStringWidth(var11));
+@@ -396,7 +396,7 @@
+             int var25 = var3 - var7 - var24;
+             int var12 = 0;
+ 
+-            for (Score var14 : var6) {
++            for (Score var14 : (Iterable<Score>)var6) {
+                 var12++;
+                 ScorePlayerTeam var15 = var5.getPlayersTeam(var14.getPlayerName());
+                 String var16 = ScorePlayerTeam.formatPlayerName(var15, var14.getPlayerName());

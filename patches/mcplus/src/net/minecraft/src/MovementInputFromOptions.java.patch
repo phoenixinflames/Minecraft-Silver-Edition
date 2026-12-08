@@ -1,0 +1,17 @@
+--- a/src/net/minecraft/src/MovementInputFromOptions.java
++++ b/src/net/minecraft/src/MovementInputFromOptions.java
+@@ -27,6 +27,14 @@
+             this.moveStrafe--;
+         }
+ 
++        // mcplus: analog movement from a gamepad stick
++        float padF = McplusController.forward();
++        float padS = McplusController.strafe();
++        if (padF != 0.0F || padS != 0.0F) {
++            this.moveForward = Math.max(-1.0F, Math.min(1.0F, this.moveForward + padF));
++            this.moveStrafe = Math.max(-1.0F, Math.min(1.0F, this.moveStrafe + padS));
++        }
++
+         this.jump = this.gameSettings.keyBindJump.pressed;
+         this.sneak = this.gameSettings.keyBindSneak.pressed;
+         if (this.sneak) {

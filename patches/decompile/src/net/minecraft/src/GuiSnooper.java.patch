@@ -1,0 +1,32 @@
+--- a/src/net/minecraft/src/GuiSnooper.java
++++ b/src/net/minecraft/src/GuiSnooper.java
+@@ -26,11 +26,11 @@
+         String var1 = I18n.getString("options.snooper.desc");
+         ArrayList var2 = new ArrayList();
+ 
+-        for (String var4 : this.fontRenderer.listFormattedStringToWidth(var1, this.width - 30)) {
++        for (String var4 : (Iterable<String>)this.fontRenderer.listFormattedStringToWidth(var1, this.width - 30)) {
+             var2.add(var4);
+         }
+ 
+-        this.field_74101_n = var2.toArray(new String[0]);
++        this.field_74101_n = (String[])var2.toArray(new String[0]);
+         this.field_74098_c.clear();
+         this.field_74096_d.clear();
+         this.buttonList
+@@ -42,13 +42,13 @@
+         this.buttonList.add(new GuiButton(2, this.width / 2 + 2, this.height - 30, 150, 20, I18n.getString("gui.done")));
+         boolean var6 = this.mc.getIntegratedServer() != null && this.mc.getIntegratedServer().getPlayerUsageSnooper() != null;
+ 
+-        for (Entry var5 : new TreeMap(this.mc.getPlayerUsageSnooper().getCurrentStats()).entrySet()) {
++        for (Entry var5 : (Iterable<Entry>) new TreeMap(this.mc.getPlayerUsageSnooper().getCurrentStats()).entrySet()) {
+             this.field_74098_c.add((var6 ? "C " : "") + (String)var5.getKey());
+             this.field_74096_d.add(this.fontRenderer.trimStringToWidth((String)var5.getValue(), this.width - 220));
+         }
+ 
+         if (var6) {
+-            for (Entry var9 : new TreeMap(this.mc.getIntegratedServer().getPlayerUsageSnooper().getCurrentStats()).entrySet()) {
++            for (Entry var9 : (Iterable<Entry>) new TreeMap(this.mc.getIntegratedServer().getPlayerUsageSnooper().getCurrentStats()).entrySet()) {
+                 this.field_74098_c.add("S " + (String)var9.getKey());
+                 this.field_74096_d.add(this.fontRenderer.trimStringToWidth((String)var9.getValue(), this.width - 220));
+             }

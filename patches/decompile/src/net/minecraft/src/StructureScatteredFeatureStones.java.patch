@@ -1,0 +1,11 @@
+--- a/src/net/minecraft/src/StructureScatteredFeatureStones.java
++++ b/src/net/minecraft/src/StructureScatteredFeatureStones.java
+@@ -3,7 +3,7 @@
+ import java.util.Random;
+ 
+ class StructureScatteredFeatureStones extends StructurePieceBlockSelector {
+-    private StructureScatteredFeatureStones() {
++    StructureScatteredFeatureStones() {
+     }
+ 
+     @Override

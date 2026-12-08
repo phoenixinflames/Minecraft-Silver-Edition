@@ -1,0 +1,27 @@
+--- a/src/net/minecraft/src/IntHashMap.java
++++ b/src/net/minecraft/src/IntHashMap.java
+@@ -9,7 +9,7 @@
+     private int threshold;
+     private final float growFactor;
+     private transient volatile int versionStamp;
+-    private Set keySet = new HashSet();
++    // mcplus: removed write-only keySet (every add/remove also boxed into a HashSet)
+ 
+     public IntHashMap() {
+         this.growFactor = 0.75F;
+@@ -55,7 +55,6 @@
+     }
+ 
+     public void addKey(int var1, Object var2) {
+-        this.keySet.add(var1);
+         int var3 = computeHash(var1);
+         int var4 = getSlotIndex(var3, this.slots.length);
+ 
+@@ -107,7 +106,6 @@
+     }
+ 
+     public Object removeObject(int var1) {
+-        this.keySet.remove(var1);
+         IntHashMapEntry var2 = this.removeEntry(var1);
+         return var2 == null ? null : var2.valueEntry;
+     }

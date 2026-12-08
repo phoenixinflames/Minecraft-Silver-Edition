@@ -1,0 +1,20 @@
+--- a/src/net/minecraft/src/Packet62LevelSound.java
++++ b/src/net/minecraft/src/Packet62LevelSound.java
+@@ -31,7 +31,7 @@
+     }
+ 
+     @Override
+-    public void readPacketData(DataInput var1) {
++    public void readPacketData(DataInput var1) throws java.io.IOException {
+         this.soundName = readString(var1, 256);
+         this.effectX = var1.readInt();
+         this.effectY = var1.readInt();
+@@ -41,7 +41,7 @@
+     }
+ 
+     @Override
+-    public void writePacketData(DataOutput var1) {
++    public void writePacketData(DataOutput var1) throws java.io.IOException {
+         writeString(this.soundName, var1);
+         var1.writeInt(this.effectX);
+         var1.writeInt(this.effectY);

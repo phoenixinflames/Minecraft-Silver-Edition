@@ -1,0 +1,20 @@
+--- a/src/net/minecraft/src/EntityPotion.java
++++ b/src/net/minecraft/src/EntityPotion.java
+@@ -66,7 +66,7 @@
+                 AxisAlignedBB var3 = this.boundingBox.expand(4.0, 2.0, 4.0);
+                 List var4 = this.worldObj.getEntitiesWithinAABB(EntityLivingBase.class, var3);
+                 if (var4 != null && !var4.isEmpty()) {
+-                    for (EntityLivingBase var6 : var4) {
++                    for (EntityLivingBase var6 : (Iterable<EntityLivingBase>)var4) {
+                         double var7 = this.getDistanceSqToEntity(var6);
+                         if (var7 < 16.0) {
+                             double var9 = 1.0 - Math.sqrt(var7) / 4.0;
+@@ -74,7 +74,7 @@
+                                 var9 = 1.0;
+                             }
+ 
+-                            for (PotionEffect var12 : var2) {
++                            for (PotionEffect var12 : (Iterable<PotionEffect>)var2) {
+                                 int var13 = var12.getPotionID();
+                                 if (Potion.potionTypes[var13].isInstant()) {
+                                     Potion.potionTypes[var13].affectEntity(this.getThrower(), var6, var12.getAmplifier(), var9);

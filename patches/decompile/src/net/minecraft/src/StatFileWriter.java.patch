@@ -1,0 +1,38 @@
+--- a/src/net/minecraft/src/StatFileWriter.java
++++ b/src/net/minecraft/src/StatFileWriter.java
+@@ -55,7 +55,7 @@
+         if (var1 != null) {
+             this.field_77456_c = true;
+ 
+-            for (StatBase var3 : var1.keySet()) {
++            for (StatBase var3 : (Iterable<StatBase>)var1.keySet()) {
+                 this.writeStatToMap(this.field_77455_b, var3, (Integer)var1.get(var3));
+                 this.writeStatToMap(this.field_77457_a, var3, (Integer)var1.get(var3));
+             }
+@@ -64,7 +64,7 @@
+ 
+     public void func_77452_b(Map var1) {
+         if (var1 != null) {
+-            for (StatBase var3 : var1.keySet()) {
++            for (StatBase var3 : (Iterable<StatBase>)var1.keySet()) {
+                 Integer var4 = (Integer)this.field_77455_b.get(var3);
+                 int var5 = var4 == null ? 0 : var4;
+                 this.field_77457_a.put(var3, (Integer)var1.get(var3) + var5);
+@@ -76,7 +76,7 @@
+         if (var1 != null) {
+             this.field_77456_c = true;
+ 
+-            for (StatBase var3 : var1.keySet()) {
++            for (StatBase var3 : (Iterable<StatBase>)var1.keySet()) {
+                 this.writeStatToMap(this.field_77455_b, var3, (Integer)var1.get(var3));
+             }
+         }
+@@ -136,7 +136,7 @@
+ 
+         var3.append("  \"stats-change\":[");
+ 
+-        for (StatBase var7 : var2.keySet()) {
++        for (StatBase var7 : (Iterable<StatBase>)var2.keySet()) {
+             if (var5) {
+                 var5 = false;
+             } else {

@@ -1,0 +1,11 @@
+--- a/src/net/minecraft/src/EntityAIMate.java
++++ b/src/net/minecraft/src/EntityAIMate.java
+@@ -54,7 +54,7 @@
+         double var3 = Double.MAX_VALUE;
+         EntityAnimal var5 = null;
+ 
+-        for (EntityAnimal var7 : var2) {
++        for (EntityAnimal var7 : (Iterable<EntityAnimal>)var2) {
+             if (this.theAnimal.canMateWith(var7) && this.theAnimal.getDistanceSqToEntity(var7) < var3) {
+                 var5 = var7;
+                 var3 = this.theAnimal.getDistanceSqToEntity(var7);

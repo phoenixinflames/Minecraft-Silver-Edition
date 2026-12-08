@@ -1,0 +1,11 @@
+--- a/src/net/minecraft/src/DedicatedServerListenThread.java
++++ b/src/net/minecraft/src/DedicatedServerListenThread.java
+@@ -6,7 +6,7 @@
+ public class DedicatedServerListenThread extends NetworkListenThread {
+     private final ServerListenThread theServerListenThread;
+ 
+-    public DedicatedServerListenThread(MinecraftServer var1, InetAddress var2, int var3) {
++    public DedicatedServerListenThread(MinecraftServer var1, InetAddress var2, int var3) throws java.io.IOException {
+         super(var1);
+         this.theServerListenThread = new ServerListenThread(this, var2, var3);
+         this.theServerListenThread.start();

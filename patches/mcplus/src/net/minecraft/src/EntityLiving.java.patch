@@ -1,0 +1,19 @@
+--- a/src/net/minecraft/src/EntityLiving.java
++++ b/src/net/minecraft/src/EntityLiving.java
+@@ -345,6 +345,16 @@
+         return true;
+     }
+ 
++    /** mcplus: despawn check for a mob frozen outside the simulation distance. */
++    void mcplusFarDespawn() {
++        if (!this.persistenceRequired && this.canDespawn()) {
++            EntityPlayer p = this.worldObj.getClosestPlayerToEntity(this, -1.0);
++            if (p != null && p.getDistanceSqToEntity(this) > 16384.0) {
++                this.setDead();
++            }
++        }
++    }
++
+     protected void despawnEntity() {
+         if (this.persistenceRequired) {
+             this.entityAge = 0;

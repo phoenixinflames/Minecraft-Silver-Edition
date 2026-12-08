@@ -1,0 +1,11 @@
+--- a/src/net/minecraft/src/ISaveHandler.java
++++ b/src/net/minecraft/src/ISaveHandler.java
+@@ -5,7 +5,7 @@
+ public interface ISaveHandler {
+     WorldInfo loadWorldInfo();
+ 
+-    void checkSessionLock();
++    void checkSessionLock() throws MinecraftException;
+ 
+     IChunkLoader getChunkLoader(WorldProvider var1);
+ 

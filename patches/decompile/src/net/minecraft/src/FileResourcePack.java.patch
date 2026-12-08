@@ -1,0 +1,36 @@
+--- a/src/net/minecraft/src/FileResourcePack.java
++++ b/src/net/minecraft/src/FileResourcePack.java
+@@ -23,7 +23,7 @@
+         super(var1);
+     }
+ 
+-    private ZipFile getResourcePackZipFile() {
++    private ZipFile getResourcePackZipFile() throws IOException {
+         if (this.resourcePackZipFile == null) {
+             this.resourcePackZipFile = new ZipFile(this.resourcePackFile);
+         }
+@@ -32,7 +32,7 @@
+     }
+ 
+     @Override
+-    protected InputStream getInputStreamByName(String var1) {
++    protected InputStream getInputStreamByName(String var1) throws IOException {
+         ZipFile var2 = this.getResourcePackZipFile();
+         ZipEntry var3 = var2.getEntry(var1);
+         if (var3 == null) {
+@@ -83,13 +83,13 @@
+     }
+ 
+     @Override
+-    protected void finalize() {
++    protected void finalize() throws Throwable {
+         this.close();
+         super.finalize();
+     }
+ 
+     @Override
+-    public void close() {
++    public void close() throws java.io.IOException {
+         if (this.resourcePackZipFile != null) {
+             this.resourcePackZipFile.close();
+             this.resourcePackZipFile = null;

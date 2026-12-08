@@ -1,0 +1,14 @@
+--- a/src/net/minecraft/src/GuiSlotServer.java
++++ b/src/net/minecraft/src/GuiSlotServer.java
+@@ -37,6 +37,11 @@
+                 GuiMultiplayer.getInternetServerList(this.parentGui).swapServers(var3, GuiMultiplayer.getSelectedServer(this.parentGui));
+             }
+         }
++    }
++
++    @Override
++    protected boolean mcplusNavigable(int i) {
++        return i < this.getSize() - 1; // the last line is "Scanning for games on your local network"
+     }
+ 
+     @Override

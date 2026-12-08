@@ -1,0 +1,32 @@
+--- a/src/net/minecraft/src/Profiler.java
++++ b/src/net/minecraft/src/Profiler.java
+@@ -66,9 +66,9 @@
+ 
+         long var8 = 0L;
+ 
+-        for (String var11 : this.profilingMap.keySet()) {
++        for (String var11 : (Iterable<String>)this.profilingMap.keySet()) {
+             if (var11.length() > var1.length() && var11.startsWith(var1) && var11.indexOf(".", var1.length() + 1) < 0) {
+-                var8 += this.profilingMap.get(var11);
++                var8 += (Long)this.profilingMap.get(var11);
+             }
+         }
+ 
+@@ -81,7 +81,7 @@
+             var3 = var8;
+         }
+ 
+-        for (String var12 : this.profilingMap.keySet()) {
++        for (String var12 : (Iterable<String>)this.profilingMap.keySet()) {
+             if (var12.length() > var1.length() && var12.startsWith(var1) && var12.indexOf(".", var1.length() + 1) < 0) {
+                 long var13 = (Long)this.profilingMap.get(var12);
+                 double var15 = var13 * 100.0 / var8;
+@@ -91,7 +91,7 @@
+             }
+         }
+ 
+-        for (String var23 : this.profilingMap.keySet()) {
++        for (String var23 : (Iterable<String>)this.profilingMap.keySet()) {
+             this.profilingMap.put(var23, (Long)this.profilingMap.get(var23) * 999L / 1000L);
+         }
+ 

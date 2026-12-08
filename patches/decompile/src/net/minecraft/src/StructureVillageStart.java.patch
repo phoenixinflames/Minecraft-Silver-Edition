@@ -1,0 +1,11 @@
+--- a/src/net/minecraft/src/StructureVillageStart.java
++++ b/src/net/minecraft/src/StructureVillageStart.java
+@@ -33,7 +33,7 @@
+         this.updateBoundingBox();
+         int var14 = 0;
+ 
+-        for (StructureComponent var12 : this.components) {
++        for (StructureComponent var12 : (Iterable<StructureComponent>)this.components) {
+             if (!(var12 instanceof ComponentVillageRoadPiece)) {
+                 var14++;
+             }

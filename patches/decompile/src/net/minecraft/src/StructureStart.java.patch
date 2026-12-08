@@ -1,0 +1,38 @@
+--- a/src/net/minecraft/src/StructureStart.java
++++ b/src/net/minecraft/src/StructureStart.java
+@@ -40,7 +40,7 @@
+     protected void updateBoundingBox() {
+         this.boundingBox = StructureBoundingBox.getNewBoundingBox();
+ 
+-        for (StructureComponent var2 : this.components) {
++        for (StructureComponent var2 : (Iterable<StructureComponent>)this.components) {
+             this.boundingBox.expandTo(var2.getBoundingBox());
+         }
+     }
+@@ -53,7 +53,7 @@
+         var3.setTag("BB", this.boundingBox.func_143047_a("BB"));
+         NBTTagList var4 = new NBTTagList("Children");
+ 
+-        for (StructureComponent var6 : this.components) {
++        for (StructureComponent var6 : (Iterable<StructureComponent>)this.components) {
+             var4.appendTag(var6.func_143010_b());
+         }
+ 
+@@ -94,7 +94,7 @@
+         int var6 = var5 - this.boundingBox.maxY;
+         this.boundingBox.offset(0, var6, 0);
+ 
+-        for (StructureComponent var8 : this.components) {
++        for (StructureComponent var8 : (Iterable<StructureComponent>)this.components) {
+             var8.getBoundingBox().offset(0, var6, 0);
+         }
+     }
+@@ -111,7 +111,7 @@
+         int var7 = var6 - this.boundingBox.minY;
+         this.boundingBox.offset(0, var7, 0);
+ 
+-        for (StructureComponent var9 : this.components) {
++        for (StructureComponent var9 : (Iterable<StructureComponent>)this.components) {
+             var9.getBoundingBox().offset(0, var7, 0);
+         }
+     }

@@ -1,0 +1,37 @@
+--- a/src/net/minecraft/src/NBTBase.java
++++ b/src/net/minecraft/src/NBTBase.java
+@@ -10,9 +10,9 @@
+     };
+     private String name;
+ 
+-    abstract void write(DataOutput var1);
++    abstract void write(DataOutput var1) throws IOException;
+ 
+-    abstract void load(DataInput var1, int var2);
++    abstract void load(DataInput var1, int var2) throws IOException;
+ 
+     public abstract byte getId();
+ 
+@@ -38,11 +38,11 @@
+         return this.name == null ? "" : this.name;
+     }
+ 
+-    public static NBTBase readNamedTag(DataInput var0) {
++    public static NBTBase readNamedTag(DataInput var0) throws IOException {
+         return func_130104_b(var0, 0);
+     }
+ 
+-    public static NBTBase func_130104_b(DataInput var0, int var1) {
++    public static NBTBase func_130104_b(DataInput var0, int var1) throws IOException {
+         byte var2 = var0.readByte();
+         if (var2 == 0) {
+             return new NBTTagEnd();
+@@ -63,7 +63,7 @@
+         }
+     }
+ 
+-    public static void writeNamedTag(NBTBase var0, DataOutput var1) {
++    public static void writeNamedTag(NBTBase var0, DataOutput var1) throws IOException {
+         var1.writeByte(var0.getId());
+         if (var0.getId() != 0) {
+             var1.writeUTF(var0.getName());

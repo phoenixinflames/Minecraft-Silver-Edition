@@ -1,0 +1,17 @@
+--- a/src/net/minecraft/src/Packet101CloseWindow.java
++++ b/src/net/minecraft/src/Packet101CloseWindow.java
+@@ -19,12 +19,12 @@
+     }
+ 
+     @Override
+-    public void readPacketData(DataInput var1) {
++    public void readPacketData(DataInput var1) throws java.io.IOException {
+         this.windowId = var1.readByte();
+     }
+ 
+     @Override
+-    public void writePacketData(DataOutput var1) {
++    public void writePacketData(DataOutput var1) throws java.io.IOException {
+         var1.writeByte(this.windowId);
+     }
+ 

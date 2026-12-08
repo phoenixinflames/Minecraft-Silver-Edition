@@ -1,0 +1,20 @@
+--- a/src/net/minecraft/src/Packet54PlayNoteBlock.java
++++ b/src/net/minecraft/src/Packet54PlayNoteBlock.java
+@@ -24,7 +24,7 @@
+     }
+ 
+     @Override
+-    public void readPacketData(DataInput var1) {
++    public void readPacketData(DataInput var1) throws java.io.IOException {
+         this.xLocation = var1.readInt();
+         this.yLocation = var1.readShort();
+         this.zLocation = var1.readInt();
+@@ -34,7 +34,7 @@
+     }
+ 
+     @Override
+-    public void writePacketData(DataOutput var1) {
++    public void writePacketData(DataOutput var1) throws java.io.IOException {
+         var1.writeInt(this.xLocation);
+         var1.writeShort(this.yLocation);
+         var1.writeInt(this.zLocation);

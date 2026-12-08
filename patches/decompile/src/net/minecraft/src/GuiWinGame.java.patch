@@ -1,0 +1,11 @@
+--- a/src/net/minecraft/src/GuiWinGame.java
++++ b/src/net/minecraft/src/GuiWinGame.java
+@@ -62,7 +62,7 @@
+ 
+                     while (var1.contains(var2)) {
+                         int var6 = var1.indexOf(var2);
+-                        Serializable var7 = var1.substring(0, var6);
++                        String var7 = var1.substring(0, var6);
+                         String var8 = var1.substring(var6 + var2.length());
+                         var1 = var7 + EnumChatFormatting.WHITE + EnumChatFormatting.OBFUSCATED + "XXXXXXXX".substring(0, var5.nextInt(4) + 3) + var8;
+                     }

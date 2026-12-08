@@ -1,0 +1,11 @@
+--- a/src/net/minecraft/src/ThreadLanServerFind.java
++++ b/src/net/minecraft/src/ThreadLanServerFind.java
+@@ -11,7 +11,7 @@
+     private final InetAddress broadcastAddress;
+     private final MulticastSocket socket;
+ 
+-    public ThreadLanServerFind(LanServerList var1) {
++    public ThreadLanServerFind(LanServerList var1) throws IOException {
+         super("LanServerDetector");
+         this.localServerList = var1;
+         this.setDaemon(true);

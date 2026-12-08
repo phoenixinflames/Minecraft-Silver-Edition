@@ -1,0 +1,11 @@
+--- a/src/net/minecraft/src/RegionFileChunkBuffer.java
++++ b/src/net/minecraft/src/RegionFileChunkBuffer.java
+@@ -16,7 +16,7 @@
+     }
+ 
+     @Override
+-    public void close() {
++    public void close() throws java.io.IOException {
+         this.regionFile.write(this.chunkX, this.chunkZ, this.buf, this.count);
+     }
+ }

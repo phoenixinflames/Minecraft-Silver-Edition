@@ -1,0 +1,10 @@
+--- a/src/net/minecraft/src/GenLayer.java
++++ b/src/net/minecraft/src/GenLayer.java
+@@ -22,6 +22,7 @@
+         if (var2 == WorldType.LARGE_BIOMES) {
+             var4 = 6;
+         }
++        var4 = (byte) McplusWorldTypes.biomeZoom(var2, var4); // mcplus
+ 
+         GenLayer var5 = var18;
+         var5 = GenLayerZoom.magnify(1000L, var5, 0);

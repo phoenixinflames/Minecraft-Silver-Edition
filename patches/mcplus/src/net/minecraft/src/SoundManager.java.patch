@@ -1,0 +1,128 @@
+--- a/src/net/minecraft/src/SoundManager.java
++++ b/src/net/minecraft/src/SoundManager.java
+@@ -62,6 +62,7 @@
+                 this.loadSoundFile(var3);
+             }
+         }
++        McplusUiSound.register(this); // mcplus: console menu sounds (in the jar)
+     }
+ 
+     private void loadSoundFile(File var1) {
+@@ -105,13 +106,12 @@
+ 
+     public void onSoundOptionsChanged() {
+         if (this.loaded) {
+-            if (this.options.musicVolume == 0.0F) {
+-                this.sndSystem.stop("BgMusic");
+-                this.sndSystem.stop("streaming");
+-            } else {
+-                this.sndSystem.setVolume("BgMusic", this.options.musicVolume);
+-                this.sndSystem.setVolume("streaming", this.options.musicVolume);
+-            }
++            // mcplus: 0% mutes the track instead of stopping it, so turning it back up carries on with it
++            this.sndSystem.setVolume("BgMusic", this.options.musicVolume);
++            // mcplus: MC-29321 jukebox records start at the Sound volume; keep following it instead of
++            // jumping to the Music volume whenever an option changes
++            // (muted, not stopped: turning the volume back up carries on with the record)
++            this.sndSystem.setVolume("streaming", 0.5F * this.options.soundVolume);
+         }
+     }
+ 
+@@ -134,15 +134,72 @@
+         this.soundPoolMusic.addSound(var1);
+     }
+ 
++    /** mcplus: ticks until the next track, by the Music Frequency setting. */
++    private int mcplusMusicDelay() {
++        switch (McplusOptions.musicFrequency) {
++            case 1:
++                return this.rand.nextInt(3000) + 3000; // 2.5 to 5 minutes
++            case 2:
++                return 100; // 5 seconds
++            default:
++                return this.rand.nextInt(12000) + 12000; // vanilla: 10 to 20 minutes
++        }
++    }
++
++    private static int mcplusMaxMusicDelay() {
++        return McplusOptions.musicFrequency == 1 ? 6000 : McplusOptions.musicFrequency == 2 ? 100 : 24000;
++    }
++
++    /** mcplus: self-test, a music track is playing. */
++    boolean mcplusMusicPlaying() {
++        return this.loaded && this.sndSystem.playing("BgMusic");
++    }
++
++    /** mcplus: whether the menu music (not the in-game music) is the one running. */
++    private boolean mcplusInMenu = true;
++    private int mcplusMenuWait;
++
++    /**
++     * mcplus: called every client tick. Menus (no world loaded) play one track after another, whatever the
++     * Music Frequency; going into a world or back out stops the other side's track, and in game the usual
++     * wait (by Music Frequency) runs from the start.
++     */
++    public void mcplusMenuMusic(boolean inMenu) {
++        if (inMenu != this.mcplusInMenu) {
++            this.mcplusInMenu = inMenu;
++            if (this.loaded) {
++                this.sndSystem.stop("BgMusic");
++            }
++            this.ticksBeforeMusic = inMenu ? 0 : Math.min(this.rand.nextInt(12000), mcplusMusicDelay()); // in game: first track within 10 min, as vanilla
++            this.mcplusMenuWait = 0;
++        }
++        if (!inMenu || !this.loaded || this.options.musicVolume == 0.0F) {
++            return;
++        }
++        if (this.mcplusMenuWait > 0) {
++            this.mcplusMenuWait--; // a track just started: give it time to report itself as playing
++        } else if (!this.sndSystem.playing("BgMusic") && !this.sndSystem.playing("streaming")) {
++            SoundPoolEntry e = this.soundPoolMusic.getRandomSound();
++            if (e != null) {
++                this.sndSystem.backgroundMusic("BgMusic", e.getSoundUrl(), e.getSoundName(), false);
++                this.sndSystem.setVolume("BgMusic", this.options.musicVolume);
++                this.sndSystem.play("BgMusic");
++                this.mcplusMenuWait = 40;
++            }
++        }
++    }
++
+     public void playRandomMusicIfReady() {
+         if (this.loaded && this.options.musicVolume != 0.0F) {
+             if (!this.sndSystem.playing("BgMusic") && !this.sndSystem.playing("streaming")) {
++                // mcplus: Music Frequency; a shorter setting also shortens a wait already running
++                this.ticksBeforeMusic = Math.min(this.ticksBeforeMusic, mcplusMaxMusicDelay());
+                 if (this.ticksBeforeMusic > 0) {
+                     this.ticksBeforeMusic--;
+                 } else {
+                     SoundPoolEntry var1 = this.soundPoolMusic.getRandomSound();
+                     if (var1 != null) {
+-                        this.ticksBeforeMusic = this.rand.nextInt(12000) + 12000;
++                        this.ticksBeforeMusic = mcplusMusicDelay();
+                         this.sndSystem.backgroundMusic("BgMusic", var1.getSoundUrl(), var1.getSoundName(), false);
+                         this.sndSystem.setVolume("BgMusic", this.options.musicVolume);
+                         this.sndSystem.play("BgMusic");
+@@ -321,8 +378,14 @@
+         }
+     }
+ 
++    /** mcplus: self-test, a sound name is known. */
++    boolean mcplusHas(String name) {
++        return this.soundPoolSounds.getRandomSoundFromSoundPool(name) != null;
++    }
++
+     public void playSoundFX(String var1, float var2, float var3) {
+         if (this.loaded && this.options.soundVolume != 0.0F) {
++            var1 = McplusUiSound.click(var1); // mcplus: console press sound when on
+             SoundPoolEntry var4 = this.soundPoolSounds.getRandomSoundFromSoundPool(var1);
+             if (var4 != null && var2 > 0.0F) {
+                 this.latestSoundID = (this.latestSoundID + 1) % 256;
+@@ -332,7 +395,7 @@
+                     var2 = 1.0F;
+                 }
+ 
+-                var2 *= 0.25F;
++                var2 *= var1.startsWith("mcplus.") ? 0.4F : 0.25F; // mcplus: console menu sounds a bit louder than the click
+                 this.sndSystem.setPitch(var5, var3);
+                 this.sndSystem.setVolume(var5, var2 * this.options.soundVolume);
+                 this.sndSystem.play(var5);

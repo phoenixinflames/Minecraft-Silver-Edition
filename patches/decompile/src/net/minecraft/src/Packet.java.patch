@@ -1,0 +1,101 @@
+--- a/src/net/minecraft/src/Packet.java
++++ b/src/net/minecraft/src/Packet.java
+@@ -55,12 +55,12 @@
+         }
+     }
+ 
+-    public static void writeByteArray(DataOutput var0, byte[] var1) {
++    public static void writeByteArray(DataOutput var0, byte[] var1) throws IOException {
+         var0.writeShort(var1.length);
+         var0.write(var1);
+     }
+ 
+-    public static byte[] readBytesFromStream(DataInput var0) {
++    public static byte[] readBytesFromStream(DataInput var0) throws IOException {
+         short var1 = var0.readShort();
+         if (var1 < 0) {
+             throw new IOException("Key was smaller than nothing!  Weird key!");
+@@ -75,7 +75,7 @@
+         return (Integer)packetClassToIdMap.get(this.getClass());
+     }
+ 
+-    public static Packet readPacket(ILogAgent var0, DataInput var1, boolean var2, Socket var3) {
++    public static Packet readPacket(ILogAgent var0, DataInput var1, boolean var2, Socket var3) throws IOException {
+         int var4 = 0;
+         Packet var5 = null;
+         int var6 = var3.getSoTimeout();
+@@ -111,14 +111,14 @@
+         return var5;
+     }
+ 
+-    public static void writePacket(Packet var0, DataOutput var1) {
++    public static void writePacket(Packet var0, DataOutput var1) throws IOException {
+         var1.write(var0.getPacketId());
+         var0.writePacketData(var1);
+         sentID++;
+         sentSize = sentSize + var0.getPacketSize();
+     }
+ 
+-    public static void writeString(String var0, DataOutput var1) {
++    public static void writeString(String var0, DataOutput var1) throws IOException {
+         if (var0.length() > 32767) {
+             throw new IOException("String too big");
+         }
+@@ -127,7 +127,7 @@
+         var1.writeChars(var0);
+     }
+ 
+-    public static String readString(DataInput var0, int var1) {
++    public static String readString(DataInput var0, int var1) throws IOException {
+         short var2 = var0.readShort();
+         if (var2 > var1) {
+             throw new IOException("Received string length longer than maximum allowed (" + var2 + " > " + var1 + ")");
+@@ -146,9 +146,9 @@
+         return var3.toString();
+     }
+ 
+-    public abstract void readPacketData(DataInput var1);
+-
+-    public abstract void writePacketData(DataOutput var1);
++    public abstract void readPacketData(DataInput var1) throws IOException;
++
++    public abstract void writePacketData(DataOutput var1) throws IOException;
+ 
+     public abstract void processPacket(NetHandler var1);
+ 
+@@ -171,7 +171,7 @@
+         return this.getClass().getSimpleName();
+     }
+ 
+-    public static ItemStack readItemStack(DataInput var0) {
++    public static ItemStack readItemStack(DataInput var0) throws IOException {
+         ItemStack var1 = null;
+         short var2 = var0.readShort();
+         if (var2 >= 0) {
+@@ -184,7 +184,7 @@
+         return var1;
+     }
+ 
+-    public static void writeItemStack(ItemStack var0, DataOutput var1) {
++    public static void writeItemStack(ItemStack var0, DataOutput var1) throws IOException {
+         if (var0 == null) {
+             var1.writeShort(-1);
+         } else {
+@@ -200,7 +200,7 @@
+         }
+     }
+ 
+-    public static NBTTagCompound readNBTTagCompound(DataInput var0) {
++    public static NBTTagCompound readNBTTagCompound(DataInput var0) throws IOException {
+         short var1 = var0.readShort();
+         if (var1 < 0) {
+             return null;
+@@ -211,7 +211,7 @@
+         return CompressedStreamTools.decompress(var2);
+     }
+ 
+-    protected static void writeNBTTagCompound(NBTTagCompound var0, DataOutput var1) {
++    protected static void writeNBTTagCompound(NBTTagCompound var0, DataOutput var1) throws IOException {
+         if (var0 == null) {
+             var1.writeShort(-1);
+         } else {

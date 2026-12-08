@@ -1,0 +1,11 @@
+--- a/src/net/minecraft/src/MapGenMineshaft.java
++++ b/src/net/minecraft/src/MapGenMineshaft.java
+@@ -15,7 +15,7 @@
+     }
+ 
+     public MapGenMineshaft(Map var1) {
+-        for (Entry var3 : var1.entrySet()) {
++        for (Entry var3 : (Iterable<Entry>)var1.entrySet()) {
+             if (((String)var3.getKey()).equals("chance")) {
+                 this.field_82673_e = MathHelper.parseDoubleWithDefault((String)var3.getValue(), this.field_82673_e);
+             }

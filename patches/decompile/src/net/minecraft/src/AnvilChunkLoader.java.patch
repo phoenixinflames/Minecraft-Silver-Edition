@@ -1,0 +1,56 @@
+--- a/src/net/minecraft/src/AnvilChunkLoader.java
++++ b/src/net/minecraft/src/AnvilChunkLoader.java
+@@ -19,7 +19,7 @@
+     }
+ 
+     @Override
+-    public Chunk loadChunk(World var1, int var2, int var3) {
++    public Chunk loadChunk(World var1, int var2, int var3) throws java.io.IOException {
+         NBTTagCompound var4 = null;
+         ChunkCoordIntPair var5 = new ChunkCoordIntPair(var2, var3);
+         synchronized (this.syncLockObject) {
+@@ -83,7 +83,7 @@
+     }
+ 
+     @Override
+-    public void saveChunk(World var1, Chunk var2) {
++    public void saveChunk(World var1, Chunk var2) throws MinecraftException, java.io.IOException {
+         var1.checkSessionLock();
+ 
+         try {
+@@ -137,7 +137,7 @@
+         return true;
+     }
+ 
+-    private void writeChunkNBTTags(AnvilChunkLoaderPending var1) {
++    private void writeChunkNBTTags(AnvilChunkLoaderPending var1) throws java.io.IOException {
+         DataOutputStream var2 = RegionFileCache.getChunkOutputStream(this.chunkSaveLocation, var1.chunkCoordinate.chunkXPos, var1.chunkCoordinate.chunkZPos);
+         CompressedStreamTools.write(var1.nbtTags, var2);
+         var2.close();
+@@ -195,7 +195,7 @@
+         NBTTagList var16 = new NBTTagList();
+ 
+         for (int var17 = 0; var17 < var1.entityLists.length; var17++) {
+-            for (Entity var22 : var1.entityLists[var17]) {
++            for (Entity var22 : (Iterable<Entity>)var1.entityLists[var17]) {
+                 NBTTagCompound var25 = new NBTTagCompound();
+                 if (var22.writeToNBTOptional(var25)) {
+                     var1.hasEntities = true;
+@@ -207,7 +207,7 @@
+         var3.setTag("Entities", var16);
+         NBTTagList var18 = new NBTTagList();
+ 
+-        for (TileEntity var23 : var1.chunkTileEntityMap.values()) {
++        for (TileEntity var23 : (Iterable<TileEntity>)var1.chunkTileEntityMap.values()) {
+             NBTTagCompound var26 = new NBTTagCompound();
+             var23.writeToNBT(var26);
+             var18.appendTag(var26);
+@@ -219,7 +219,7 @@
+             long var24 = var2.getTotalWorldTime();
+             NBTTagList var12 = new NBTTagList();
+ 
+-            for (NextTickListEntry var14 : var21) {
++            for (NextTickListEntry var14 : (Iterable<NextTickListEntry>)var21) {
+                 NBTTagCompound var15 = new NBTTagCompound();
+                 var15.setInteger("i", var14.blockID);
+                 var15.setInteger("x", var14.xCoord);

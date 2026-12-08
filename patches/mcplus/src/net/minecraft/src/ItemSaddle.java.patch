@@ -1,0 +1,10 @@
+--- a/src/net/minecraft/src/ItemSaddle.java
++++ b/src/net/minecraft/src/ItemSaddle.java
+@@ -13,6 +13,7 @@
+             EntityPig var4 = (EntityPig)var3;
+             if (!var4.getSaddled() && !var4.isChild()) {
+                 var4.setSaddled(true);
++                if (!var4.worldObj.isRemote) var4.worldObj.playSoundAtEntity(var4, "mob.horse.leather", 0.5F, 1.0F); // mcplus: MC-28405, was silent
+                 var1.stackSize--;
+             }
+ 

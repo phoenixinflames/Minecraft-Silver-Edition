@@ -1,0 +1,11 @@
+--- a/src/net/minecraft/src/CommandSpreadPlayers.java
++++ b/src/net/minecraft/src/CommandSpreadPlayers.java
+@@ -94,7 +94,7 @@
+     private int func_110667_a(List var1) {
+         HashSet var2 = Sets.newHashSet();
+ 
+-        for (EntityLivingBase var4 : var1) {
++        for (EntityLivingBase var4 : (Iterable<EntityLivingBase>)var1) {
+             if (var4 instanceof EntityPlayer) {
+                 var2.add(((EntityPlayer)var4).getTeam());
+             } else {

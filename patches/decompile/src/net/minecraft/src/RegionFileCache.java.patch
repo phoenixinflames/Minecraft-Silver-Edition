@@ -1,0 +1,11 @@
+--- a/src/net/minecraft/src/RegionFileCache.java
++++ b/src/net/minecraft/src/RegionFileCache.java
+@@ -32,7 +32,7 @@
+     }
+ 
+     public static synchronized void clearRegionFileReferences() {
+-        for (RegionFile var1 : regionsByFilename.values()) {
++        for (RegionFile var1 : (Iterable<RegionFile>)regionsByFilename.values()) {
+             try {
+                 if (var1 != null) {
+                     var1.close();

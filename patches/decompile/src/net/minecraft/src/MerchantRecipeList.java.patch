@@ -1,0 +1,20 @@
+--- a/src/net/minecraft/src/MerchantRecipeList.java
++++ b/src/net/minecraft/src/MerchantRecipeList.java
+@@ -57,7 +57,7 @@
+         this.add(var1);
+     }
+ 
+-    public void writeRecipiesToStream(DataOutputStream var1) {
++    public void writeRecipiesToStream(DataOutputStream var1) throws java.io.IOException {
+         var1.writeByte((byte)(this.size() & 0xFF));
+ 
+         for (int var2 = 0; var2 < this.size(); var2++) {
+@@ -74,7 +74,7 @@
+         }
+     }
+ 
+-    public static MerchantRecipeList readRecipiesFromStream(DataInputStream var0) {
++    public static MerchantRecipeList readRecipiesFromStream(DataInputStream var0) throws java.io.IOException {
+         MerchantRecipeList var1 = new MerchantRecipeList();
+         int var2 = var0.readByte() & 255;
+ 

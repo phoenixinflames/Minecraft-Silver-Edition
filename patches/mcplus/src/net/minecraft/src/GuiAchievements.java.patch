@@ -1,0 +1,320 @@
+--- a/src/net/minecraft/src/GuiAchievements.java
++++ b/src/net/minecraft/src/GuiAchievements.java
+@@ -5,13 +5,80 @@
+ import org.lwjgl.opengl.GL11;
+ 
+ public class GuiAchievements extends GuiScreen {
+-    private static final int guiMapTop = AchievementList.minDisplayColumn * 24 - 112;
+-    private static final int guiMapLeft = AchievementList.minDisplayRow * 24 - 112;
+-    private static final int guiMapBottom = AchievementList.maxDisplayColumn * 24 - 77;
+-    private static final int guiMapRight = AchievementList.maxDisplayRow * 24 - 77;
++    // mcplus: the map fills the screen, so how far it scrolls depends on the screen size (x: columns, y: rows)
++    private int guiMapTop;
++    private int guiMapLeft;
++    private int guiMapBottom;
++    private int guiMapRight;
++    private boolean mcplusPlaced;
++    private long mcplusLastNanos;
++
++    /** The map area: the whole screen, in map units (zooming in shows less of the map). */
++    private int viewW() {
++        return (int) (this.width / this.mcplusZoom);
++    }
++
++    private int viewH() {
++        return (int) (this.height / this.mcplusZoom);
++    }
++
++    /** Zooms by a factor, keeping the middle of the screen where it is on the map. */
++    private void mcplusZoomBy(float f) {
++        float z = Math.max(0.5F, Math.min(2.0F, this.mcplusZoom * f));
++        if (z == this.mcplusZoom) {
++            return;
++        }
++        double cx = this.field_74124_q + this.viewW() / 2.0;
++        double cy = this.field_74123_r + this.viewH() / 2.0;
++        this.mcplusZoom = z;
++        this.mcplusBounds();
++        this.field_74124_q = this.mcplusClampX(cx - this.viewW() / 2.0);
++        this.field_74123_r = this.mcplusClampY(cy - this.viewH() / 2.0);
++        this.guiMapX = this.field_74117_m = this.field_74124_q;
++        this.guiMapY = this.field_74115_n = this.field_74123_r;
++    }
++
++    @Override
++    public void handleMouseInput() {
++        super.handleMouseInput();
++        int wheel = Mouse.getEventDWheel();
++        if (wheel != 0) {
++            this.mcplusZoomBy(wheel > 0 ? 1.15F : 1.0F / 1.15F);
++        }
++    }
++
++    private void mcplusClose() {
++        this.mc.displayGuiScreen(this.mcplusParent);
++        if (this.mcplusParent == null) {
++            this.mc.setIngameFocus();
++        }
++    }
++
++    private void mcplusBounds() {
++        int minX = AchievementList.minDisplayColumn * 24 - 48;
++        int maxX = AchievementList.maxDisplayColumn * 24 + 72 - this.viewW();
++        int minY = AchievementList.minDisplayRow * 24 - 40;
++        int maxY = AchievementList.maxDisplayRow * 24 + 72 - this.viewH();
++        if (maxX < minX) {
++            minX = maxX = (minX + maxX) / 2;
++        }
++        if (maxY < minY) {
++            minY = maxY = (minY + maxY) / 2;
++        }
++        this.guiMapTop = minX;
++        this.guiMapBottom = maxX + 1;
++        this.guiMapLeft = minY;
++        this.guiMapRight = maxY + 1;
++    }
++
++    private double mcplusClampX(double x) {
++        return Math.max(this.guiMapTop, Math.min(this.guiMapBottom - 1, x));
++    }
++
++    private double mcplusClampY(double y) {
++        return Math.max(this.guiMapLeft, Math.min(this.guiMapRight - 1, y));
++    }
+     private static final ResourceLocation achievementTextures = new ResourceLocation("textures/gui/achievement/achievement_background.png");
+-    protected int achievementsPaneWidth = 256;
+-    protected int achievementsPaneHeight = 202;
+     protected int mouseX;
+     protected int mouseY;
+     protected double field_74117_m;
+@@ -23,6 +90,16 @@
+     private int isMouseButtonDown;
+     private StatFileWriter statFileWriter;
+ 
++    /** mcplus: the screen Done and B go back to (the pause menu), or null to go back to the game. */
++    private GuiScreen mcplusParent;
++    /** mcplus: map zoom (the triggers or mouse wheel), 0.5 to 2. */
++    private float mcplusZoom = 1.0F;
++
++    public GuiAchievements(StatFileWriter var1, GuiScreen parent) {
++        this(var1);
++        this.mcplusParent = parent;
++    }
++
+     public GuiAchievements(StatFileWriter var1) {
+         this.statFileWriter = var1;
+         short var2 = 141;
+@@ -31,17 +108,28 @@
+         this.field_74115_n = this.guiMapY = this.field_74123_r = AchievementList.openInventory.displayRow * 24 - var3 / 2;
+     }
+ 
++    /** mcplus: Done, shown only with mouse and keyboard (the controller has B). */
++    private GuiButton mcplusDone;
++
+     @Override
+     public void initGui() {
+         this.buttonList.clear();
+-        this.buttonList.add(new GuiSmallButton(1, this.width / 2 + 24, this.height / 2 + 74, 80, 20, I18n.getString("gui.done")));
++        this.buttonList.add(this.mcplusDone = new GuiButton(200, this.width / 2 - 100, this.height - 27, I18n.getString("gui.done"))); // mcplus: at the bottom
++        this.mcplusBounds();
++        if (!this.mcplusPlaced) {
++            // start centred on the first achievement
++            this.mcplusPlaced = true;
++            this.field_74117_m = this.guiMapX = this.field_74124_q = AchievementList.openInventory.displayColumn * 24 - this.viewW() / 2 + 12;
++            this.field_74115_n = this.guiMapY = this.field_74123_r = AchievementList.openInventory.displayRow * 24 - this.viewH() / 3;
++        }
++        this.field_74117_m = this.guiMapX = this.field_74124_q = this.mcplusClampX(this.guiMapX);
++        this.field_74115_n = this.guiMapY = this.field_74123_r = this.mcplusClampY(this.guiMapY);
+     }
+ 
+     @Override
+     protected void actionPerformed(GuiButton var1) {
+-        if (var1.id == 1) {
+-            this.mc.displayGuiScreen(null);
+-            this.mc.setIngameFocus();
++        if (var1.id == 200) {
++            this.mcplusClose(); // mcplus: back to the pause menu when opened from it
+         }
+ 
+         super.actionPerformed(var1);
+@@ -49,9 +137,8 @@
+ 
+     @Override
+     protected void keyTyped(char var1, int var2) {
+-        if (var2 == this.mc.gameSettings.keyBindInventory.keyCode) {
+-            this.mc.displayGuiScreen(null);
+-            this.mc.setIngameFocus();
++        if (var2 == this.mc.gameSettings.keyBindInventory.keyCode || var2 == 1) {
++            this.mcplusClose();
+         } else {
+             super.keyTyped(var1, var2);
+         }
+@@ -59,17 +146,36 @@
+ 
+     @Override
+     public void drawScreen(int var1, int var2, float var3) {
++        this.mcplusDone.drawButton = !McplusController.padInUse();
++        // mcplus: the right stick pans the map
++        long mcplusNow = System.nanoTime();
++        float mcplusDt = this.mcplusLastNanos == 0L ? 0.0F : Math.min(0.1F, (mcplusNow - this.mcplusLastNanos) / 1.0E9F);
++        this.mcplusLastNanos = mcplusNow;
++        // mcplus: the triggers zoom (left out, right in)
++        if (McplusController.heldNow(McplusController.LT)) {
++            this.mcplusZoomBy((float) Math.exp(-1.5F * mcplusDt));
++        }
++        if (McplusController.heldNow(McplusController.RT)) {
++            this.mcplusZoomBy((float) Math.exp(1.5F * mcplusDt));
++        }
++        float mcplusRx = McplusController.rightX();
++        float mcplusRy = McplusController.rightY();
++        if (mcplusRx != 0.0F || mcplusRy != 0.0F) {
++            float speed = 420.0F * mcplusDt / this.mcplusZoom;
++            this.field_74124_q = this.mcplusClampX(this.field_74124_q + mcplusRx * Math.abs(mcplusRx) * speed);
++            this.field_74123_r = this.mcplusClampY(this.field_74123_r + mcplusRy * Math.abs(mcplusRy) * speed);
++            this.guiMapX = this.field_74117_m = this.field_74124_q;
++            this.guiMapY = this.field_74115_n = this.field_74123_r;
++        }
+         if (Mouse.isButtonDown(0)) {
+-            int var4 = (this.width - this.achievementsPaneWidth) / 2;
+-            int var5 = (this.height - this.achievementsPaneHeight) / 2;
+-            int var6 = var4 + 8;
+-            int var7 = var5 + 17;
+-            if ((this.isMouseButtonDown == 0 || this.isMouseButtonDown == 1) && var1 >= var6 && var1 < var6 + 224 && var2 >= var7 && var2 < var7 + 155) {
++            int var6 = 0;
++            int var7 = 0;
++            if ((this.isMouseButtonDown == 0 || this.isMouseButtonDown == 1) && var1 >= var6 && var1 < var6 + this.viewW() && var2 >= var7 && var2 < var7 + this.viewH()) {
+                 if (this.isMouseButtonDown == 0) {
+                     this.isMouseButtonDown = 1;
+                 } else {
+-                    this.guiMapX = this.guiMapX - (var1 - this.mouseX);
+-                    this.guiMapY = this.guiMapY - (var2 - this.mouseY);
++                    this.guiMapX = this.guiMapX - (var1 - this.mouseX) / this.mcplusZoom;
++                    this.guiMapY = this.guiMapY - (var2 - this.mouseY) / this.mcplusZoom;
+                     this.field_74124_q = this.field_74117_m = this.guiMapX;
+                     this.field_74123_r = this.field_74115_n = this.guiMapY;
+                 }
+@@ -97,11 +203,14 @@
+             this.isMouseButtonDown = 0;
+         }
+ 
+-        this.drawDefaultBackground();
+         this.genAchievementBackground(var1, var2, var3);
+         GL11.glDisable(2896);
+         GL11.glDisable(2929);
+         this.drawTitle();
++        if (McplusController.inUse()) {
++            McplusController.drawPromptsFit(this.mc, this.width / 2, this.mcplusDone.drawButton ? this.height - 48 : this.height - 22, this.width, this.height,
++                McplusController.STICK_R, "Move", McplusController.LT, "Zoom Out", McplusController.RT, "Zoom In", McplusController.B, "Back");
++        }
+         GL11.glEnable(2896);
+         GL11.glEnable(2929);
+     }
+@@ -122,9 +231,9 @@
+     }
+ 
+     protected void drawTitle() {
+-        int var1 = (this.width - this.achievementsPaneWidth) / 2;
+-        int var2 = (this.height - this.achievementsPaneHeight) / 2;
+-        this.fontRenderer.drawString("Achievements", var1 + 15, var2 + 5, 4210752);
++        // mcplus: a title bar across the top of the full-screen map
++        this.drawGradientRect(0, 0, this.width, 22, 0xC0000000, 0x00000000);
++        this.drawCenteredString(this.fontRenderer, "Achievements", this.width / 2, 7, 0xFFFFFF);
+     }
+ 
+     protected void genAchievementBackground(int var1, int var2, float var3) {
+@@ -146,22 +255,24 @@
+             var5 = guiMapRight - 1;
+         }
+ 
+-        int var6 = (this.width - this.achievementsPaneWidth) / 2;
+-        int var7 = (this.height - this.achievementsPaneHeight) / 2;
+-        int var8 = var6 + 16;
+-        int var9 = var7 + 17;
++        int var8 = 0; // mcplus: the map fills the screen
++        int var9 = 0;
+         this.zLevel = 0.0F;
+         GL11.glDepthFunc(518);
+         GL11.glPushMatrix();
+         GL11.glTranslatef(0.0F, 0.0F, -200.0F);
++        GL11.glScalef(this.mcplusZoom, this.mcplusZoom, 1.0F); // mcplus: zoom
++        int mcplusMx = (int) (var1 / this.mcplusZoom);
++        int mcplusMy = (int) (var2 / this.mcplusZoom);
+         GL11.glEnable(3553);
+         GL11.glDisable(2896);
++        GL11.glDisable(2929); // mcplus: the map's blocks are the background: no depth test (it hid them in-game)
+         GL11.glEnable(32826);
+         GL11.glEnable(2903);
+-        int var10 = var4 + 288 >> 4;
+-        int var11 = var5 + 288 >> 4;
+-        int var12 = (var4 + 288) % 16;
+-        int var13 = (var5 + 288) % 16;
++        int var10 = Math.floorDiv(var4 + 288, 16);
++        int var11 = Math.floorDiv(var5 + 288, 16);
++        int var12 = Math.floorMod(var4 + 288, 16);
++        int var13 = Math.floorMod(var5 + 288, 16);
+         byte var14 = 4;
+         byte var15 = 8;
+         byte var16 = 10;
+@@ -169,14 +280,14 @@
+         byte var18 = 37;
+         Random var19 = new Random();
+ 
+-        for (int var20 = 0; var20 * 16 - var13 < 155; var20++) {
+-            float var21 = 0.6F - (var11 + var20) / 25.0F * 0.3F;
++        for (int var20 = 0; var20 * 16 - var13 < this.viewH(); var20++) {
++            float var21 = Math.max(0.15F, 0.6F - (var11 + var20) / 25.0F * 0.3F);
+             GL11.glColor4f(var21, var21, var21, 1.0F);
+ 
+-            for (int var22 = 0; var22 * 16 - var12 < 224; var22++) {
++            for (int var22 = 0; var22 * 16 - var12 < this.viewW(); var22++) {
+                 var19.setSeed(1234 + var10 + var22);
+                 var19.nextInt();
+-                int var23 = var19.nextInt(1 + var11 + var20) + (var11 + var20) / 2;
++                int var23 = var19.nextInt(Math.max(1, 1 + var11 + var20)) + (var11 + var20) / 2;
+                 Icon var24 = Block.sand.getIcon(0, 0);
+                 if (var23 > 37 || var11 + var20 == 35) {
+                     var24 = Block.bedrock.getIcon(0, 0);
+@@ -238,7 +349,7 @@
+             Achievement var38 = (Achievement)AchievementList.achievementList.get(var35);
+             int var41 = var38.displayColumn * 24 - var4;
+             int var43 = var38.displayRow * 24 - var5;
+-            if (var41 >= -24 && var43 >= -24 && var41 <= 224 && var43 <= 155) {
++            if (var41 >= -24 && var43 >= -24 && var41 <= this.viewW() && var43 <= this.viewH()) {
+                 if (this.statFileWriter.hasAchievementUnlocked(var38)) {
+                     float var45 = 1.0F;
+                     GL11.glColor4f(var45, var45, var45, 1.0F);
+@@ -274,14 +385,15 @@
+                 }
+ 
+                 GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
+-                if (var1 >= var8
+-                    && var2 >= var9
+-                    && var1 < var8 + 224
+-                    && var2 < var9 + 155
+-                    && var1 >= var48
+-                    && var1 <= var48 + 22
+-                    && var2 >= var51
+-                    && var2 <= var51 + 22) {
++                if (mcplusMx >= var8
++                    && mcplusMy >= var9
++                    && mcplusMx < var8 + this.viewW()
++                    && mcplusMy < var9 + this.viewH()
++                    && mcplusMx >= var48
++                    && mcplusMx <= var48 + 22
++                    && mcplusMy >= var51
++                    && mcplusMy <= var51 + 22
++                    && !(this.mcplusDone.drawButton && var2 >= this.mcplusDone.yPosition - 2)) { // mcplus: not through Done
+                     var31 = var38;
+                 }
+             }
+@@ -290,9 +402,7 @@
+         GL11.glDisable(2929);
+         GL11.glEnable(3042);
+         GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
+-        this.mc.getTextureManager().bindTexture(achievementTextures);
+-        this.drawTexturedModalRect(var6, var7, 0, 0, this.achievementsPaneWidth, this.achievementsPaneHeight);
+-        GL11.glPopMatrix();
++        GL11.glPopMatrix(); // mcplus: no window frame, the map is the whole screen
+         this.zLevel = 0.0F;
+         GL11.glDepthFunc(515);
+         GL11.glDisable(2929);

@@ -1,0 +1,12 @@
+--- a/src/net/minecraft/src/CallableSuspiciousClasses.java
++++ b/src/net/minecraft/src/CallableSuspiciousClasses.java
+@@ -17,6 +17,9 @@
+ 
+     public String callSuspiciousClasses() throws SecurityException, NoSuchFieldException, IllegalAccessException, IllegalArgumentException {
+         StringBuilder var1 = new StringBuilder();
++        if (!(CrashReport.class.getClassLoader() instanceof java.net.URLClassLoader)) {
++            return "(not available on Java 9 and newer)"; // mcplus: JDK internals are closed there
++        }
+         Field var2 = ClassLoader.class.getDeclaredField("classes");
+         var2.setAccessible(true);
+         ArrayList var3 = new ArrayList((Vector)var2.get(CrashReport.class.getClassLoader()));

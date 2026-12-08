@@ -1,0 +1,11 @@
+--- a/src/net/minecraft/src/RenderSorter.java
++++ b/src/net/minecraft/src/RenderSorter.java
+@@ -22,7 +22,7 @@
+             } else if (var3 > var5) {
+                 return -1;
+             } else {
+-                return var1.chunkIndex < var2.chunkIndex ? 1 : -1;
++                return Integer.compare(var2.chunkIndex, var1.chunkIndex); // mcplus: was never 0, broke the sort contract (crash)
+             }
+         }
+     }

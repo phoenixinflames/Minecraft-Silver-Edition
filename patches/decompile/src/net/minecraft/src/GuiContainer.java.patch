@@ -1,0 +1,38 @@
+--- a/src/net/minecraft/src/GuiContainer.java
++++ b/src/net/minecraft/src/GuiContainer.java
+@@ -170,7 +170,7 @@
+             GL11.glDisable(2929);
+             int var4 = 0;
+ 
+-            for (String var6 : var1) {
++            for (String var6 : (Iterable<String>)var1) {
+                 int var7 = this.fontRenderer.getStringWidth(var6);
+                 if (var7 > var4) {
+                     var4 = var7;
+@@ -299,7 +299,7 @@
+         if (var1 != null && this.field_94076_q) {
+             this.field_94069_F = var1.stackSize;
+ 
+-            for (Slot var3 : this.field_94077_p) {
++            for (Slot var3 : (Iterable<Slot>)this.field_94077_p) {
+                 ItemStack var4 = var1.copy();
+                 int var5 = var3.getStack() == null ? 0 : var3.getStack().stackSize;
+                 Container.func_94525_a(this.field_94077_p, this.field_94071_C, var4, var5);
+@@ -455,7 +455,7 @@
+         if (this.field_94074_J && var4 != null && var3 == 0 && this.inventorySlots.func_94530_a(null, var4)) {
+             if (isShiftKeyDown()) {
+                 if (var4 != null && var4.inventory != null && this.field_94075_K != null) {
+-                    for (Slot var14 : this.inventorySlots.inventorySlots) {
++                    for (Slot var14 : (Iterable<Slot>)this.inventorySlots.inventorySlots) {
+                         if (var14 != null
+                             && var14.canTakeStack(this.mc.thePlayer)
+                             && var14.getHasStack()
+@@ -518,7 +518,7 @@
+             } else if (this.field_94076_q && !this.field_94077_p.isEmpty()) {
+                 this.handleMouseClick(null, -999, Container.func_94534_d(0, this.field_94071_C), 5);
+ 
+-                for (Slot var10 : this.field_94077_p) {
++                for (Slot var10 : (Iterable<Slot>)this.field_94077_p) {
+                     this.handleMouseClick(var10, var10.slotNumber, Container.func_94534_d(1, this.field_94071_C), 5);
+                 }
+ 

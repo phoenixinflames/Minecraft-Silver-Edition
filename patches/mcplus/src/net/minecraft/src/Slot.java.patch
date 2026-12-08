@@ -1,0 +1,13 @@
+--- a/src/net/minecraft/src/Slot.java
++++ b/src/net/minecraft/src/Slot.java
+@@ -2,6 +2,10 @@
+ 
+ public class Slot {
+     private final int slotIndex;
++
++    public int getSlotIndex() {
++        return this.slotIndex;
++    }
+     public final IInventory inventory;
+     public int slotNumber;
+     public int xDisplayPosition;

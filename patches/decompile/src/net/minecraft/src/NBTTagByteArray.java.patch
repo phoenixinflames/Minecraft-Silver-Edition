@@ -1,0 +1,18 @@
+--- a/src/net/minecraft/src/NBTTagByteArray.java
++++ b/src/net/minecraft/src/NBTTagByteArray.java
+@@ -17,13 +17,13 @@
+     }
+ 
+     @Override
+-    void write(DataOutput var1) {
++    void write(DataOutput var1) throws java.io.IOException {
+         var1.writeInt(this.byteArray.length);
+         var1.write(this.byteArray);
+     }
+ 
+     @Override
+-    void load(DataInput var1, int var2) {
++    void load(DataInput var1, int var2) throws java.io.IOException {
+         int var3 = var1.readInt();
+         this.byteArray = new byte[var3];
+         var1.readFully(this.byteArray);

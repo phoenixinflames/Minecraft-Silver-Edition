@@ -1,0 +1,11 @@
+--- a/src/net/minecraft/src/ThreadLanServerPing.java
++++ b/src/net/minecraft/src/ThreadLanServerPing.java
+@@ -11,7 +11,7 @@
+     private boolean isStopping = true;
+     private final String address;
+ 
+-    public ThreadLanServerPing(String var1, String var2) {
++    public ThreadLanServerPing(String var1, String var2) throws IOException {
+         super("LanServerPinger");
+         this.motd = var1;
+         this.address = var2;

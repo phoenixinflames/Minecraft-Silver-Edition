@@ -1,0 +1,19 @@
+--- a/src/net/minecraft/src/Packet43Experience.java
++++ b/src/net/minecraft/src/Packet43Experience.java
+@@ -18,14 +18,14 @@
+     }
+ 
+     @Override
+-    public void readPacketData(DataInput var1) {
++    public void readPacketData(DataInput var1) throws java.io.IOException {
+         this.experience = var1.readFloat();
+         this.experienceLevel = var1.readShort();
+         this.experienceTotal = var1.readShort();
+     }
+ 
+     @Override
+-    public void writePacketData(DataOutput var1) {
++    public void writePacketData(DataOutput var1) throws java.io.IOException {
+         var1.writeFloat(this.experience);
+         var1.writeShort(this.experienceLevel);
+         var1.writeShort(this.experienceTotal);

@@ -1,0 +1,10 @@
+--- a/src/net/minecraft/src/EntityPlayer.java
++++ b/src/net/minecraft/src/EntityPlayer.java
+@@ -786,6 +786,7 @@
+     }
+ 
+     public void attackTargetEntityWithCurrentItem(Entity var1) {
++        this.mcplusSyncEquipment(); // mcplus: the item just switched to counts (MC-28289)
+         if (var1.canAttackWithItem()) {
+             if (!var1.hitByEntity(this)) {
+                 float var2 = (float)this.getEntityAttribute(SharedMonsterAttributes.attackDamage).getAttributeValue();

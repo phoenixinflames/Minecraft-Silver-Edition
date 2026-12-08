@@ -1,0 +1,16 @@
+--- a/src/net/minecraft/src/NBTTagEnd.java
++++ b/src/net/minecraft/src/NBTTagEnd.java
+@@ -9,11 +9,11 @@
+     }
+ 
+     @Override
+-    void load(DataInput var1, int var2) {
++    void load(DataInput var1, int var2) throws java.io.IOException {
+     }
+ 
+     @Override
+-    void write(DataOutput var1) {
++    void write(DataOutput var1) throws java.io.IOException {
+     }
+ 
+     @Override

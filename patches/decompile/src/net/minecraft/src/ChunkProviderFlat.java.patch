@@ -1,0 +1,47 @@
+--- a/src/net/minecraft/src/ChunkProviderFlat.java
++++ b/src/net/minecraft/src/ChunkProviderFlat.java
+@@ -56,7 +56,7 @@
+ 
+         this.hasDungeons = this.flatWorldGenInfo.getWorldFeatures().containsKey("dungeon");
+ 
+-        for (FlatLayerInfo var10 : this.flatWorldGenInfo.getFlatLayers()) {
++        for (FlatLayerInfo var10 : (Iterable<FlatLayerInfo>)this.flatWorldGenInfo.getFlatLayers()) {
+             for (int var8 = var10.getMinY(); var8 < var10.getMinY() + var10.getLayerCount(); var8++) {
+                 this.cachedBlockIDs[var8] = (byte)(var10.getFillBlock() & 0xFF);
+                 this.cachedBlockMetadata[var8] = (byte)var10.getFillBlockMeta();
+@@ -97,7 +97,7 @@
+             var10[var11] = (byte)var9[var11].biomeID;
+         }
+ 
+-        for (MapGenStructure var13 : this.structureGenerators) {
++        for (MapGenStructure var13 : (Iterable<MapGenStructure>)this.structureGenerators) {
+             var13.generate(this, this.worldObj, var1, var2, null);
+         }
+ 
+@@ -121,7 +121,7 @@
+         long var10 = this.random.nextLong() / 2L * 2L + 1L;
+         this.random.setSeed(var2 * var8 + var3 * var10 ^ this.worldObj.getSeed());
+ 
+-        for (MapGenStructure var13 : this.structureGenerators) {
++        for (MapGenStructure var13 : (Iterable<MapGenStructure>)this.structureGenerators) {
+             boolean var14 = var13.generateStructuresInChunk(this.worldObj, this.random, var2, var3);
+             if (var13 instanceof MapGenVillage) {
+                 var7 |= var14;
+@@ -191,7 +191,7 @@
+     @Override
+     public ChunkPosition findClosestStructure(World var1, String var2, int var3, int var4, int var5) {
+         if ("Stronghold".equals(var2)) {
+-            for (MapGenStructure var7 : this.structureGenerators) {
++            for (MapGenStructure var7 : (Iterable<MapGenStructure>)this.structureGenerators) {
+                 if (var7 instanceof MapGenStronghold) {
+                     return var7.getNearestInstance(var1, var3, var4, var5);
+                 }
+@@ -208,7 +208,7 @@
+ 
+     @Override
+     public void recreateStructures(int var1, int var2) {
+-        for (MapGenStructure var4 : this.structureGenerators) {
++        for (MapGenStructure var4 : (Iterable<MapGenStructure>)this.structureGenerators) {
+             var4.generate(this, this.worldObj, var1, var2, null);
+         }
+     }

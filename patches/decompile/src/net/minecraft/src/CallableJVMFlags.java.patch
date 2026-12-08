@@ -1,0 +1,11 @@
+--- a/src/net/minecraft/src/CallableJVMFlags.java
++++ b/src/net/minecraft/src/CallableJVMFlags.java
+@@ -19,7 +19,7 @@
+         int var3 = 0;
+         StringBuilder var4 = new StringBuilder();
+ 
+-        for (String var6 : var2) {
++        for (String var6 : (Iterable<String>)var2) {
+             if (var6.startsWith("-X")) {
+                 if (var3++ > 0) {
+                     var4.append(" ");

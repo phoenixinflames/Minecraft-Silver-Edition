@@ -1,0 +1,11 @@
+--- a/src/net/minecraft/src/EnchantmentModifierDamage.java
++++ b/src/net/minecraft/src/EnchantmentModifierDamage.java
+@@ -4,7 +4,7 @@
+     public int damageModifier;
+     public DamageSource source;
+ 
+-    private EnchantmentModifierDamage() {
++    EnchantmentModifierDamage() {
+     }
+ 
+     @Override

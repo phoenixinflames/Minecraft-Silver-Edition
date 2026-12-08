@@ -1,0 +1,20 @@
+--- a/src/net/minecraft/src/TextureAtlasSprite.java
++++ b/src/net/minecraft/src/TextureAtlasSprite.java
+@@ -136,7 +136,7 @@
+         this.height = var1;
+     }
+ 
+-    public void loadSprite(Resource var1) {
++    public void loadSprite(Resource var1) throws java.io.IOException {
+         this.resetSprite();
+         InputStream var2 = var1.getInputStream();
+         AnimationMetadataSection var3 = (AnimationMetadataSection)var1.getMetadata("animation");
+@@ -157,7 +157,7 @@
+             int var8 = this.width;
+             this.height = this.width;
+             if (var3.getFrameCount() > 0) {
+-                for (int var10 : var3.getFrameIndexSet()) {
++                for (int var10 : (Iterable<Integer>)var3.getFrameIndexSet()) {
+                     if (var10 >= var6) {
+                         throw new RuntimeException("invalid frameindex " + var10);
+                     }

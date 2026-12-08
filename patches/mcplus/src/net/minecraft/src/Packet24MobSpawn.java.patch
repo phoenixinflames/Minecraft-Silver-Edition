@@ -1,0 +1,27 @@
+--- a/src/net/minecraft/src/Packet24MobSpawn.java
++++ b/src/net/minecraft/src/Packet24MobSpawn.java
+@@ -5,6 +5,14 @@
+ import java.util.List;
+ 
+ public class Packet24MobSpawn extends Packet {
++    /**
++     * mcplus: exact position, set by the server. Never sent over a network (vanilla format is kept);
++     * in single player the client gets this very object and uses it instead of the 1/32-block rounded ints.
++     */
++    public double mcplusX = Double.NaN;
++    public double mcplusY = Double.NaN;
++    public double mcplusZ = Double.NaN;
++
+     public int entityId;
+     public int type;
+     public int xPosition;
+@@ -28,6 +36,9 @@
+         this.xPosition = var1.myEntitySize.multiplyBy32AndRound(var1.posX);
+         this.yPosition = MathHelper.floor_double(var1.posY * 32.0);
+         this.zPosition = var1.myEntitySize.multiplyBy32AndRound(var1.posZ);
++        this.mcplusX = var1.posX;
++        this.mcplusY = var1.posY;
++        this.mcplusZ = var1.posZ;
+         this.yaw = (byte)(var1.rotationYaw * 256.0F / 360.0F);
+         this.pitch = (byte)(var1.rotationPitch * 256.0F / 360.0F);
+         this.headYaw = (byte)(var1.rotationYawHead * 256.0F / 360.0F);

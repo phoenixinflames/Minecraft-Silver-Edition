@@ -1,0 +1,29 @@
+--- a/src/net/minecraft/src/EntityVillager.java
++++ b/src/net/minecraft/src/EntityVillager.java
+@@ -86,7 +86,7 @@
+             if (this.timeUntilReset <= 0) {
+                 if (this.needsInitilization) {
+                     if (this.buyingList.size() > 1) {
+-                        for (MerchantRecipe var2 : this.buyingList) {
++                        for (MerchantRecipe var2 : (Iterable<MerchantRecipe>)this.buyingList) {
+                             if (var2.func_82784_g()) {
+                                 var2.func_82783_a(this.rand.nextInt(6) + this.rand.nextInt(6) + 2);
+                             }
+@@ -443,7 +443,7 @@
+         if (var2 == null) {
+             return 1;
+         } else {
+-            return var2.getFirst() >= var2.getSecond()
++            return (Integer)var2.getFirst() >= (Integer)var2.getSecond()
+                 ? (Integer)var2.getFirst()
+                 : (Integer)var2.getFirst() + var1.nextInt((Integer)var2.getSecond() - (Integer)var2.getFirst());
+         }
+@@ -471,7 +471,7 @@
+         if (var2 == null) {
+             return 1;
+         } else {
+-            return var2.getFirst() >= var2.getSecond()
++            return (Integer)var2.getFirst() >= (Integer)var2.getSecond()
+                 ? (Integer)var2.getFirst()
+                 : (Integer)var2.getFirst() + var1.nextInt((Integer)var2.getSecond() - (Integer)var2.getFirst());
+         }

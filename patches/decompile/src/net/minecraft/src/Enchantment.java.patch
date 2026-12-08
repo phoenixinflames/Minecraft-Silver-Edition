@@ -1,0 +1,10 @@
+--- a/src/net/minecraft/src/Enchantment.java
++++ b/src/net/minecraft/src/Enchantment.java
+@@ -102,6 +102,6 @@
+             }
+         }
+ 
+-        enchantmentsBookList = var0.toArray(new Enchantment[0]);
++        enchantmentsBookList = (Enchantment[])var0.toArray(new Enchantment[0]);
+     }
+ }

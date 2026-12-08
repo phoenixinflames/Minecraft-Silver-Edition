@@ -1,0 +1,2 @@
+src/net/minecraft/src/GuiScreenTemporaryResourcePackSelect.java
+src/net/minecraft/src/GuiScreenTemporaryResourcePackSelectSelectionList.java

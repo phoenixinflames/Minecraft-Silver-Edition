@@ -1,0 +1,11 @@
+--- a/src/net/minecraft/src/ShapelessRecipes.java
++++ b/src/net/minecraft/src/ShapelessRecipes.java
+@@ -27,7 +27,7 @@
+                 if (var6 != null) {
+                     boolean var7 = false;
+ 
+-                    for (ItemStack var9 : var3) {
++                    for (ItemStack var9 : (Iterable<ItemStack>)var3) {
+                         if (var6.itemID == var9.itemID && (var9.getItemDamage() == 32767 || var6.getItemDamage() == var9.getItemDamage())) {
+                             var7 = true;
+                             var3.remove(var9);

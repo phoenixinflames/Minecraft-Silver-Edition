@@ -1,0 +1,17 @@
+--- a/src/net/minecraft/src/Packet203AutoComplete.java
++++ b/src/net/minecraft/src/Packet203AutoComplete.java
+@@ -14,12 +14,12 @@
+     }
+ 
+     @Override
+-    public void readPacketData(DataInput var1) {
++    public void readPacketData(DataInput var1) throws java.io.IOException {
+         this.text = readString(var1, 32767);
+     }
+ 
+     @Override
+-    public void writePacketData(DataOutput var1) {
++    public void writePacketData(DataOutput var1) throws java.io.IOException {
+         writeString(org.apache.commons.lang3.StringUtils.substring(this.text, 0, 32767), var1);
+     }
+ 

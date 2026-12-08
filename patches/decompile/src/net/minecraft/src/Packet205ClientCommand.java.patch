@@ -1,0 +1,17 @@
+--- a/src/net/minecraft/src/Packet205ClientCommand.java
++++ b/src/net/minecraft/src/Packet205ClientCommand.java
+@@ -14,12 +14,12 @@
+     }
+ 
+     @Override
+-    public void readPacketData(DataInput var1) {
++    public void readPacketData(DataInput var1) throws java.io.IOException {
+         this.forceRespawn = var1.readByte();
+     }
+ 
+     @Override
+-    public void writePacketData(DataOutput var1) {
++    public void writePacketData(DataOutput var1) throws java.io.IOException {
+         var1.writeByte(this.forceRespawn & 0xFF);
+     }
+ 

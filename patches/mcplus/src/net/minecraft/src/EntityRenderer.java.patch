@@ -1,0 +1,262 @@
+--- a/src/net/minecraft/src/EntityRenderer.java
++++ b/src/net/minecraft/src/EntityRenderer.java
+@@ -215,6 +215,23 @@
+         }
+     }
+ 
++    /** mcplus: zoom key state (zooming also turns on the cinematic camera, like OptiFine). */
++    private boolean mcplusZooming;
++    private boolean mcplusSmoothBeforeZoom;
++
++    private void mcplusUpdateZoom() {
++        boolean zoom = this.mc.currentScreen == null && this.mc.gameSettings.keyBindZoom.pressed;
++        if (zoom != this.mcplusZooming) {
++            this.mcplusZooming = zoom;
++            if (zoom) {
++                this.mcplusSmoothBeforeZoom = this.mc.gameSettings.smoothCamera;
++                this.mc.gameSettings.smoothCamera = true;
++            } else {
++                this.mc.gameSettings.smoothCamera = this.mcplusSmoothBeforeZoom;
++            }
++        }
++    }
++
+     private float getFOVModifier(float var1, boolean var2) {
+         if (this.debugViewDirection > 0) {
+             return 90.0F;
+@@ -225,6 +242,10 @@
+         if (var2) {
+             var4 += this.mc.gameSettings.fovSetting * 40.0F;
+             var4 *= this.fovModifierHandPrev + (this.fovModifierHand - this.fovModifierHandPrev) * var1;
++        }
++
++        if (var2 && this.mcplusZooming) {
++            var4 /= 4.0F; // mcplus: zoom key
+         }
+ 
+         if (var3.getHealth() <= 0.0F) {
+@@ -364,7 +385,7 @@
+     }
+ 
+     private void setupCameraTransform(float var1, int var2) {
+-        this.farPlaneDistance = 256 >> this.mc.gameSettings.renderDistance;
++        this.farPlaneDistance = this.mc.gameSettings.mcplusRenderChunks * 16; // mcplus: chunk slider
+         GL11.glMatrixMode(5889);
+         GL11.glLoadIdentity();
+         float var3 = 0.07F;
+@@ -377,7 +398,9 @@
+             GL11.glScaled(this.cameraZoom, this.cameraZoom, 1.0);
+         }
+ 
+-        Project.gluPerspective(this.getFOVModifier(var1, true), (float)this.mc.displayWidth / this.mc.displayHeight, 0.05F, this.farPlaneDistance * 2.0F);
++        // mcplus: far enough for the clouds too (Cloud Distance can reach past twice the render distance)
++        Project.gluPerspective(this.getFOVModifier(var1, true), (float)this.mc.displayWidth / this.mc.displayHeight, 0.05F,
++            Math.max(this.farPlaneDistance * 2.0F, McplusOptions.cloudDistance * 16.0F * 1.5F));
+         if (this.mc.playerController.enableEverythingIsScrewedUpMode()) {
+             float var4 = 0.6666667F;
+             GL11.glScalef(1.0F, var4, 1.0F);
+@@ -641,6 +664,7 @@
+     }
+ 
+     public void updateCameraAndRender(float var1) {
++        this.mcplusUpdateZoom();
+         this.mc.mcProfiler.startSection("lightTex");
+         if (this.lightmapUpdateNeeded) {
+             this.updateLightmap(var1);
+@@ -687,8 +711,8 @@
+             ScaledResolution var13 = new ScaledResolution(this.mc.gameSettings, this.mc.displayWidth, this.mc.displayHeight);
+             int var14 = var13.getScaledWidth();
+             int var16 = var13.getScaledHeight();
+-            int var18 = Mouse.getX() * var14 / this.mc.displayWidth;
+-            int var19 = var16 - Mouse.getY() * var16 / this.mc.displayHeight - 1;
++            int var18 = McplusMouse.x() * var14 / this.mc.displayWidth;
++            int var19 = var16 - McplusMouse.y() * var16 / this.mc.displayHeight - 1;
+             int var20 = performanceToFps(this.mc.gameSettings.limitFramerate);
+             if (this.mc.theWorld != null) {
+                 this.mc.mcProfiler.startSection("level");
+@@ -700,13 +724,14 @@
+ 
+                 this.renderEndNanoTime = System.nanoTime();
+                 this.mc.mcProfiler.endStartSection("gui");
++                McplusGuiSS.begin(this.mc); // mcplus: half-step GUI scales are drawn at double size, then shrunk
+                 if (!this.mc.gameSettings.hideGUI || this.mc.currentScreen != null) {
+                     this.mc.ingameGUI.renderGameOverlay(var1, this.mc.currentScreen != null, var18, var19);
+                 }
+ 
+                 this.mc.mcProfiler.endSection();
+             } else {
+-                GL11.glViewport(0, 0, this.mc.displayWidth, this.mc.displayHeight);
++                McplusGuiSS.begin(this.mc); // sets the viewport
+                 GL11.glMatrixMode(5889);
+                 GL11.glLoadIdentity();
+                 GL11.glMatrixMode(5888);
+@@ -719,7 +744,12 @@
+                 GL11.glClear(256);
+ 
+                 try {
++                    if (McplusController.pointing(this.mc.currentScreen)) { // mcplus: the pad's cursor is the mouse
++                        var18 = (int) McplusController.cursorX();
++                        var19 = (int) McplusController.cursorY();
++                    }
+                     this.mc.currentScreen.drawScreen(var18, var19, var1);
++                    McplusController.drawCursor(this.mc, this.mc.currentScreen); // mcplus: gamepad cursor
+                 } catch (Throwable var12) {
+                     CrashReport var10 = CrashReport.makeCrashReport(var12, "Rendering screen");
+                     CrashReportCategory var11 = var10.makeCategory("Screen render details");
+@@ -793,12 +823,14 @@
+             if (var13 == 0) {
+                 this.mc.mcProfiler.endStartSection("updatechunks");
+ 
+-                while (!this.mc.renderGlobal.updateRenderers(var4, false) && var2 != 0L) {
+-                    long var15 = var2 - System.nanoTime();
+-                    if (var15 < 0L || var15 > 1000000000L) {
+-                        break;
+-                    }
+-                }
++                // mcplus: time-budgeted chunk rebuilds (1 ms per frame, or the spare time before a capped frame ends)
++                long mcplusNow = System.nanoTime();
++                long mcplusBudget = McplusOptions.chunkBudgetNanos(var4.posX == var4.prevPosX && var4.posY == var4.prevPosY && var4.posZ == var4.prevPosZ);
++                long mcplusDeadline = mcplusNow + mcplusBudget;
++                if (var2 != 0L && var2 - mcplusNow > mcplusBudget && var2 - mcplusNow < 1000000000L) {
++                    mcplusDeadline = var2;
++                }
++                this.mc.renderGlobal.mcplusUpdateRenderers(var4, mcplusDeadline);
+             }
+ 
+             if (var4.posY < 128.0) {
+@@ -920,6 +952,12 @@
+             this.mc.mcProfiler.endStartSection("clouds");
+             GL11.glPushMatrix();
+             this.setupFog(0, var2);
++            float mcplusReach = McplusOptions.cloudDistance * 16.0F;
++            if (McplusOptions.fog != 3 && mcplusReach > this.farPlaneDistance && !this.mc.renderViewEntity.isPotionActive(Potion.blindness)) {
++                // mcplus: clouds get their own fog distance, so the whole Cloud Distance shows
++                GL11.glFogf(2915, mcplusReach * McplusOptions.fogStart());
++                GL11.glFogf(2916, mcplusReach);
++            }
+             GL11.glEnable(2912);
+             var1.renderClouds(var2);
+             GL11.glDisable(2912);
+@@ -928,11 +966,15 @@
+         }
+     }
+ 
++    /** mcplus: self-test, rain sounds played so far. */
++    static int mcplusRainSounds;
++
+     private void addRainParticles() {
++        // mcplus: rain sounds no longer depend on the particle setting or the Weather option (vanilla picked the
++        // sound's position from the splash particles, so Minimal particles meant silent rain). Only the
++        // particles themselves follow those settings.
+         float var1 = this.mc.theWorld.getRainStrength(1.0F);
+-        if (!this.mc.gameSettings.fancyGraphics) {
+-            var1 /= 2.0F;
+-        }
++        int mcplusParticles = McplusOptions.weather == 2 ? 2 : this.mc.gameSettings.particleSetting;
+ 
+         if (var1 != 0.0F) {
+             this.random.setSeed(this.rendererUpdateCount * 312987231L);
+@@ -947,13 +989,13 @@
+             double var12 = 0.0;
+             int var14 = 0;
+             int var15 = (int)(100.0F * var1 * var1);
+-            if (this.mc.gameSettings.particleSetting == 1) {
+-                var15 >>= 1;
+-            } else if (this.mc.gameSettings.particleSetting == 2) {
+-                var15 = 0;
+-            }
+ 
+             for (int var16 = 0; var16 < var15; var16++) {
++                // Decreased: half the particles; Minimal or weather hidden: none; Fast weather: half again
++                boolean mcplusShow = mcplusParticles == 0 || mcplusParticles == 1 && (var16 & 1) == 0;
++                if (McplusOptions.weather == 1 && (var16 & 2) != 0) {
++                    mcplusShow = false;
++                }
+                 int var17 = var4 + this.random.nextInt(var7) - this.random.nextInt(var7);
+                 int var18 = var6 + this.random.nextInt(var7) - this.random.nextInt(var7);
+                 int var19 = var3.getPrecipitationHeight(var17, var18);
+@@ -964,7 +1006,7 @@
+                     float var23 = this.random.nextFloat();
+                     if (var20 > 0) {
+                         if (Block.blocksList[var20].blockMaterial == Material.lava) {
+-                            this.mc
++                            if (mcplusShow) this.mc
+                                 .effectRenderer
+                                 .addEffect(
+                                     new EntitySmokeFX(
+@@ -978,9 +1020,11 @@
+                                 var12 = var18 + var23;
+                             }
+ 
+-                            this.mc
+-                                .effectRenderer
+-                                .addEffect(new EntityRainFX(var3, var17 + var22, var19 + 0.1F - Block.blocksList[var20].getBlockBoundsMinY(), var18 + var23));
++                            if (McplusOptions.ambientParticles && mcplusShow) {
++                                this.mc
++                                    .effectRenderer
++                                    .addEffect(new EntityRainFX(var3, var17 + var22, var19 + 0.1F - Block.blocksList[var20].getBlockBoundsMinY(), var18 + var23));
++                            }
+                         }
+                     }
+                 }
+@@ -988,6 +1032,7 @@
+ 
+             if (var14 > 0 && this.random.nextInt(3) < this.rainSoundCounter++) {
+                 this.rainSoundCounter = 0;
++                mcplusRainSounds++;
+                 if (var10 > var2.posY + 1.0
+                     && var3.getPrecipitationHeight(MathHelper.floor_double(var2.posX), MathHelper.floor_double(var2.posZ)) > MathHelper.floor_double(var2.posY)
+                     )
+@@ -1001,6 +1046,9 @@
+     }
+ 
+     protected void renderRainSnow(float var1) {
++        if (McplusOptions.weather == 2) {
++            return; // mcplus
++        }
+         float var2 = this.mc.theWorld.getRainStrength(var1);
+         if (!(var2 <= 0.0F)) {
+             this.enableLightmap(var1);
+@@ -1036,14 +1084,14 @@
+             double var13 = var41.lastTickPosZ + (var41.posZ - var41.lastTickPosZ) * var1;
+             int var15 = MathHelper.floor_double(var11);
+             byte var16 = 5;
+-            if (this.mc.gameSettings.fancyGraphics) {
++            if (McplusOptions.weather == 0) {
+                 var16 = 10;
+             }
+ 
+             boolean var17 = false;
+             byte var18 = -1;
+             float var19 = this.rendererUpdateCount + var1;
+-            if (this.mc.gameSettings.fancyGraphics) {
++            if (McplusOptions.weather == 0) {
+                 var16 = 10;
+             }
+ 
+@@ -1378,8 +1426,12 @@
+                 if (var1 < 0) {
+                     GL11.glFogf(2915, 0.0F);
+                     GL11.glFogf(2916, var10 * 0.8F);
++                } else if (McplusOptions.fog == 3) {
++                    // mcplus: Fog OFF pushes the fog far past the render distance
++                    GL11.glFogf(2915, var10 * 8.0F);
++                    GL11.glFogf(2916, var10 * 9.0F);
+                 } else {
+-                    GL11.glFogf(2915, var10 * 0.25F);
++                    GL11.glFogf(2915, var10 * McplusOptions.fogStart()); // mcplus: Fog Near/Normal/Far (vanilla 0.25)
+                     GL11.glFogf(2916, var10);
+                 }
+ 
+@@ -1406,7 +1458,10 @@
+     }
+ 
+     public static int performanceToFps(int var0) {
+-        short var1 = 200;
++        if (var0 == 1) {
++            return McplusOptions.maxFps; // mcplus: framerate slider
++        }
++        int var1 = 200;
+         if (var0 == 1) {
+             var1 = 120;
+         }

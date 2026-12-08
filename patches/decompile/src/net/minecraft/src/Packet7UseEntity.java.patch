@@ -1,0 +1,19 @@
+--- a/src/net/minecraft/src/Packet7UseEntity.java
++++ b/src/net/minecraft/src/Packet7UseEntity.java
+@@ -18,14 +18,14 @@
+     }
+ 
+     @Override
+-    public void readPacketData(DataInput var1) {
++    public void readPacketData(DataInput var1) throws java.io.IOException {
+         this.playerEntityId = var1.readInt();
+         this.targetEntity = var1.readInt();
+         this.isLeftClick = var1.readByte();
+     }
+ 
+     @Override
+-    public void writePacketData(DataOutput var1) {
++    public void writePacketData(DataOutput var1) throws java.io.IOException {
+         var1.writeInt(this.playerEntityId);
+         var1.writeInt(this.targetEntity);
+         var1.writeByte(this.isLeftClick);

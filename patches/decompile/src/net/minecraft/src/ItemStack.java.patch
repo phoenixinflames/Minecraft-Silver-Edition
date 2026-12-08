@@ -1,0 +1,20 @@
+--- a/src/net/minecraft/src/ItemStack.java
++++ b/src/net/minecraft/src/ItemStack.java
+@@ -388,7 +388,7 @@
+     public List getTooltip(EntityPlayer var1, boolean var2) {
+         ArrayList var3 = new ArrayList();
+         Item var4 = Item.itemsList[this.itemID];
+-        Serializable var5 = this.getDisplayName();
++        String var5 = this.getDisplayName();
+         if (this.hasDisplayName()) {
+             var5 = EnumChatFormatting.ITALIC + var5 + EnumChatFormatting.RESET;
+         }
+@@ -448,7 +448,7 @@
+         if (!var15.isEmpty()) {
+             var3.add("");
+ 
+-            for (Entry var19 : var15.entries()) {
++            for (Entry var19 : (Iterable<Entry>)var15.entries()) {
+                 AttributeModifier var21 = (AttributeModifier)var19.getValue();
+                 double var10 = var21.getAmount();
+                 double var12;

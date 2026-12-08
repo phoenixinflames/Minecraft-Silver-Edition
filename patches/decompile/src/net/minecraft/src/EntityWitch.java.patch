@@ -1,0 +1,11 @@
+--- a/src/net/minecraft/src/EntityWitch.java
++++ b/src/net/minecraft/src/EntityWitch.java
+@@ -81,7 +81,7 @@
+                     if (var5 != null && var5.itemID == Item.potion.itemID) {
+                         List var6 = Item.potion.getEffects(var5);
+                         if (var6 != null) {
+-                            for (PotionEffect var4 : var6) {
++                            for (PotionEffect var4 : (Iterable<PotionEffect>)var6) {
+                                 this.addPotionEffect(new PotionEffect(var4));
+                             }
+                         }

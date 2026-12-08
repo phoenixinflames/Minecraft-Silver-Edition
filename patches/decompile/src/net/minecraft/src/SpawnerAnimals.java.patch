@@ -1,0 +1,19 @@
+--- a/src/net/minecraft/src/SpawnerAnimals.java
++++ b/src/net/minecraft/src/SpawnerAnimals.java
+@@ -50,7 +50,7 @@
+                 && (!var39.getAnimal() || var4)
+                 && var1.countEntities(var39.getCreatureClass()) <= var39.getMaxNumberOfCreature() * this.eligibleChunksForSpawning.size() / 256) {
+                 label128:
+-                for (ChunkCoordIntPair var41 : this.eligibleChunksForSpawning.keySet()) {
++                for (ChunkCoordIntPair var41 : (Iterable<ChunkCoordIntPair>)this.eligibleChunksForSpawning.keySet()) {
+                     if (!(Boolean)this.eligibleChunksForSpawning.get(var41)) {
+                         ChunkPosition var42 = getRandomSpawningPointInChunk(var1, var41.chunkXPos, var41.chunkZPos);
+                         int var14 = var42.x;
+@@ -65,6 +65,7 @@
+                                 int var21 = var16;
+                                 byte var22 = 6;
+                                 SpawnListEntry var23 = null;
++                                EntityLiving var43;
+                                 EntityLivingData var24 = null;
+ 
+                                 for (int var25 = 0; var25 < 4; var25++) {

@@ -1,0 +1,20 @@
+--- a/src/net/minecraft/src/Packet102WindowClick.java
++++ b/src/net/minecraft/src/Packet102WindowClick.java
+@@ -29,7 +29,7 @@
+     }
+ 
+     @Override
+-    public void readPacketData(DataInput var1) {
++    public void readPacketData(DataInput var1) throws java.io.IOException {
+         this.window_Id = var1.readByte();
+         this.inventorySlot = var1.readShort();
+         this.mouseClick = var1.readByte();
+@@ -39,7 +39,7 @@
+     }
+ 
+     @Override
+-    public void writePacketData(DataOutput var1) {
++    public void writePacketData(DataOutput var1) throws java.io.IOException {
+         var1.writeByte(this.window_Id);
+         var1.writeShort(this.inventorySlot);
+         var1.writeByte(this.mouseClick);

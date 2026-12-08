@@ -1,0 +1,374 @@
+package net.minecraft.src;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * mcplus: Video Settings, split into four short pages (plus Reset). Related switches are folded into single
+ * settings (e.g. Mipmaps covers level, filtering and anisotropy; Sky covers sun, moon and stars).
+ */
+public final class McplusOptionPages {
+    private McplusOptionPages() {}
+
+    private static Minecraft mc() {
+        return Minecraft.getMinecraft();
+    }
+
+    private static void reloadChunks() {
+        if (mc().renderGlobal != null) {
+            mc().renderGlobal.loadRenderers();
+        }
+    }
+
+    private static McplusOption action(String label, Runnable r, String... help) {
+        return new McplusOption(label, help) {
+            @Override
+            public String text(Minecraft mc) {
+                return label;
+            }
+
+            @Override
+            public void click(Minecraft mc, GuiScreen screen, int dir) {
+                r.run();
+            }
+        };
+    }
+
+    public static List<McplusOption> video() {
+        List<McplusOption> o = new ArrayList<McplusOption>();
+        o.add(McplusOption.slider("Graphics Preset", () -> (pendingPreset >= 0 ? pendingPreset : currentPreset() + 1) / 3.0F,
+            v -> pendingPreset = Math.round(v * 3), () -> pendingPreset >= 0 ? PRESET_NAMES[pendingPreset] : PRESET_NAMES[currentPreset() + 1],
+            McplusOptionPages::applyPreset,
+            "Sets all the graphics settings at once (render distance too).", "Fast: lowest, for slow PCs. Normal: medium. Fancy: everything maxed out.",
+            "Changes when you let go of the slider; you can still adjust", "single settings afterwards (then it shows Custom).").steps(3));
+        o.add(McplusOption.page("Display", McplusOptionPages::display, "Window mode, framerate, GUI scale, brightness, FPS overlay, vignette."));
+        o.add(McplusOption.page("Graphics", McplusOptionPages::graphics, "How blocks look: graphics level, lighting, textures, smoothing."));
+        o.add(McplusOption.page("Sky & Effects", McplusOptionPages::effects, "Sky, clouds, fog, weather, particles and chunk fade-in."));
+        o.add(McplusOption.page("Performance", McplusOptionPages::performance, "Render and simulation distance, chunk loading, culling, autosave."));
+        o.add(McplusOption.page("Misc Settings", McplusOptionPages::misc, "Menu background, paperdoll, hotbar and vertical menus."));
+        o.add(action("Reset Video Settings", McplusOptionPages::resetVideo, "Every video setting back to default, graphics on the Normal preset.", "Window mode, resolution and GUI scale are kept."));
+        return o;
+    }
+
+    /** Reset Video Settings: defaults, graphics on the Normal preset; window, resolution and GUI scale kept. */
+    static void resetVideo() {
+        McplusOptions.resetDefaults();
+        GameSettings g = mc().gameSettings; // vanilla's video options too
+        g.gammaSetting = 0.0F;
+        g.viewBobbing = true;
+        g.showCape = true;
+        g.serverTextures = true;
+        applyPreset(1); // graphics: the Normal preset
+        g.saveOptions();
+        McplusOptions.applyMaxFps(g, true);
+        McplusMipmaps.apply();
+        reloadChunks();
+    }
+
+    /** Self-test: the preset the settings match (Custom, Fast, Normal, Fancy). */
+    static String presetName() {
+        return PRESET_NAMES[currentPreset() + 1];
+    }
+
+    public static GuiScreen misc(GuiScreen parent) {
+        return new GuiMcplusOptions(parent, "Misc Settings",
+            McplusOption.cycle("Menu Background", new String[] {"Classic", "Console"}, () -> McplusOptions.panorama, v -> McplusOptions.panorama = v, null,
+                "Classic: the spinning, blurred panorama.", "Console: a wide picture slowly scrolling past, like the console", "editions (a different one each time the menu opens)."),
+            McplusOption.toggle("Fading Hotbar", () -> McplusOptions.hotbarFade, v -> McplusOptions.hotbarFade = v, null,
+                "The hotbar fades away after a few seconds when nothing", "changes and comes back when you switch items, pick", "something up, or your health, food or armour changes."),
+            McplusOption.cycle("Paperdoll", new String[] {"OFF", "Auto", "Always"}, () -> McplusOptions.paperdoll, v -> McplusOptions.paperdoll = v, null,
+                "A small model of you in the top left, like the console editions.", "Auto: while you sprint, sneak, fly, jump, ride, eat or get hurt."),
+            McplusOption.toggle("Raised Hotbar", () -> McplusOptions.raisedHotbar, v -> McplusOptions.raisedHotbar = v, null,
+                "Lifts the hotbar, health and chat a little off the bottom edge."),
+            McplusOption.toggle("Vertical Menus", () -> McplusOptions.verticalMenus, v -> McplusOptions.verticalMenus = v, null,
+                "Every options page as one column of long buttons, like", "the console editions, instead of two columns.",
+                "Long pages scroll with the mouse wheel or right stick."));
+    }
+
+    public static GuiScreen controller(GuiScreen parent) {
+        String name = McplusController.padName();
+        return new GuiMcplusOptions(parent, "Controller Settings",
+            McplusOption.toggle("Controller", () -> McplusOptions.controller, v -> McplusOptions.controller = v, null,
+                name == null ? "No controller connected (plugging one in works any time)." : "Connected: " + name,
+                "Left stick move, right stick look. Buttons: see Button Mapping.", "In menus: left stick or D-pad, A click, X right-click,",
+                "Y quick move, B back, right stick scroll.").wide(),
+            McplusOption.cycle("Console Crafting", new String[] {"With Controller", "Always", "Off"}, () -> McplusOptions.consoleCrafting,
+                v -> McplusOptions.consoleCrafting = v, null, "Crafting tables open the console-style crafting menu:", "only while you're using a controller, always, or never.",
+                "The Crafting button on the pad always opens it (2x2).").wide(),
+            McplusOption.cycle("Console Sounds", new String[] {"With Controller", "Always", "Off"}, () -> McplusOptions.consoleSounds,
+                v -> McplusOptions.consoleSounds = v, null, "The Xbox 360 Edition's menu sounds: press, select, back,", "scroll and crafting. Only while you're using a controller,", "always, or never.").wide(),
+            McplusOption.slider("Look Speed", () -> (McplusOptions.controllerLook - 1) / 9.0F,
+                v -> McplusOptions.controllerLook = 1 + Math.round(v * 9), () -> String.valueOf(McplusOptions.controllerLook), null,
+                "How fast the right stick turns the camera.").steps(9),
+            McplusOption.slider("Cursor Speed", () -> (McplusOptions.controllerCursor - 1) / 9.0F,
+                v -> McplusOptions.controllerCursor = 1 + Math.round(v * 9), () -> String.valueOf(McplusOptions.controllerCursor), null,
+                "How fast the left stick moves the cursor in menus.").steps(9),
+            McplusOption.toggle("Invert Look", () -> McplusOptions.controllerInvert, v -> McplusOptions.controllerInvert = v, null,
+                "Push the right stick up to look down."),
+            McplusOption.cycle("Button Icons", new String[] {"Auto", "Xbox", "PlayStation"}, () -> McplusOptions.controllerLayout,
+                v -> McplusOptions.controllerLayout = v, null, "Which button pictures the prompts show. Auto picks PlayStation", "for Sony pads, Xbox for the rest. Only changes the pictures."),
+            McplusOption.page("Button Mapping", GuiMcplusPadMapping::new, "Choose which buttons do what in game.").wide());
+    }
+
+    public static GuiScreen display(GuiScreen parent) {
+        return new GuiMcplusOptions(parent, "Display Settings",
+            McplusOption.slider("Max Framerate", () -> fpsToSlider(McplusOptions.maxFps), v -> {
+                McplusOptions.maxFps = sliderToFps(v);
+                McplusOptions.applyMaxFps(mc().gameSettings, true);
+            }, () -> McplusOptions.maxFps == 0 ? "VSync" : McplusOptions.maxFps >= 260 ? "Unlimited" : McplusOptions.maxFps + " fps", null,
+                "VSync matches your monitor. Unlimited has no cap."),
+            McplusOption.vanilla(EnumOptions.GAMMA, "Brightness of dark areas."),
+            McplusOption.slider("Gamma", () -> McplusOptions.screenGamma, v -> McplusOptions.screenGamma = Math.round(v * 100) / 100.0F,
+                () -> Math.abs(McplusOptions.screenGamma - 0.5F) < 0.01F ? "Normal" : Math.round(McplusOptions.screenGamma * 100) + "%", null,
+                "Lightens or darkens the whole screen, menus too,", "like the console editions' Gamma. 50% changes nothing.").steps(100),
+            McplusOption.slider("Resolution", () -> resolutionIndex() / (float) Math.max(1, Minecraft.mcplusResolutions().size() - 1),
+                v -> pendingResolution = Math.round(v * (Minecraft.mcplusResolutions().size() - 1)), McplusOptionPages::resolutionText,
+                McplusOptionPages::applyResolution,
+                "Fullscreen: the screen's mode (lower is faster but blurrier).", "Windowed: the window's size. Borderless always uses", "the screen's own. Changes when you let go of the slider."),
+            McplusOption.cycle("Window", new String[] {"Windowed", "Fullscreen", "Borderless"}, () -> McplusOptions.windowMode,
+                v -> mc().mcplusChooseWindowMode(v), null,
+                "Borderless covers the screen like Fullscreen but alt-tabs instantly", "and is just as fast on Windows 10/11. Fullscreen changes the", "monitor's mode, which makes the screen blink for a moment.", "F11 switches between windowed and your fullscreen choice.", "Shift-click or right-click any button to go backwards.").wide(),
+            McplusOption.slider("GUI Scale", () -> guiScaleShown() / (float) guiScaleSteps(),
+                v -> pendingGuiScale = Math.round(v * guiScaleSteps()),
+                () -> guiScaleShown() == 0 ? "Auto (" + guiScaleFit() + ")" : guiScaleText(guiScaleShown()),
+                McplusOptionPages::applyGuiScale,
+                "Size of menus and the HUD, in half steps. Auto picks the biggest", "whole size that fits. Changes when you let go of the slider."),
+            McplusOption.vanilla(EnumOptions.VIEW_BOBBING, "Camera bobs while walking."),
+            McplusOption.cycle("FPS Overlay", new String[] {"OFF", "FPS", "FPS + Graph"}, () -> McplusOptions.overlay, v -> McplusOptions.overlay = v, null,
+                "FPS counter in the corner. Graph adds a frame time chart at the bottom", "(green = over 60 fps, yellow = over 30, red = slower)."),
+            McplusOption.toggle("Vignette", () -> McplusOptions.vignette, v -> McplusOptions.vignette = v, null,
+                "The dark shading around the edges of the screen in game", "(Fancy graphics only)."),
+            McplusOption.vanilla(EnumOptions.USE_SERVER_TEXTURES, "Use resource packs offered by servers."));
+    }
+
+    public static GuiScreen graphics(GuiScreen parent) {
+        return new GuiMcplusOptions(parent, "Graphics Settings",
+            McplusOption.slider("Smooth Lighting", () -> mc().gameSettings.ambientOcclusion == 0 ? 0.0F : McplusOptions.aoLevel, v -> {
+                int step = Math.round(v * 10);
+                mc().gameSettings.ambientOcclusion = step == 0 ? 0 : 2;
+                if (step > 0) {
+                    McplusOptions.aoLevel = step / 10.0F;
+                }
+            }, () -> mc().gameSettings.ambientOcclusion == 0 ? "OFF" : Math.round(McplusOptions.aoLevel * 100) + "%", McplusOptionPages::reloadChunks,
+                "Soft shadows in corners and under blocks, and how dark they are.", "100% is vanilla Maximum."),
+            McplusOption.vanilla(EnumOptions.GRAPHICS, "Fast: solid leaves, flat dropped items, simpler clouds.", "Fancy: see-through leaves, 3D items, screen vignette."),
+            McplusOption.vanilla(EnumOptions.MCPLUS_BIOME_BLEND, "Blends grass, leaf and water colours across biome borders."),
+            McplusOption.cycle("Better Grass", new String[] {"OFF", "Fast", "Fancy"}, () -> McplusOptions.betterGrass, v -> McplusOptions.betterGrass = v, McplusOptionPages::reloadChunks,
+                "Grass and snowy blocks look grassy/snowy on the sides.", "Fast: every side. Fancy: only where the grass carries on down a slope."),
+            McplusOption.toggle("Natural Textures", () -> McplusOptions.naturalTextures, v -> McplusOptions.naturalTextures = v, McplusOptionPages::reloadChunks,
+                "Randomly turns grass, dirt, sand and stone tops to hide the tiling grid."),
+            McplusOption.cycle("Mipmaps", new String[] {"OFF", "Low", "High", "Max"}, () -> McplusOptions.mipmaps, v -> McplusOptions.mipmaps = v, McplusMipmaps::apply,
+                "Smooths distant textures and stops them shimmering.", "Max also sharpens textures seen at shallow angles."),
+            McplusOption.cycle("Antialiasing", new String[] {"OFF", "2x", "4x", "8x"}, () -> McplusOptions.antialiasing == 0 ? 0 : Integer.numberOfTrailingZeros(McplusOptions.antialiasing),
+                v -> McplusOptions.antialiasing = v == 0 ? 0 : 1 << v, null, "Smooths jagged edges. Changes apply instantly."),
+            McplusOption.toggle("Animated Textures", () -> McplusOptions.animatedTextures, v -> McplusOptions.animatedTextures = v, null,
+                "Moving water, lava, fire and portals."));
+    }
+
+    public static GuiScreen effects(GuiScreen parent) {
+        return new GuiMcplusOptions(parent, "Sky & Effects",
+            McplusOption.cycle("Sky", new String[] {"Full", "Plain", "OFF"}, () -> McplusOptions.sky, v -> McplusOptions.sky = v, null,
+                "Plain hides the sun, moon and stars. OFF also hides the sky gradient."),
+            McplusOption.cycle("Clouds", new String[] {"Fancy", "Fast", "OFF"}, () -> McplusOptions.clouds, v -> McplusOptions.clouds = v, null),
+            McplusOption.slider("Cloud Distance", () -> (McplusOptions.cloudDistance - 8) / 56.0F,
+                v -> McplusOptions.cloudDistance = 8 + Math.round(v * 14) * 4, () -> McplusOptions.cloudDistance + " chunks", null,
+                "How far away clouds are drawn. They fade out at the edge.").steps(14),
+            McplusOption.cycle("Fog", new String[] {"Near", "Normal", "Far", "OFF"}, () -> McplusOptions.fog, v -> McplusOptions.fog = v, null,
+                "Where distance fog starts. OFF removes it (not underwater or in lava)."),
+            McplusOption.cycle("Weather", new String[] {"Fancy", "Fast", "OFF"}, () -> McplusOptions.weather, v -> McplusOptions.weather = v, null,
+                "How falling rain and snow is drawn. OFF only hides it; it still rains."),
+            McplusOption.vanilla(EnumOptions.PARTICLES, "How many particles are shown."),
+            McplusOption.toggle("Ambient Particles", () -> McplusOptions.ambientParticles, v -> McplusOptions.ambientParticles = v, null,
+                "Torch smoke and flames, drips, void specks, rain splashes and portal swirls."),
+            McplusOption.cycle("Chunk Fade-In", new String[] {"OFF", "Quick", "Smooth"}, () -> McplusOptions.chunkFade, v -> McplusOptions.chunkFade = v, null,
+                "Newly loaded terrain fades in instead of popping in."));
+    }
+
+    public static GuiScreen performance(GuiScreen parent) {
+        return new GuiMcplusOptions(parent, "Performance Settings",
+            McplusOption.vanilla(EnumOptions.MCPLUS_RENDER_CHUNKS, "How far you can see, in chunks (16 blocks each).", "Over 16 needs a fast PC and loads a lot of world."),
+            McplusOption.slider("Simulation Distance", () -> McplusOptions.simDistance <= 0 ? 1.0F : (McplusOptions.simDistance - 5) / 28.0F,
+                v -> { int n = 5 + Math.round(v * 28); McplusOptions.simDistance = n > 32 ? 0 : n; },
+                () -> McplusOptions.simDistance <= 0 ? "Vanilla" : McplusOptions.simDistance + " chunks", null,
+                "How far from you mobs move, crops grow and furnaces run", "(single player and worlds you host). Vanilla: everywhere that", "is loaded. Lower freezes the world further away = less lag."),
+            McplusOption.toggle("Background Chunk Building", () -> McplusOptions.threadedChunks, v -> McplusOptions.threadedChunks = v, null,
+                "Builds terrain on spare CPU cores instead of between frames:", "much smoother loading. Turn off only if terrain looks wrong."),
+            McplusOption.cycle("Chunk Loading", new String[] {"Smooth", "Balanced", "Fast"}, () -> McplusOptions.chunkLoading, v -> McplusOptions.chunkLoading = v, null,
+                "How much time each frame goes to building terrain.", "Smooth: steadiest FPS. Fast: terrain appears quickest.", "Balanced and Fast build extra while you stand still."),
+            McplusOption.toggle("Vertex Buffers", () -> McplusOptions.vertexBuffers, v -> McplusOptions.vertexBuffers = v, () -> mc().renderGlobal.loadRenderers(),
+                "Keeps terrain in compact video memory buffers instead of display", "lists: chunks appear faster and draw a bit quicker. Off = vanilla way."),
+            McplusOption.toggle("Cave Culling", () -> McplusOptions.caveCulling, v -> McplusOptions.caveCulling = v, null,
+                "Skips terrain, mobs and chests hidden behind solid ground", "(caves, mountains, underground). Big FPS gain, looks the same."),
+            McplusOption.cycle("Autosave", McplusOptions.AUTOSAVE_NAMES, () -> McplusOptions.autosave, v -> McplusOptions.autosave = v, null,
+                "How often single-player worlds save. Less often means fewer lag spikes."));
+    }
+
+    /** Slider positions: Custom keeps your own settings. */
+    private static final String[] PRESET_NAMES = {"Custom", "Fast", "Normal", "Fancy"};
+    private static int pendingPreset = -1;
+    //                                 fancy  ao  blend grass natural mip  aa  anim  sky clouds fog weather particles ambient fade render
+    private static final int[][] PRESET_VALUES = {
+        {0, 0, 0, 0, 0, 0, 0, 0, 1, 2, 1, 1, 2, 0, 0, 6},
+        {1, 2, 5, 0, 0, 1, 0, 1, 0, 0, 1, 0, 0, 1, 2, 12},
+        {1, 2, 7, 0, 1, 3, 8, 1, 0, 0, 2, 0, 0, 1, 2, 16}}; // Better Grass off in every preset
+
+    private static int[] presetNow() {
+        GameSettings g = mc().gameSettings;
+        return new int[] {g.fancyGraphics ? 1 : 0, g.ambientOcclusion, g.mcplusBiomeBlend, McplusOptions.betterGrass, McplusOptions.naturalTextures ? 1 : 0,
+            McplusOptions.mipmaps, McplusOptions.antialiasing, McplusOptions.animatedTextures ? 1 : 0, McplusOptions.sky, McplusOptions.clouds,
+            McplusOptions.fog, McplusOptions.weather, g.particleSetting, McplusOptions.ambientParticles ? 1 : 0, McplusOptions.chunkFade, g.mcplusRenderChunks};
+    }
+
+    /** Which preset the settings match, or -1 (Custom). */
+    private static int currentPreset() {
+        int[] now = presetNow();
+        for (int p = 0; p < PRESET_VALUES.length; p++) {
+            if (java.util.Arrays.equals(now, PRESET_VALUES[p])) {
+                return p;
+            }
+        }
+        return -1;
+    }
+
+    private static void applyPreset() {
+        int p = pendingPreset;
+        pendingPreset = -1;
+        if (p >= 1) {
+            applyPreset(p - 1);
+        }
+    }
+
+    /** 0 Fast, 1 Normal, 2 Fancy. */
+    static void applyPreset(int p) {
+        int[] v = PRESET_VALUES[Math.max(0, Math.min(2, p))];
+        if (java.util.Arrays.equals(v, presetNow())) {
+            return;
+        }
+        GameSettings g = mc().gameSettings;
+        g.fancyGraphics = v[0] == 1;
+        g.ambientOcclusion = v[1];
+        McplusOptions.aoLevel = 1.0F;
+        g.mcplusBiomeBlend = v[2];
+        McplusOptions.betterGrass = v[3];
+        McplusOptions.naturalTextures = v[4] == 1;
+        McplusOptions.mipmaps = v[5];
+        McplusOptions.antialiasing = v[6];
+        McplusOptions.animatedTextures = v[7] == 1;
+        McplusOptions.sky = v[8];
+        McplusOptions.clouds = v[9];
+        McplusOptions.fog = v[10];
+        McplusOptions.weather = v[11];
+        g.particleSetting = v[12];
+        McplusOptions.ambientParticles = v[13] == 1;
+        McplusOptions.chunkFade = v[14];
+        g.mcplusRenderChunks = v[15];
+        g.mcplusSyncRenderDistance();
+        g.saveOptions();
+        McplusOptions.save();
+        McplusMipmaps.apply();
+        reloadChunks();
+    }
+
+    /** Resolution chosen on the slider but not applied yet (index into Minecraft.mcplusResolutions). */
+    private static int pendingResolution = -1;
+
+    private static int resolutionIndex() {
+        if (pendingResolution >= 0) {
+            return pendingResolution;
+        }
+        java.util.List<org.lwjgl.opengl.DisplayMode> l = Minecraft.mcplusResolutions();
+        for (int i = 0; i < l.size(); i++) {
+            if (l.get(i).getWidth() == McplusOptions.resolutionW && l.get(i).getHeight() == McplusOptions.resolutionH) {
+                return i;
+            }
+        }
+        return l.size() - 1;
+    }
+
+    private static String resolutionText() {
+        java.util.List<org.lwjgl.opengl.DisplayMode> l = Minecraft.mcplusResolutions();
+        int i = Math.max(0, Math.min(l.size() - 1, resolutionIndex()));
+        org.lwjgl.opengl.DisplayMode m = l.get(i);
+        if (McplusOptions.windowMode == 2) {
+            return "Screen's own (Borderless)";
+        }
+        return m.getWidth() + "x" + m.getHeight() + (i == l.size() - 1 ? " (native)" : "");
+    }
+
+    private static void applyResolution() {
+        if (pendingResolution < 0) {
+            return;
+        }
+        java.util.List<org.lwjgl.opengl.DisplayMode> l = Minecraft.mcplusResolutions();
+        int i = Math.max(0, Math.min(l.size() - 1, pendingResolution));
+        pendingResolution = -1;
+        McplusOptions.resolutionW = i == l.size() - 1 ? 0 : l.get(i).getWidth();
+        McplusOptions.resolutionH = i == l.size() - 1 ? 0 : l.get(i).getHeight();
+        McplusOptions.save();
+        mc().mcplusApplyResolution();
+    }
+
+    /** mcplus: GUI scale chosen on the slider but not applied yet (rescaling mid-drag would move the slider). */
+    private static int pendingGuiScale = -1;
+
+    /** Biggest scale that still fits the window (same rule as ScaledResolution). */
+    private static int guiScaleFit() {
+        Minecraft mc = mc();
+        int s = 1;
+        while (mc.displayWidth / (s + 1) >= 320 && mc.displayHeight / (s + 1) >= 240) {
+            s++;
+        }
+        return s;
+    }
+
+    /** Slider steps: 0 = Auto, then 1, 1.5, 2... up to the biggest half step that fits (at least one step). */
+    private static int guiScaleSteps() {
+        Minecraft mc = mc();
+        int h = 2; // half steps: 2 = scale 1
+        while (mc.displayWidth / ((h + 1) / 2.0) >= 320 && mc.displayHeight / ((h + 1) / 2.0) >= 240) {
+            h++;
+        }
+        return Math.max(2, h - 1);
+    }
+
+    /** The slider's position: 0 Auto, k = scale 1 + (k - 1) / 2. */
+    private static int guiScaleShown() {
+        int v = pendingGuiScale >= 0 ? pendingGuiScale : mc().gameSettings.guiScale == 0 ? 0
+            : mc().gameSettings.guiScale * 2 - 1 + (McplusOptions.guiScaleHalf ? 1 : 0);
+        return Math.min(v, guiScaleSteps());
+    }
+
+    private static String guiScaleText(int k) {
+        int h = k + 1;
+        return h % 2 == 0 ? String.valueOf(h / 2) : h / 2 + ".5";
+    }
+
+    private static void applyGuiScale() {
+        Minecraft mc = mc();
+        int k = guiScaleShown();
+        pendingGuiScale = -1;
+        int scale = k == 0 ? 0 : (k + 1) / 2;
+        boolean half = k != 0 && (k + 1) % 2 == 1;
+        if (scale != mc.gameSettings.guiScale || half != McplusOptions.guiScaleHalf) {
+            mc.gameSettings.guiScale = scale;
+            McplusOptions.guiScaleHalf = half;
+            McplusOptions.save();
+            mc.gameSettings.saveOptions();
+            if (mc.currentScreen != null) {
+                ScaledResolution sr = new ScaledResolution(mc.gameSettings, mc.displayWidth, mc.displayHeight);
+                mc.currentScreen.setWorldAndResolution(mc, sr.getScaledWidth(), sr.getScaledHeight());
+            }
+        }
+    }
+
+    /** Slider positions: 0 VSync, 1..25 = 10..250 fps, 26 = unlimited. */
+    private static float fpsToSlider(int fps) {
+        int i = fps == 0 ? 0 : fps >= 260 ? 26 : Math.max(1, Math.min(25, fps / 10));
+        return i / 26.0F;
+    }
+
+    private static int sliderToFps(float v) {
+        int i = Math.round(v * 26);
+        return i == 0 ? 0 : i >= 26 ? 260 : i * 10;
+    }
+}

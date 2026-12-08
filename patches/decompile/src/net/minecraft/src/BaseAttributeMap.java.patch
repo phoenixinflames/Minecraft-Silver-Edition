@@ -1,0 +1,20 @@
+--- a/src/net/minecraft/src/BaseAttributeMap.java
++++ b/src/net/minecraft/src/BaseAttributeMap.java
+@@ -28,7 +28,7 @@
+     }
+ 
+     public void removeAttributeModifiers(Multimap var1) {
+-        for (Entry var3 : var1.entries()) {
++        for (Entry var3 : (Iterable<Entry>)var1.entries()) {
+             AttributeInstance var4 = this.getAttributeInstanceByName((String)var3.getKey());
+             if (var4 != null) {
+                 var4.removeModifier((AttributeModifier)var3.getValue());
+@@ -37,7 +37,7 @@
+     }
+ 
+     public void applyAttributeModifiers(Multimap var1) {
+-        for (Entry var3 : var1.entries()) {
++        for (Entry var3 : (Iterable<Entry>)var1.entries()) {
+             AttributeInstance var4 = this.getAttributeInstanceByName((String)var3.getKey());
+             if (var4 != null) {
+                 var4.removeModifier((AttributeModifier)var3.getValue());

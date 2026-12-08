@@ -1,0 +1,29 @@
+--- a/src/net/minecraft/src/Chunk.java
++++ b/src/net/minecraft/src/Chunk.java
+@@ -593,7 +593,7 @@
+         this.worldObj.addTileEntity(this.chunkTileEntityMap.values());
+ 
+         for (int var1 = 0; var1 < this.entityLists.length; var1++) {
+-            for (Entity var3 : this.entityLists[var1]) {
++            for (Entity var3 : (Iterable<Entity>)this.entityLists[var1]) {
+                 var3.onChunkLoad();
+             }
+ 
+@@ -604,7 +604,7 @@
+     public void onChunkUnload() {
+         this.isChunkLoaded = false;
+ 
+-        for (TileEntity var2 : this.chunkTileEntityMap.values()) {
++        for (TileEntity var2 : (Iterable<TileEntity>)this.chunkTileEntityMap.values()) {
+             this.worldObj.markTileEntityForDespawn(var2);
+         }
+ 
+@@ -865,7 +865,7 @@
+ 
+         this.generateHeightMap();
+ 
+-        for (TileEntity var20 : this.chunkTileEntityMap.values()) {
++        for (TileEntity var20 : (Iterable<TileEntity>)this.chunkTileEntityMap.values()) {
+             var20.updateContainingBlockInfo();
+         }
+     }

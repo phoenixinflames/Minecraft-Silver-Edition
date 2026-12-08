@@ -1,0 +1,307 @@
+package net.minecraft.src;
+
+import java.io.BufferedReader;
+import java.io.File;
+import java.io.FileReader;
+import java.io.PrintWriter;
+import java.lang.reflect.Field;
+import java.lang.reflect.Modifier;
+
+/**
+ * mcplus: the extra video settings (our own OptiFine-style options). Every public static field is
+ * saved to optionsplus.txt by name, so adding a setting is just adding a field here.
+ */
+public final class McplusOptions {
+    // ---- window ----
+    /** 0 windowed, 1 fullscreen (exclusive), 2 borderless fullscreen. */
+    public static int windowMode = 0;
+    /** What F11 switches to from windowed (1 or 2). */
+    public static int lastFullMode = 2;
+
+    // ---- display ----
+    /** 0 = VSync, 10..250 = cap, 260 = unlimited. */
+    public static int maxFps = 260;
+    /** 0 off, 1 FPS counter, 2 FPS counter + frame time graph. */
+    public static int overlay = 0;
+
+    // ---- world ----
+    /** Smooth lighting shadow strength 0.1..1 (vanilla 1); OFF is the vanilla ambientOcclusion setting. */
+    public static float aoLevel = 1.0F;
+    /** 0 near, 1 normal, 2 far, 3 off. */
+    public static int fog = 1;
+    /** 0 fancy, 1 fast, 2 off. */
+    public static int clouds = 0;
+    /** How far clouds reach, in chunks (vanilla fancy clouds: about 24). */
+    public static int cloudDistance = 24;
+    /** 0 full, 1 plain (no sun, moon, stars), 2 off. */
+    public static int sky = 0;
+    /** 0 fancy, 1 fast, 2 off (only hides rain/snow; it still rains in the game). */
+    public static int weather = 0;
+    /** New chunks fade in: 0 off, 1 quick, 2 smooth. */
+    public static int chunkFade = 2;
+
+    // ---- quality ----
+    /** 0 off, 1 low, 2 high, 3 max (adds anisotropic filtering). */
+    public static int mipmaps = 1; // the Normal preset's level
+    /** 0 = off, 2, 4, 8 (needs restart). */
+    public static int antialiasing = 0;
+    /** 0 off, 1 fast, 2 fancy (also makes snowy grass snowy on the sides). */
+    public static int betterGrass = 0;
+    public static boolean naturalTextures = false;
+    public static boolean animatedTextures = true;
+    /** Torch smoke and flames, drips, void specks, rain splashes, portal swirls. */
+    public static boolean ambientParticles = true;
+
+    // ---- other ----
+    /** 0 smooth, 1 balanced, 2 fast. */
+    public static int chunkLoading = 1;
+    /** Build chunk meshes on background threads. */
+    public static boolean threadedChunks = true;
+    /** Chunk meshes in vertex buffers (McplusChunkVbo) instead of display lists. */
+    public static boolean vertexBuffers = true;
+    public static boolean caveCulling = true;
+    /** Chunks around each player where mobs, machines and crops are updated (single player and LAN host).
+     *  0 = every loaded chunk, as in vanilla (default; saved under a new name so old saves of 10 don't stick). */
+    public static int simDistance = 0;
+
+    // ---- controller ----
+    public static boolean controller = true;
+    /** Camera speed 1..10. */
+    public static int controllerLook = 5;
+    /** Menu cursor speed with the left stick, 1-10. */
+    public static int controllerCursor = 5;
+    /** Console menu sounds: 0 with a controller, 1 always, 2 off. */
+    public static int consoleSounds = 0;
+    /** Paperdoll in the top left: 0 off, 1 auto (while doing things), 2 always. */
+    public static int paperdoll = 1;
+    /** Display: the dark screen-edge shading in game (Fancy graphics). */
+    public static boolean vignette = true;
+    /** Hotbar, bars and chat a few pixels off the bottom edge. */
+    public static boolean raisedHotbar = true;
+    /** Resolution for fullscreen (and the window size when windowed); 0 = the screen's own. */
+    public static int resolutionW = 0;
+    public static int resolutionH = 0;
+    public static boolean controllerInvert = false;
+    /** Misc: main menu background (0 classic spinning cube, 1 console-style scrolling picture). */
+    public static int panorama = 1;
+    /** The console panorama shown last, so the next launch doesn't start with it again. */
+    public static int lastPanorama = -1;
+    /** Misc: the hotbar fades out when nothing changes, like the console editions. */
+    public static boolean hotbarFade = false;
+    /** Misc: every options page as one column of long buttons. */
+    public static boolean verticalMenus = false;
+    /** GUI Scale is half a step bigger than gameSettings.guiScale (2.5 for 2). */
+    public static boolean guiScaleHalf = false;
+    /** Screen gamma like the console editions (0..1, 0.5 = unchanged; McplusGamma). */
+    public static float screenGamma = 0.5F;
+    /** Resource pack stack, bottom first, names split by |. Empty = the one in options.txt (skin). */
+    public static String resourcePacks = "";
+    /** 0 auto, 1 Xbox, 2 PlayStation. */
+    public static int controllerLayout = 0;
+    /** Console-style crafting menu: 0 with a controller, 1 always, 2 off. */
+    public static int consoleCrafting = 0;
+    // controller buttons for each action (McplusController button numbers, -1 = none)
+    public static int padJump = 0;          // A
+    public static int padDrop = 1;          // B
+    public static int padCrafting = 2;      // X
+    public static int padInventory = 3;     // Y
+    public static int padHotbarLeft = 4;    // LB
+    public static int padHotbarRight = 5;   // RB
+    public static int padPerspective = 6;   // Back
+    public static int padPause = 7;         // Start
+    public static int padSprint = 8;        // left stick click
+    public static int padSneak = 9;         // right stick click (toggles)
+    public static int padPlayerList = 10;   // D-pad up
+    public static int padPlayers = 12;      // D-pad left: the Players menu
+    public static int padCommands = 13;     // D-pad right: the Commands menu
+    public static int padPickBlock = 11;    // D-pad down
+    public static int padAttack = 15;       // RT
+    public static int padUse = 14;          // LT
+
+    // ---- sound ----
+    /** Time between music tracks: 0 default (10-20 min), 1 frequent (2.5-5 min), 2 constant. */
+    public static int musicFrequency = 0;
+    /** Index into AUTOSAVE_TICKS. */
+    public static int autosave = 0;
+    public static final int[] AUTOSAVE_TICKS = {900, 2400, 6000, 12000};
+    public static final String[] AUTOSAVE_NAMES = {"45 s", "2 min", "5 min", "10 min"};
+
+    private static File file;
+    private static boolean loadedFromFile;
+
+    private McplusOptions() {}
+
+    public static boolean wasLoaded() {
+        return loadedFromFile;
+    }
+
+    // ---- derived values ----
+
+    public static int mipmapLevel() {
+        return mipmaps == 0 ? 0 : mipmaps == 1 ? 2 : 4;
+    }
+
+    public static boolean mipmapLinear() {
+        return mipmaps >= 2;
+    }
+
+    public static int anisotropic() {
+        return mipmaps == 3 ? 16 : 1;
+    }
+
+    public static float fogStart() {
+        return fog == 0 ? 0.05F : fog == 2 ? 0.6F : 0.25F;
+    }
+
+    public static long chunkBudgetNanos(boolean standingStill) {
+        long ms = chunkLoading == 0 ? 500000L : chunkLoading == 1 ? 1000000L : 3000000L;
+        return chunkLoading > 0 && standingStill ? ms * 3 : ms;
+    }
+
+    private static final java.util.Map<String, Object> DEFAULTS = new java.util.HashMap<String, Object>();
+
+    static {
+        for (Field f : McplusOptions.class.getFields()) {
+            if (Modifier.isStatic(f.getModifiers()) && !Modifier.isFinal(f.getModifiers())) {
+                try {
+                    DEFAULTS.put(f.getName(), f.get(null));
+                } catch (Exception e) {
+                    // cannot happen for public fields
+                }
+            }
+        }
+    }
+
+    static Object defaultValue(String field) {
+        return DEFAULTS.get(field);
+    }
+
+    /** Kept by Reset Video Settings: the window, its size, GUI scale halves, packs and the menu picture rotation. */
+    private static final java.util.Set<String> KEEP_ON_RESET = new java.util.HashSet<String>(java.util.Arrays.asList(
+        "windowMode", "lastFullMode", "resolutionW", "resolutionH", "guiScaleHalf", "resourcePacks", "lastPanorama"));
+
+    /** Back to defaults (window, resolution and GUI scale are left alone). */
+    public static void resetDefaults() {
+        for (Field f : McplusOptions.class.getFields()) {
+            // the controller settings have their own page and reset
+            if (DEFAULTS.containsKey(f.getName()) && !KEEP_ON_RESET.contains(f.getName())
+                && !f.getName().startsWith("pad") && !f.getName().startsWith("controller")) {
+                try {
+                    f.set(null, DEFAULTS.get(f.getName()));
+                } catch (Exception e) {
+                    // ignore
+                }
+            }
+        }
+        save();
+    }
+
+
+    public static void load(File dir) {
+        file = new File(dir, "optionsplus.txt");
+        loadFile();
+        // self-test overrides: -Dmcplus.opt.<field>=<value>
+        for (Field f : McplusOptions.class.getFields()) {
+            String v = System.getProperty("mcplus.opt." + f.getName());
+            if (v != null && !Modifier.isFinal(f.getModifiers())) {
+                try {
+                    if (f.getType() == int.class) {
+                        f.setInt(null, Integer.parseInt(v));
+                    } else if (f.getType() == float.class) {
+                        f.setFloat(null, Float.parseFloat(v));
+                    } else if (f.getType() == boolean.class) {
+                        f.setBoolean(null, Boolean.parseBoolean(v));
+                    } else if (f.getType() == String.class) {
+                        f.set(null, v);
+                    }
+                } catch (Exception e) {
+                    // ignore
+                }
+            }
+        }
+    }
+
+    private static void loadFile() {
+        if (!file.exists()) {
+            return;
+        }
+        try (BufferedReader r = new BufferedReader(new FileReader(file))) {
+            String line;
+            while ((line = r.readLine()) != null) {
+                int c = line.indexOf(':');
+                if (c <= 0) {
+                    continue;
+                }
+                try {
+                    Field f = McplusOptions.class.getField(line.substring(0, c));
+                    if (!Modifier.isStatic(f.getModifiers()) || Modifier.isFinal(f.getModifiers())) {
+                        continue;
+                    }
+                    String v = line.substring(c + 1).trim();
+                    if (f.getType() == int.class) {
+                        f.setInt(null, Integer.parseInt(v));
+                    } else if (f.getType() == float.class) {
+                        f.setFloat(null, Float.parseFloat(v));
+                    } else if (f.getType() == boolean.class) {
+                        f.setBoolean(null, Boolean.parseBoolean(v));
+                    } else if (f.getType() == String.class) {
+                        f.set(null, v);
+                    }
+                } catch (Exception e) {
+                    // unknown or bad line: ignore
+                }
+            }
+            loadedFromFile = true;
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
+    }
+
+    public static void save() {
+        if (file == null) {
+            return;
+        }
+        try (PrintWriter w = new PrintWriter(file)) {
+            for (Field f : McplusOptions.class.getFields()) {
+                if (Modifier.isStatic(f.getModifiers()) && !Modifier.isFinal(f.getModifiers())) {
+                    w.println(f.getName() + ":" + f.get(null));
+                }
+            }
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
+    }
+
+    // ---- helpers used by the render code ----
+
+    /** Ambient Particles OFF hides these (by vanilla particle name). */
+    public static boolean particleAllowed(String name) {
+        if (ambientParticles) {
+            return true;
+        }
+        switch (name) {
+            case "smoke":
+            case "largesmoke":
+            case "flame":
+            case "depthsuspend":
+            case "suspended":
+            case "townaura":
+            case "dripWater":
+            case "dripLava":
+            case "portal":
+                return false;
+            default:
+                return true;
+        }
+    }
+
+    /** Max framerate slider -> vanilla VSync / limit fields (limitFramerate 1 means "use maxFps"). */
+    public static void applyMaxFps(GameSettings gs, boolean live) {
+        gs.enableVsync = maxFps == 0;
+        gs.limitFramerate = maxFps == 0 || maxFps >= 260 ? 0 : 1;
+        if (live) {
+            org.lwjgl.opengl.Display.setVSyncEnabled(gs.enableVsync);
+        }
+    }
+
+}

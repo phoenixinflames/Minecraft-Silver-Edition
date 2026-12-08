@@ -1,0 +1,20 @@
+--- a/src/net/minecraft/src/SharedMonsterAttributes.java
++++ b/src/net/minecraft/src/SharedMonsterAttributes.java
+@@ -17,7 +17,7 @@
+     public static NBTTagList func_111257_a(BaseAttributeMap var0) {
+         NBTTagList var1 = new NBTTagList();
+ 
+-        for (AttributeInstance var3 : var0.getAllAttributes()) {
++        for (AttributeInstance var3 : (Iterable<AttributeInstance>)var0.getAllAttributes()) {
+             var1.appendTag(func_111261_a(var3));
+         }
+ 
+@@ -33,7 +33,7 @@
+         if (var3 != null && !var3.isEmpty()) {
+             NBTTagList var4 = new NBTTagList();
+ 
+-            for (AttributeModifier var6 : var3) {
++            for (AttributeModifier var6 : (Iterable<AttributeModifier>)var3) {
+                 if (var6.isSaved()) {
+                     var4.appendTag(func_111262_a(var6));
+                 }

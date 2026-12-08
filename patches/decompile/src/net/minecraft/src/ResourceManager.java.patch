@@ -1,0 +1,12 @@
+--- a/src/net/minecraft/src/ResourceManager.java
++++ b/src/net/minecraft/src/ResourceManager.java
+@@ -6,7 +6,7 @@
+ public interface ResourceManager {
+     Set getResourceDomains();
+ 
+-    Resource getResource(ResourceLocation var1);
++    Resource getResource(ResourceLocation var1) throws java.io.IOException;
+ 
+-    List getAllResources(ResourceLocation var1);
++    List getAllResources(ResourceLocation var1) throws java.io.IOException;
+ }

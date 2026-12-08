@@ -1,0 +1,11 @@
+--- a/src/net/minecraft/src/SimpleTexture.java
++++ b/src/net/minecraft/src/SimpleTexture.java
+@@ -12,7 +12,7 @@
+     }
+ 
+     @Override
+-    public void loadTexture(ResourceManager var1) {
++    public void loadTexture(ResourceManager var1) throws java.io.IOException {
+         InputStream var2 = null;
+ 
+         try {

@@ -1,0 +1,11 @@
+--- a/src/net/minecraft/src/ServersideAttributeMap.java
++++ b/src/net/minecraft/src/ServersideAttributeMap.java
+@@ -53,7 +53,7 @@
+     public Collection func_111160_c() {
+         HashSet var1 = Sets.newHashSet();
+ 
+-        for (AttributeInstance var3 : this.getAllAttributes()) {
++        for (AttributeInstance var3 : (Iterable<AttributeInstance>)this.getAllAttributes()) {
+             if (var3.func_111123_a().getShouldWatch()) {
+                 var1.add(var3);
+             }

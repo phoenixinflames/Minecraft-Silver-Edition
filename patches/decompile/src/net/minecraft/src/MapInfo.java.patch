@@ -1,0 +1,11 @@
+--- a/src/net/minecraft/src/MapInfo.java
++++ b/src/net/minecraft/src/MapInfo.java
+@@ -37,7 +37,7 @@
+             var2[0] = 1;
+             int var3 = 0;
+ 
+-            for (MapCoord var5 : this.mapDataObj.playersVisibleOnMap.values()) {
++            for (MapCoord var5 : (Iterable<MapCoord>)this.mapDataObj.playersVisibleOnMap.values()) {
+                 var2[var3 * 3 + 1] = (byte)(var5.iconSize << 4 | var5.iconRotation & 15);
+                 var2[var3 * 3 + 2] = var5.centerX;
+                 var2[var3 * 3 + 3] = var5.centerZ;

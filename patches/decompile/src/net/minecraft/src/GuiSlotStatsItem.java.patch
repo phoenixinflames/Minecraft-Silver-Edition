@@ -1,0 +1,11 @@
+--- a/src/net/minecraft/src/GuiSlotStatsItem.java
++++ b/src/net/minecraft/src/GuiSlotStatsItem.java
+@@ -11,7 +11,7 @@
+         this.slotGuiStats = var1;
+         this.field_77266_h = new ArrayList();
+ 
+-        for (StatCrafting var3 : StatList.itemStats) {
++        for (StatCrafting var3 : (Iterable<StatCrafting>)StatList.itemStats) {
+             boolean var4 = false;
+             int var5 = var3.getItemID();
+             if (GuiStats.getStatsFileWriter(var1).writeStat(var3) > 0) {

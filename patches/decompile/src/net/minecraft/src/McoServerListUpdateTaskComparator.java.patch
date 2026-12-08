@@ -1,0 +1,11 @@
+--- a/src/net/minecraft/src/McoServerListUpdateTaskComparator.java
++++ b/src/net/minecraft/src/McoServerListUpdateTaskComparator.java
+@@ -7,7 +7,7 @@
+     // $VF: synthetic field
+     final McoServerListUpdateTask field_140070_a;
+ 
+-    private McoServerListUpdateTaskComparator(McoServerListUpdateTask var1, String var2) {
++    McoServerListUpdateTaskComparator(McoServerListUpdateTask var1, String var2) {
+         this.field_140070_a = var1;
+         this.field_140069_b = var2;
+     }

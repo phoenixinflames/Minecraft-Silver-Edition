@@ -1,0 +1,20 @@
+--- a/src/net/minecraft/src/PlayerUsageSnooper.java
++++ b/src/net/minecraft/src/PlayerUsageSnooper.java
+@@ -57,7 +57,7 @@
+         List var2 = var1.getInputArguments();
+         int var3 = 0;
+ 
+-        for (String var5 : var2) {
++        for (String var5 : (Iterable<String>)var2) {
+             if (var5.startsWith("-X")) {
+                 this.addData("jvm_arg[" + var3++ + "]", var5);
+             }
+@@ -85,7 +85,7 @@
+         synchronized (this.syncLock) {
+             this.addMemoryStatsToSnooper();
+ 
+-            for (Entry var4 : this.dataMap.entrySet()) {
++            for (Entry var4 : (Iterable<Entry>)this.dataMap.entrySet()) {
+                 var1.put(var4.getKey(), var4.getValue().toString());
+             }
+ 

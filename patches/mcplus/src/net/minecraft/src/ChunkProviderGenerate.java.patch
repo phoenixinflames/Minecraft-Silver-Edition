@@ -1,0 +1,70 @@
+--- a/src/net/minecraft/src/ChunkProviderGenerate.java
++++ b/src/net/minecraft/src/ChunkProviderGenerate.java
+@@ -42,7 +42,16 @@
+         this.noiseGen5 = new NoiseGeneratorOctaves(this.rand, 10);
+         this.noiseGen6 = new NoiseGeneratorOctaves(this.rand, 16);
+         this.mobSpawnerNoise = new NoiseGeneratorOctaves(this.rand, 8);
+-    }
++        // mcplus: limited island world types
++        this.mcplusIslandHalf = var1 != null && var1.getWorldInfo() != null ? McplusWorldTypes.islandHalf(var1.getWorldInfo().getTerrainType()) : 0;
++        if (this.mcplusIslandHalf > 0 && this.mcplusIslandHalf < 1000) {
++            java.util.HashMap<String, String> m = new java.util.HashMap<String, String>();
++            m.put("distance", "10"); // strongholds within reach on a small island
++            this.strongholdGenerator = new MapGenStronghold(m);
++        }
++    }
++
++    private int mcplusIslandHalf;
+ 
+     public void generateTerrain(int var1, int var2, byte[] var3) {
+         byte var4 = 4;
+@@ -202,6 +211,11 @@
+         return var4;
+     }
+ 
++    /** mcplus: true = compute both terrain noises everywhere like vanilla (for the world-gen self-test). */
++    static volatile boolean mcplusVanillaNoise;
++    private boolean[] mcplusNeed1;
++    private boolean[] mcplusNeed2;
++
+     private double[] initializeNoiseField(double[] var1, int var2, int var3, int var4, int var5, int var6, int var7) {
+         if (var1 == null) {
+             var1 = new double[var5 * var6 * var7];
+@@ -223,8 +237,25 @@
+         this.noise5 = this.noiseGen5.generateNoiseOctaves(this.noise5, var2, var4, var5, var7, 1.121, 1.121, 0.5);
+         this.noise6 = this.noiseGen6.generateNoiseOctaves(this.noise6, var2, var4, var5, var7, 200.0, 200.0, 0.5);
+         this.noise3 = this.noiseGen3.generateNoiseOctaves(this.noise3, var2, var3, var4, var5, var6, var7, var44 / 80.0, var45 / 160.0, var44 / 80.0);
+-        this.noise1 = this.noiseGen1.generateNoiseOctaves(this.noise1, var2, var3, var4, var5, var6, var7, var44, var45, var44);
+-        this.noise2 = this.noiseGen2.generateNoiseOctaves(this.noise2, var2, var3, var4, var5, var6, var7, var44, var45, var44);
++        if (mcplusVanillaNoise) {
++            this.noise1 = this.noiseGen1.generateNoiseOctaves(this.noise1, var2, var3, var4, var5, var6, var7, var44, var45, var44);
++            this.noise2 = this.noiseGen2.generateNoiseOctaves(this.noise2, var2, var3, var4, var5, var6, var7, var44, var45, var44);
++        } else {
++            // mcplus: noise3 picks noise1 (below 0), noise2 (above 1) or a blend for each point, so only
++            // compute the ones that get used. Same values as vanilla, about a third less noise work.
++            int n = var5 * var6 * var7;
++            if (this.mcplusNeed1 == null || this.mcplusNeed1.length != n) {
++                this.mcplusNeed1 = new boolean[n];
++                this.mcplusNeed2 = new boolean[n];
++            }
++            for (int i = 0; i < n; i++) {
++                double sel = (this.noise3[i] / 10.0 + 1.0) / 2.0;
++                this.mcplusNeed1[i] = !(sel > 1.0);
++                this.mcplusNeed2[i] = !(sel < 0.0);
++            }
++            this.noise1 = this.noiseGen1.mcplusGenerateMasked(this.noise1, var2, var3, var4, var5, var6, var7, var44, var45, var44, this.mcplusNeed1);
++            this.noise2 = this.noiseGen2.mcplusGenerateMasked(this.noise2, var2, var3, var4, var5, var6, var7, var44, var45, var44, this.mcplusNeed2);
++        }
+         boolean var43 = false;
+         boolean var42 = false;
+         int var12 = 0;
+@@ -304,6 +335,9 @@
+                     }
+ 
+                     var30 -= var32;
++                    if (this.mcplusIslandHalf > 0) {
++                        var30 -= McplusWorldTypes.falloff(this.mcplusIslandHalf, (var2 + var14) * 4, (var4 + var15) * 4); // mcplus
++                    }
+                     if (var55 > var6 - 4) {
+                         double var40 = (var55 - (var6 - 4)) / 3.0F;
+                         var30 = var30 * (1.0 - var40) + -10.0 * var40;

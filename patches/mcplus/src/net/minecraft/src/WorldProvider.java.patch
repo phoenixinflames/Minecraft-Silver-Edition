@@ -1,0 +1,20 @@
+--- a/src/net/minecraft/src/WorldProvider.java
++++ b/src/net/minecraft/src/WorldProvider.java
+@@ -33,12 +33,17 @@
+         if (this.worldObj.getWorldInfo().getTerrainType() == WorldType.FLAT) {
+             FlatGeneratorInfo var1 = FlatGeneratorInfo.createFlatGeneratorFromString(this.worldObj.getWorldInfo().getGeneratorOptions());
+             this.worldChunkMgr = new WorldChunkManagerHell(BiomeGenBase.biomeList[var1.getBiome()], 0.5F, 0.5F);
++        } else if (this.worldObj.getWorldInfo().getTerrainType() == WorldType.MCPLUS_BETA && this.worldObj instanceof WorldServer) {
++            this.worldChunkMgr = new McplusBetaChunkManager(this.worldObj.getSeed()); // mcplus
+         } else {
+             this.worldChunkMgr = new WorldChunkManager(this.worldObj);
+         }
+     }
+ 
+     public IChunkProvider createChunkGenerator() {
++        if (this.terrainType == WorldType.MCPLUS_BETA) {
++            return new McplusBetaChunkProvider(this.worldObj, this.worldObj.getSeed(), this.worldObj.getWorldInfo().isMapFeaturesEnabled()); // mcplus
++        }
+         return this.terrainType == WorldType.FLAT
+             ? new ChunkProviderFlat(this.worldObj, this.worldObj.getSeed(), this.worldObj.getWorldInfo().isMapFeaturesEnabled(), this.field_82913_c)
+             : new ChunkProviderGenerate(this.worldObj, this.worldObj.getSeed(), this.worldObj.getWorldInfo().isMapFeaturesEnabled());

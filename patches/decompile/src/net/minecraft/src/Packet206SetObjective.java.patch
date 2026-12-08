@@ -1,0 +1,19 @@
+--- a/src/net/minecraft/src/Packet206SetObjective.java
++++ b/src/net/minecraft/src/Packet206SetObjective.java
+@@ -18,14 +18,14 @@
+     }
+ 
+     @Override
+-    public void readPacketData(DataInput var1) {
++    public void readPacketData(DataInput var1) throws java.io.IOException {
+         this.objectiveName = readString(var1, 16);
+         this.objectiveDisplayName = readString(var1, 32);
+         this.change = var1.readByte();
+     }
+ 
+     @Override
+-    public void writePacketData(DataOutput var1) {
++    public void writePacketData(DataOutput var1) throws java.io.IOException {
+         writeString(this.objectiveName, var1);
+         writeString(this.objectiveDisplayName, var1);
+         var1.writeByte(this.change);

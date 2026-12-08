@@ -1,0 +1,11 @@
+--- a/src/net/minecraft/src/Stitcher.java
++++ b/src/net/minecraft/src/Stitcher.java
+@@ -79,7 +79,7 @@
+         for (StitchSlot var4 : (Iterable<StitchSlot>)var1) {
+             StitchHolder var5 = var4.getStitchHolder();
+             TextureAtlasSprite var6 = var5.getAtlasSprite();
+-            var6.initSprite(this.currentWidth, this.currentHeight, var4.getOriginX(), var4.getOriginY(), var5.isRotated());
++            var6.initSprite(this.currentWidth, this.currentHeight, var4.getOriginX() + var5.mcplusPad, var4.getOriginY() + var5.mcplusPad, var5.isRotated()); // mcplus: padding
+             var7.add(var6);
+         }
+ 

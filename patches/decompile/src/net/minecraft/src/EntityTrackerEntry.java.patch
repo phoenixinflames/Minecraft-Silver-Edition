@@ -1,0 +1,38 @@
+--- a/src/net/minecraft/src/EntityTrackerEntry.java
++++ b/src/net/minecraft/src/EntityTrackerEntry.java
+@@ -75,7 +75,7 @@
+             if (var27 != null && var27.getItem() instanceof ItemMap) {
+                 MapData var29 = Item.map.getMapData(var27, this.myEntity.worldObj);
+ 
+-                for (EntityPlayer var31 : var1) {
++                for (EntityPlayer var31 : (Iterable<EntityPlayer>)var1) {
+                     EntityPlayerMP var32 = (EntityPlayerMP)var31;
+                     var29.updateVisiblePlayers(var32, var27);
+                     if (var32.playerNetServerHandler.packetSize() <= 5) {
+@@ -204,7 +204,7 @@
+     }
+ 
+     public void sendPacketToAllTrackingPlayers(Packet var1) {
+-        for (EntityPlayerMP var3 : this.trackingPlayers) {
++        for (EntityPlayerMP var3 : (Iterable<EntityPlayerMP>)this.trackingPlayers) {
+             var3.playerNetServerHandler.sendPacketToPlayer(var1);
+         }
+     }
+@@ -217,7 +217,7 @@
+     }
+ 
+     public void informAllAssociatedPlayersOfItemDestruction() {
+-        for (EntityPlayerMP var2 : this.trackingPlayers) {
++        for (EntityPlayerMP var2 : (Iterable<EntityPlayerMP>)this.trackingPlayers) {
+             var2.destroyedItemsNetCache.add(this.myEntity.entityId);
+         }
+     }
+@@ -301,7 +301,7 @@
+                     if (this.myEntity instanceof EntityLivingBase) {
+                         EntityLivingBase var12 = (EntityLivingBase)this.myEntity;
+ 
+-                        for (PotionEffect var9 : var12.getActivePotionEffects()) {
++                        for (PotionEffect var9 : (Iterable<PotionEffect>)var12.getActivePotionEffects()) {
+                             var1.playerNetServerHandler.sendPacketToPlayer(new Packet41EntityEffect(this.myEntity.entityId, var9));
+                         }
+                     }

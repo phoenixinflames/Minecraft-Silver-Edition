@@ -1,0 +1,49 @@
+--- a/src/net/minecraft/src/GuiScreenOnlineServers.java
++++ b/src/net/minecraft/src/GuiScreenOnlineServers.java
+@@ -72,8 +72,8 @@
+         if (field_96194_t.func_130127_a()) {
+             List var1 = field_96194_t.func_98252_c();
+ 
+-            for (McoServer var3 : var1) {
+-                for (McoServer var5 : this.field_96192_v) {
++            for (McoServer var3 : (Iterable<McoServer>)var1) {
++                for (McoServer var5 : (Iterable<McoServer>)this.field_96192_v) {
+                     if (var3.field_96408_a == var5.field_96408_a) {
+                         var3.func_96401_a(var5);
+                         if (this.field_102019_y != null && this.field_102019_y == var3.field_96408_a) {
+@@ -137,7 +137,7 @@
+     }
+ 
+     private McoServer func_140030_b(long var1) {
+-        for (McoServer var4 : this.field_96192_v) {
++        for (McoServer var4 : (Iterable<McoServer>)this.field_96192_v) {
+             if (var4.field_96408_a == var1) {
+                 return var4;
+             }
+@@ -349,7 +349,7 @@
+         }
+     }
+ 
+-    private void func_96174_a(McoServer var1) {
++    private void func_96174_a(McoServer var1) throws IOException {
+         if (var1.field_96414_k.equals("")) {
+             var1.field_96414_k = EnumChatFormatting.GRAY + "" + 0;
+         }
+@@ -401,7 +401,7 @@
+                 }
+             } else {
+                 String[] var29 = var6.split("\u00a7");
+-                Serializable var28 = var29[0];
++                String var28 = var29[0];
+                 int var9 = -1;
+                 int var10 = -1;
+ 
+@@ -575,7 +575,7 @@
+     }
+ 
+     // $VF: synthetic method
+-    static void func_140024_a(GuiScreenOnlineServers var0, McoServer var1) {
++    static void func_140024_a(GuiScreenOnlineServers var0, McoServer var1) throws IOException {
+         var0.func_96174_a(var1);
+     }
+ 

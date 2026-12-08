@@ -1,0 +1,20 @@
+--- a/src/net/minecraft/src/EntityAIMoveThroughVillage.java
++++ b/src/net/minecraft/src/EntityAIMoveThroughVillage.java
+@@ -87,7 +87,7 @@
+         VillageDoorInfo var2 = null;
+         int var3 = Integer.MAX_VALUE;
+ 
+-        for (VillageDoorInfo var6 : var1.getVillageDoorInfoList()) {
++        for (VillageDoorInfo var6 : (Iterable<VillageDoorInfo>)var1.getVillageDoorInfoList()) {
+             int var7 = var6.getDistanceSquared(
+                 MathHelper.floor_double(this.theEntity.posX), MathHelper.floor_double(this.theEntity.posY), MathHelper.floor_double(this.theEntity.posZ)
+             );
+@@ -101,7 +101,7 @@
+     }
+ 
+     private boolean func_75413_a(VillageDoorInfo var1) {
+-        for (VillageDoorInfo var3 : this.doorList) {
++        for (VillageDoorInfo var3 : (Iterable<VillageDoorInfo>)this.doorList) {
+             if (var1.posX == var3.posX && var1.posY == var3.posY && var1.posZ == var3.posZ) {
+                 return true;
+             }

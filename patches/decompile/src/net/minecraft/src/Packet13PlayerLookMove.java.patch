@@ -1,0 +1,20 @@
+--- a/src/net/minecraft/src/Packet13PlayerLookMove.java
++++ b/src/net/minecraft/src/Packet13PlayerLookMove.java
+@@ -22,7 +22,7 @@
+     }
+ 
+     @Override
+-    public void readPacketData(DataInput var1) {
++    public void readPacketData(DataInput var1) throws java.io.IOException {
+         this.xPosition = var1.readDouble();
+         this.yPosition = var1.readDouble();
+         this.stance = var1.readDouble();
+@@ -33,7 +33,7 @@
+     }
+ 
+     @Override
+-    public void writePacketData(DataOutput var1) {
++    public void writePacketData(DataOutput var1) throws java.io.IOException {
+         var1.writeDouble(this.xPosition);
+         var1.writeDouble(this.yPosition);
+         var1.writeDouble(this.stance);

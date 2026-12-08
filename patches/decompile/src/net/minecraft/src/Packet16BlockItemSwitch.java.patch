@@ -1,0 +1,17 @@
+--- a/src/net/minecraft/src/Packet16BlockItemSwitch.java
++++ b/src/net/minecraft/src/Packet16BlockItemSwitch.java
+@@ -14,12 +14,12 @@
+     }
+ 
+     @Override
+-    public void readPacketData(DataInput var1) {
++    public void readPacketData(DataInput var1) throws java.io.IOException {
+         this.id = var1.readShort();
+     }
+ 
+     @Override
+-    public void writePacketData(DataOutput var1) {
++    public void writePacketData(DataOutput var1) throws java.io.IOException {
+         var1.writeShort(this.id);
+     }
+ 

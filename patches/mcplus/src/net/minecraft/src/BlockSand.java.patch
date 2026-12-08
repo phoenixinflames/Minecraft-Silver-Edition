@@ -1,0 +1,26 @@
+--- a/src/net/minecraft/src/BlockSand.java
++++ b/src/net/minecraft/src/BlockSand.java
+@@ -16,6 +16,12 @@
+ 
+     @Override
+     public void onBlockAdded(World var1, int var2, int var3, int var4) {
++        if (fallInstantly && !var1.isRemote && !canFallBelow(var1, var2, var3 - 1, var4)) {
++            // mcplus: world generation places thousands of gravel/sand blocks on solid ground; each one
++            // used to queue a fall check, millions when exploring fast, which delayed every other
++            // scheduled update (redstone, water) behind them. Something removed below still notifies.
++            return;
++        }
+         var1.scheduleBlockUpdate(var2, var3, var4, this.blockID, this.tickRate(var1));
+     }
+ 
+@@ -37,7 +43,9 @@
+         int var7 = var4;
+         if (canFallBelow(var1, var5, var6 - 1, var7) && var6 >= 0) {
+             byte var8 = 32;
+-            if (fallInstantly || !var1.checkChunksExist(var2 - var8, var3 - var8, var4 - var8, var2 + var8, var3 + var8, var4 + var8)) {
++            // mcplus: outside the simulation distance a falling block entity would hang frozen, so drop it at once
++            if (fallInstantly || !var1.checkChunksExist(var2 - var8, var3 - var8, var4 - var8, var2 + var8, var3 + var8, var4 + var8)
++                || !var1.mcplusSimulated(var2, var4)) {
+                 var1.setBlockToAir(var2, var3, var4);
+ 
+                 while (canFallBelow(var1, var2, var3 - 1, var4) && var3 > 0) {

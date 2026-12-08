@@ -1,0 +1,19 @@
+--- a/src/net/minecraft/src/Packet201PlayerInfo.java
++++ b/src/net/minecraft/src/Packet201PlayerInfo.java
+@@ -18,14 +18,14 @@
+     }
+ 
+     @Override
+-    public void readPacketData(DataInput var1) {
++    public void readPacketData(DataInput var1) throws java.io.IOException {
+         this.playerName = readString(var1, 16);
+         this.isConnected = var1.readByte() != 0;
+         this.ping = var1.readShort();
+     }
+ 
+     @Override
+-    public void writePacketData(DataOutput var1) {
++    public void writePacketData(DataOutput var1) throws java.io.IOException {
+         writeString(this.playerName, var1);
+         var1.writeByte(this.isConnected ? 1 : 0);
+         var1.writeShort(this.ping);

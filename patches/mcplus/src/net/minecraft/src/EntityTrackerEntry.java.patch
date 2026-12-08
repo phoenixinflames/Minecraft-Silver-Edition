@@ -1,0 +1,57 @@
+--- a/src/net/minecraft/src/EntityTrackerEntry.java
++++ b/src/net/minecraft/src/EntityTrackerEntry.java
+@@ -100,8 +100,10 @@
+                 int var8 = var26 - this.lastScaledYPosition;
+                 int var9 = var28 - this.lastScaledZPosition;
+                 Packet var10 = null;
+-                boolean var11 = Math.abs(var7) >= 4 || Math.abs(var8) >= 4 || Math.abs(var9) >= 4 || this.ticks % 60 == 0;
+-                boolean var12 = Math.abs(var5 - this.lastYaw) >= 4 || Math.abs(var6 - this.lastPitch) >= 4;
++                // mcplus: mobs send every small step (vanilla skipped moves under 1/8 block, so slow mobs updated unevenly and stuttered)
++                int mcplusMin = this.myEntity instanceof EntityLivingBase ? 1 : 4;
++                boolean var11 = Math.abs(var7) >= mcplusMin || Math.abs(var8) >= mcplusMin || Math.abs(var9) >= mcplusMin || this.ticks % 60 == 0;
++                boolean var12 = Math.abs(var5 - this.lastYaw) >= mcplusMin || Math.abs(var6 - this.lastPitch) >= mcplusMin;
+                 if (this.ticks > 0 || this.myEntity instanceof EntityArrow) {
+                     if (var7 < -128
+                         || var7 >= 128
+@@ -136,6 +138,18 @@
+                     }
+                 }
+ 
++                if (var10 instanceof Packet34EntityTeleport) {
++                    Packet34EntityTeleport mcplusT = (Packet34EntityTeleport) var10; // mcplus: exact position for single player
++                    mcplusT.mcplusX = this.myEntity.posX;
++                    mcplusT.mcplusY = this.myEntity.posY;
++                    mcplusT.mcplusZ = this.myEntity.posZ;
++                } else if (var10 instanceof Packet31RelEntityMove || var10 instanceof Packet33RelEntityMoveLook) {
++                    Packet30Entity mcplusM = (Packet30Entity) var10;
++                    mcplusM.mcplusX = this.myEntity.posX;
++                    mcplusM.mcplusY = this.myEntity.posY;
++                    mcplusM.mcplusZ = this.myEntity.posZ;
++                }
++
+                 if (var10 != null) {
+                     this.sendPacketToAllTrackingPlayers(var10);
+                 }
+@@ -231,8 +245,11 @@
+ 
+     public void tryStartWachingThis(EntityPlayerMP var1) {
+         if (var1 != this.myEntity) {
+-            double var2 = var1.posX - this.lastScaledXPosition / 32;
+-            double var4 = var1.posZ - this.lastScaledZPosition / 32;
++            // mcplus: the entity's current position. Right after a teleport the last sent position and the
++            // entity's chunk are still the old ones, this check failed, and it wasn't tried again until the
++            // entity moved 4 more blocks: a teleported player stayed invisible until they walked.
++            double var2 = var1.posX - this.myEntity.posX;
++            double var4 = var1.posZ - this.myEntity.posZ;
+             if (var2 >= -this.blocksDistanceThreshold
+                 && var2 <= this.blocksDistanceThreshold
+                 && var4 >= -this.blocksDistanceThreshold
+@@ -314,7 +331,7 @@
+     }
+ 
+     private boolean isPlayerWatchingThisChunk(EntityPlayerMP var1) {
+-        return var1.getServerForPlayer().getPlayerManager().isPlayerWatchingChunk(var1, this.myEntity.chunkCoordX, this.myEntity.chunkCoordZ);
++        return var1.getServerForPlayer().getPlayerManager().isPlayerWatchingChunk(var1, MathHelper.floor_double(this.myEntity.posX) >> 4, MathHelper.floor_double(this.myEntity.posZ) >> 4);
+     }
+ 
+     public void sendEventsToPlayers(List var1) {

@@ -1,0 +1,29 @@
+--- a/src/net/minecraft/src/ContainerRepair.java
++++ b/src/net/minecraft/src/ContainerRepair.java
+@@ -103,7 +103,7 @@
+ 
+                     Map var20 = EnchantmentHelper.getEnchantments(var6);
+ 
+-                    for (int var28 : var20.keySet()) {
++                    for (int var28 : (Iterable<Integer>)var20.keySet()) {
+                         Enchantment var31 = Enchantment.enchantmentsList[var28];
+                         int var33 = var7.containsKey(var28) ? (Integer)var7.get(var28) : 0;
+                         int var14 = (Integer)var20.get(var28);
+@@ -114,7 +114,7 @@
+                             var16 = true;
+                         }
+ 
+-                        for (int var18 : var7.keySet()) {
++                        for (int var18 : (Iterable<Integer>)var7.keySet()) {
+                             if (var18 != var28 && !var31.canApplyTogether(Enchantment.enchantmentsList[var18])) {
+                                 var16 = false;
+                                 var2 += var15;
+@@ -177,7 +177,7 @@
+ 
+             int var22 = 0;
+ 
+-            for (int var30 : var7.keySet()) {
++            for (int var30 : (Iterable<Integer>)var7.keySet()) {
+                 Enchantment var32 = Enchantment.enchantmentsList[var30];
+                 int var34 = (Integer)var7.get(var30);
+                 int var37 = 0;

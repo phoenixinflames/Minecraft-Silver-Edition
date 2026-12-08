@@ -1,0 +1,40 @@
+--- a/src/net/minecraft/src/NBTTagCompound.java
++++ b/src/net/minecraft/src/NBTTagCompound.java
+@@ -18,8 +18,8 @@
+     }
+ 
+     @Override
+-    void write(DataOutput var1) {
+-        for (NBTBase var3 : this.tagMap.values()) {
++    void write(DataOutput var1) throws java.io.IOException {
++        for (NBTBase var3 : (Iterable<NBTBase>)this.tagMap.values()) {
+             NBTBase.writeNamedTag(var3, var1);
+         }
+ 
+@@ -27,7 +27,7 @@
+     }
+ 
+     @Override
+-    void load(DataInput var1, int var2) {
++    void load(DataInput var1, int var2) throws java.io.IOException {
+         if (var2 > 512) {
+             throw new RuntimeException("Tried to read NBT tag with too high complexity, depth > 512");
+         }
+@@ -205,7 +205,7 @@
+     public String toString() {
+         String var1 = this.getName() + ":[";
+ 
+-        for (String var3 : this.tagMap.keySet()) {
++        for (String var3 : (Iterable<String>)this.tagMap.keySet()) {
+             var1 = var1 + var3 + ":" + this.tagMap.get(var3) + ",";
+         }
+ 
+@@ -233,7 +233,7 @@
+     public NBTBase copy() {
+         NBTTagCompound var1 = new NBTTagCompound(this.getName());
+ 
+-        for (String var3 : this.tagMap.keySet()) {
++        for (String var3 : (Iterable<String>)this.tagMap.keySet()) {
+             var1.setTag(var3, ((NBTBase)this.tagMap.get(var3)).copy());
+         }
+ 

@@ -1,0 +1,83 @@
+--- a/src/net/minecraft/src/Village.java
++++ b/src/net/minecraft/src/Village.java
+@@ -159,7 +159,7 @@
+         VillageDoorInfo var4 = null;
+         int var5 = Integer.MAX_VALUE;
+ 
+-        for (VillageDoorInfo var7 : this.villageDoorInfoList) {
++        for (VillageDoorInfo var7 : (Iterable<VillageDoorInfo>)this.villageDoorInfoList) {
+             int var8 = var7.getDistanceSquared(var1, var2, var3);
+             if (var8 < var5) {
+                 var4 = var7;
+@@ -174,7 +174,7 @@
+         VillageDoorInfo var4 = null;
+         int var5 = Integer.MAX_VALUE;
+ 
+-        for (VillageDoorInfo var7 : this.villageDoorInfoList) {
++        for (VillageDoorInfo var7 : (Iterable<VillageDoorInfo>)this.villageDoorInfoList) {
+             int var8 = var7.getDistanceSquared(var1, var2, var3);
+             if (var8 > 256) {
+                 var8 *= 1000;
+@@ -196,7 +196,7 @@
+             return null;
+         }
+ 
+-        for (VillageDoorInfo var5 : this.villageDoorInfoList) {
++        for (VillageDoorInfo var5 : (Iterable<VillageDoorInfo>)this.villageDoorInfoList) {
+             if (var5.posX == var1 && var5.posZ == var3 && Math.abs(var5.posY - var2) <= 1) {
+                 return var5;
+             }
+@@ -219,7 +219,7 @@
+     }
+ 
+     public void addOrRenewAgressor(EntityLivingBase var1) {
+-        for (VillageAgressor var3 : this.villageAgressors) {
++        for (VillageAgressor var3 : (Iterable<VillageAgressor>)this.villageAgressors) {
+             if (var3.agressor == var1) {
+                 var3.agressionTime = this.tickCounter;
+                 return;
+@@ -249,7 +249,7 @@
+         double var2 = Double.MAX_VALUE;
+         EntityPlayer var4 = null;
+ 
+-        for (String var6 : this.playerReputation.keySet()) {
++        for (String var6 : (Iterable<String>)this.playerReputation.keySet()) {
+             if (this.isPlayerReputationTooLow(var6)) {
+                 EntityPlayer var7 = this.worldObj.getPlayerEntityByName(var6);
+                 if (var7 != null) {
+@@ -316,7 +316,7 @@
+             this.center.set(this.centerHelper.posX / var1, this.centerHelper.posY / var1, this.centerHelper.posZ / var1);
+             int var2 = 0;
+ 
+-            for (VillageDoorInfo var4 : this.villageDoorInfoList) {
++            for (VillageDoorInfo var4 : (Iterable<VillageDoorInfo>)this.villageDoorInfoList) {
+                 var2 = Math.max(var4.getDistanceSquared(this.center.posX, this.center.posY, this.center.posZ), var2);
+             }
+ 
+@@ -386,7 +386,7 @@
+         var1.setInteger("ACZ", this.centerHelper.posZ);
+         NBTTagList var2 = new NBTTagList("Doors");
+ 
+-        for (VillageDoorInfo var4 : this.villageDoorInfoList) {
++        for (VillageDoorInfo var4 : (Iterable<VillageDoorInfo>)this.villageDoorInfoList) {
+             NBTTagCompound var5 = new NBTTagCompound("Door");
+             var5.setInteger("X", var4.posX);
+             var5.setInteger("Y", var4.posY);
+@@ -400,7 +400,7 @@
+         var1.setTag("Doors", var2);
+         NBTTagList var7 = new NBTTagList("Players");
+ 
+-        for (String var9 : this.playerReputation.keySet()) {
++        for (String var9 : (Iterable<String>)this.playerReputation.keySet()) {
+             NBTTagCompound var6 = new NBTTagCompound(var9);
+             var6.setString("Name", var9);
+             var6.setInteger("S", (Integer)this.playerReputation.get(var9));
+@@ -419,7 +419,7 @@
+     }
+ 
+     public void func_82683_b(int var1) {
+-        for (String var3 : this.playerReputation.keySet()) {
++        for (String var3 : (Iterable<String>)this.playerReputation.keySet()) {
+             this.setReputationForPlayer(var3, var1);
+         }
+     }

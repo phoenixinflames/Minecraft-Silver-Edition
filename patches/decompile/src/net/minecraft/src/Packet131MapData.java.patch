@@ -1,0 +1,20 @@
+--- a/src/net/minecraft/src/Packet131MapData.java
++++ b/src/net/minecraft/src/Packet131MapData.java
+@@ -20,7 +20,7 @@
+     }
+ 
+     @Override
+-    public void readPacketData(DataInput var1) {
++    public void readPacketData(DataInput var1) throws java.io.IOException {
+         this.itemID = var1.readShort();
+         this.uniqueID = var1.readShort();
+         this.itemData = new byte[var1.readUnsignedShort()];
+@@ -28,7 +28,7 @@
+     }
+ 
+     @Override
+-    public void writePacketData(DataOutput var1) {
++    public void writePacketData(DataOutput var1) throws java.io.IOException {
+         var1.writeShort(this.itemID);
+         var1.writeShort(this.uniqueID);
+         var1.writeShort(this.itemData.length);

@@ -1,0 +1,48 @@
+--- a/src/net/minecraft/src/GuiShareToLan.java
++++ b/src/net/minecraft/src/GuiShareToLan.java
+@@ -14,10 +14,13 @@
+     @Override
+     public void initGui() {
+         this.buttonList.clear();
+-        this.buttonList.add(new GuiButton(101, this.width / 2 - 155, this.height - 28, 150, 20, I18n.getString("lanServer.start")));
+-        this.buttonList.add(new GuiButton(102, this.width / 2 + 5, this.height - 28, 150, 20, I18n.getString("gui.cancel")));
+-        this.buttonList.add(this.buttonGameMode = new GuiButton(104, this.width / 2 - 155, 100, 150, 20, I18n.getString("selectWorld.gameMode")));
+-        this.buttonList.add(this.buttonAllowCommandsToggle = new GuiButton(103, this.width / 2 + 5, 100, 150, 20, I18n.getString("selectWorld.allowCommands")));
++        int y = this.mcplusTop(); // mcplus: centred instead of pinned to the top and bottom edges
++        boolean vert = McplusOptions.verticalMenus; // Misc > Vertical Menus: one column of long buttons
++        this.buttonList.add(this.buttonGameMode = new GuiButton(104, vert ? this.width / 2 - 100 : this.width / 2 - 155, y + 46, vert ? 200 : 150, 20, I18n.getString("selectWorld.gameMode")));
++        this.buttonList.add(this.buttonAllowCommandsToggle = new GuiButton(103, vert ? this.width / 2 - 100 : this.width / 2 + 5, vert ? y + 70 : y + 46, vert ? 200 : 150, 20, I18n.getString("selectWorld.allowCommands")));
++        this.buttonList.add(new GuiButton(101, this.width / 2 - 100, vert ? y + 94 : y + 74, I18n.getString("lanServer.start")));
++        // mcplus: Cancel last, a little apart, like Save and Quit in the pause menu
++        this.buttonList.add(new GuiButton(102, this.width / 2 - 100, (vert ? y + 94 : y + 74) + 32, I18n.getString("gui.cancel")));
+         this.func_74088_g();
+     }
+ 
+@@ -53,7 +56,8 @@
+             String var2 = this.mc.getIntegratedServer().shareToLAN(EnumGameType.getByName(this.gameMode), this.allowCommands);
+             ChatMessageComponent var3;
+             if (var2 != null) {
+-                var3 = ChatMessageComponent.createFromTranslationWithSubstitutions("commands.publish.started", var2);
++                // mcplus: plain words instead of "Local game hosted on port ..."
++                var3 = ChatMessageComponent.createFromText("§aYour world is now hosted! §fPlayers on your network (same Wi-Fi) can join from Multiplayer, where it shows up as a LAN world.");
+             } else {
+                 var3 = ChatMessageComponent.createFromText("commands.publish.failed");
+             }
+@@ -62,11 +66,15 @@
+         }
+     }
+ 
++    private int mcplusTop() {
++        return Math.max(10, (this.height - 104) / 2);
++    }
++
+     @Override
+     public void drawScreen(int var1, int var2, float var3) {
+         this.drawDefaultBackground();
+-        this.drawCenteredString(this.fontRenderer, I18n.getString("lanServer.title"), this.width / 2, 50, 16777215);
+-        this.drawCenteredString(this.fontRenderer, I18n.getString("lanServer.otherPlayers"), this.width / 2, 82, 16777215);
++        this.drawCenteredString(this.fontRenderer, I18n.getString("lanServer.title"), this.width / 2, this.mcplusTop(), 16777215);
++        this.drawCenteredString(this.fontRenderer, I18n.getString("lanServer.otherPlayers"), this.width / 2, this.mcplusTop() + 32, 16777215);
+         super.drawScreen(var1, var2, var3);
+     }
+ }

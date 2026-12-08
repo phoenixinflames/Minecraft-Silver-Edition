@@ -1,0 +1,54 @@
+--- a/src/net/minecraft/src/EntityTracker.java
++++ b/src/net/minecraft/src/EntityTracker.java
+@@ -20,7 +20,7 @@
+             this.addEntityToTracker(var1, 512, 2);
+             EntityPlayerMP var2 = (EntityPlayerMP)var1;
+ 
+-            for (EntityTrackerEntry var4 : this.trackedEntities) {
++            for (EntityTrackerEntry var4 : (Iterable<EntityTrackerEntry>)this.trackedEntities) {
+                 if (var4.myEntity != var2) {
+                     var4.tryStartWachingThis(var2);
+                 }
+@@ -116,7 +116,7 @@
+         if (var1 instanceof EntityPlayerMP) {
+             EntityPlayerMP var2 = (EntityPlayerMP)var1;
+ 
+-            for (EntityTrackerEntry var4 : this.trackedEntities) {
++            for (EntityTrackerEntry var4 : (Iterable<EntityTrackerEntry>)this.trackedEntities) {
+                 var4.removeFromWatchingList(var2);
+             }
+         }
+@@ -131,7 +131,7 @@
+     public void updateTrackedEntities() {
+         ArrayList var1 = new ArrayList();
+ 
+-        for (EntityTrackerEntry var3 : this.trackedEntities) {
++        for (EntityTrackerEntry var3 : (Iterable<EntityTrackerEntry>)this.trackedEntities) {
+             var3.sendLocationToAllClients(this.theWorld.playerEntities);
+             if (var3.playerEntitiesUpdated && var3.myEntity instanceof EntityPlayerMP) {
+                 var1.add((EntityPlayerMP)var3.myEntity);
+@@ -141,7 +141,7 @@
+         for (int var6 = 0; var6 < var1.size(); var6++) {
+             EntityPlayerMP var7 = (EntityPlayerMP)var1.get(var6);
+ 
+-            for (EntityTrackerEntry var5 : this.trackedEntities) {
++            for (EntityTrackerEntry var5 : (Iterable<EntityTrackerEntry>)this.trackedEntities) {
+                 if (var5.myEntity != var7) {
+                     var5.tryStartWachingThis(var7);
+                 }
+@@ -164,13 +164,13 @@
+     }
+ 
+     public void removePlayerFromTrackers(EntityPlayerMP var1) {
+-        for (EntityTrackerEntry var3 : this.trackedEntities) {
++        for (EntityTrackerEntry var3 : (Iterable<EntityTrackerEntry>)this.trackedEntities) {
+             var3.removePlayerFromTracker(var1);
+         }
+     }
+ 
+     public void func_85172_a(EntityPlayerMP var1, Chunk var2) {
+-        for (EntityTrackerEntry var4 : this.trackedEntities) {
++        for (EntityTrackerEntry var4 : (Iterable<EntityTrackerEntry>)this.trackedEntities) {
+             if (var4.myEntity != var1 && var4.myEntity.chunkCoordX == var2.xPosition && var4.myEntity.chunkCoordZ == var2.zPosition) {
+                 var4.tryStartWachingThis(var1);
+             }

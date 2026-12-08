@@ -1,0 +1,29 @@
+--- a/src/net/minecraft/src/ResourcePackRepository.java
++++ b/src/net/minecraft/src/ResourcePackRepository.java
+@@ -24,7 +24,7 @@
+         this.fixDirResourcepacks();
+         this.updateRepositoryEntriesAll();
+ 
+-        for (ResourcePackRepositoryEntry var6 : this.repositoryEntriesAll) {
++        for (ResourcePackRepositoryEntry var6 : (Iterable<ResourcePackRepositoryEntry>)this.repositoryEntriesAll) {
+             if (var6.getResourcePackName().equals(var4.skin)) {
+                 this.repositoryEntries.add(var6);
+             }
+@@ -45,7 +45,7 @@
+     public void updateRepositoryEntriesAll() {
+         ArrayList var1 = Lists.newArrayList();
+ 
+-        for (File var3 : this.getResourcePackFiles()) {
++        for (File var3 : (Iterable<File>)this.getResourcePackFiles()) {
+             ResourcePackRepositoryEntry var4 = new ResourcePackRepositoryEntry(this, var3, null);
+             if (!this.repositoryEntriesAll.contains(var4)) {
+                 try {
+@@ -61,7 +61,7 @@
+ 
+         this.repositoryEntriesAll.removeAll(var1);
+ 
+-        for (ResourcePackRepositoryEntry var8 : this.repositoryEntriesAll) {
++        for (ResourcePackRepositoryEntry var8 : (Iterable<ResourcePackRepositoryEntry>)this.repositoryEntriesAll) {
+             var8.closeResourcePack();
+         }
+ 

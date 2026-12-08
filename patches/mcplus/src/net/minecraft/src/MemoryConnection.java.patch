@@ -1,0 +1,39 @@
+--- a/src/net/minecraft/src/MemoryConnection.java
++++ b/src/net/minecraft/src/MemoryConnection.java
+@@ -3,12 +3,14 @@
+ import java.net.InetSocketAddress;
+ import java.net.SocketAddress;
+ import java.util.ArrayList;
+-import java.util.Collections;
+-import java.util.List;
+ 
+ public class MemoryConnection implements INetworkManager {
+     private static final SocketAddress mySocketAddress = new InetSocketAddress("127.0.0.1", 0);
+-    private final List readPacketCache = Collections.synchronizedList(new ArrayList());
++    /** mcplus: a queue (taking from the front of an ArrayList moved every other packet each time). */
++    private final java.util.Queue<Packet> readPacketCache = new java.util.concurrent.ConcurrentLinkedQueue<Packet>();
++    private long mcplusWarned;
++    /** Self-test: ticks that ended with packets still waiting. */
++    static volatile int mcplusBacklogTicks;
+     private final ILogAgent field_98214_c;
+     private MemoryConnection pairedConnection;
+     private NetHandler myNetHandler;
+@@ -53,11 +55,16 @@
+         int var1 = 2500;
+ 
+         while (var1-- >= 0 && !this.readPacketCache.isEmpty()) {
+-            Packet var2 = (Packet)this.readPacketCache.remove(0);
++            Packet var2 = this.readPacketCache.poll();
+             var2.processPacket(this.myNetHandler);
+         }
+ 
+-        if (this.readPacketCache.size() > var1) {
++        // mcplus: warned on every tick of a backlog (and size() walks the queue): now at most every 10 s
++        if (var1 < 0 && !this.readPacketCache.isEmpty()) {
++            mcplusBacklogTicks++;
++        }
++        if (var1 < 0 && !this.readPacketCache.isEmpty() && System.currentTimeMillis() - this.mcplusWarned > 10000L) {
++            this.mcplusWarned = System.currentTimeMillis();
+             this.field_98214_c
+                 .logWarning("Memory connection overburdened; after processing 2500 packets, we still have " + this.readPacketCache.size() + " to go!");
+         }

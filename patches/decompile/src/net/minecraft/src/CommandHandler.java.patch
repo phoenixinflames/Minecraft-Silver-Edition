@@ -1,0 +1,29 @@
+--- a/src/net/minecraft/src/CommandHandler.java
++++ b/src/net/minecraft/src/CommandHandler.java
+@@ -82,7 +82,7 @@
+         this.commandMap.put(var1.getCommandName(), var1);
+         this.commandSet.add(var1);
+         if (var2 != null) {
+-            for (String var4 : var2) {
++            for (String var4 : (Iterable<String>)var2) {
+                 ICommand var5 = (ICommand)this.commandMap.get(var4);
+                 if (var5 == null || !var5.getCommandName().equals(var4)) {
+                     this.commandMap.put(var4, var1);
+@@ -110,7 +110,7 @@
+         if (var3.length == 1) {
+             ArrayList var8 = new ArrayList();
+ 
+-            for (Entry var7 : this.commandMap.entrySet()) {
++            for (Entry var7 : (Iterable<Entry>)this.commandMap.entrySet()) {
+                 if (CommandBase.doesStringStartWith(var4, (String)var7.getKey()) && ((ICommand)var7.getValue()).canCommandSenderUseCommand(var1)) {
+                     var8.add(var7.getKey());
+                 }
+@@ -133,7 +133,7 @@
+     public List getPossibleCommands(ICommandSender var1) {
+         ArrayList var2 = new ArrayList();
+ 
+-        for (ICommand var4 : this.commandSet) {
++        for (ICommand var4 : (Iterable<ICommand>)this.commandSet) {
+             if (var4.canCommandSenderUseCommand(var1)) {
+                 var2.add(var4);
+             }

@@ -1,0 +1,20 @@
+--- a/src/net/minecraft/src/Packet27PlayerInput.java
++++ b/src/net/minecraft/src/Packet27PlayerInput.java
+@@ -20,7 +20,7 @@
+     }
+ 
+     @Override
+-    public void readPacketData(DataInput var1) {
++    public void readPacketData(DataInput var1) throws java.io.IOException {
+         this.field_111017_a = var1.readFloat();
+         this.field_111015_b = var1.readFloat();
+         this.field_111016_c = var1.readBoolean();
+@@ -28,7 +28,7 @@
+     }
+ 
+     @Override
+-    public void writePacketData(DataOutput var1) {
++    public void writePacketData(DataOutput var1) throws java.io.IOException {
+         var1.writeFloat(this.field_111017_a);
+         var1.writeFloat(this.field_111015_b);
+         var1.writeBoolean(this.field_111016_c);

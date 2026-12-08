@@ -1,0 +1,11 @@
+--- a/src/net/minecraft/src/BlockPressurePlateWeighted.java
++++ b/src/net/minecraft/src/BlockPressurePlateWeighted.java
+@@ -12,7 +12,7 @@
+     protected int getPlateState(World var1, int var2, int var3, int var4) {
+         int var5 = 0;
+ 
+-        for (EntityItem var7 : var1.getEntitiesWithinAABB(EntityItem.class, this.getSensitiveAABB(var2, var3, var4))) {
++        for (EntityItem var7 : (Iterable<EntityItem>)var1.getEntitiesWithinAABB(EntityItem.class, this.getSensitiveAABB(var2, var3, var4))) {
+             var5 += var7.getEntityItem().stackSize;
+             if (var5 >= this.maxItemsWeighted) {
+                 break;

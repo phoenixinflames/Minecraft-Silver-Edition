@@ -1,0 +1,29 @@
+--- a/src/net/minecraft/src/McoServerList.java
++++ b/src/net/minecraft/src/McoServerList.java
+@@ -17,7 +17,7 @@
+     private int field_140061_i;
+ 
+     public McoServerList() {
+-        this.field_98257_b = new McoServerListUpdateTask(this, null);
++        this.field_98257_b = new McoServerListUpdateTask(this);
+         this.field_98258_c.schedule(this.field_98257_b, 0L, 10000L);
+         this.field_98254_f = Minecraft.getMinecraft().getSession();
+     }
+@@ -26,7 +26,7 @@
+         this.field_98254_f = var1;
+         if (this.field_98259_a) {
+             this.field_98259_a = false;
+-            this.field_98257_b = new McoServerListUpdateTask(this, null);
++            this.field_98257_b = new McoServerListUpdateTask(this);
+             this.field_98258_c = new java.util.Timer();
+             this.field_98258_c.schedule(this.field_98257_b, 0L, 10000L);
+         }
+@@ -61,7 +61,7 @@
+     private synchronized void func_96426_a(List var1) {
+         int var2 = 0;
+ 
+-        for (McoServer var4 : this.field_140060_d) {
++        for (McoServer var4 : (Iterable<McoServer>)this.field_140060_d) {
+             if (var1.remove(var4)) {
+                 var2++;
+             }

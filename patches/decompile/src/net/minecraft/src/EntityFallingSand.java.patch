@@ -1,0 +1,20 @@
+--- a/src/net/minecraft/src/EntityFallingSand.java
++++ b/src/net/minecraft/src/EntityFallingSand.java
+@@ -98,7 +98,7 @@
+                                     NBTTagCompound var5 = new NBTTagCompound();
+                                     var4.writeToNBT(var5);
+ 
+-                                    for (NBTBase var7 : this.fallingBlockTileEntityData.getTags()) {
++                                    for (NBTBase var7 : (Iterable<NBTBase>)this.fallingBlockTileEntityData.getTags()) {
+                                         if (!var7.getName().equals("x") && !var7.getName().equals("y") && !var7.getName().equals("z")) {
+                                             var5.setTag(var7.getName(), var7.copy());
+                                         }
+@@ -131,7 +131,7 @@
+                 ArrayList var3 = new ArrayList(this.worldObj.getEntitiesWithinAABBExcludingEntity(this, this.boundingBox));
+                 DamageSource var4 = this.blockID == Block.anvil.blockID ? DamageSource.anvil : DamageSource.fallingBlock;
+ 
+-                for (Entity var6 : var3) {
++                for (Entity var6 : (Iterable<Entity>)var3) {
+                     var6.attackEntityFrom(var4, Math.min(MathHelper.floor_float(var2 * this.fallHurtAmount), this.fallHurtMax));
+                 }
+ 

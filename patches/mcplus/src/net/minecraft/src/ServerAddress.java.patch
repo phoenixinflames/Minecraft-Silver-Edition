@@ -1,0 +1,10 @@
+--- a/src/net/minecraft/src/ServerAddress.java
++++ b/src/net/minecraft/src/ServerAddress.java
+@@ -22,6 +22,7 @@
+     }
+ 
+     public static ServerAddress func_78860_a(String var0) {
++        var0 = mcplus.e4mc.Cloudflared.rewriteAddress(var0); // mcplus: join cloudflared:// worlds
+         if (var0 == null) {
+             return null;
+         }

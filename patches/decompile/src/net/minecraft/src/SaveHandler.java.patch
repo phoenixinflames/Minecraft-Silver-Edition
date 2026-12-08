@@ -1,0 +1,11 @@
+--- a/src/net/minecraft/src/SaveHandler.java
++++ b/src/net/minecraft/src/SaveHandler.java
+@@ -50,7 +50,7 @@
+     }
+ 
+     @Override
+-    public void checkSessionLock() {
++    public void checkSessionLock() throws MinecraftException {
+         try {
+             File var1 = new File(this.worldDirectory, "session.lock");
+             DataInputStream var2 = new DataInputStream(new FileInputStream(var1));

@@ -1,0 +1,77 @@
+--- a/src/net/minecraft/src/ItemRenderer.java
++++ b/src/net/minecraft/src/ItemRenderer.java
+@@ -87,7 +87,74 @@
+         GL11.glPopMatrix();
+     }
+ 
++    /** mcplus: renderItemIn2D's shapes as display lists, by their arguments (about 70 quads redrawn per item per frame). */
++    private static final java.util.HashMap<McplusItemKey, Integer> mcplusItemLists = new java.util.HashMap<McplusItemKey, Integer>();
++    private static final McplusItemKey mcplusLookup = new McplusItemKey();
++
++    private static final class McplusItemKey {
++        float u0, v0, u1, v1, depth;
++        int w, h;
++
++        McplusItemKey set(float u0, float v0, float u1, float v1, int w, int h, float depth) {
++            this.u0 = u0;
++            this.v0 = v0;
++            this.u1 = u1;
++            this.v1 = v1;
++            this.w = w;
++            this.h = h;
++            this.depth = depth;
++            return this;
++        }
++
++        @Override
++        public boolean equals(Object o) {
++            if (!(o instanceof McplusItemKey)) {
++                return false;
++            }
++            McplusItemKey k = (McplusItemKey) o;
++            return k.u0 == this.u0 && k.v0 == this.v0 && k.u1 == this.u1 && k.v1 == this.v1 && k.w == this.w && k.h == this.h && k.depth == this.depth;
++        }
++
++        @Override
++        public int hashCode() {
++            int r = Float.floatToIntBits(this.u0);
++            r = r * 31 + Float.floatToIntBits(this.v0);
++            r = r * 31 + Float.floatToIntBits(this.u1);
++            r = r * 31 + Float.floatToIntBits(this.v1);
++            r = r * 31 + this.w;
++            r = r * 31 + this.h;
++            return r * 31 + Float.floatToIntBits(this.depth);
++        }
++    }
++
++    /** mcplus: frees the cached item shapes. */
++    static void mcplusClearItemLists() {
++        for (int id : mcplusItemLists.values()) {
++            GLAllocation.deleteDisplayLists(id);
++        }
++        mcplusItemLists.clear();
++    }
++
+     public static void renderItemIn2D(Tessellator var0, float var1, float var2, float var3, float var4, int var5, int var6, float var7) {
++        if (var0 == Tessellator.instance && var0.mcplusPlain() && var5 <= 512 && var6 <= 512) {
++            Integer list = mcplusItemLists.get(mcplusLookup.set(var1, var2, var3, var4, var5, var6, var7));
++            if (list == null) {
++                if (mcplusItemLists.size() >= 2048) {
++                    mcplusClearItemLists();
++                }
++                list = GLAllocation.generateDisplayLists(1);
++                GL11.glNewList(list, GL11.GL_COMPILE);
++                mcplusItemIn2D(var0, var1, var2, var3, var4, var5, var6, var7);
++                GL11.glEndList();
++                mcplusItemLists.put(new McplusItemKey().set(var1, var2, var3, var4, var5, var6, var7), list);
++            }
++            GL11.glCallList(list);
++            return;
++        }
++        mcplusItemIn2D(var0, var1, var2, var3, var4, var5, var6, var7);
++    }
++
++    private static void mcplusItemIn2D(Tessellator var0, float var1, float var2, float var3, float var4, int var5, int var6, float var7) {
+         var0.startDrawingQuads();
+         var0.setNormal(0.0F, 0.0F, 1.0F);
+         var0.addVertexWithUV(0.0, 0.0, 0.0, var1, var4);

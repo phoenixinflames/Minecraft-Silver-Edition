@@ -1,0 +1,11 @@
+--- a/src/net/minecraft/src/EnchantmentModifierLiving.java
++++ b/src/net/minecraft/src/EnchantmentModifierLiving.java
+@@ -4,7 +4,7 @@
+     public float livingModifier;
+     public EntityLivingBase entityLiving;
+ 
+-    private EnchantmentModifierLiving() {
++    EnchantmentModifierLiving() {
+     }
+ 
+     @Override

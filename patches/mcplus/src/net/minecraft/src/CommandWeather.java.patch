@@ -1,0 +1,13 @@
+--- a/src/net/minecraft/src/CommandWeather.java
++++ b/src/net/minecraft/src/CommandWeather.java
+@@ -23,6 +23,10 @@
+     @Override
+     public void processCommand(ICommandSender var1, String[] var2) {
+         if (var2.length >= 1 && var2.length <= 2) {
++            // mcplus: MC-12913 check the weather name before touching the weather timers
++            if (!"clear".equalsIgnoreCase(var2[0]) && !"rain".equalsIgnoreCase(var2[0]) && !"thunder".equalsIgnoreCase(var2[0])) {
++                throw new WrongUsageException("commands.weather.usage");
++            }
+             int var3 = (300 + new Random().nextInt(600)) * 20;
+             if (var2.length >= 2) {
+                 var3 = parseIntBounded(var1, var2[1], 1, 1000000) * 20;

@@ -1,0 +1,11 @@
+--- a/src/net/minecraft/src/BlockTallGrass.java
++++ b/src/net/minecraft/src/BlockTallGrass.java
+@@ -37,7 +37,7 @@
+     @Override
+     public int colorMultiplier(IBlockAccess var1, int var2, int var3, int var4) {
+         int var5 = var1.getBlockMetadata(var2, var3, var4);
+-        return var5 == 0 ? 16777215 : var1.getBiomeGenForCoords(var2, var4).getBiomeGrassColor();
++        return var5 == 0 ? 16777215 : McplusBiomeBlend.color(var1, var2, var4, McplusBiomeBlend.GRASS);
+     }
+ 
+     @Override

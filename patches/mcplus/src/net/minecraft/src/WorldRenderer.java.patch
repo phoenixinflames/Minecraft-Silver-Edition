@@ -1,0 +1,291 @@
+--- a/src/net/minecraft/src/WorldRenderer.java
++++ b/src/net/minecraft/src/WorldRenderer.java
+@@ -35,6 +35,17 @@
+     public List tileEntityRenderers = new ArrayList();
+     private List tileEntities;
+     private int bytesDrawn;
++    /** mcplus: which faces see each other through this section (McplusVisGraph), and the last frame cave culling reached it. */
++    long mcplusVis = McplusVisGraph.ALL;
++    McplusCuller mcplusCuller;
++    int mcplusSlot;
++
++    /** mcplus: tells cave culling this section moved or changed. */
++    void mcplusNotify() {
++        if (this.mcplusCuller != null) {
++            this.mcplusCuller.changed(this);
++        }
++    }
+ 
+     public WorldRenderer(World var1, List var2, int var3, int var4, int var5, int var6) {
+         this.worldObj = var1;
+@@ -47,6 +58,11 @@
+ 
+     public void setPosition(int var1, int var2, int var3) {
+         if (var1 != this.posX || var2 != this.posY || var3 != this.posZ) {
++            if (this.posX != -999 && this.mcplusShown && (!this.skipRenderPass[0] || !this.skipRenderPass[1]) && McplusChunkFade.durationMs() > 0L) {
++                // mcplus: leaving this chunk: it fades out where it was while this renderer loads its new place
++                this.glRenderList = McplusChunkFade.ghost(this.glRenderList, this.posXMinus, this.posYMinus, this.posZMinus,
++                    !this.skipRenderPass[0], !this.skipRenderPass[1]);
++            }
+             this.setDontDraw();
+             this.posX = var1;
+             this.posY = var2;
+@@ -62,19 +78,8 @@
+             this.posZMinus = var3 - this.posZClip;
+             float var4 = 6.0F;
+             this.rendererBoundingBox = AxisAlignedBB.getBoundingBox(var1 - var4, var2 - var4, var3 - var4, var1 + 16 + var4, var2 + 16 + var4, var3 + 16 + var4);
+-            GL11.glNewList(this.glRenderList + 2, 4864);
+-            RenderItem.renderAABB(
+-                AxisAlignedBB.getAABBPool()
+-                    .getAABB(
+-                        this.posXClip - var4,
+-                        this.posYClip - var4,
+-                        this.posZClip - var4,
+-                        this.posXClip + 16 + var4,
+-                        this.posYClip + 16 + var4,
+-                        this.posZClip + 16 + var4
+-                    )
+-            );
+-            GL11.glEndList();
++            // mcplus: vanilla rebuilt an occlusion-query box list here on every move (unused: Advanced OpenGL is off)
++            this.mcplusNotify();
+             this.markDirty();
+         }
+     }
+@@ -83,9 +88,158 @@
+         GL11.glTranslatef(this.posXClip, this.posYClip, this.posZClip);
+     }
+ 
++    /** mcplus chunk fade: when this chunk first showed something (0 = not fading). */
++    private long mcplusFadeStart;
++    /** mcplus chunk fade: has drawn something since it was (re)placed, so later rebuilds don't fade. */
++    private boolean mcplusShown;
++
++    /** 0..1 how far the fade-in is (1 = done). */
++    public float mcplusFade() {
++        if (this.mcplusFadeStart == 0L) {
++            return 1.0F;
++        }
++        long d = McplusChunkFade.durationMs();
++        float f = d <= 0L ? 1.0F : (Minecraft.getSystemTime() - this.mcplusFadeStart) / (float) d;
++        if (f >= 1.0F) {
++            this.mcplusFadeStart = 0L;
++            return 1.0F;
++        }
++        return Math.max(0.0F, f);
++    }
++
++    public static long mcplusRebuildNanos;
++    public static int mcplusRebuilds;
++
+     public void updateRenderer() {
++        if (!McplusAutoTest.ENABLED) {
++            this.mcplusUpdateRenderer();
++            return;
++        }
++        long t = System.nanoTime();
++        boolean dirty = this.needsUpdate;
++        this.mcplusUpdateRenderer();
++        if (dirty) {
++            mcplusRebuildNanos += System.nanoTime() - t;
++            mcplusRebuilds++;
++        }
++    }
++
++    /** mcplus: counts builds, so a slower background result never replaces a newer mesh. */
++    private int mcplusVersion;
++
++    int mcplusBeginBuild() {
++        return ++this.mcplusVersion;
++    }
++
++    int mcplusBuildVersion() {
++        return this.mcplusVersion;
++    }
++
++    /** mcplus: puts a background build into this chunk's display lists (main thread). */
++    void mcplusApplyBuild(McplusChunkBuilder.Job job) {
++        Tessellator t = Tessellator.instance;
++        RenderBlocks rb = null;
++        this.skipRenderPass[0] = true;
++        this.skipRenderPass[1] = true;
++        this.bytesDrawn = 0;
++        for (int pass = 0; pass < 2; pass++) {
++            boolean drew = job.drew[pass];
++            int defs = job.deferredCount[pass];
++            if ((!job.segments[pass].isEmpty() || defs > 0) && McplusChunkVbo.on()) {
++                // mcplus: into a vertex buffer (packed by the builder); blocks that must be drawn here are captured
++                McplusChunkVbo.Packed pk = job.packed[pass];
++                if (pk == null || !pk.at(this.posXClip, this.posYClip, this.posZClip)) {
++                    pk = McplusChunkVbo.pack(job.segments[pass], this.posXClip, this.posYClip, this.posZClip);
++                }
++                if (defs > 0) {
++                    List<int[]> segs = new ArrayList<int[]>();
++                    if (rb == null) {
++                        rb = new RenderBlocks(job.cache);
++                    }
++                    t.mcplusCapture = segs;
++                    t.startDrawingQuads();
++                    t.setTranslation(-this.posX, -this.posY, -this.posZ);
++                    int[] d = job.deferred[pass];
++                    for (int i = 0; i < defs; i += 3) {
++                        Block b = Block.blocksList[job.cache.getBlockId(d[i], d[i + 1], d[i + 2])];
++                        if (b != null && b.getRenderBlockPass() == pass) {
++                            drew |= rb.renderBlockByRenderType(b, d[i], d[i + 1], d[i + 2]);
++                        }
++                    }
++                    t.draw();
++                    t.setTranslation(0.0, 0.0, 0.0);
++                    t.mcplusCapture = null;
++                    pk = McplusChunkVbo.join(pk, McplusChunkVbo.pack(segs, this.posXClip, this.posYClip, this.posZClip));
++                }
++                if (pk == null || pk.isEmpty()) {
++                    McplusChunkVbo.clearMesh(this.glRenderList + pass);
++                } else {
++                    this.bytesDrawn += McplusChunkVbo.upload(this.glRenderList + pass, pk);
++                }
++            } else if (!job.segments[pass].isEmpty() || defs > 0) {
++                GL11.glNewList(this.glRenderList + pass, 4864);
++                GL11.glPushMatrix();
++                this.setupGLTranslation();
++                float s = 1.000001F;
++                GL11.glTranslatef(-8.0F, -8.0F, -8.0F);
++                GL11.glScalef(s, s, s);
++                GL11.glTranslatef(8.0F, 8.0F, 8.0F);
++                for (int[] seg : job.segments[pass]) {
++                    t.mcplusReplay(seg);
++                    this.bytesDrawn += (seg.length - 2) * 4;
++                }
++                if (defs > 0) {
++                    // blocks that can't be built off the main thread
++                    if (rb == null) {
++                        rb = new RenderBlocks(job.cache);
++                    }
++                    t.startDrawingQuads();
++                    t.setTranslation(-this.posX, -this.posY, -this.posZ);
++                    int[] d = job.deferred[pass];
++                    for (int i = 0; i < defs; i += 3) {
++                        Block b = Block.blocksList[job.cache.getBlockId(d[i], d[i + 1], d[i + 2])];
++                        if (b != null && b.getRenderBlockPass() == pass) {
++                            drew |= rb.renderBlockByRenderType(b, d[i], d[i + 1], d[i + 2]);
++                        }
++                    }
++                    this.bytesDrawn += t.draw();
++                    t.setTranslation(0.0, 0.0, 0.0);
++                }
++                GL11.glPopMatrix();
++                GL11.glEndList();
++            }
++            if (drew) {
++                this.skipRenderPass[pass] = false;
++            }
++        }
++        HashSet old = new HashSet(this.tileEntityRenderers);
++        this.tileEntityRenderers.clear();
++        for (int i = 0; i < job.tileEntityCount; i += 3) {
++            TileEntity te = job.cache.getBlockTileEntity(job.tileEntities[i], job.tileEntities[i + 1], job.tileEntities[i + 2]);
++            if (TileEntityRenderer.instance.hasSpecialRenderer(te)) {
++                this.tileEntityRenderers.add(te);
++            }
++        }
++        HashSet added = new HashSet(this.tileEntityRenderers);
++        added.removeAll(old);
++        this.tileEntities.addAll(added);
++        old.removeAll(this.tileEntityRenderers);
++        this.tileEntities.removeAll(old);
++        chunksUpdated++;
++        this.isChunkLit = job.lit;
++        this.mcplusVis = job.vis;
++        this.isInitialized = true;
++        this.mcplusNotify();
++        if (!this.mcplusShown && !(this.skipRenderPass[0] && this.skipRenderPass[1])) {
++            this.mcplusShown = true;
++            this.mcplusFadeStart = McplusChunkFade.durationMs() > 0L ? Minecraft.getSystemTime() : 0L;
++        }
++    }
++
++    private void mcplusUpdateRenderer() {
+         if (this.needsUpdate) {
+             this.needsUpdate = false;
++            this.mcplusVersion++;
+             int var1 = this.posX;
+             int var2 = this.posY;
+             int var3 = this.posZ;
+@@ -103,11 +257,15 @@
+             this.tileEntityRenderers.clear();
+             byte var8 = 1;
+             ChunkCache var9 = new ChunkCache(this.worldObj, var1 - var8, var2 - var8, var3 - var8, var4 + var8, var5 + var8, var6 + var8, var8);
++            this.mcplusVis = McplusVisGraph.ALL;
+             if (!var9.extendedLevelsInChunkCache()) {
++                this.mcplusVis = McplusVisGraph.compute(var9, var1, var2, var3);
+                 chunksUpdated++;
+                 RenderBlocks var10 = new RenderBlocks(var9);
+                 this.bytesDrawn = 0;
+ 
++                boolean vbo = McplusChunkVbo.on();
++                List<int[]> captured = null;
+                 for (int var11 = 0; var11 < 2; var11++) {
+                     boolean var12 = false;
+                     boolean var13 = false;
+@@ -120,13 +278,17 @@
+                                 if (var18 > 0) {
+                                     if (!var14) {
+                                         var14 = true;
+-                                        GL11.glNewList(this.glRenderList + var11, 4864);
+-                                        GL11.glPushMatrix();
+-                                        this.setupGLTranslation();
+-                                        float var19 = 1.000001F;
+-                                        GL11.glTranslatef(-8.0F, -8.0F, -8.0F);
+-                                        GL11.glScalef(var19, var19, var19);
+-                                        GL11.glTranslatef(8.0F, 8.0F, 8.0F);
++                                        if (vbo) {
++                                            tessellator.mcplusCapture = captured = new ArrayList<int[]>();
++                                        } else {
++                                            GL11.glNewList(this.glRenderList + var11, 4864);
++                                            GL11.glPushMatrix();
++                                            this.setupGLTranslation();
++                                            float var19 = 1.000001F;
++                                            GL11.glTranslatef(-8.0F, -8.0F, -8.0F);
++                                            GL11.glScalef(var19, var19, var19);
++                                            GL11.glTranslatef(8.0F, 8.0F, 8.0F);
++                                        }
+                                         tessellator.startDrawingQuads();
+                                         tessellator.setTranslation(-this.posX, -this.posY, -this.posZ);
+                                     }
+@@ -152,7 +314,12 @@
+                         }
+                     }
+ 
+-                    if (var14) {
++                    if (var14 && vbo) {
++                        tessellator.draw();
++                        tessellator.mcplusCapture = null;
++                        tessellator.setTranslation(0.0, 0.0, 0.0);
++                        this.bytesDrawn += McplusChunkVbo.upload(this.glRenderList + var11, captured, this.posXClip, this.posYClip, this.posZClip);
++                    } else if (var14) {
+                         this.bytesDrawn = this.bytesDrawn + tessellator.draw();
+                         GL11.glPopMatrix();
+                         GL11.glEndList();
+@@ -179,6 +346,11 @@
+             this.tileEntities.removeAll(var21);
+             this.isChunkLit = Chunk.isLit;
+             this.isInitialized = true;
++            this.mcplusNotify();
++            if (!this.mcplusShown && !(this.skipRenderPass[0] && this.skipRenderPass[1])) {
++                this.mcplusShown = true; // first time this chunk has anything to draw: fade it in
++                this.mcplusFadeStart = McplusChunkFade.durationMs() > 0L ? Minecraft.getSystemTime() : 0L;
++            }
+         }
+     }
+ 
+@@ -196,6 +368,10 @@
+ 
+         this.isInFrustum = false;
+         this.isInitialized = false;
++        this.mcplusVis = McplusVisGraph.ALL;
++        this.mcplusShown = false;
++        this.mcplusFadeStart = 0L;
++        this.mcplusNotify(); // mcplus: the culler's cached walk is no longer valid
+     }
+ 
+     public void stopRendering() {

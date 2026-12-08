@@ -1,0 +1,17 @@
+--- a/src/net/minecraft/src/Packet0KeepAlive.java
++++ b/src/net/minecraft/src/Packet0KeepAlive.java
+@@ -19,12 +19,12 @@
+     }
+ 
+     @Override
+-    public void readPacketData(DataInput var1) {
++    public void readPacketData(DataInput var1) throws java.io.IOException {
+         this.randomId = var1.readInt();
+     }
+ 
+     @Override
+-    public void writePacketData(DataOutput var1) {
++    public void writePacketData(DataOutput var1) throws java.io.IOException {
+         var1.writeInt(this.randomId);
+     }
+ 

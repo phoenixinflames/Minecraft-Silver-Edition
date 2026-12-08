@@ -1,0 +1,38 @@
+--- a/src/net/minecraft/src/ScoreboardSaveData.java
++++ b/src/net/minecraft/src/ScoreboardSaveData.java
+@@ -106,7 +106,7 @@
+     protected NBTTagList func_96496_a() {
+         NBTTagList var1 = new NBTTagList();
+ 
+-        for (ScorePlayerTeam var4 : this.theScoreboard.func_96525_g()) {
++        for (ScorePlayerTeam var4 : (Iterable<ScorePlayerTeam>)this.theScoreboard.func_96525_g()) {
+             NBTTagCompound var5 = new NBTTagCompound();
+             var5.setString("Name", var4.func_96661_b());
+             var5.setString("DisplayName", var4.func_96669_c());
+@@ -116,7 +116,7 @@
+             var5.setBoolean("SeeFriendlyInvisibles", var4.func_98297_h());
+             NBTTagList var6 = new NBTTagList();
+ 
+-            for (String var8 : var4.getMembershipCollection()) {
++            for (String var8 : (Iterable<String>)var4.getMembershipCollection()) {
+                 var6.appendTag(new NBTTagString("", var8));
+             }
+ 
+@@ -147,7 +147,7 @@
+     protected NBTTagList func_96505_b() {
+         NBTTagList var1 = new NBTTagList();
+ 
+-        for (ScoreObjective var4 : this.theScoreboard.getScoreObjectives()) {
++        for (ScoreObjective var4 : (Iterable<ScoreObjective>)this.theScoreboard.getScoreObjectives()) {
+             NBTTagCompound var5 = new NBTTagCompound();
+             var5.setString("Name", var4.getName());
+             var5.setString("CriteriaName", var4.getCriteria().func_96636_a());
+@@ -161,7 +161,7 @@
+     protected NBTTagList func_96503_e() {
+         NBTTagList var1 = new NBTTagList();
+ 
+-        for (Score var4 : this.theScoreboard.func_96528_e()) {
++        for (Score var4 : (Iterable<Score>)this.theScoreboard.func_96528_e()) {
+             NBTTagCompound var5 = new NBTTagCompound();
+             var5.setString("Name", var4.getPlayerName());
+             var5.setString("Objective", var4.func_96645_d().getName());

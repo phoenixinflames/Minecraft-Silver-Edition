@@ -1,0 +1,33 @@
+--- a/src/net/minecraft/src/ClippingHelper.java
++++ b/src/net/minecraft/src/ClippingHelper.java
+@@ -7,15 +7,22 @@
+     public float[] clippingMatrix = new float[16];
+ 
+     public boolean isBoxInFrustum(double var1, double var3, double var5, double var7, double var9, double var11) {
++        // mcplus: exact box/plane test using the box centre and half-extents ("p-vertex"):
++        // the farthest corner along the plane normal is outside iff all 8 corners are.
++        double cx = (var1 + var7) * 0.5;
++        double cy = (var3 + var9) * 0.5;
++        double cz = (var5 + var11) * 0.5;
++        double hx = (var7 - var1) * 0.5;
++        double hy = (var9 - var3) * 0.5;
++        double hz = (var11 - var5) * 0.5;
+         for (int var13 = 0; var13 < 6; var13++) {
+-            if (!(this.frustum[var13][0] * var1 + this.frustum[var13][1] * var3 + this.frustum[var13][2] * var5 + this.frustum[var13][3] > 0.0)
+-                && !(this.frustum[var13][0] * var7 + this.frustum[var13][1] * var3 + this.frustum[var13][2] * var5 + this.frustum[var13][3] > 0.0)
+-                && !(this.frustum[var13][0] * var1 + this.frustum[var13][1] * var9 + this.frustum[var13][2] * var5 + this.frustum[var13][3] > 0.0)
+-                && !(this.frustum[var13][0] * var7 + this.frustum[var13][1] * var9 + this.frustum[var13][2] * var5 + this.frustum[var13][3] > 0.0)
+-                && !(this.frustum[var13][0] * var1 + this.frustum[var13][1] * var3 + this.frustum[var13][2] * var11 + this.frustum[var13][3] > 0.0)
+-                && !(this.frustum[var13][0] * var7 + this.frustum[var13][1] * var3 + this.frustum[var13][2] * var11 + this.frustum[var13][3] > 0.0)
+-                && !(this.frustum[var13][0] * var1 + this.frustum[var13][1] * var9 + this.frustum[var13][2] * var11 + this.frustum[var13][3] > 0.0)
+-                && !(this.frustum[var13][0] * var7 + this.frustum[var13][1] * var9 + this.frustum[var13][2] * var11 + this.frustum[var13][3] > 0.0)) {
++            float[] f = this.frustum[var13];
++            double nx = f[0];
++            double ny = f[1];
++            double nz = f[2];
++            double max = nx * cx + ny * cy + nz * cz + f[3]
++                + (nx < 0 ? -nx : nx) * hx + (ny < 0 ? -ny : ny) * hy + (nz < 0 ? -nz : nz) * hz;
++            if (!(max > 0.0)) {
+                 return false;
+             }
+         }

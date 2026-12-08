@@ -1,0 +1,19 @@
+--- a/src/net/minecraft/src/TextureManager.java
++++ b/src/net/minecraft/src/TextureManager.java
+@@ -93,14 +93,14 @@
+ 
+     @Override
+     public void tick() {
+-        for (Tickable var2 : this.listTickables) {
++        for (Tickable var2 : (Iterable<Tickable>)this.listTickables) {
+             var2.tick();
+         }
+     }
+ 
+     @Override
+     public void onResourceManagerReload(ResourceManager var1) {
+-        for (Entry var3 : this.mapTextureObjects.entrySet()) {
++        for (Entry var3 : (Iterable<Entry>)this.mapTextureObjects.entrySet()) {
+             this.loadTexture((ResourceLocation)var3.getKey(), (TextureObject)var3.getValue());
+         }
+     }

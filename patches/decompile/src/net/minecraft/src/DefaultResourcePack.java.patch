@@ -1,0 +1,28 @@
+--- a/src/net/minecraft/src/DefaultResourcePack.java
++++ b/src/net/minecraft/src/DefaultResourcePack.java
+@@ -22,7 +22,7 @@
+     }
+ 
+     @Override
+-    public InputStream getInputStream(ResourceLocation var1) {
++    public InputStream getInputStream(ResourceLocation var1) throws java.io.IOException {
+         InputStream var2 = this.getResourceStream(var1);
+         if (var2 != null) {
+             return var2;
+@@ -65,14 +65,14 @@
+     }
+ 
+     @Override
+-    public MetadataSection getPackMetadata(MetadataSerializer var1, String var2) {
++    public MetadataSection getPackMetadata(MetadataSerializer var1, String var2) throws java.io.IOException {
+         return AbstractResourcePack.readMetadata(
+             var1, DefaultResourcePack.class.getResourceAsStream("/" + new ResourceLocation("pack.mcmeta").getResourcePath()), var2
+         );
+     }
+ 
+     @Override
+-    public BufferedImage getPackImage() {
++    public BufferedImage getPackImage() throws java.io.IOException {
+         return ImageIO.read(DefaultResourcePack.class.getResourceAsStream("/" + new ResourceLocation("pack.png").getResourcePath()));
+     }
+ 

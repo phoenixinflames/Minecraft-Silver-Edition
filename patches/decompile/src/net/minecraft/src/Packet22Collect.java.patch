@@ -1,0 +1,18 @@
+--- a/src/net/minecraft/src/Packet22Collect.java
++++ b/src/net/minecraft/src/Packet22Collect.java
+@@ -16,13 +16,13 @@
+     }
+ 
+     @Override
+-    public void readPacketData(DataInput var1) {
++    public void readPacketData(DataInput var1) throws java.io.IOException {
+         this.collectedEntityId = var1.readInt();
+         this.collectorEntityId = var1.readInt();
+     }
+ 
+     @Override
+-    public void writePacketData(DataOutput var1) {
++    public void writePacketData(DataOutput var1) throws java.io.IOException {
+         var1.writeInt(this.collectedEntityId);
+         var1.writeInt(this.collectorEntityId);
+     }

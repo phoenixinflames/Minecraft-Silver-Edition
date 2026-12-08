@@ -1,0 +1,20 @@
+--- a/src/net/minecraft/src/Packet254ServerPing.java
++++ b/src/net/minecraft/src/Packet254ServerPing.java
+@@ -19,7 +19,7 @@
+     }
+ 
+     @Override
+-    public void readPacketData(DataInput var1) {
++    public void readPacketData(DataInput var1) throws java.io.IOException {
+         try {
+             this.readSuccessfully = var1.readByte();
+ 
+@@ -42,7 +42,7 @@
+     }
+ 
+     @Override
+-    public void writePacketData(DataOutput var1) {
++    public void writePacketData(DataOutput var1) throws java.io.IOException {
+         var1.writeByte(1);
+         var1.writeByte(field_140051_d);
+         Packet.writeString("MC|PingHost", var1);

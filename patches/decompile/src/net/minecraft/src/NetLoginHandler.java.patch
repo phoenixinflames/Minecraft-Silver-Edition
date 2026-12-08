@@ -1,0 +1,11 @@
+--- a/src/net/minecraft/src/NetLoginHandler.java
++++ b/src/net/minecraft/src/NetLoginHandler.java
+@@ -22,7 +22,7 @@
+     private boolean field_92079_k;
+     private SecretKey sharedKey;
+ 
+-    public NetLoginHandler(MinecraftServer var1, Socket var2, String var3) {
++    public NetLoginHandler(MinecraftServer var1, Socket var2, String var3) throws java.io.IOException {
+         this.mcServer = var1;
+         this.myTCPConnection = new TcpConnection(var1.getLogAgent(), var2, var3, this, var1.getKeyPair().getPrivate());
+         this.myTCPConnection.field_74468_e = 0;

@@ -1,0 +1,24 @@
+--- a/src/net/minecraft/src/ResourcePackRepositoryEntry.java
++++ b/src/net/minecraft/src/ResourcePackRepositoryEntry.java
+@@ -21,7 +21,8 @@
+     }
+ 
+     public void updateResourcePack() throws IOException {
+-        this.reResourcePack = this.resourcePackFile.isDirectory() ? new FolderResourcePack(this.resourcePackFile) : new FileResourcePack(this.resourcePackFile);
++        // mcplus: wrapped, so packs made for older and newer versions work too
++        this.reResourcePack = new McplusPackWrap(this.resourcePackFile.isDirectory() ? new FolderResourcePack(this.resourcePackFile) : new FileResourcePack(this.resourcePackFile));
+         this.rePackMetadataSection = (PackMetadataSection)this.reResourcePack.getPackMetadata(this.reResourcePackRepository.rprMetadataSerializer, "pack");
+ 
+         try {
+@@ -52,6 +53,11 @@
+ 
+     public ResourcePack getResourcePack() {
+         return this.reResourcePack;
++    }
++
++    /** mcplus: "Old texture pack, translated" etc., or "". */
++    public String mcplusFormatNote() {
++        return this.reResourcePack instanceof McplusPackWrap ? ((McplusPackWrap) this.reResourcePack).formatNote() : "";
+     }
+ 
+     public String getResourcePackName() {

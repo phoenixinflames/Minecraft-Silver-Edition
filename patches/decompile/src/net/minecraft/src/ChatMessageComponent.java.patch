@@ -1,0 +1,11 @@
+--- a/src/net/minecraft/src/ChatMessageComponent.java
++++ b/src/net/minecraft/src/ChatMessageComponent.java
+@@ -195,7 +195,7 @@
+ 
+             var7.append(this.text);
+         } else if (this.field_111091_i != null) {
+-            for (ChatMessageComponent var16 : this.field_111091_i) {
++            for (ChatMessageComponent var16 : (Iterable<ChatMessageComponent>)this.field_111091_i) {
+                 if (var1) {
+                     appendFormattingToString(var7, var8, var9, var10, var11, var12);
+                 }

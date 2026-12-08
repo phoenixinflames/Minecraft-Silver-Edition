@@ -1,0 +1,55 @@
+--- a/src/net/minecraft/src/PlayerInstance.java
++++ b/src/net/minecraft/src/PlayerInstance.java
+@@ -18,7 +18,16 @@
+         this.playersInChunk = new ArrayList();
+         this.locationOfBlockChange = new short[64];
+         this.chunkLocation = new ChunkCoordIntPair(var2, var3);
+-        var1.getWorldServer().theChunkProviderServer.loadChunk(var2, var3);
++        if (PlayerManager.MCPLUS_VANILLA_LOAD) {
++            var1.getWorldServer().theChunkProviderServer.loadChunk(var2, var3);
++        } else {
++            var1.mcplusQueueLoad(this); // mcplus: loaded over the next ticks, nearest first
++        }
++    }
++
++    /** mcplus: the chunk is in memory (with deferred loading it may not be yet). */
++    boolean mcplusLoaded() {
++        return PlayerManager.getWorldServer(this.thePlayerManager).theChunkProviderServer.chunkExists(this.chunkLocation.chunkXPos, this.chunkLocation.chunkZPos);
+     }
+ 
+     public void addPlayer(EntityPlayerMP var1) {
+@@ -38,14 +47,20 @@
+ 
+     public void removePlayer(EntityPlayerMP var1) {
+         if (this.playersInChunk.contains(var1)) {
+-            Chunk var2 = PlayerManager.getWorldServer(this.thePlayerManager)
+-                .getChunkFromChunkCoords(this.chunkLocation.chunkXPos, this.chunkLocation.chunkZPos);
+-            var1.playerNetServerHandler.sendPacketToPlayer(new Packet51MapChunk(var2, true, 0));
++            // mcplus: a chunk still waiting to load was never sent: don't generate it just to unload it
++            boolean mcplusLoaded = this.mcplusLoaded();
++            Chunk var2 = mcplusLoaded ? PlayerManager.getWorldServer(this.thePlayerManager)
++                .getChunkFromChunkCoords(this.chunkLocation.chunkXPos, this.chunkLocation.chunkZPos) : null;
++            if (var2 != null) {
++                var1.playerNetServerHandler.sendPacketToPlayer(new Packet51MapChunk(var2, true, 0));
++            }
+             this.playersInChunk.remove(var1);
+             var1.loadedChunks.remove(this.chunkLocation);
+             if (this.playersInChunk.isEmpty()) {
+                 long var3 = this.chunkLocation.chunkXPos + 2147483647L | this.chunkLocation.chunkZPos + 2147483647L << 32;
+-                this.increaseInhabitedTime(var2);
++                if (var2 != null) {
++                    this.increaseInhabitedTime(var2);
++                }
+                 PlayerManager.getChunkWatchers(this.thePlayerManager).remove(var3);
+                 PlayerManager.getChunkWatcherList(this.thePlayerManager).remove(this);
+                 if (this.numberOfTilesToUpdate > 0) {
+@@ -61,6 +76,9 @@
+     }
+ 
+     public void processChunk() {
++        if (!this.mcplusLoaded()) {
++            return;
++        }
+         this.increaseInhabitedTime(
+             PlayerManager.getWorldServer(this.thePlayerManager).getChunkFromChunkCoords(this.chunkLocation.chunkXPos, this.chunkLocation.chunkZPos)
+         );

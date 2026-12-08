@@ -1,0 +1,20 @@
+--- a/src/net/minecraft/src/StructureStrongholdPieces.java
++++ b/src/net/minecraft/src/StructureStrongholdPieces.java
+@@ -54,7 +54,7 @@
+         boolean var0 = false;
+         totalWeight = 0;
+ 
+-        for (StructureStrongholdPieceWeight var2 : structurePieceList) {
++        for (StructureStrongholdPieceWeight var2 : (Iterable<StructureStrongholdPieceWeight>)structurePieceList) {
+             if (var2.instancesLimit > 0 && var2.instancesSpawned < var2.instancesLimit) {
+                 var0 = true;
+             }
+@@ -117,7 +117,7 @@
+             var13++;
+             int var9 = var2.nextInt(totalWeight);
+ 
+-            for (StructureStrongholdPieceWeight var11 : structurePieceList) {
++            for (StructureStrongholdPieceWeight var11 : (Iterable<StructureStrongholdPieceWeight>)structurePieceList) {
+                 var9 -= var11.pieceWeight;
+                 if (var9 < 0) {
+                     if (!var11.canSpawnMoreStructuresOfType(var7) || var11 == var0.strongholdPieceWeight) {

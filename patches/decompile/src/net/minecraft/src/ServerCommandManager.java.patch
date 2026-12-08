@@ -1,0 +1,11 @@
+--- a/src/net/minecraft/src/ServerCommandManager.java
++++ b/src/net/minecraft/src/ServerCommandManager.java
+@@ -67,7 +67,7 @@
+         var6.setColor(EnumChatFormatting.GRAY);
+         var6.setItalic(true);
+         if (var5) {
+-            for (EntityPlayerMP var8 : MinecraftServer.getServer().getConfigurationManager().playerEntityList) {
++            for (EntityPlayerMP var8 : (Iterable<EntityPlayerMP>)MinecraftServer.getServer().getConfigurationManager().playerEntityList) {
+                 if (var8 != var1 && MinecraftServer.getServer().getConfigurationManager().isPlayerOpped(var8.getCommandSenderName())) {
+                     var8.sendChatToPlayer(var6);
+                 }

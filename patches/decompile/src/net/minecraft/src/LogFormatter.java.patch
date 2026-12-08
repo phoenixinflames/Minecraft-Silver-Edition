@@ -1,0 +1,11 @@
+--- a/src/net/minecraft/src/LogFormatter.java
++++ b/src/net/minecraft/src/LogFormatter.java
+@@ -11,7 +11,7 @@
+     // $VF: synthetic field
+     final LogAgent field_98229_a;
+ 
+-    private LogFormatter(LogAgent var1) {
++    LogFormatter(LogAgent var1) {
+         this.field_98229_a = var1;
+         this.field_98228_b = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss");
+     }

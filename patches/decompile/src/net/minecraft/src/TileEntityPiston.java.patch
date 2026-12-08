@@ -1,0 +1,11 @@
+--- a/src/net/minecraft/src/TileEntityPiston.java
++++ b/src/net/minecraft/src/TileEntityPiston.java
+@@ -85,7 +85,7 @@
+             if (!var4.isEmpty()) {
+                 this.pushedObjects.addAll(var4);
+ 
+-                for (Entity var6 : this.pushedObjects) {
++                for (Entity var6 : (Iterable<Entity>)this.pushedObjects) {
+                     var6.moveEntity(
+                         var2 * Facing.offsetsXForSide[this.storedOrientation],
+                         var2 * Facing.offsetsYForSide[this.storedOrientation],

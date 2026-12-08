@@ -1,0 +1,19 @@
+--- a/src/net/minecraft/src/Packet6SpawnPosition.java
++++ b/src/net/minecraft/src/Packet6SpawnPosition.java
+@@ -18,14 +18,14 @@
+     }
+ 
+     @Override
+-    public void readPacketData(DataInput var1) {
++    public void readPacketData(DataInput var1) throws java.io.IOException {
+         this.xPosition = var1.readInt();
+         this.yPosition = var1.readInt();
+         this.zPosition = var1.readInt();
+     }
+ 
+     @Override
+-    public void writePacketData(DataOutput var1) {
++    public void writePacketData(DataOutput var1) throws java.io.IOException {
+         var1.writeInt(this.xPosition);
+         var1.writeInt(this.yPosition);
+         var1.writeInt(this.zPosition);

@@ -1,0 +1,20 @@
+--- a/src/net/minecraft/src/KeyBinding.java
++++ b/src/net/minecraft/src/KeyBinding.java
+@@ -26,7 +26,7 @@
+     }
+ 
+     public static void unPressAllKeys() {
+-        for (KeyBinding var1 : keybindArray) {
++        for (KeyBinding var1 : (Iterable<KeyBinding>)keybindArray) {
+             var1.unpressKey();
+         }
+     }
+@@ -34,7 +34,7 @@
+     public static void resetKeyBindingArrayAndHash() {
+         hash.clearMap();
+ 
+-        for (KeyBinding var1 : keybindArray) {
++        for (KeyBinding var1 : (Iterable<KeyBinding>)keybindArray) {
+             hash.addKey(var1.keyCode, var1);
+         }
+     }

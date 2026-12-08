@@ -1,0 +1,73 @@
+--- a/src/net/minecraft/src/ServerConfigurationManager.java
++++ b/src/net/minecraft/src/ServerConfigurationManager.java
+@@ -97,7 +97,7 @@
+             var2.requestTexturePackLoad(this.mcServer.getTexturePack(), this.mcServer.textureSize());
+         }
+ 
+-        for (PotionEffect var9 : var2.getActivePotionEffects()) {
++        for (PotionEffect var9 : (Iterable<PotionEffect>)var2.getActivePotionEffects()) {
+             var7.sendPacketToPlayer(new Packet41EntityEffect(var2.entityId, var9));
+         }
+ 
+@@ -116,14 +116,14 @@
+     protected void func_96456_a(ServerScoreboard var1, EntityPlayerMP var2) {
+         HashSet var3 = new HashSet();
+ 
+-        for (ScorePlayerTeam var5 : var1.func_96525_g()) {
++        for (ScorePlayerTeam var5 : (Iterable<ScorePlayerTeam>)var1.func_96525_g()) {
+             var2.playerNetServerHandler.sendPacketToPlayer(new Packet209SetPlayerTeam(var5, 0));
+         }
+ 
+         for (int var9 = 0; var9 < 3; var9++) {
+             ScoreObjective var10 = var1.func_96539_a(var9);
+             if (var10 != null && !var3.contains(var10)) {
+-                for (Packet var8 : var1.func_96550_d(var10)) {
++                for (Packet var8 : (Iterable<Packet>)var1.func_96550_d(var10)) {
+                     var2.playerNetServerHandler.sendPacketToPlayer(var8);
+                 }
+ 
+@@ -240,7 +240,7 @@
+             }
+         }
+ 
+-        for (EntityPlayerMP var7 : var2) {
++        for (EntityPlayerMP var7 : (Iterable<EntityPlayerMP>)var2) {
+             var7.playerNetServerHandler.kickPlayerFromServer("You logged in from another location");
+         }
+ 
+@@ -339,7 +339,7 @@
+         this.updateTimeAndWeatherForPlayer(var1, var5);
+         this.syncPlayerInventory(var1);
+ 
+-        for (PotionEffect var7 : var1.getActivePotionEffects()) {
++        for (PotionEffect var7 : (Iterable<PotionEffect>)var1.getActivePotionEffects()) {
+             var1.playerNetServerHandler.sendPacketToPlayer(new Packet41EntityEffect(var1.entityId, var7));
+         }
+     }
+@@ -482,7 +482,7 @@
+     }
+ 
+     public EntityPlayerMP getPlayerForUsername(String var1) {
+-        for (EntityPlayerMP var3 : this.playerEntityList) {
++        for (EntityPlayerMP var3 : (Iterable<EntityPlayerMP>)this.playerEntityList) {
+             if (var3.getCommandSenderName().equalsIgnoreCase(var1)) {
+                 return var3;
+             }
+@@ -555,7 +555,7 @@
+ 
+     private boolean func_96457_a(EntityPlayer var1, Map var2) {
+         if (var2 != null && var2.size() != 0) {
+-            for (Entry var4 : var2.entrySet()) {
++            for (Entry var4 : (Iterable<Entry>)var2.entrySet()) {
+                 String var5 = (String)var4.getKey();
+                 boolean var6 = false;
+                 if (var5.endsWith("_min") && var5.length() > 4) {
+@@ -668,7 +668,7 @@
+     public List getPlayerList(String var1) {
+         ArrayList var2 = new ArrayList();
+ 
+-        for (EntityPlayerMP var4 : this.playerEntityList) {
++        for (EntityPlayerMP var4 : (Iterable<EntityPlayerMP>)this.playerEntityList) {
+             if (var4.getPlayerIP().equals(var1)) {
+                 var2.add(var4);
+             }

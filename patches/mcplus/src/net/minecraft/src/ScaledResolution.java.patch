@@ -1,0 +1,40 @@
+--- a/src/net/minecraft/src/ScaledResolution.java
++++ b/src/net/minecraft/src/ScaledResolution.java
+@@ -6,6 +6,8 @@
+     private double scaledWidthD;
+     private double scaledHeightD;
+     private int scaleFactor;
++    /** mcplus: the real scale, which can be a half step (2.5 with GUI Scale 2.5); scaleFactor is its whole part. */
++    private double mcplusScale;
+ 
+     public ScaledResolution(GameSettings var1, int var2, int var3) {
+         this.scaledWidth = var2;
+@@ -20,8 +22,14 @@
+             this.scaleFactor++;
+         }
+ 
+-        this.scaledWidthD = (double)this.scaledWidth / this.scaleFactor;
+-        this.scaledHeightD = (double)this.scaledHeight / this.scaleFactor;
++        this.mcplusScale = this.scaleFactor;
++        double half = this.scaleFactor + 0.5;
++        if (McplusOptions.guiScaleHalf && var1.guiScale > 0 && this.scaleFactor == var1.guiScale && this.scaledWidth / half >= 320.0 && this.scaledHeight / half >= 240.0) {
++            this.mcplusScale = half; // mcplus: half steps between the GUI scales
++        }
++
++        this.scaledWidthD = this.scaledWidth / this.mcplusScale;
++        this.scaledHeightD = this.scaledHeight / this.mcplusScale;
+         this.scaledWidth = MathHelper.ceiling_double_int(this.scaledWidthD);
+         this.scaledHeight = MathHelper.ceiling_double_int(this.scaledHeightD);
+     }
+@@ -42,6 +50,11 @@
+         return this.scaledHeightD;
+     }
+ 
++    /** mcplus: the exact scale (screen pixels per GUI pixel), which may be a half step. */
++    public double mcplusScale() {
++        return this.mcplusScale;
++    }
++
+     public int getScaleFactor() {
+         return this.scaleFactor;
+     }

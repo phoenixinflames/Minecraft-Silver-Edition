@@ -1,0 +1,29 @@
+--- a/src/net/minecraft/src/MobSpawnerBaseLogic.java
++++ b/src/net/minecraft/src/MobSpawnerBaseLogic.java
+@@ -120,7 +120,7 @@
+             NBTTagCompound var2 = new NBTTagCompound();
+             var1.writeToNBTOptional(var2);
+ 
+-            for (NBTBase var4 : this.getRandomMinecart().field_98222_b.getTags()) {
++            for (NBTBase var4 : (Iterable<NBTBase>)this.getRandomMinecart().field_98222_b.getTags()) {
+                 var2.setTag(var4.getName(), var4.copy());
+             }
+ 
+@@ -138,7 +138,7 @@
+                     NBTTagCompound var6 = new NBTTagCompound();
+                     var5.writeToNBTOptional(var6);
+ 
+-                    for (NBTBase var8 : var10.getTags()) {
++                    for (NBTBase var8 : (Iterable<NBTBase>)var10.getTags()) {
+                         var6.setTag(var8.getName(), var8.copy());
+                     }
+ 
+@@ -232,7 +232,7 @@
+         if (this.getRandomMinecart() != null || this.minecartToSpawn != null && this.minecartToSpawn.size() > 0) {
+             NBTTagList var2 = new NBTTagList();
+             if (this.minecartToSpawn != null && this.minecartToSpawn.size() > 0) {
+-                for (WeightedRandomMinecart var4 : this.minecartToSpawn) {
++                for (WeightedRandomMinecart var4 : (Iterable<WeightedRandomMinecart>)this.minecartToSpawn) {
+                     var2.appendTag(var4.func_98220_a());
+                 }
+             } else {

@@ -1,0 +1,41 @@
+--- a/src/net/minecraft/src/Locale.java
++++ b/src/net/minecraft/src/Locale.java
+@@ -21,10 +21,10 @@
+     public synchronized void loadLocaleDataFiles(ResourceManager var1, List var2) {
+         this.field_135032_a.clear();
+ 
+-        for (String var4 : var2) {
++        for (String var4 : (Iterable<String>)var2) {
+             String var5 = String.format("lang/%s.lang", var4);
+ 
+-            for (String var7 : var1.getResourceDomains()) {
++            for (String var7 : (Iterable<String>)var1.getResourceDomains()) {
+                 try {
+                     this.loadLocaleData(var1.getAllResources(new ResourceLocation(var7, var5)));
+                 } catch (IOException var9) {
+@@ -42,7 +42,7 @@
+     private void checkUnicode() {
+         this.field_135029_d = false;
+ 
+-        for (String var2 : this.field_135032_a.values()) {
++        for (String var2 : (Iterable<String>)this.field_135032_a.values()) {
+             for (int var3 = 0; var3 < var2.length(); var3++) {
+                 if (var2.charAt(var3) >= 256) {
+                     this.field_135029_d = true;
+@@ -52,13 +52,13 @@
+         }
+     }
+ 
+-    private void loadLocaleData(List var1) {
+-        for (Resource var3 : var1) {
++    private void loadLocaleData(List var1) throws IOException {
++        for (Resource var3 : (Iterable<Resource>)var1) {
+             this.loadLocaleData(var3.getInputStream());
+         }
+     }
+ 
+-    private void loadLocaleData(InputStream var1) {
++    private void loadLocaleData(InputStream var1) throws IOException {
+         for (String var3 : IOUtils.readLines(var1, Charsets.UTF_8)) {
+             if (!var3.isEmpty() && var3.charAt(0) != '#') {
+                 String[] var4 = Iterables.toArray(splitter.split(var3), String.class);

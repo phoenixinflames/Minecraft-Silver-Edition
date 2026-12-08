@@ -1,0 +1,11 @@
+--- a/src/net/minecraft/src/EntityZombieGroupData.java
++++ b/src/net/minecraft/src/EntityZombieGroupData.java
+@@ -6,7 +6,7 @@
+     // $VF: synthetic field
+     final EntityZombie field_142047_c;
+ 
+-    private EntityZombieGroupData(EntityZombie var1, boolean var2, boolean var3) {
++    EntityZombieGroupData(EntityZombie var1, boolean var2, boolean var3) {
+         this.field_142047_c = var1;
+         this.field_142048_a = false;
+         this.field_142046_b = false;

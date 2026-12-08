@@ -1,0 +1,527 @@
+package net.minecraft.src;
+
+import java.util.List;
+import java.util.Random;
+
+/**
+ * mcplus: the "Beta 1.7.3" world type's terrain: Beta's 3D noise landscape, sand and gravel beaches, ice on cold
+ * water, and Beta's decoration (tree counts from noise, Beta's tree kinds per biome, snow by temperature).
+ * Caves are 1.6.4's (nearly the same as Beta's). With "Generate Structures" on, 1.6.4's structures are added
+ * (strongholds keep the End reachable). Ported after Beta 1.7.3's ChunkProviderGenerate as Moderner Beta
+ * (MIT) documents it.
+ */
+public class McplusBetaChunkProvider implements IChunkProvider {
+    private final World world;
+    private final boolean mapFeatures;
+    private final Random rand;
+    private final McplusBetaNoise.Octaves minLimit;
+    private final McplusBetaNoise.Octaves maxLimit;
+    private final McplusBetaNoise.Octaves main;
+    private final McplusBetaNoise.Octaves beach;
+    private final McplusBetaNoise.Octaves surface;
+    private final McplusBetaNoise.Octaves scale;
+    private final McplusBetaNoise.Octaves depth;
+    private final McplusBetaNoise.Octaves forest;
+    private final McplusBetaChunkManager climate;
+    private final MapGenBase caves = new MapGenCaves();
+    private final MapGenStronghold stronghold = new MapGenStronghold();
+    private final MapGenVillage village = new MapGenVillage();
+    private final MapGenMineshaft mineshaft = new MapGenMineshaft();
+    private final MapGenScatteredFeature scattered = new MapGenScatteredFeature();
+
+    private double[] noise;
+    private double[] mainNoise;
+    private double[] minNoise;
+    private double[] maxNoise;
+    private double[] scaleNoise;
+    private double[] depthNoise;
+    private double[] sandNoise;
+    private double[] gravelNoise;
+    private double[] stoneNoise;
+    private int[] betaBiomes;
+    private double[] temps;
+    private double[] rains;
+
+    public McplusBetaChunkProvider(World world, long seed, boolean mapFeatures) {
+        this.world = world;
+        this.mapFeatures = mapFeatures;
+        this.rand = new Random(seed);
+        this.minLimit = new McplusBetaNoise.Octaves(this.rand, 16);
+        this.maxLimit = new McplusBetaNoise.Octaves(this.rand, 16);
+        this.main = new McplusBetaNoise.Octaves(this.rand, 8);
+        this.beach = new McplusBetaNoise.Octaves(this.rand, 4);
+        this.surface = new McplusBetaNoise.Octaves(this.rand, 4);
+        this.scale = new McplusBetaNoise.Octaves(this.rand, 10);
+        this.depth = new McplusBetaNoise.Octaves(this.rand, 16);
+        this.forest = new McplusBetaNoise.Octaves(this.rand, 8);
+        WorldChunkManager m = world.getWorldChunkManager();
+        this.climate = m instanceof McplusBetaChunkManager ? (McplusBetaChunkManager) m : new McplusBetaChunkManager(seed);
+    }
+
+    /** Beta's climate for a chunk (x outermost), copied out of the shared biome source. */
+    private void climate(int cx, int cz) {
+        synchronized (this.climate) {
+            this.betaBiomes = this.climate.climate(this.betaBiomes, cx * 16, cz * 16, 16, 16);
+            if (this.temps == null) {
+                this.temps = new double[256];
+                this.rains = new double[256];
+            }
+            System.arraycopy(this.climate.temperature, 0, this.temps, 0, 256);
+            System.arraycopy(this.climate.rainfall, 0, this.rains, 0, 256);
+        }
+    }
+
+    private void terrain(int cx, int cz, byte[] blocks) {
+        int cells = 4;
+        int sea = 64;
+        int sx = cells + 1;
+        int sy = 17;
+        int sz = cells + 1;
+        this.noise = this.noiseField(this.noise, cx * cells, 0, cz * cells, sx, sy, sz);
+        for (int i = 0; i < cells; i++) {
+            for (int j = 0; j < cells; j++) {
+                for (int k = 0; k < 16; k++) {
+                    double d = 0.125;
+                    double n1 = this.noise[(i * sz + j) * sy + k];
+                    double n2 = this.noise[(i * sz + j + 1) * sy + k];
+                    double n3 = this.noise[((i + 1) * sz + j) * sy + k];
+                    double n4 = this.noise[((i + 1) * sz + j + 1) * sy + k];
+                    double s1 = (this.noise[(i * sz + j) * sy + k + 1] - n1) * d;
+                    double s2 = (this.noise[(i * sz + j + 1) * sy + k + 1] - n2) * d;
+                    double s3 = (this.noise[((i + 1) * sz + j) * sy + k + 1] - n3) * d;
+                    double s4 = (this.noise[((i + 1) * sz + j + 1) * sy + k + 1] - n4) * d;
+                    for (int l = 0; l < 8; l++) {
+                        double e = 0.25;
+                        double a = n1;
+                        double b = n2;
+                        double da = (n3 - n1) * e;
+                        double db = (n4 - n2) * e;
+                        for (int m = 0; m < 4; m++) {
+                            int idx = (m + i * 4) << 11 | (j * 4) << 7 | (k * 8 + l);
+                            double v = a;
+                            double dv = (b - a) * 0.25;
+                            for (int o = 0; o < 4; o++) {
+                                double t = this.temps[(i * 4 + m) * 16 + j * 4 + o];
+                                int y = k * 8 + l;
+                                int id = 0;
+                                if (y < sea) {
+                                    id = t < 0.5 && y >= sea - 1 ? Block.ice.blockID : Block.waterStill.blockID;
+                                }
+                                if (v > 0.0) {
+                                    id = Block.stone.blockID;
+                                }
+                                blocks[idx] = (byte) id;
+                                idx += 128;
+                                v += dv;
+                            }
+                            a += da;
+                            b += db;
+                        }
+                        n1 += s1;
+                        n2 += s2;
+                        n3 += s3;
+                        n4 += s4;
+                    }
+                }
+            }
+        }
+    }
+
+    private double[] noiseField(double[] out, int x, int y, int z, int sx, int sy, int sz) {
+        if (out == null || out.length < sx * sy * sz) {
+            out = new double[sx * sy * sz];
+        }
+        double hs = 684.412;
+        double vs = 684.412;
+        this.scaleNoise = this.scale.generate2D(this.scaleNoise, x, z, sx, sz, 1.121, 1.121);
+        this.depthNoise = this.depth.generate2D(this.depthNoise, x, z, sx, sz, 200.0, 200.0);
+        this.mainNoise = this.main.generate(this.mainNoise, x, y, z, sx, sy, sz, hs / 80.0, vs / 160.0, hs / 80.0);
+        this.minNoise = this.minLimit.generate(this.minNoise, x, y, z, sx, sy, sz, hs, vs, hs);
+        this.maxNoise = this.maxLimit.generate(this.maxNoise, x, y, z, sx, sy, sz, hs, vs, hs);
+        int n = 0;
+        int n2 = 0;
+        int step = 16 / sx;
+        for (int i = 0; i < sx; i++) {
+            int bx = i * step + step / 2;
+            for (int k = 0; k < sz; k++) {
+                int bz = k * step + step / 2;
+                double t = this.temps[bx * 16 + bz];
+                double r = this.rains[bx * 16 + bz] * t;
+                double f = 1.0 - r;
+                f *= f;
+                f *= f;
+                f = 1.0 - f;
+                double sc = (this.scaleNoise[n2] + 256.0) / 512.0;
+                sc *= f;
+                if (sc > 1.0) {
+                    sc = 1.0;
+                }
+                double dp = this.depthNoise[n2] / 8000.0;
+                if (dp < 0.0) {
+                    dp = -dp * 0.3;
+                }
+                dp = dp * 3.0 - 2.0;
+                if (dp < 0.0) {
+                    dp /= 2.0;
+                    if (dp < -1.0) {
+                        dp = -1.0;
+                    }
+                    dp /= 1.4;
+                    dp /= 2.0;
+                    sc = 0.0;
+                } else {
+                    if (dp > 1.0) {
+                        dp = 1.0;
+                    }
+                    dp /= 8.0;
+                }
+                if (sc < 0.0) {
+                    sc = 0.0;
+                }
+                sc += 0.5;
+                dp = dp * sy / 16.0;
+                double mid = sy / 2.0 + dp * 4.0;
+                n2++;
+                for (int j = 0; j < sy; j++) {
+                    double off = (j - mid) * 12.0 / sc;
+                    if (off < 0.0) {
+                        off *= 4.0;
+                    }
+                    double lo = this.minNoise[n] / 512.0;
+                    double hi = this.maxNoise[n] / 512.0;
+                    double sel = (this.mainNoise[n] / 10.0 + 1.0) / 2.0;
+                    double v = sel < 0.0 ? lo : sel > 1.0 ? hi : lo + (hi - lo) * sel;
+                    v -= off;
+                    if (j > sy - 4) {
+                        double top = (j - (sy - 4)) / 3.0F;
+                        v = v * (1.0 - top) + -10.0 * top;
+                    }
+                    out[n] = v;
+                    n++;
+                }
+            }
+        }
+        return out;
+    }
+
+    private void surface(int cx, int cz, byte[] blocks) {
+        int sea = 64;
+        double d = 0.03125;
+        this.sandNoise = this.beach.generate(this.sandNoise, cx * 16, cz * 16, 0.0, 16, 16, 1, d, d, 1.0);
+        this.gravelNoise = this.beach.generate(this.gravelNoise, cx * 16, 109.0134, cz * 16, 16, 1, 16, d, 1.0, d);
+        this.stoneNoise = this.surface.generate(this.stoneNoise, cx * 16, cz * 16, 0.0, 16, 16, 1, d * 2.0, d * 2.0, d * 2.0);
+        for (int z = 0; z < 16; z++) {
+            for (int x = 0; x < 16; x++) {
+                int b = this.betaBiomes[x * 16 + z];
+                boolean sandy = b == McplusBetaChunkManager.DESERT || b == McplusBetaChunkManager.ICE_DESERT;
+                byte topBiome = (byte) (sandy ? Block.sand.blockID : Block.grass.blockID);
+                byte fillBiome = (byte) (sandy ? Block.sand.blockID : Block.dirt.blockID);
+                boolean sand = this.sandNoise[z + x * 16] + this.rand.nextDouble() * 0.2 > 0.0;
+                boolean gravel = this.gravelNoise[z + x * 16] + this.rand.nextDouble() * 0.2 > 3.0;
+                int depth = (int) (this.stoneNoise[z + x * 16] / 3.0 + 3.0 + this.rand.nextDouble() * 0.25);
+                int run = -1;
+                byte top = topBiome;
+                byte fill = fillBiome;
+                for (int y = 127; y >= 0; y--) {
+                    int idx = (x * 16 + z) * 128 + y;
+                    if (y <= this.rand.nextInt(5)) {
+                        blocks[idx] = (byte) Block.bedrock.blockID;
+                        continue;
+                    }
+                    byte cur = blocks[idx];
+                    if (cur == 0) {
+                        run = -1;
+                        continue;
+                    }
+                    if (cur != Block.stone.blockID) {
+                        continue;
+                    }
+                    if (run == -1) {
+                        if (depth <= 0) {
+                            top = 0;
+                            fill = (byte) Block.stone.blockID;
+                        } else if (y >= sea - 4 && y <= sea + 1) {
+                            top = topBiome;
+                            fill = fillBiome;
+                            if (gravel) {
+                                top = 0;
+                                fill = (byte) Block.gravel.blockID;
+                            }
+                            if (sand) {
+                                top = (byte) Block.sand.blockID;
+                                fill = (byte) Block.sand.blockID;
+                            }
+                        }
+                        if (y < sea && top == 0) {
+                            top = (byte) Block.waterStill.blockID;
+                        }
+                        run = depth;
+                        blocks[idx] = y >= sea - 1 ? top : fill;
+                    } else if (run > 0) {
+                        run--;
+                        blocks[idx] = fill;
+                        if (run == 0 && fill == Block.sand.blockID) {
+                            run = this.rand.nextInt(4);
+                            fill = (byte) Block.sandStone.blockID;
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    @Override
+    public Chunk provideChunk(int cx, int cz) {
+        this.rand.setSeed(cx * 341873128712L + cz * 132897987541L);
+        byte[] blocks = new byte[32768];
+        this.climate(cx, cz);
+        this.terrain(cx, cz, blocks);
+        this.surface(cx, cz, blocks);
+        this.caves.generate(this, this.world, cx, cz, blocks);
+        if (this.mapFeatures) {
+            this.mineshaft.generate(this, this.world, cx, cz, blocks);
+            this.village.generate(this, this.world, cx, cz, blocks);
+            this.stronghold.generate(this, this.world, cx, cz, blocks);
+            this.scattered.generate(this, this.world, cx, cz, blocks);
+        }
+        Chunk chunk = new Chunk(this.world, blocks, cx, cz);
+        byte[] biomes = chunk.getBiomeArray();
+        for (int x = 0; x < 16; x++) {
+            for (int z = 0; z < 16; z++) {
+                biomes[z << 4 | x] = (byte) McplusBetaChunkManager.vanilla(this.betaBiomes[x * 16 + z]).biomeID;
+            }
+        }
+        chunk.generateSkylightMap();
+        return chunk;
+    }
+
+    @Override
+    public Chunk loadChunk(int cx, int cz) {
+        return this.provideChunk(cx, cz);
+    }
+
+    @Override
+    public boolean chunkExists(int cx, int cz) {
+        return true;
+    }
+
+    @Override
+    public void populate(IChunkProvider provider, int cx, int cz) {
+        BlockSand.fallInstantly = true;
+        int x0 = cx * 16;
+        int z0 = cz * 16;
+        this.chunkX0 = x0;
+        this.chunkZ0 = z0;
+        int betaHere;
+        synchronized (this.climate) {
+            betaHere = this.climate.climate(null, x0 + 16, z0 + 16, 1, 1)[0];
+        }
+        this.rand.setSeed(this.world.getSeed());
+        long a = this.rand.nextLong() / 2L * 2L + 1L;
+        long b = this.rand.nextLong() / 2L * 2L + 1L;
+        this.rand.setSeed(cx * a + cz * b ^ this.world.getSeed());
+        boolean villageHere = false;
+        if (this.mapFeatures) {
+            this.mineshaft.generateStructuresInChunk(this.world, this.rand, cx, cz);
+            villageHere = this.village.generateStructuresInChunk(this.world, this.rand, cx, cz);
+            this.stronghold.generateStructuresInChunk(this.world, this.rand, cx, cz);
+            this.scattered.generateStructuresInChunk(this.world, this.rand, cx, cz);
+        }
+        Random r = this.rand;
+        World w = this.world;
+        if (!villageHere && r.nextInt(4) == 0) {
+            new WorldGenLakes(Block.waterStill.blockID).generate(w, r, x0 + r.nextInt(16) + 8, r.nextInt(128), z0 + r.nextInt(16) + 8);
+        }
+        if (!villageHere && r.nextInt(8) == 0) {
+            int x = x0 + r.nextInt(16) + 8;
+            int y = r.nextInt(r.nextInt(120) + 8);
+            int z = z0 + r.nextInt(16) + 8;
+            if (y < 64 || r.nextInt(10) == 0) {
+                new WorldGenLakes(Block.lavaStill.blockID).generate(w, r, x, y, z);
+            }
+        }
+        for (int i = 0; i < 8; i++) {
+            new WorldGenDungeons().generate(w, r, x0 + r.nextInt(16) + 8, r.nextInt(128), z0 + r.nextInt(16) + 8);
+        }
+        for (int i = 0; i < 10; i++) {
+            new WorldGenClay(32).generate(w, r, x0 + r.nextInt(16), r.nextInt(128), z0 + r.nextInt(16));
+        }
+        this.ore(Block.dirt.blockID, 32, 20, 128);
+        this.ore(Block.gravel.blockID, 32, 10, 128);
+        this.ore(Block.oreCoal.blockID, 16, 20, 128);
+        this.ore(Block.oreIron.blockID, 8, 20, 64);
+        this.ore(Block.oreGold.blockID, 8, 2, 32);
+        this.ore(Block.oreRedstone.blockID, 7, 8, 16);
+        this.ore(Block.oreDiamond.blockID, 7, 1, 16);
+        new WorldGenMinable(Block.oreLapis.blockID, 6).generate(w, r, x0 + r.nextInt(16), r.nextInt(16) + r.nextInt(16), z0 + r.nextInt(16));
+
+        int trees = (int) ((this.forest.sample(x0 * 0.5, z0 * 0.5) / 8.0 + r.nextDouble() * 4.0 + 4.0) / 3.0);
+        int count = r.nextInt(10) == 0 ? 1 : 0;
+        switch (betaHere) {
+            case McplusBetaChunkManager.FOREST:
+            case McplusBetaChunkManager.RAINFOREST:
+            case McplusBetaChunkManager.TAIGA:
+                count += trees + 5;
+                break;
+            case McplusBetaChunkManager.SEASONAL_FOREST:
+                count += trees + 2;
+                break;
+            case McplusBetaChunkManager.DESERT:
+            case McplusBetaChunkManager.TUNDRA:
+            case McplusBetaChunkManager.PLAINS:
+                count -= 20;
+                break;
+            default:
+                break;
+        }
+        for (int i = 0; i < count; i++) {
+            int x = x0 + r.nextInt(16) + 8;
+            int z = z0 + r.nextInt(16) + 8;
+            WorldGenerator g = this.tree(betaHere, r);
+            g.generate(w, r, x, w.getHeightValue(x, z), z);
+        }
+        int flowers = betaHere == McplusBetaChunkManager.FOREST ? 2 : betaHere == McplusBetaChunkManager.SEASONAL_FOREST ? 4
+            : betaHere == McplusBetaChunkManager.TAIGA ? 2 : betaHere == McplusBetaChunkManager.PLAINS ? 3 : 0;
+        for (int i = 0; i < flowers; i++) {
+            new WorldGenFlowers(Block.plantYellow.blockID).generate(w, r, x0 + r.nextInt(16) + 8, r.nextInt(128), z0 + r.nextInt(16) + 8);
+        }
+        int grass = betaHere == McplusBetaChunkManager.FOREST ? 2 : betaHere == McplusBetaChunkManager.RAINFOREST ? 10
+            : betaHere == McplusBetaChunkManager.SEASONAL_FOREST ? 2 : betaHere == McplusBetaChunkManager.TAIGA ? 1
+            : betaHere == McplusBetaChunkManager.PLAINS ? 10 : 0;
+        for (int i = 0; i < grass; i++) {
+            int kind = betaHere == McplusBetaChunkManager.RAINFOREST && r.nextInt(3) != 0 ? 2 : 1;
+            new WorldGenTallGrass(Block.tallGrass.blockID, kind).generate(w, r, x0 + r.nextInt(16) + 8, r.nextInt(128), z0 + r.nextInt(16) + 8);
+        }
+        int dead = betaHere == McplusBetaChunkManager.DESERT ? 2 : 0;
+        for (int i = 0; i < dead; i++) {
+            new WorldGenDeadBush(Block.deadBush.blockID).generate(w, r, x0 + r.nextInt(16) + 8, r.nextInt(128), z0 + r.nextInt(16) + 8);
+        }
+        if (r.nextInt(2) == 0) {
+            new WorldGenFlowers(Block.plantRed.blockID).generate(w, r, x0 + r.nextInt(16) + 8, r.nextInt(128), z0 + r.nextInt(16) + 8);
+        }
+        if (r.nextInt(4) == 0) {
+            new WorldGenFlowers(Block.mushroomBrown.blockID).generate(w, r, x0 + r.nextInt(16) + 8, r.nextInt(128), z0 + r.nextInt(16) + 8);
+        }
+        if (r.nextInt(8) == 0) {
+            new WorldGenFlowers(Block.mushroomRed.blockID).generate(w, r, x0 + r.nextInt(16) + 8, r.nextInt(128), z0 + r.nextInt(16) + 8);
+        }
+        for (int i = 0; i < 10; i++) {
+            new WorldGenReed().generate(w, r, x0 + r.nextInt(16) + 8, r.nextInt(128), z0 + r.nextInt(16) + 8);
+        }
+        if (r.nextInt(32) == 0) {
+            new WorldGenPumpkin().generate(w, r, x0 + r.nextInt(16) + 8, r.nextInt(128), z0 + r.nextInt(16) + 8);
+        }
+        int cactus = betaHere == McplusBetaChunkManager.DESERT ? 10 : 0;
+        for (int i = 0; i < cactus; i++) {
+            new WorldGenCactus().generate(w, r, x0 + r.nextInt(16) + 8, r.nextInt(128), z0 + r.nextInt(16) + 8);
+        }
+        for (int i = 0; i < 50; i++) {
+            new WorldGenLiquids(Block.waterMoving.blockID).generate(w, r, x0 + r.nextInt(16) + 8, r.nextInt(r.nextInt(120) + 8), z0 + r.nextInt(16) + 8);
+        }
+        for (int i = 0; i < 20; i++) {
+            new WorldGenLiquids(Block.lavaMoving.blockID).generate(w, r, x0 + r.nextInt(16) + 8, r.nextInt(r.nextInt(r.nextInt(112) + 8) + 8), z0 + r.nextInt(16) + 8);
+        }
+        SpawnerAnimals.performWorldGenSpawning(w, w.getBiomeGenForCoords(x0 + 16, z0 + 16), x0 + 8, z0 + 8, 16, 16, r);
+        // snow by Beta temperature (colder higher up)
+        double[] t;
+        synchronized (this.climate) {
+            this.climate.climate(null, x0 + 8, z0 + 8, 16, 16);
+            t = this.climate.temperature.clone();
+        }
+        for (int i = 0; i < 16; i++) {
+            for (int k = 0; k < 16; k++) {
+                int x = x0 + 8 + i;
+                int z = z0 + 8 + k;
+                int y = w.getPrecipitationHeight(x, z);
+                double temp = t[i * 16 + k] - (y - 64) / 64.0 * 0.3;
+                if (temp < 0.5 && y > 0 && y < 128 && w.isAirBlock(x, y, z)) {
+                    Material below = w.getBlockMaterial(x, y - 1, z);
+                    if (below.isSolid() && below != Material.ice) {
+                        w.setBlock(x, y, z, Block.snow.blockID, 0, 2);
+                    }
+                }
+            }
+        }
+        BlockSand.fallInstantly = false;
+    }
+
+    private void ore(int id, int size, int tries, int maxY) {
+        for (int i = 0; i < tries; i++) {
+            int x = this.rand.nextInt(16);
+            int y = this.rand.nextInt(maxY);
+            int z = this.rand.nextInt(16);
+            new WorldGenMinable(id, size).generate(this.world, this.rand, x + this.chunkX0, y, z + this.chunkZ0);
+        }
+    }
+
+    private int chunkX0;
+    private int chunkZ0;
+
+    /** Beta's tree kinds per biome. */
+    private WorldGenerator tree(int biome, Random r) {
+        switch (biome) {
+            case McplusBetaChunkManager.FOREST:
+                return r.nextInt(5) == 0 ? new WorldGenForest(false) : r.nextInt(3) == 0 ? new WorldGenBigTree(false) : new WorldGenTrees(false);
+            case McplusBetaChunkManager.RAINFOREST:
+                return r.nextInt(3) == 0 ? new WorldGenBigTree(false) : new WorldGenTrees(false);
+            case McplusBetaChunkManager.TAIGA:
+                return r.nextInt(3) == 0 ? new WorldGenTaiga1() : new WorldGenTaiga2(false);
+            default:
+                return r.nextInt(10) == 0 ? new WorldGenBigTree(false) : new WorldGenTrees(false);
+        }
+    }
+
+    @Override
+    public boolean saveChunks(boolean all, IProgressUpdate progress) {
+        return true;
+    }
+
+    @Override
+    public boolean unloadQueuedChunks() {
+        return false;
+    }
+
+    @Override
+    public boolean canSave() {
+        return true;
+    }
+
+    @Override
+    public String makeString() {
+        return "BetaLevelSource";
+    }
+
+    @Override
+    public List getPossibleCreatures(EnumCreatureType type, int x, int y, int z) {
+        BiomeGenBase b = this.world.getBiomeGenForCoords(x, z);
+        if (b == null) {
+            return null;
+        }
+        return type == EnumCreatureType.monster && this.mapFeatures && this.scattered.func_143030_a(x, y, z)
+            ? this.scattered.getScatteredFeatureSpawnList() : b.getSpawnableList(type);
+    }
+
+    @Override
+    public ChunkPosition findClosestStructure(World w, String name, int x, int y, int z) {
+        return "Stronghold".equals(name) && this.mapFeatures ? this.stronghold.getNearestInstance(w, x, y, z) : null;
+    }
+
+    @Override
+    public int getLoadedChunkCount() {
+        return 0;
+    }
+
+    @Override
+    public void recreateStructures(int cx, int cz) {
+        if (this.mapFeatures) {
+            this.mineshaft.generate(this, this.world, cx, cz, null);
+            this.village.generate(this, this.world, cx, cz, null);
+            this.stronghold.generate(this, this.world, cx, cz, null);
+            this.scattered.generate(this, this.world, cx, cz, null);
+        }
+    }
+
+    @Override
+    public void saveExtraData() {
+    }
+}

@@ -1,0 +1,11 @@
+--- a/src/net/minecraft/src/ThreadedFileIOBase.java
++++ b/src/net/minecraft/src/ThreadedFileIOBase.java
+@@ -56,7 +56,7 @@
+         }
+     }
+ 
+-    public void waitForFinish() {
++    public void waitForFinish() throws InterruptedException {
+         this.isThreadWaiting = true;
+ 
+         while (this.writeQueuedCounter != this.savedIOCounter) {

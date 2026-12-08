@@ -1,0 +1,25 @@
+--- a/src/net/minecraft/src/FallbackResourceManager.java
++++ b/src/net/minecraft/src/FallbackResourceManager.java
+@@ -25,7 +25,7 @@
+     }
+ 
+     @Override
+-    public Resource getResource(ResourceLocation var1) {
++    public Resource getResource(ResourceLocation var1) throws java.io.IOException {
+         ResourcePack var2 = null;
+         ResourceLocation var3 = getLocationMcmeta(var1);
+ 
+@@ -49,11 +49,11 @@
+     }
+ 
+     @Override
+-    public List getAllResources(ResourceLocation var1) {
++    public List getAllResources(ResourceLocation var1) throws java.io.IOException {
+         ArrayList var2 = Lists.newArrayList();
+         ResourceLocation var3 = getLocationMcmeta(var1);
+ 
+-        for (ResourcePack var5 : this.resourcePacks) {
++        for (ResourcePack var5 : (Iterable<ResourcePack>)this.resourcePacks) {
+             if (var5.resourceExists(var1)) {
+                 InputStream var6 = var5.resourceExists(var3) ? var5.getInputStream(var3) : null;
+                 var2.add(new SimpleResource(var1, var5.getInputStream(var1), var6, this.frmMetadataSerializer));

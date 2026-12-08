@@ -1,0 +1,20 @@
+--- a/src/net/minecraft/src/HttpUtil.java
++++ b/src/net/minecraft/src/HttpUtil.java
+@@ -20,7 +20,7 @@
+     public static String buildPostString(Map var0) {
+         StringBuilder var1 = new StringBuilder();
+ 
+-        for (Entry var3 : var0.entrySet()) {
++        for (Entry var3 : (Iterable<Entry>)var0.entrySet()) {
+             if (var1.length() > 0) {
+                 var1.append('&');
+             }
+@@ -92,7 +92,7 @@
+         }
+     }
+ 
+-    public static int func_76181_a() {
++    public static int func_76181_a() throws IOException {
+         ServerSocket var0 = null;
+         int var1 = -1;
+ 

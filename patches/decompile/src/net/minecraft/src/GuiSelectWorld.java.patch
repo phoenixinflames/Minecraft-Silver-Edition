@@ -1,0 +1,11 @@
+--- a/src/net/minecraft/src/GuiSelectWorld.java
++++ b/src/net/minecraft/src/GuiSelectWorld.java
+@@ -48,7 +48,7 @@
+         this.initButtons();
+     }
+ 
+-    private void loadSaves() {
++    private void loadSaves() throws AnvilConverterException {
+         ISaveFormat var1 = this.mc.getSaveLoader();
+         this.saveList = var1.getSaveList();
+         Collections.sort(this.saveList);

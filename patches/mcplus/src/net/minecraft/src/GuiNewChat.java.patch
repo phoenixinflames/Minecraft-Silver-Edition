@@ -1,0 +1,70 @@
+--- a/src/net/minecraft/src/GuiNewChat.java
++++ b/src/net/minecraft/src/GuiNewChat.java
+@@ -182,16 +182,44 @@
+         }
+     }
+ 
++    /**
++     * mcplus: a long link wraps onto the next chat line and clicking gave only the clicked piece.
++     * Finds the whole word in the original (unwrapped) message that the clicked piece belongs to.
++     */
++    String mcplusWholeWord(ChatClickData cd) {
++        String piece = cd.getClickedUrl();
++        ChatLine shown = cd.mcplusLine();
++        if (piece == null || piece.isEmpty() || shown == null) {
++            return piece;
++        }
++        for (Object o : this.chatLines) {
++            ChatLine full = (ChatLine) o;
++            if (full.getUpdatedCounter() != shown.getUpdatedCounter() || full.getChatLineID() != shown.getChatLineID()) {
++                continue;
++            }
++            String text = StringUtils.stripControlCodes(full.getChatLineString());
++            if (!text.contains(piece)) {
++                continue;
++            }
++            for (String word : text.split("\\s+")) {
++                if (word.contains(piece)) {
++                    return word;
++                }
++            }
++        }
++        return piece;
++    }
++
+     public ChatClickData func_73766_a(int var1, int var2) {
+         if (!this.getChatOpen()) {
+             return null;
+         }
+ 
+         ScaledResolution var3 = new ScaledResolution(this.mc.gameSettings, this.mc.displayWidth, this.mc.displayHeight);
+-        int var4 = var3.getScaleFactor();
++        double var4 = var3.mcplusScale(); // mcplus: half-step GUI scales
+         float var5 = this.func_96131_h();
+-        int var6 = var1 / var4 - 3;
+-        int var7 = var2 / var4 - 25;
++        int var6 = (int) (var1 / var4) - 3;
++        int var7 = (int) (var2 / var4) - 25;
+         var6 = MathHelper.floor_float(var6 / var5);
+         var7 = MathHelper.floor_float(var7 / var5);
+         if (var6 >= 0 && var7 >= 0) {
+@@ -243,7 +271,9 @@
+     }
+ 
+     public int func_96126_f() {
+-        return func_96128_a(this.mc.gameSettings.chatWidth);
++        // mcplus: never wider than the screen
++        int max = new ScaledResolution(this.mc.gameSettings, this.mc.displayWidth, this.mc.displayHeight).getScaledWidth() - 6;
++        return Math.max(40, Math.min(func_96128_a(this.mc.gameSettings.chatWidth), max));
+     }
+ 
+     public int func_96133_g() {
+@@ -255,7 +285,7 @@
+     }
+ 
+     public static final int func_96128_a(float var0) {
+-        short var1 = 320;
++        short var1 = 640; // mcplus: chat can be twice as wide as vanilla's 320
+         byte var2 = 40;
+         return MathHelper.floor_float(var0 * (var1 - var2) + var2);
+     }

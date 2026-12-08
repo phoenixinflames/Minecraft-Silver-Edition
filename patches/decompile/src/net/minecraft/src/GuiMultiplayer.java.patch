@@ -1,0 +1,29 @@
+--- a/src/net/minecraft/src/GuiMultiplayer.java
++++ b/src/net/minecraft/src/GuiMultiplayer.java
+@@ -232,7 +232,7 @@
+         this.mc.displayGuiScreen(new GuiConnecting(this, this.mc, var1));
+     }
+ 
+-    private static void func_74017_b(ServerData var0) {
++    private static void func_74017_b(ServerData var0) throws IOException {
+         ServerAddress var1 = ServerAddress.func_78860_a(var0.serverIP);
+         Socket var2 = null;
+         DataInputStream var3 = null;
+@@ -284,7 +284,7 @@
+                 }
+             } else {
+                 String[] var29 = var6.split("\u00a7");
+-                Serializable var28 = var29[0];
++                String var28 = var29[0];
+                 int var9 = -1;
+                 int var10 = -1;
+ 
+@@ -399,7 +399,7 @@
+     }
+ 
+     // $VF: synthetic method
+-    static void func_82291_a(ServerData var0) {
++    static void func_82291_a(ServerData var0) throws IOException {
+         func_74017_b(var0);
+     }
+ 

@@ -1,0 +1,11 @@
+--- a/src/net/minecraft/src/WorldManager.java
++++ b/src/net/minecraft/src/WorldManager.java
+@@ -87,7 +87,7 @@
+ 
+     @Override
+     public void destroyBlockPartially(int var1, int var2, int var3, int var4, int var5) {
+-        for (EntityPlayerMP var7 : this.mcServer.getConfigurationManager().playerEntityList) {
++        for (EntityPlayerMP var7 : (Iterable<EntityPlayerMP>)this.mcServer.getConfigurationManager().playerEntityList) {
+             if (var7 != null && var7.worldObj == this.theWorldServer && var7.entityId != var1) {
+                 double var8 = var2 - var7.posX;
+                 double var10 = var3 - var7.posY;

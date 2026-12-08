@@ -1,0 +1,11 @@
+--- a/src/net/minecraft/src/ISaveFormat.java
++++ b/src/net/minecraft/src/ISaveFormat.java
+@@ -5,7 +5,7 @@
+ public interface ISaveFormat {
+     ISaveHandler getSaveLoader(String var1, boolean var2);
+ 
+-    List getSaveList();
++    List getSaveList() throws AnvilConverterException;
+ 
+     void flushCache();
+ 

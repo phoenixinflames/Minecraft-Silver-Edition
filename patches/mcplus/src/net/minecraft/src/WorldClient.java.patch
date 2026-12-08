@@ -1,0 +1,33 @@
+--- a/src/net/minecraft/src/WorldClient.java
++++ b/src/net/minecraft/src/WorldClient.java
+@@ -19,6 +19,8 @@
+         this.difficultySetting = var4;
+         this.setSpawnLocation(8, 64, 8);
+         this.mapStorage = var1.mapStorage;
++        McplusClientLight.clear(); // mcplus
++        ChunkCache.mcplusClearBiomeCopies(); // mcplus
+     }
+ 
+     @Override
+@@ -60,6 +62,7 @@
+     @Override
+     protected void tickBlocksAndAmbiance() {
+         super.tickBlocksAndAmbiance();
++        McplusClientLight.tick(this); // mcplus: repair sky light in distant chunks
+         this.previousActiveChunkSet.retainAll(this.activeChunkSet);
+         if (this.previousActiveChunkSet.size() == this.activeChunkSet.size()) {
+             this.previousActiveChunkSet.clear();
+@@ -164,6 +167,13 @@
+ 
+     public boolean setBlockAndMetadataAndInvalidate(int var1, int var2, int var3, int var4, int var5) {
+         this.invalidateBlockReceiveRegion(var1, var2, var3, var1, var2, var3);
++        int old = this.getBlockId(var1, var2, var3);
++        if (old != var4 && (old | 1) == (var4 | 1) && (old >> 1 == 4 || old >> 1 == 5) // 8/9 water, 10/11 lava
++            && this.getBlockMetadata(var1, var2, var3) == var5) {
++            // mcplus: water/lava only switching between its flowing and still block (cave lava left flowing by
++            // world generation settles as random ticks reach it): drawn the same, so no mesh rebuild.
++            return super.setBlock(var1, var2, var3, var4, var5, 4);
++        }
+         return super.setBlock(var1, var2, var3, var4, var5, 3);
+     }
+ 

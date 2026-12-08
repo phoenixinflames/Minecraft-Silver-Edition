@@ -1,0 +1,728 @@
+--- a/src/net/minecraft/src/RenderBlocks.java
++++ b/src/net/minecraft/src/RenderBlocks.java
+@@ -178,12 +178,20 @@
+         this.renderAllFaces = false;
+     }
+ 
++    /**
++     * mcplus: set on chunk builder threads. Fences, panes and vines then skip setBlockBoundsBasedOnState (it writes the
++     * shared Block, and their drawing never reads it back: they set their own render bounds).
++     */
++    boolean mcplusOffThread;
++
+     public boolean renderBlockByRenderType(Block var1, int var2, int var3, int var4) {
+         int var5 = var1.getRenderType();
+         if (var5 == -1) {
+             return false;
+         } else {
+-            var1.setBlockBoundsBasedOnState(this.blockAccess, var2, var3, var4);
++            if (!this.mcplusOffThread) {
++                var1.setBlockBoundsBasedOnState(this.blockAccess, var2, var3, var4);
++            }
+             this.setRenderBoundsFromBlock(var1);
+             if (var5 == 0) {
+                 return this.renderStandardBlock(var1, var2, var3, var4);
+@@ -298,7 +306,7 @@
+     }
+ 
+     private boolean renderBlockBed(Block var1, int var2, int var3, int var4) {
+-        Tessellator var5 = Tessellator.instance;
++        Tessellator var5 = Tessellator.mcplusGet();
+         int var6 = this.blockAccess.getBlockMetadata(var2, var3, var4);
+         int var7 = BlockBed.getDirection(var6);
+         boolean var8 = BlockBed.isBlockHeadOfBed(var6);
+@@ -444,7 +452,7 @@
+         this.renderStandardBlock(var1, var2, var3, var4);
+         this.renderAllFaces = false;
+         this.clearOverrideBlockTexture();
+-        Tessellator var5 = Tessellator.instance;
++        Tessellator var5 = Tessellator.mcplusGet();
+         var5.setBrightness(var1.getMixedBrightnessForBlock(this.blockAccess, var2, var3, var4));
+         float var6 = 1.0F;
+         int var7 = var1.colorMultiplier(this.blockAccess, var2, var3, var4);
+@@ -498,7 +506,7 @@
+ 
+     private boolean renderBlockCauldron(BlockCauldron var1, int var2, int var3, int var4) {
+         this.renderStandardBlock(var1, var2, var3, var4);
+-        Tessellator var5 = Tessellator.instance;
++        Tessellator var5 = Tessellator.mcplusGet();
+         var5.setBrightness(var1.getMixedBrightnessForBlock(this.blockAccess, var2, var3, var4));
+         float var6 = 1.0F;
+         int var7 = var1.colorMultiplier(this.blockAccess, var2, var3, var4);
+@@ -539,7 +547,7 @@
+ 
+     private boolean renderBlockFlowerpot(BlockFlowerPot var1, int var2, int var3, int var4) {
+         this.renderStandardBlock(var1, var2, var3, var4);
+-        Tessellator var5 = Tessellator.instance;
++        Tessellator var5 = Tessellator.mcplusGet();
+         var5.setBrightness(var1.getMixedBrightnessForBlock(this.blockAccess, var2, var3, var4));
+         float var6 = 1.0F;
+         int var7 = var1.colorMultiplier(this.blockAccess, var2, var3, var4);
+@@ -632,7 +640,7 @@
+     }
+ 
+     public boolean renderBlockAnvilMetadata(BlockAnvil var1, int var2, int var3, int var4, int var5) {
+-        Tessellator var6 = Tessellator.instance;
++        Tessellator var6 = Tessellator.mcplusGet();
+         var6.setBrightness(var1.getMixedBrightnessForBlock(this.blockAccess, var2, var3, var4));
+         float var7 = 1.0F;
+         int var8 = var1.colorMultiplier(this.blockAccess, var2, var3, var4);
+@@ -710,7 +718,7 @@
+         var1.field_82521_b = var5;
+         this.setRenderBounds(0.5F - var7, var6, 0.5F - var9, 0.5F + var7, var6 + var8, 0.5F + var9);
+         if (var11) {
+-            Tessellator var16 = Tessellator.instance;
++            Tessellator var16 = Tessellator.mcplusGet();
+             var16.startDrawingQuads();
+             var16.setNormal(0.0F, -1.0F, 0.0F);
+             this.renderFaceYNeg(var1, 0.0, 0.0, 0.0, this.getBlockIconFromSideAndMetadata(var1, 0, var12));
+@@ -744,7 +752,7 @@
+ 
+     public boolean renderBlockTorch(Block var1, int var2, int var3, int var4) {
+         int var5 = this.blockAccess.getBlockMetadata(var2, var3, var4);
+-        Tessellator var6 = Tessellator.instance;
++        Tessellator var6 = Tessellator.mcplusGet();
+         var6.setBrightness(var1.getMixedBrightnessForBlock(this.blockAccess, var2, var3, var4));
+         var6.setColorOpaque_F(1.0F, 1.0F, 1.0F);
+         double var7 = 0.4F;
+@@ -769,7 +777,7 @@
+         int var5 = this.blockAccess.getBlockMetadata(var2, var3, var4);
+         int var6 = var5 & 3;
+         int var7 = (var5 & 12) >> 2;
+-        Tessellator var8 = Tessellator.instance;
++        Tessellator var8 = Tessellator.mcplusGet();
+         var8.setBrightness(var1.getMixedBrightnessForBlock(this.blockAccess, var2, var3, var4));
+         var8.setColorOpaque_F(1.0F, 1.0F, 1.0F);
+         double var9 = -0.1875;
+@@ -840,7 +848,7 @@
+     }
+ 
+     private boolean renderBlockComparator(BlockComparator var1, int var2, int var3, int var4) {
+-        Tessellator var5 = Tessellator.instance;
++        Tessellator var5 = Tessellator.mcplusGet();
+         var5.setBrightness(var1.getMixedBrightnessForBlock(this.blockAccess, var2, var3, var4));
+         var5.setColorOpaque_F(1.0F, 1.0F, 1.0F);
+         int var6 = this.blockAccess.getBlockMetadata(var2, var3, var4);
+@@ -886,14 +894,14 @@
+     }
+ 
+     private boolean renderBlockRedstoneLogic(BlockRedstoneLogic var1, int var2, int var3, int var4) {
+-        Tessellator var5 = Tessellator.instance;
++        Tessellator var5 = Tessellator.mcplusGet();
+         this.renderBlockRedstoneLogicMetadata(var1, var2, var3, var4, this.blockAccess.getBlockMetadata(var2, var3, var4) & 3);
+         return true;
+     }
+ 
+     private void renderBlockRedstoneLogicMetadata(BlockRedstoneLogic var1, int var2, int var3, int var4, int var5) {
+         this.renderStandardBlock(var1, var2, var3, var4);
+-        Tessellator var6 = Tessellator.instance;
++        Tessellator var6 = Tessellator.mcplusGet();
+         var6.setBrightness(var1.getMixedBrightnessForBlock(this.blockAccess, var2, var3, var4));
+         var6.setColorOpaque_F(1.0F, 1.0F, 1.0F);
+         int var7 = this.blockAccess.getBlockMetadata(var2, var3, var4);
+@@ -1062,7 +1070,7 @@
+             var16 = this.overrideBlockTexture;
+         }
+ 
+-        Tessellator var17 = Tessellator.instance;
++        Tessellator var17 = Tessellator.mcplusGet();
+         double var18 = var16.getMinU();
+         double var20 = var16.getMinV();
+         double var22 = var16.getInterpolatedU(var14);
+@@ -1080,7 +1088,7 @@
+             var16 = this.overrideBlockTexture;
+         }
+ 
+-        Tessellator var17 = Tessellator.instance;
++        Tessellator var17 = Tessellator.mcplusGet();
+         double var18 = var16.getMinU();
+         double var20 = var16.getMinV();
+         double var22 = var16.getInterpolatedU(var14);
+@@ -1098,7 +1106,7 @@
+             var16 = this.overrideBlockTexture;
+         }
+ 
+-        Tessellator var17 = Tessellator.instance;
++        Tessellator var17 = Tessellator.mcplusGet();
+         double var18 = var16.getMinU();
+         double var20 = var16.getMinV();
+         double var22 = var16.getInterpolatedU(var14);
+@@ -1231,7 +1239,7 @@
+         int var5 = this.blockAccess.getBlockMetadata(var2, var3, var4);
+         int var6 = var5 & 7;
+         boolean var7 = (var5 & 8) > 0;
+-        Tessellator var8 = Tessellator.instance;
++        Tessellator var8 = Tessellator.mcplusGet();
+         boolean var9 = this.hasOverrideBlockTexture();
+         if (!var9) {
+             this.setOverrideBlockTexture(this.getBlockIcon(Block.cobblestone));
+@@ -1402,7 +1410,7 @@
+     }
+ 
+     public boolean renderBlockTripWireSource(Block var1, int var2, int var3, int var4) {
+-        Tessellator var5 = Tessellator.instance;
++        Tessellator var5 = Tessellator.mcplusGet();
+         int var6 = this.blockAccess.getBlockMetadata(var2, var3, var4);
+         int var7 = var6 & 3;
+         boolean var8 = (var6 & 4) == 4;
+@@ -1708,7 +1716,7 @@
+     }
+ 
+     public boolean renderBlockTripWire(Block var1, int var2, int var3, int var4) {
+-        Tessellator var5 = Tessellator.instance;
++        Tessellator var5 = Tessellator.mcplusGet();
+         Icon var6 = this.getBlockIconFromSide(var1, 0);
+         int var7 = this.blockAccess.getBlockMetadata(var2, var3, var4);
+         boolean var8 = (var7 & 4) == 4;
+@@ -1829,7 +1837,7 @@
+     }
+ 
+     public boolean renderBlockFire(BlockFire var1, int var2, int var3, int var4) {
+-        Tessellator var5 = Tessellator.instance;
++        Tessellator var5 = Tessellator.mcplusGet();
+         Icon var6 = var1.getFireIcon(0);
+         Icon var7 = var1.getFireIcon(1);
+         Icon var8 = var6;
+@@ -2016,7 +2024,7 @@
+     }
+ 
+     public boolean renderBlockRedstoneWire(Block var1, int var2, int var3, int var4) {
+-        Tessellator var5 = Tessellator.instance;
++        Tessellator var5 = Tessellator.mcplusGet();
+         int var6 = this.blockAccess.getBlockMetadata(var2, var3, var4);
+         Icon var7 = BlockRedstoneWire.getRedstoneWireIcon("cross");
+         Icon var8 = BlockRedstoneWire.getRedstoneWireIcon("line");
+@@ -2226,7 +2234,7 @@
+     }
+ 
+     public boolean renderBlockMinecartTrack(BlockRailBase var1, int var2, int var3, int var4) {
+-        Tessellator var5 = Tessellator.instance;
++        Tessellator var5 = Tessellator.mcplusGet();
+         int var6 = this.blockAccess.getBlockMetadata(var2, var3, var4);
+         Icon var7 = this.getBlockIconFromSideAndMetadata(var1, 0, var6);
+         if (this.hasOverrideBlockTexture()) {
+@@ -2293,7 +2301,7 @@
+     }
+ 
+     public boolean renderBlockLadder(Block var1, int var2, int var3, int var4) {
+-        Tessellator var5 = Tessellator.instance;
++        Tessellator var5 = Tessellator.mcplusGet();
+         Icon var6 = this.getBlockIconFromSide(var1, 0);
+         if (this.hasOverrideBlockTexture()) {
+             var6 = this.overrideBlockTexture;
+@@ -2341,7 +2349,7 @@
+     }
+ 
+     public boolean renderBlockVine(Block var1, int var2, int var3, int var4) {
+-        Tessellator var5 = Tessellator.instance;
++        Tessellator var5 = Tessellator.mcplusGet();
+         Icon var6 = this.getBlockIconFromSide(var1, 0);
+         if (this.hasOverrideBlockTexture()) {
+             var6 = this.overrideBlockTexture;
+@@ -2416,7 +2424,7 @@
+ 
+     public boolean renderBlockPane(BlockPane var1, int var2, int var3, int var4) {
+         int var5 = this.blockAccess.getHeight();
+-        Tessellator var6 = Tessellator.instance;
++        Tessellator var6 = Tessellator.mcplusGet();
+         var6.setBrightness(var1.getMixedBrightnessForBlock(this.blockAccess, var2, var3, var4));
+         float var7 = 1.0F;
+         int var8 = var1.colorMultiplier(this.blockAccess, var2, var3, var4);
+@@ -2796,7 +2804,7 @@
+     }
+ 
+     public boolean renderCrossedSquares(Block var1, int var2, int var3, int var4) {
+-        Tessellator var5 = Tessellator.instance;
++        Tessellator var5 = Tessellator.mcplusGet();
+         var5.setBrightness(var1.getMixedBrightnessForBlock(this.blockAccess, var2, var3, var4));
+         float var6 = 1.0F;
+         int var7 = var1.colorMultiplier(this.blockAccess, var2, var3, var4);
+@@ -2830,7 +2838,7 @@
+ 
+     public boolean renderBlockStem(Block var1, int var2, int var3, int var4) {
+         BlockStem var5 = (BlockStem)var1;
+-        Tessellator var6 = Tessellator.instance;
++        Tessellator var6 = Tessellator.mcplusGet();
+         var6.setBrightness(var5.getMixedBrightnessForBlock(this.blockAccess, var2, var3, var4));
+         float var7 = 1.0F;
+         int var8 = var5.colorMultiplier(this.blockAccess, var2, var3, var4);
+@@ -2860,7 +2868,7 @@
+     }
+ 
+     public boolean renderBlockCrops(Block var1, int var2, int var3, int var4) {
+-        Tessellator var5 = Tessellator.instance;
++        Tessellator var5 = Tessellator.mcplusGet();
+         var5.setBrightness(var1.getMixedBrightnessForBlock(this.blockAccess, var2, var3, var4));
+         var5.setColorOpaque_F(1.0F, 1.0F, 1.0F);
+         this.renderBlockCropsImpl(var1, this.blockAccess.getBlockMetadata(var2, var3, var4), var2, var3 - 0.0625F, var4);
+@@ -2868,7 +2876,7 @@
+     }
+ 
+     public void renderTorchAtAngle(Block var1, double var2, double var4, double var6, double var8, double var10, int var12) {
+-        Tessellator var13 = Tessellator.instance;
++        Tessellator var13 = Tessellator.mcplusGet();
+         Icon var14 = this.getBlockIconFromSideAndMetadata(var1, 0, var12);
+         if (this.hasOverrideBlockTexture()) {
+             var14 = this.overrideBlockTexture;
+@@ -2921,7 +2929,7 @@
+     }
+ 
+     public void drawCrossedSquares(Block var1, int var2, double var3, double var5, double var7, float var9) {
+-        Tessellator var10 = Tessellator.instance;
++        Tessellator var10 = Tessellator.mcplusGet();
+         Icon var11 = this.getBlockIconFromSideAndMetadata(var1, 0, var2);
+         if (this.hasOverrideBlockTexture()) {
+             var11 = this.overrideBlockTexture;
+@@ -2955,7 +2963,7 @@
+     }
+ 
+     public void renderBlockStemSmall(Block var1, int var2, double var3, double var5, double var7, double var9) {
+-        Tessellator var11 = Tessellator.instance;
++        Tessellator var11 = Tessellator.mcplusGet();
+         Icon var12 = this.getBlockIconFromSideAndMetadata(var1, 0, var2);
+         if (this.hasOverrideBlockTexture()) {
+             var12 = this.overrideBlockTexture;
+@@ -2988,7 +2996,7 @@
+     }
+ 
+     public boolean renderBlockLilyPad(Block var1, int var2, int var3, int var4) {
+-        Tessellator var5 = Tessellator.instance;
++        Tessellator var5 = Tessellator.mcplusGet();
+         Icon var6 = this.getBlockIconFromSide(var1, 1);
+         if (this.hasOverrideBlockTexture()) {
+             var6 = this.overrideBlockTexture;
+@@ -3021,7 +3029,7 @@
+     }
+ 
+     public void renderBlockStemBig(BlockStem var1, int var2, int var3, double var4, double var6, double var8, double var10) {
+-        Tessellator var12 = Tessellator.instance;
++        Tessellator var12 = Tessellator.mcplusGet();
+         Icon var13 = var1.getStemIcon();
+         if (this.hasOverrideBlockTexture()) {
+             var13 = this.overrideBlockTexture;
+@@ -3065,7 +3073,7 @@
+     }
+ 
+     public void renderBlockCropsImpl(Block var1, int var2, double var3, double var5, double var7) {
+-        Tessellator var9 = Tessellator.instance;
++        Tessellator var9 = Tessellator.mcplusGet();
+         Icon var10 = this.getBlockIconFromSideAndMetadata(var1, 0, var2);
+         if (this.hasOverrideBlockTexture()) {
+             var10 = this.overrideBlockTexture;
+@@ -3118,7 +3126,7 @@
+     }
+ 
+     public boolean renderBlockFluids(Block var1, int var2, int var3, int var4) {
+-        Tessellator var5 = Tessellator.instance;
++        Tessellator var5 = Tessellator.mcplusGet();
+         int var6 = var1.colorMultiplier(this.blockAccess, var2, var3, var4);
+         float var7 = (var6 >> 16 & 0xFF) / 255.0F;
+         float var8 = (var6 >> 8 & 0xFF) / 255.0F;
+@@ -3330,7 +3338,7 @@
+         float var8 = 1.0F;
+         float var9 = 0.8F;
+         float var10 = 0.6F;
+-        Tessellator var11 = Tessellator.instance;
++        Tessellator var11 = Tessellator.mcplusGet();
+         var11.startDrawingQuads();
+         var11.setBrightness(var1.getMixedBrightnessForBlock(var2, var3, var4, var5));
+         float var12 = 1.0F;
+@@ -3393,12 +3401,23 @@
+             var8 = var11;
+         }
+ 
+-        if (!Minecraft.isAmbientOcclusionEnabled() || Block.lightValue[var1.blockID] != 0) {
+-            return this.renderStandardBlockWithColorMultiplier(var1, var2, var3, var4, var6, var7, var8);
+-        } else {
+-            return this.partialRenderBounds
+-                ? this.renderStandardBlockWithAmbientOcclusionPartial(var1, var2, var3, var4, var6, var7, var8)
+-                : this.renderStandardBlockWithAmbientOcclusion(var1, var2, var3, var4, var6, var7, var8);
++        // mcplus: Natural Textures rotates the top of ground blocks by a per-position hash
++        boolean mcplusNatural = this.uvRotateTop == 0 && !this.hasOverrideBlockTexture() && McplusBetterGrass.natural(var1.blockID);
++        if (mcplusNatural) {
++            this.uvRotateTop = McplusBetterGrass.rotation(var2, var3, var4);
++        }
++        try {
++            if (!Minecraft.isAmbientOcclusionEnabled() || Block.lightValue[var1.blockID] != 0) {
++                return this.renderStandardBlockWithColorMultiplier(var1, var2, var3, var4, var6, var7, var8);
++            } else {
++                return this.partialRenderBounds
++                    ? this.renderStandardBlockWithAmbientOcclusionPartial(var1, var2, var3, var4, var6, var7, var8)
++                    : this.renderStandardBlockWithAmbientOcclusion(var1, var2, var3, var4, var6, var7, var8);
++            }
++        } finally {
++            if (mcplusNatural) {
++                this.uvRotateTop = 0;
++            }
+         }
+     }
+ 
+@@ -3456,7 +3475,7 @@
+         float var12 = 0.0F;
+         boolean var13 = true;
+         int var14 = var1.getMixedBrightnessForBlock(this.blockAccess, var2, var3, var4);
+-        Tessellator var15 = Tessellator.instance;
++        Tessellator var15 = Tessellator.mcplusGet();
+         var15.setBrightness(983055);
+         if (this.getBlockIcon(var1).getIconName().equals("grass_top")) {
+             var13 = false;
+@@ -3734,7 +3753,7 @@
+             this.colorBlueTopRight *= var12;
+             Icon var22 = this.getBlockIcon(var1, this.blockAccess, var2, var3, var4, 2);
+             this.renderFaceZNeg(var1, var2, var3, var4, var22);
+-            if (fancyGrass && var22.getIconName().equals("grass_side") && !this.hasOverrideBlockTexture()) {
++            if ((fancyGrass || McplusBetterGrass.on(this.blockAccess, var2, var3, var4, 2)) && var22.getIconName().equals("grass_side") && !this.hasOverrideBlockTexture()) {
+                 this.colorRedTopLeft *= var5;
+                 this.colorRedBottomLeft *= var5;
+                 this.colorRedBottomRight *= var5;
+@@ -3747,7 +3766,7 @@
+                 this.colorBlueBottomLeft *= var7;
+                 this.colorBlueBottomRight *= var7;
+                 this.colorBlueTopRight *= var7;
+-                this.renderFaceZNeg(var1, var2, var3, var4, BlockGrass.getIconSideOverlay());
++                this.renderFaceZNeg(var1, var2, var3, var4, McplusBetterGrass.overlay(this.blockAccess, var2, var3, var4, 2));
+             }
+ 
+             var8 = true;
+@@ -3844,7 +3863,7 @@
+             this.colorBlueTopRight *= var12;
+             Icon var77 = this.getBlockIcon(var1, this.blockAccess, var2, var3, var4, 3);
+             this.renderFaceZPos(var1, var2, var3, var4, this.getBlockIcon(var1, this.blockAccess, var2, var3, var4, 3));
+-            if (fancyGrass && var77.getIconName().equals("grass_side") && !this.hasOverrideBlockTexture()) {
++            if ((fancyGrass || McplusBetterGrass.on(this.blockAccess, var2, var3, var4, 3)) && var77.getIconName().equals("grass_side") && !this.hasOverrideBlockTexture()) {
+                 this.colorRedTopLeft *= var5;
+                 this.colorRedBottomLeft *= var5;
+                 this.colorRedBottomRight *= var5;
+@@ -3857,7 +3876,7 @@
+                 this.colorBlueBottomLeft *= var7;
+                 this.colorBlueBottomRight *= var7;
+                 this.colorBlueTopRight *= var7;
+-                this.renderFaceZPos(var1, var2, var3, var4, BlockGrass.getIconSideOverlay());
++                this.renderFaceZPos(var1, var2, var3, var4, McplusBetterGrass.overlay(this.blockAccess, var2, var3, var4, 3));
+             }
+ 
+             var8 = true;
+@@ -3954,7 +3973,7 @@
+             this.colorBlueTopRight *= var12;
+             Icon var78 = this.getBlockIcon(var1, this.blockAccess, var2, var3, var4, 4);
+             this.renderFaceXNeg(var1, var2, var3, var4, var78);
+-            if (fancyGrass && var78.getIconName().equals("grass_side") && !this.hasOverrideBlockTexture()) {
++            if ((fancyGrass || McplusBetterGrass.on(this.blockAccess, var2, var3, var4, 4)) && var78.getIconName().equals("grass_side") && !this.hasOverrideBlockTexture()) {
+                 this.colorRedTopLeft *= var5;
+                 this.colorRedBottomLeft *= var5;
+                 this.colorRedBottomRight *= var5;
+@@ -3967,7 +3986,7 @@
+                 this.colorBlueBottomLeft *= var7;
+                 this.colorBlueBottomRight *= var7;
+                 this.colorBlueTopRight *= var7;
+-                this.renderFaceXNeg(var1, var2, var3, var4, BlockGrass.getIconSideOverlay());
++                this.renderFaceXNeg(var1, var2, var3, var4, McplusBetterGrass.overlay(this.blockAccess, var2, var3, var4, 4));
+             }
+ 
+             var8 = true;
+@@ -4064,7 +4083,7 @@
+             this.colorBlueTopRight *= var12;
+             Icon var79 = this.getBlockIcon(var1, this.blockAccess, var2, var3, var4, 5);
+             this.renderFaceXPos(var1, var2, var3, var4, var79);
+-            if (fancyGrass && var79.getIconName().equals("grass_side") && !this.hasOverrideBlockTexture()) {
++            if ((fancyGrass || McplusBetterGrass.on(this.blockAccess, var2, var3, var4, 5)) && var79.getIconName().equals("grass_side") && !this.hasOverrideBlockTexture()) {
+                 this.colorRedTopLeft *= var5;
+                 this.colorRedBottomLeft *= var5;
+                 this.colorRedBottomRight *= var5;
+@@ -4077,7 +4096,7 @@
+                 this.colorBlueBottomLeft *= var7;
+                 this.colorBlueBottomRight *= var7;
+                 this.colorBlueTopRight *= var7;
+-                this.renderFaceXPos(var1, var2, var3, var4, BlockGrass.getIconSideOverlay());
++                this.renderFaceXPos(var1, var2, var3, var4, McplusBetterGrass.overlay(this.blockAccess, var2, var3, var4, 5));
+             }
+ 
+             var8 = true;
+@@ -4096,7 +4115,7 @@
+         float var12 = 0.0F;
+         boolean var13 = true;
+         int var14 = var1.getMixedBrightnessForBlock(this.blockAccess, var2, var3, var4);
+-        Tessellator var15 = Tessellator.instance;
++        Tessellator var15 = Tessellator.mcplusGet();
+         var15.setBrightness(983055);
+         if (this.getBlockIcon(var1).getIconName().equals("grass_top")) {
+             var13 = false;
+@@ -4438,7 +4457,7 @@
+             this.colorBlueTopRight *= var12;
+             Icon var84 = this.getBlockIcon(var1, this.blockAccess, var2, var3, var4, 2);
+             this.renderFaceZNeg(var1, var2, var3, var4, var84);
+-            if (fancyGrass && var84.getIconName().equals("grass_side") && !this.hasOverrideBlockTexture()) {
++            if ((fancyGrass || McplusBetterGrass.on(this.blockAccess, var2, var3, var4, 2)) && var84.getIconName().equals("grass_side") && !this.hasOverrideBlockTexture()) {
+                 this.colorRedTopLeft *= var5;
+                 this.colorRedBottomLeft *= var5;
+                 this.colorRedBottomRight *= var5;
+@@ -4451,7 +4470,7 @@
+                 this.colorBlueBottomLeft *= var7;
+                 this.colorBlueBottomRight *= var7;
+                 this.colorBlueTopRight *= var7;
+-                this.renderFaceZNeg(var1, var2, var3, var4, BlockGrass.getIconSideOverlay());
++                this.renderFaceZNeg(var1, var2, var3, var4, McplusBetterGrass.overlay(this.blockAccess, var2, var3, var4, 2));
+             }
+ 
+             var8 = true;
+@@ -4612,7 +4631,7 @@
+             this.colorBlueTopRight *= var12;
+             Icon var86 = this.getBlockIcon(var1, this.blockAccess, var2, var3, var4, 3);
+             this.renderFaceZPos(var1, var2, var3, var4, this.getBlockIcon(var1, this.blockAccess, var2, var3, var4, 3));
+-            if (fancyGrass && var86.getIconName().equals("grass_side") && !this.hasOverrideBlockTexture()) {
++            if ((fancyGrass || McplusBetterGrass.on(this.blockAccess, var2, var3, var4, 3)) && var86.getIconName().equals("grass_side") && !this.hasOverrideBlockTexture()) {
+                 this.colorRedTopLeft *= var5;
+                 this.colorRedBottomLeft *= var5;
+                 this.colorRedBottomRight *= var5;
+@@ -4625,7 +4644,7 @@
+                 this.colorBlueBottomLeft *= var7;
+                 this.colorBlueBottomRight *= var7;
+                 this.colorBlueTopRight *= var7;
+-                this.renderFaceZPos(var1, var2, var3, var4, BlockGrass.getIconSideOverlay());
++                this.renderFaceZPos(var1, var2, var3, var4, McplusBetterGrass.overlay(this.blockAccess, var2, var3, var4, 3));
+             }
+ 
+             var8 = true;
+@@ -4786,7 +4805,7 @@
+             this.colorBlueTopRight *= var12;
+             Icon var88 = this.getBlockIcon(var1, this.blockAccess, var2, var3, var4, 4);
+             this.renderFaceXNeg(var1, var2, var3, var4, var88);
+-            if (fancyGrass && var88.getIconName().equals("grass_side") && !this.hasOverrideBlockTexture()) {
++            if ((fancyGrass || McplusBetterGrass.on(this.blockAccess, var2, var3, var4, 4)) && var88.getIconName().equals("grass_side") && !this.hasOverrideBlockTexture()) {
+                 this.colorRedTopLeft *= var5;
+                 this.colorRedBottomLeft *= var5;
+                 this.colorRedBottomRight *= var5;
+@@ -4799,7 +4818,7 @@
+                 this.colorBlueBottomLeft *= var7;
+                 this.colorBlueBottomRight *= var7;
+                 this.colorBlueTopRight *= var7;
+-                this.renderFaceXNeg(var1, var2, var3, var4, BlockGrass.getIconSideOverlay());
++                this.renderFaceXNeg(var1, var2, var3, var4, McplusBetterGrass.overlay(this.blockAccess, var2, var3, var4, 4));
+             }
+ 
+             var8 = true;
+@@ -4960,7 +4979,7 @@
+             this.colorBlueTopRight *= var12;
+             Icon var90 = this.getBlockIcon(var1, this.blockAccess, var2, var3, var4, 5);
+             this.renderFaceXPos(var1, var2, var3, var4, var90);
+-            if (fancyGrass && var90.getIconName().equals("grass_side") && !this.hasOverrideBlockTexture()) {
++            if ((fancyGrass || McplusBetterGrass.on(this.blockAccess, var2, var3, var4, 5)) && var90.getIconName().equals("grass_side") && !this.hasOverrideBlockTexture()) {
+                 this.colorRedTopLeft *= var5;
+                 this.colorRedBottomLeft *= var5;
+                 this.colorRedBottomRight *= var5;
+@@ -4973,7 +4992,7 @@
+                 this.colorBlueBottomLeft *= var7;
+                 this.colorBlueBottomRight *= var7;
+                 this.colorBlueTopRight *= var7;
+-                this.renderFaceXPos(var1, var2, var3, var4, BlockGrass.getIconSideOverlay());
++                this.renderFaceXPos(var1, var2, var3, var4, McplusBetterGrass.overlay(this.blockAccess, var2, var3, var4, 5));
+             }
+ 
+             var8 = true;
+@@ -5007,7 +5026,7 @@
+ 
+     public boolean renderStandardBlockWithColorMultiplier(Block var1, int var2, int var3, int var4, float var5, float var6, float var7) {
+         this.enableAO = false;
+-        Tessellator var8 = Tessellator.instance;
++        Tessellator var8 = Tessellator.mcplusGet();
+         boolean var9 = false;
+         float var10 = 0.5F;
+         float var11 = 1.0F;
+@@ -5057,9 +5076,9 @@
+             var8.setColorOpaque_F(var18, var21, var24);
+             Icon var28 = this.getBlockIcon(var1, this.blockAccess, var2, var3, var4, 2);
+             this.renderFaceZNeg(var1, var2, var3, var4, var28);
+-            if (fancyGrass && var28.getIconName().equals("grass_side") && !this.hasOverrideBlockTexture()) {
++            if ((fancyGrass || McplusBetterGrass.on(this.blockAccess, var2, var3, var4, 2)) && var28.getIconName().equals("grass_side") && !this.hasOverrideBlockTexture()) {
+                 var8.setColorOpaque_F(var18 * var5, var21 * var6, var24 * var7);
+-                this.renderFaceZNeg(var1, var2, var3, var4, BlockGrass.getIconSideOverlay());
++                this.renderFaceZNeg(var1, var2, var3, var4, McplusBetterGrass.overlay(this.blockAccess, var2, var3, var4, 2));
+             }
+ 
+             var9 = true;
+@@ -5070,9 +5089,9 @@
+             var8.setColorOpaque_F(var18, var21, var24);
+             Icon var29 = this.getBlockIcon(var1, this.blockAccess, var2, var3, var4, 3);
+             this.renderFaceZPos(var1, var2, var3, var4, var29);
+-            if (fancyGrass && var29.getIconName().equals("grass_side") && !this.hasOverrideBlockTexture()) {
++            if ((fancyGrass || McplusBetterGrass.on(this.blockAccess, var2, var3, var4, 3)) && var29.getIconName().equals("grass_side") && !this.hasOverrideBlockTexture()) {
+                 var8.setColorOpaque_F(var18 * var5, var21 * var6, var24 * var7);
+-                this.renderFaceZPos(var1, var2, var3, var4, BlockGrass.getIconSideOverlay());
++                this.renderFaceZPos(var1, var2, var3, var4, McplusBetterGrass.overlay(this.blockAccess, var2, var3, var4, 3));
+             }
+ 
+             var9 = true;
+@@ -5083,9 +5102,9 @@
+             var8.setColorOpaque_F(var19, var22, var25);
+             Icon var30 = this.getBlockIcon(var1, this.blockAccess, var2, var3, var4, 4);
+             this.renderFaceXNeg(var1, var2, var3, var4, var30);
+-            if (fancyGrass && var30.getIconName().equals("grass_side") && !this.hasOverrideBlockTexture()) {
++            if ((fancyGrass || McplusBetterGrass.on(this.blockAccess, var2, var3, var4, 4)) && var30.getIconName().equals("grass_side") && !this.hasOverrideBlockTexture()) {
+                 var8.setColorOpaque_F(var19 * var5, var22 * var6, var25 * var7);
+-                this.renderFaceXNeg(var1, var2, var3, var4, BlockGrass.getIconSideOverlay());
++                this.renderFaceXNeg(var1, var2, var3, var4, McplusBetterGrass.overlay(this.blockAccess, var2, var3, var4, 4));
+             }
+ 
+             var9 = true;
+@@ -5096,9 +5115,9 @@
+             var8.setColorOpaque_F(var19, var22, var25);
+             Icon var31 = this.getBlockIcon(var1, this.blockAccess, var2, var3, var4, 5);
+             this.renderFaceXPos(var1, var2, var3, var4, var31);
+-            if (fancyGrass && var31.getIconName().equals("grass_side") && !this.hasOverrideBlockTexture()) {
++            if ((fancyGrass || McplusBetterGrass.on(this.blockAccess, var2, var3, var4, 5)) && var31.getIconName().equals("grass_side") && !this.hasOverrideBlockTexture()) {
+                 var8.setColorOpaque_F(var19 * var5, var22 * var6, var25 * var7);
+-                this.renderFaceXPos(var1, var2, var3, var4, BlockGrass.getIconSideOverlay());
++                this.renderFaceXPos(var1, var2, var3, var4, McplusBetterGrass.overlay(this.blockAccess, var2, var3, var4, 5));
+             }
+ 
+             var9 = true;
+@@ -5108,7 +5127,7 @@
+     }
+ 
+     private boolean renderBlockCocoa(BlockCocoa var1, int var2, int var3, int var4) {
+-        Tessellator var5 = Tessellator.instance;
++        Tessellator var5 = Tessellator.mcplusGet();
+         var5.setBrightness(var1.getMixedBrightnessForBlock(this.blockAccess, var2, var3, var4));
+         var5.setColorOpaque_F(1.0F, 1.0F, 1.0F);
+         int var6 = this.blockAccess.getBlockMetadata(var2, var3, var4);
+@@ -5278,7 +5297,7 @@
+     }
+ 
+     public boolean renderBlockCactusImpl(Block var1, int var2, int var3, int var4, float var5, float var6, float var7) {
+-        Tessellator var8 = Tessellator.instance;
++        Tessellator var8 = Tessellator.mcplusGet();
+         boolean var9 = false;
+         float var10 = 0.5F;
+         float var11 = 1.0F;
+@@ -5387,7 +5406,9 @@
+             var5 = true;
+         }
+ 
+-        var1.setBlockBoundsBasedOnState(this.blockAccess, var2, var3, var4);
++        if (!this.mcplusOffThread) {
++            var1.setBlockBoundsBasedOnState(this.blockAccess, var2, var3, var4);
++        }
+         return var5;
+     }
+ 
+@@ -5685,7 +5706,7 @@
+     }
+ 
+     private boolean renderBlockHopper(BlockHopper var1, int var2, int var3, int var4) {
+-        Tessellator var5 = Tessellator.instance;
++        Tessellator var5 = Tessellator.mcplusGet();
+         var5.setBrightness(var1.getMixedBrightnessForBlock(this.blockAccess, var2, var3, var4));
+         float var6 = 1.0F;
+         int var7 = var1.colorMultiplier(this.blockAccess, var2, var3, var4);
+@@ -5706,7 +5727,7 @@
+     }
+ 
+     private boolean renderBlockHopperMetadata(BlockHopper var1, int var2, int var3, int var4, int var5, boolean var6) {
+-        Tessellator var7 = Tessellator.instance;
++        Tessellator var7 = Tessellator.mcplusGet();
+         int var8 = BlockHopper.getDirectionFromMetadata(var5);
+         double var9 = 0.625;
+         this.setRenderBounds(0.0, var9, 0.0, 1.0, 1.0, 1.0);
+@@ -5874,7 +5895,7 @@
+     }
+ 
+     public boolean renderBlockDoor(Block var1, int var2, int var3, int var4) {
+-        Tessellator var5 = Tessellator.instance;
++        Tessellator var5 = Tessellator.mcplusGet();
+         int var6 = this.blockAccess.getBlockMetadata(var2, var3, var4);
+         if ((var6 & 8) != 0) {
+             if (this.blockAccess.getBlockId(var2, var3 - 1, var4) != var1.blockID) {
+@@ -5926,7 +5947,7 @@
+     }
+ 
+     public void renderFaceYNeg(Block var1, double var2, double var4, double var6, Icon var8) {
+-        Tessellator var9 = Tessellator.instance;
++        Tessellator var9 = Tessellator.mcplusGet();
+         if (this.hasOverrideBlockTexture()) {
+             var8 = this.overrideBlockTexture;
+         }
+@@ -6009,7 +6030,7 @@
+     }
+ 
+     public void renderFaceYPos(Block var1, double var2, double var4, double var6, Icon var8) {
+-        Tessellator var9 = Tessellator.instance;
++        Tessellator var9 = Tessellator.mcplusGet();
+         if (this.hasOverrideBlockTexture()) {
+             var8 = this.overrideBlockTexture;
+         }
+@@ -6092,7 +6113,7 @@
+     }
+ 
+     public void renderFaceZNeg(Block var1, double var2, double var4, double var6, Icon var8) {
+-        Tessellator var9 = Tessellator.instance;
++        Tessellator var9 = Tessellator.mcplusGet();
+         if (this.hasOverrideBlockTexture()) {
+             var8 = this.overrideBlockTexture;
+         }
+@@ -6181,7 +6202,7 @@
+     }
+ 
+     public void renderFaceZPos(Block var1, double var2, double var4, double var6, Icon var8) {
+-        Tessellator var9 = Tessellator.instance;
++        Tessellator var9 = Tessellator.mcplusGet();
+         if (this.hasOverrideBlockTexture()) {
+             var8 = this.overrideBlockTexture;
+         }
+@@ -6270,7 +6291,7 @@
+     }
+ 
+     public void renderFaceXNeg(Block var1, double var2, double var4, double var6, Icon var8) {
+-        Tessellator var9 = Tessellator.instance;
++        Tessellator var9 = Tessellator.mcplusGet();
+         if (this.hasOverrideBlockTexture()) {
+             var8 = this.overrideBlockTexture;
+         }
+@@ -6359,7 +6380,7 @@
+     }
+ 
+     public void renderFaceXPos(Block var1, double var2, double var4, double var6, Icon var8) {
+-        Tessellator var9 = Tessellator.instance;
++        Tessellator var9 = Tessellator.mcplusGet();
+         if (this.hasOverrideBlockTexture()) {
+             var8 = this.overrideBlockTexture;
+         }
+@@ -6448,7 +6469,7 @@
+     }
+ 
+     public void renderBlockAsItem(Block var1, int var2, float var3) {
+-        Tessellator var4 = Tessellator.instance;
++        Tessellator var4 = Tessellator.mcplusGet();
+         boolean var5 = var1.blockID == Block.grass.blockID;
+         if (var1 == Block.dispenser || var1 == Block.dropper || var1 == Block.furnaceIdle) {
+             var2 = 3;
+@@ -6868,6 +6889,30 @@
+             var4.setNormal(1.0F, 0.0F, 0.0F);
+             this.renderFaceXPos(var1, 0.0, 0.0, 0.0, this.getBlockIconFromSideAndMetadata(var1, 5, var2));
+             var4.draw();
++            if (var5 && this.useInventoryTint) {
++                // mcplus: the sides showed the untinted texture's fixed light green; in the world the side
++                // gets a tinted grass overlay, so draw that here too in the top's colour
++                int c = var1.getRenderColor(var2);
++                GL11.glColor4f((c >> 16 & 0xFF) / 255.0F * var3, (c >> 8 & 0xFF) / 255.0F * var3, (c & 0xFF) / 255.0F * var3, 1.0F);
++                Icon ov = BlockGrass.getIconSideOverlay();
++                var4.startDrawingQuads();
++                var4.setNormal(0.0F, 0.0F, -1.0F);
++                this.renderFaceZNeg(var1, 0.0, 0.0, 0.0, ov);
++                var4.draw();
++                var4.startDrawingQuads();
++                var4.setNormal(0.0F, 0.0F, 1.0F);
++                this.renderFaceZPos(var1, 0.0, 0.0, 0.0, ov);
++                var4.draw();
++                var4.startDrawingQuads();
++                var4.setNormal(-1.0F, 0.0F, 0.0F);
++                this.renderFaceXNeg(var1, 0.0, 0.0, 0.0, ov);
++                var4.draw();
++                var4.startDrawingQuads();
++                var4.setNormal(1.0F, 0.0F, 0.0F);
++                this.renderFaceXPos(var1, 0.0, 0.0, 0.0, ov);
++                var4.draw();
++                GL11.glColor4f(var3, var3, var3, 1.0F);
++            }
+             GL11.glTranslatef(0.5F, 0.5F, 0.5F);
+         }
+     }

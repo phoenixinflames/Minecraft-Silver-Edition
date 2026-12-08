@@ -1,0 +1,11 @@
+--- a/src/net/minecraft/src/ScoreHealthCriteria.java
++++ b/src/net/minecraft/src/ScoreHealthCriteria.java
+@@ -11,7 +11,7 @@
+     public int func_96635_a(List var1) {
+         float var2 = 0.0F;
+ 
+-        for (EntityPlayer var4 : var1) {
++        for (EntityPlayer var4 : (Iterable<EntityPlayer>)var1) {
+             var2 += var4.getHealth() + var4.getAbsorptionAmount();
+         }
+ 

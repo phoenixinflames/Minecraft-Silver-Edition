@@ -1,0 +1,49 @@
+--- a/src/net/minecraft/client/main/Main.java
++++ b/src/net/minecraft/client/main/Main.java
+@@ -39,34 +39,34 @@
+         NonOptionArgumentSpec var16 = var1.nonOptions();
+         OptionSet var17 = var1.parse(var0);
+         List var18 = var17.valuesOf(var16);
+-        String var19 = var17.valueOf(var7);
++        String var19 = (String)var17.valueOf(var7);
+         Proxy var20 = Proxy.NO_PROXY;
+         if (var19 != null) {
+             try {
+-                var20 = new Proxy(Type.SOCKS, new InetSocketAddress(var19, var17.valueOf(var8)));
++                var20 = new Proxy(Type.SOCKS, new InetSocketAddress(var19, (Integer)var17.valueOf(var8)));
+             } catch (Exception var34) {
+             }
+         }
+ 
+-        String var21 = var17.valueOf(var9);
+-        String var22 = var17.valueOf(var10);
++        String var21 = (String)var17.valueOf(var9);
++        String var22 = (String)var17.valueOf(var10);
+         if (!var20.equals(Proxy.NO_PROXY) && func_110121_a(var21) && func_110121_a(var22)) {
+             Authenticator.setDefault(new MainProxyAuthenticator(var21, var22));
+         }
+ 
+-        int var23 = var17.valueOf(var14);
+-        int var24 = var17.valueOf(var15);
++        int var23 = (Integer)var17.valueOf(var14);
++        int var24 = (Integer)var17.valueOf(var15);
+         boolean var25 = var17.has("fullscreen");
+         boolean var26 = var17.has("demo");
+-        String var27 = var17.valueOf(var13);
+-        File var28 = var17.valueOf(var4);
+-        File var29 = var17.has(var5) ? var17.valueOf(var5) : new File(var28, "assets/");
+-        File var30 = var17.has(var6) ? var17.valueOf(var6) : new File(var28, "resourcepacks/");
++        String var27 = (String)var17.valueOf(var13);
++        File var28 = (File)var17.valueOf(var4);
++        File var29 = var17.has(var5) ? (File)var17.valueOf(var5) : new File(var28, "assets/");
++        File var30 = var17.has(var6) ? (File)var17.valueOf(var6) : new File(var28, "resourcepacks/");
+         Session var31 = new Session((String)var11.value(var17), (String)var12.value(var17));
+         Minecraft var32 = new Minecraft(var31, var23, var24, var25, var26, var28, var29, var30, var20, var27);
+-        String var33 = var17.valueOf(var2);
++        String var33 = (String)var17.valueOf(var2);
+         if (var33 != null) {
+-            var32.setServer(var33, var17.valueOf(var3));
++            var32.setServer(var33, (Integer)var17.valueOf(var3));
+         }
+ 
+         Runtime.getRuntime().addShutdownHook(new MainShutdownHook());

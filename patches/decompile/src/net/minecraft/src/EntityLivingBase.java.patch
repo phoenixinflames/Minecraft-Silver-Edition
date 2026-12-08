@@ -1,0 +1,11 @@
+--- a/src/net/minecraft/src/EntityLivingBase.java
++++ b/src/net/minecraft/src/EntityLivingBase.java
+@@ -328,7 +328,7 @@
+         if (!this.activePotionsMap.isEmpty()) {
+             NBTTagList var7 = new NBTTagList();
+ 
+-            for (PotionEffect var11 : this.activePotionsMap.values()) {
++            for (PotionEffect var11 : (Iterable<PotionEffect>)this.activePotionsMap.values()) {
+                 var7.appendTag(var11.writeCustomPotionEffectToNBT(new NBTTagCompound()));
+             }
+ 

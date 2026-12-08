@@ -1,0 +1,27 @@
+--- a/src/net/minecraft/src/SoundManager.java
++++ b/src/net/minecraft/src/SoundManager.java
+@@ -174,7 +174,7 @@
+ 
+     public void stopAllSounds() {
+         if (this.loaded) {
+-            for (String var2 : this.playingSounds) {
++            for (String var2 : (Iterable<String>)this.playingSounds) {
+                 this.sndSystem.stop(var2);
+             }
+ 
+@@ -341,13 +341,13 @@
+     }
+ 
+     public void pauseAllSounds() {
+-        for (String var2 : this.playingSounds) {
++        for (String var2 : (Iterable<String>)this.playingSounds) {
+             this.sndSystem.pause(var2);
+         }
+     }
+ 
+     public void resumeAllSounds() {
+-        for (String var2 : this.playingSounds) {
++        for (String var2 : (Iterable<String>)this.playingSounds) {
+             this.sndSystem.play(var2);
+         }
+     }

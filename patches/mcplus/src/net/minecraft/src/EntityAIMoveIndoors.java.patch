@@ -1,0 +1,22 @@
+--- a/src/net/minecraft/src/EntityAIMoveIndoors.java
++++ b/src/net/minecraft/src/EntityAIMoveIndoors.java
+@@ -11,9 +11,18 @@
+         this.setMutexBits(1);
+     }
+ 
++    /** mcplus: MC-1105, villagers in deserts went indoors when it rained somewhere else. */
++    private boolean mcplusRainingHere() {
++        if (!this.entityObj.worldObj.isRaining()) {
++            return false;
++        }
++        BiomeGenBase b = this.entityObj.worldObj.getBiomeGenForCoords(MathHelper.floor_double(this.entityObj.posX), MathHelper.floor_double(this.entityObj.posZ));
++        return b.canSpawnLightningBolt() || b.getEnableSnow();
++    }
++
+     @Override
+     public boolean shouldExecute() {
+-        if ((!this.entityObj.worldObj.isDaytime() || this.entityObj.worldObj.isRaining()) && !this.entityObj.worldObj.provider.hasNoSky) {
++        if ((!this.entityObj.worldObj.isDaytime() || this.mcplusRainingHere()) && !this.entityObj.worldObj.provider.hasNoSky) {
+             if (this.entityObj.getRNG().nextInt(50) != 0) {
+                 return false;
+             }

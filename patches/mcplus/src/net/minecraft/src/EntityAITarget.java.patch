@@ -1,0 +1,13 @@
+--- a/src/net/minecraft/src/EntityAITarget.java
++++ b/src/net/minecraft/src/EntityAITarget.java
+@@ -27,6 +27,10 @@
+ 
+         if (!var1.isEntityAlive()) {
+             return false;
++        }
++
++        if (var1 instanceof EntityPlayer && ((EntityPlayer)var1).capabilities.disableDamage) {
++            return false; // mcplus: MC-4592, mobs kept attacking after a switch to creative
+         }
+ 
+         double var2 = this.getTargetDistance();

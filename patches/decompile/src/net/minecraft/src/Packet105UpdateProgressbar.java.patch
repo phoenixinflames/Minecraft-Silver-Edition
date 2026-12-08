@@ -1,0 +1,19 @@
+--- a/src/net/minecraft/src/Packet105UpdateProgressbar.java
++++ b/src/net/minecraft/src/Packet105UpdateProgressbar.java
+@@ -23,14 +23,14 @@
+     }
+ 
+     @Override
+-    public void readPacketData(DataInput var1) {
++    public void readPacketData(DataInput var1) throws java.io.IOException {
+         this.windowId = var1.readByte();
+         this.progressBar = var1.readShort();
+         this.progressBarValue = var1.readShort();
+     }
+ 
+     @Override
+-    public void writePacketData(DataOutput var1) {
++    public void writePacketData(DataOutput var1) throws java.io.IOException {
+         var1.writeByte(this.windowId);
+         var1.writeShort(this.progressBar);
+         var1.writeShort(this.progressBarValue);

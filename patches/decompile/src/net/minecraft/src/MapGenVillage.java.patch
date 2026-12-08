@@ -1,0 +1,11 @@
+--- a/src/net/minecraft/src/MapGenVillage.java
++++ b/src/net/minecraft/src/MapGenVillage.java
+@@ -18,7 +18,7 @@
+     public MapGenVillage(Map var1) {
+         this();
+ 
+-        for (Entry var3 : var1.entrySet()) {
++        for (Entry var3 : (Iterable<Entry>)var1.entrySet()) {
+             if (((String)var3.getKey()).equals("size")) {
+                 this.terrainType = MathHelper.parseIntWithDefaultAndMax((String)var3.getValue(), this.terrainType, 0);
+             } else if (((String)var3.getKey()).equals("distance")) {

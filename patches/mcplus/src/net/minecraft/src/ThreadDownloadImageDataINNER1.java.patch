@@ -1,0 +1,26 @@
+--- a/src/net/minecraft/src/ThreadDownloadImageDataINNER1.java
++++ b/src/net/minecraft/src/ThreadDownloadImageDataINNER1.java
+@@ -18,8 +18,12 @@
+         HttpURLConnection var1 = null;
+ 
+         try {
+-            var1 = (HttpURLConnection)new URL(ThreadDownloadImageData.getImageUrl(this.theThreadDownloadImageData))
+-                .openConnection(Minecraft.getMinecraft().getProxy());
++            // mcplus: skins.minecraft.net is gone; resolve the real texture URL via Mojang's API
++            String mcplusUrl = mcplus.Skins.resolve(ThreadDownloadImageData.getImageUrl(this.theThreadDownloadImageData));
++            if (mcplusUrl == null) {
++                return;
++            }
++            var1 = (HttpURLConnection)new URL(mcplusUrl).openConnection(Minecraft.getMinecraft().getProxy());
+             var1.setDoInput(true);
+             var1.setDoOutput(false);
+             var1.connect();
+@@ -33,7 +37,7 @@
+                 return;
+             }
+         } catch (Exception var6) {
+-            var6.printStackTrace();
++            System.out.println("[mcplus] texture download failed: " + var6);
+             return;
+         } finally {
+             if (var1 != null) {

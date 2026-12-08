@@ -1,0 +1,11 @@
+--- a/src/net/minecraft/src/World.java
++++ b/src/net/minecraft/src/World.java
+@@ -2577,7 +2577,7 @@
+     public void sendQuittingDisconnectingPacket() {
+     }
+ 
+-    public void checkSessionLock() {
++    public void checkSessionLock() throws MinecraftException {
+         this.saveHandler.checkSessionLock();
+     }
+ 

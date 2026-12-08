@@ -1,0 +1,11 @@
+--- a/src/net/minecraft/src/NetworkListenThread.java
++++ b/src/net/minecraft/src/NetworkListenThread.java
+@@ -10,7 +10,7 @@
+     private final List connections = Collections.synchronizedList(new ArrayList());
+     public volatile boolean isListening;
+ 
+-    public NetworkListenThread(MinecraftServer var1) {
++    public NetworkListenThread(MinecraftServer var1) throws java.io.IOException {
+         this.mcServer = var1;
+         this.isListening = true;
+     }

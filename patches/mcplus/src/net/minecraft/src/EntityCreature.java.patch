@@ -1,0 +1,11 @@
+--- a/src/net/minecraft/src/EntityCreature.java
++++ b/src/net/minecraft/src/EntityCreature.java
+@@ -37,6 +37,8 @@
+             if (this.entityToAttack != null) {
+                 this.pathToEntity = this.worldObj.getPathEntityToEntity(this, this.entityToAttack, var21, true, false, false, true);
+             }
++        } else if (this.entityToAttack instanceof EntityPlayer && ((EntityPlayer)this.entityToAttack).capabilities.disableDamage) {
++            this.entityToAttack = null; // mcplus: MC-4592 / MC-2638, same for mobs with the old AI (spiders, pigmen, endermen)
+         } else if (this.entityToAttack.isEntityAlive()) {
+             float var2 = this.entityToAttack.getDistanceToEntity(this);
+             if (this.canEntityBeSeen(this.entityToAttack)) {

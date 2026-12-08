@@ -1,0 +1,20 @@
+--- a/src/net/minecraft/src/GuiContainerCreative.java
++++ b/src/net/minecraft/src/GuiContainerCreative.java
+@@ -230,7 +230,7 @@
+             ItemStack var13 = (ItemStack)var9.next();
+             boolean var15 = false;
+ 
+-            for (String var7 : var13.getTooltip(this.mc.thePlayer, this.mc.gameSettings.advancedItemTooltips)) {
++            for (String var7 : (Iterable<String>)var13.getTooltip(this.mc.thePlayer, this.mc.gameSettings.advancedItemTooltips)) {
+                 if (var7.toLowerCase().contains(var11)) {
+                     var15 = true;
+                     break;
+@@ -442,7 +442,7 @@
+             if (var5 == null && var1.itemID == Item.enchantedBook.itemID) {
+                 Map var6 = EnchantmentHelper.getEnchantments(var1);
+                 if (var6.size() == 1) {
+-                    Enchantment var7 = Enchantment.enchantmentsList[var6.keySet().iterator().next()];
++                    Enchantment var7 = Enchantment.enchantmentsList[(Integer)var6.keySet().iterator().next()];
+ 
+                     for (CreativeTabs var11 : CreativeTabs.creativeTabArray) {
+                         if (var11.func_111226_a(var7.type)) {

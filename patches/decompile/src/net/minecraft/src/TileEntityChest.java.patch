@@ -1,0 +1,11 @@
+--- a/src/net/minecraft/src/TileEntityChest.java
++++ b/src/net/minecraft/src/TileEntityChest.java
+@@ -228,7 +228,7 @@
+             this.numUsingPlayers = 0;
+             float var1 = 5.0F;
+ 
+-            for (EntityPlayer var4 : this.worldObj
++            for (EntityPlayer var4 : (Iterable<EntityPlayer>) this.worldObj
+                 .getEntitiesWithinAABB(
+                     EntityPlayer.class,
+                     AxisAlignedBB.getAABBPool()

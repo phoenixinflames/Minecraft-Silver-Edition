@@ -1,0 +1,28 @@
+--- a/src/net/minecraft/src/ItemInWorldManager.java
++++ b/src/net/minecraft/src/ItemInWorldManager.java
+@@ -6,6 +6,7 @@
+     private EnumGameType gameType = EnumGameType.NOT_SET;
+     private boolean isDestroyingBlock;
+     private int initialDamage;
++    private long mcplusDigStart;
+     private int partiallyDestroyedBlockX;
+     private int partiallyDestroyedBlockY;
+     private int partiallyDestroyedBlockZ;
+@@ -105,6 +106,7 @@
+             } else {
+                 this.theWorld.extinguishFire(null, var1, var2, var3, var4);
+                 this.initialDamage = this.curblockDamage;
++                this.mcplusDigStart = System.currentTimeMillis();
+                 float var5 = 1.0F;
+                 int var6 = this.theWorld.getBlockId(var1, var2, var3);
+                 if (var6 > 0) {
+@@ -130,6 +132,9 @@
+     public void uncheckedTryHarvestBlock(int var1, int var2, int var3) {
+         if (var1 == this.partiallyDestroyedBlockX && var2 == this.partiallyDestroyedBlockY && var3 == this.partiallyDestroyedBlockZ) {
+             int var4 = this.curblockDamage - this.initialDamage;
++            // mcplus: count real time too. When the server falls behind (world generation, saving) it
++            // runs fewer ticks than the player mined for, refused the break and the block came back.
++            var4 = Math.max(var4, (int) ((System.currentTimeMillis() - this.mcplusDigStart) / 50L));
+             int var5 = this.theWorld.getBlockId(var1, var2, var3);
+             if (var5 != 0) {
+                 Block var6 = Block.blocksList[var5];

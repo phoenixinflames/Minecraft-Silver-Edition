@@ -1,0 +1,11 @@
+--- a/src/net/minecraft/src/MapGenStronghold.java
++++ b/src/net/minecraft/src/MapGenStronghold.java
+@@ -31,7 +31,7 @@
+     }
+ 
+     public MapGenStronghold(Map var1) {
+-        for (Entry var3 : var1.entrySet()) {
++        for (Entry var3 : (Iterable<Entry>)var1.entrySet()) {
+             if (((String)var3.getKey()).equals("distance")) {
+                 this.field_82671_h = MathHelper.func_82713_a((String)var3.getValue(), this.field_82671_h, 1.0);
+             } else if (((String)var3.getKey()).equals("count")) {

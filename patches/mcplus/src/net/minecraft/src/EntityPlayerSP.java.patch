@@ -1,0 +1,32 @@
+--- a/src/net/minecraft/src/EntityPlayerSP.java
++++ b/src/net/minecraft/src/EntityPlayerSP.java
+@@ -129,6 +129,17 @@
+                 }
+             }
+ 
++            // mcplus: hold the Sprint key (left Ctrl) to sprint, like later versions; double-tap W still works
++            if (!this.isSprinting()
++                && this.mc.gameSettings.keyBindSprint.pressed
++                && this.movementInput.moveForward >= var2
++                && var4
++                && !this.isUsingItem()
++                && !this.isPotionActive(Potion.blindness)
++                && !this.isSneaking()) {
++                this.setSprinting(true);
++            }
++
+             if (this.isSneaking()) {
+                 this.sprintToggleTimer = 0;
+             }
+@@ -261,6 +272,11 @@
+ 
+     @Override
+     public void displayGUIWorkbench(int var1, int var2, int var3) {
++        // mcplus: console-style crafting menu with a controller (or always, if set)
++        if (McplusConsoleUi.on()) {
++            this.mc.displayGuiScreen(new GuiMcplusCrafting(this, true, var1, var2, var3));
++            return;
++        }
+         this.mc.displayGuiScreen(new GuiCrafting(this.inventory, this.worldObj, var1, var2, var3));
+     }
+ 

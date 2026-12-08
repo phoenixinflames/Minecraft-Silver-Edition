@@ -1,0 +1,25 @@
+--- a/src/net/minecraft/src/EntityHorse.java
++++ b/src/net/minecraft/src/EntityHorse.java
+@@ -362,7 +362,7 @@
+         boolean var3 = this.isHorseSaddled();
+         this.func_110232_cE();
+         if (this.ticksExisted > 20) {
+-            if (var2 == 0 && var2 != this.func_110241_cb()) {
++            if (var2 != this.func_110241_cb()) { // mcplus: MC-28625 also when swapping armor
+                 this.playSound("mob.horse.armor", 0.5F, 1.0F);
+             }
+ 
+@@ -1153,9 +1153,11 @@
+             }
+ 
+             int var9 = this.rand.nextInt(5);
+-            if (var9 < 4) {
++            // mcplus: MC-28768, the limits were 4/8 (copied from the colour roll of 9), so markings came from
++            // the first parent 80% of the time and were never random. 1.7: 40% each parent, 20% random.
++            if (var9 < 2) {
+                 var7 |= this.getHorseVariant() & 0xFF00;
+-            } else if (var9 < 8) {
++            } else if (var9 < 4) {
+                 var7 |= var2.getHorseVariant() & 0xFF00;
+             } else {
+                 var7 |= this.rand.nextInt(5) << 8 & 0xFF00;

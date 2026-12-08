@@ -1,0 +1,11 @@
+--- a/src/net/minecraft/src/EnchantmentProtection.java
++++ b/src/net/minecraft/src/EnchantmentProtection.java
+@@ -32,7 +32,7 @@
+ 
+     @Override
+     public int calcModifierDamage(int var1, DamageSource var2) {
+-        if (var2.canHarmInCreative()) {
++        if (var2.canHarmInCreative() || var2 == DamageSource.starve) { // mcplus: MC-944, starving went through armour but Protection still reduced it
+             return 0;
+         } else {
+             float var3 = (6 + var1 * var1) / 3.0F;

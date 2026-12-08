@@ -1,0 +1,47 @@
+--- a/src/net/minecraft/src/SimpleReloadableResourceManager.java
++++ b/src/net/minecraft/src/SimpleReloadableResourceManager.java
+@@ -22,7 +22,7 @@
+     }
+ 
+     public void reloadResourcePack(ResourcePack var1) {
+-        for (String var3 : var1.getResourceDomains()) {
++        for (String var3 : (Iterable<String>)var1.getResourceDomains()) {
+             this.setResourceDomains.add(var3);
+             FallbackResourceManager var4 = (FallbackResourceManager)this.domainResourceManagers.get(var3);
+             if (var4 == null) {
+@@ -40,7 +40,7 @@
+     }
+ 
+     @Override
+-    public Resource getResource(ResourceLocation var1) {
++    public Resource getResource(ResourceLocation var1) throws java.io.IOException {
+         ResourceManager var2 = (ResourceManager)this.domainResourceManagers.get(var1.getResourceDomain());
+         if (var2 != null) {
+             return var2.getResource(var1);
+@@ -50,7 +50,7 @@
+     }
+ 
+     @Override
+-    public List getAllResources(ResourceLocation var1) {
++    public List getAllResources(ResourceLocation var1) throws java.io.IOException {
+         ResourceManager var2 = (ResourceManager)this.domainResourceManagers.get(var1.getResourceDomain());
+         if (var2 != null) {
+             return var2.getAllResources(var1);
+@@ -71,7 +71,7 @@
+             .getLogAgent()
+             .logInfo("Reloading ResourceManager: " + joinerResourcePacks.join(Iterables.transform(var1, new SimpleReloadableResourceManagerINNER1(this))));
+ 
+-        for (ResourcePack var3 : var1) {
++        for (ResourcePack var3 : (Iterable<ResourcePack>)var1) {
+             this.reloadResourcePack(var3);
+         }
+ 
+@@ -85,7 +85,7 @@
+     }
+ 
+     private void notifyReloadListeners() {
+-        for (ResourceManagerReloadListener var2 : this.reloadListeners) {
++        for (ResourceManagerReloadListener var2 : (Iterable<ResourceManagerReloadListener>)this.reloadListeners) {
+             var2.onResourceManagerReload(this);
+         }
+     }

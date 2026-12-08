@@ -1,0 +1,11 @@
+--- a/src/net/minecraft/src/Container.java
++++ b/src/net/minecraft/src/Container.java
+@@ -118,7 +118,7 @@
+                     ItemStack var22 = var6.getItemStack().copy();
+                     int var9 = var6.getItemStack().stackSize;
+ 
+-                    for (Slot var11 : this.field_94537_h) {
++                    for (Slot var11 : (Iterable<Slot>)this.field_94537_h) {
+                         if (var11 != null
+                             && func_94527_a(var11, var6.getItemStack(), true)
+                             && var11.isItemValid(var6.getItemStack())

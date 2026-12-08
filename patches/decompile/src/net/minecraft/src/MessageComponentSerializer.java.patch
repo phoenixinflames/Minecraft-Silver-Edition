@@ -1,0 +1,11 @@
+--- a/src/net/minecraft/src/MessageComponentSerializer.java
++++ b/src/net/minecraft/src/MessageComponentSerializer.java
+@@ -126,7 +126,7 @@
+     private JsonArray serializeComponentChildren(ChatMessageComponent var1, Type var2, JsonSerializationContext var3) {
+         JsonArray var4 = new JsonArray();
+ 
+-        for (ChatMessageComponent var6 : var1.getSubComponents()) {
++        for (ChatMessageComponent var6 : (Iterable<ChatMessageComponent>)var1.getSubComponents()) {
+             if (var6.getText() != null) {
+                 var4.add(new JsonPrimitive(var6.getText()));
+             } else {

@@ -1,0 +1,20 @@
+--- a/src/net/minecraft/server/MinecraftServer.java
++++ b/src/net/minecraft/server/MinecraftServer.java
+@@ -111,7 +111,7 @@
+         DispenserBehaviors.registerDispenserBehaviours();
+     }
+ 
+-    protected abstract boolean startServer();
++    protected abstract boolean startServer() throws java.io.IOException;
+ 
+     protected void convertMapIfNeeded(String var1) {
+         if (this.getActiveAnvilConverter().isOldMapFormat(var1)) {
+@@ -581,7 +581,7 @@
+             boolean var11 = !var2.contains(" ");
+             List var12 = this.commandManager.getPossibleCommands(var1, var2);
+             if (var12 != null) {
+-                for (String var14 : var12) {
++                for (String var14 : (Iterable<String>)var12) {
+                     if (var11) {
+                         var3.add("/" + var14);
+                     } else {

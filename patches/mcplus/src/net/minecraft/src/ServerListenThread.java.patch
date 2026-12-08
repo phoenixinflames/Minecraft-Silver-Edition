@@ -1,0 +1,21 @@
+--- a/src/net/minecraft/src/ServerListenThread.java
++++ b/src/net/minecraft/src/ServerListenThread.java
+@@ -53,13 +53,16 @@
+ 
+     @Override
+     public void run() {
+-        while (this.myNetworkListenThread.isListening) {
++        // mcplus: stop when the socket is closed (Stop Hosting closes it while the server keeps running)
++        while (this.myNetworkListenThread.isListening && !this.myServerSocket.isClosed()) {
+             try {
+                 Socket var1 = this.myServerSocket.accept();
+                 NetLoginHandler var2 = new NetLoginHandler(this.myNetworkListenThread.getServer(), var1, "Connection #" + this.connectionCounter++);
+                 this.addPendingConnection(var2);
+             } catch (IOException var3) {
+-                var3.printStackTrace();
++                if (!this.myServerSocket.isClosed()) {
++                    var3.printStackTrace();
++                }
+             }
+         }
+ 

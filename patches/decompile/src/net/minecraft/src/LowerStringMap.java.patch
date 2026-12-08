@@ -1,0 +1,11 @@
+--- a/src/net/minecraft/src/LowerStringMap.java
++++ b/src/net/minecraft/src/LowerStringMap.java
+@@ -45,7 +45,7 @@
+ 
+     @Override
+     public void putAll(Map var1) {
+-        for (Entry var3 : var1.entrySet()) {
++        for (Entry var3 : (Iterable<Entry>)var1.entrySet()) {
+             this.putLower((String)var3.getKey(), var3.getValue());
+         }
+     }

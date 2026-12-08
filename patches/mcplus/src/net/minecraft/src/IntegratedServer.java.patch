@@ -1,0 +1,79 @@
+--- a/src/net/minecraft/src/IntegratedServer.java
++++ b/src/net/minecraft/src/IntegratedServer.java
+@@ -94,6 +94,19 @@
+ 
+     @Override
+     public void tick() {
++        if (this.mcplusStopHosting) {
++            this.mcplusStopHosting = false;
++            this.mcplusDoStopHosting();
++        }
++        int mcplusWant = MathHelper.clamp_int(this.mc.gameSettings.mcplusRenderChunks, 3, 32);
++        if (this.getConfigurationManager() != null && this.getConfigurationManager().viewDistance != mcplusWant && this.worldServers != null) {
++            this.getConfigurationManager().viewDistance = mcplusWant;
++            for (WorldServer w : this.worldServers) {
++                if (w != null) {
++                    w.getPlayerManager().mcplusSetViewRadius(mcplusWant);
++                }
++            }
++        }
+         boolean var1 = this.isGamePaused;
+         this.isGamePaused = this.theServerListeningThread.isGamePaused();
+         if (!var1 && this.isGamePaused) {
+@@ -175,6 +188,10 @@
+             this.lanServerPing.start();
+             this.getConfigurationManager().setGameType(var1);
+             this.getConfigurationManager().setCommandsAllowedForAll(var2);
++            // mcplus: host can /kick and /ban once the world is public, and publish via e4mc.
++            this.getConfigurationManager().getBannedPlayers().setListActive(true);
++            this.getConfigurationManager().getBannedIPs().setListActive(true);
++            mcplus.e4mc.E4mc.onLanOpened(Integer.parseInt(var3));
+             return var3;
+         } catch (IOException var4) {
+             return null;
+@@ -188,6 +205,7 @@
+ 
+     @Override
+     public void stopServer() {
++        mcplus.e4mc.E4mc.stop();
+         super.stopServer();
+         if (this.lanServerPing != null) {
+             this.lanServerPing.interrupt();
+@@ -197,6 +215,7 @@
+ 
+     @Override
+     public void initiateShutdown() {
++        mcplus.e4mc.E4mc.stop();
+         super.initiateShutdown();
+         if (this.lanServerPing != null) {
+             this.lanServerPing.interrupt();
+@@ -204,6 +223,29 @@
+         }
+     }
+ 
++    /** mcplus: set from the Host World button; done on the server thread at the next tick. */
++    public volatile boolean mcplusStopHosting;
++
++    private void mcplusDoStopHosting() {
++        if (!this.isPublic) {
++            return;
++        }
++        mcplus.e4mc.E4mc.stop();
++        for (Object o : new java.util.ArrayList<Object>(this.getConfigurationManager().playerEntityList)) {
++            EntityPlayerMP p = (EntityPlayerMP) o;
++            if (!p.getCommandSenderName().equals(this.getServerOwner())) {
++                p.playerNetServerHandler.kickPlayerFromServer("The host stopped hosting the world");
++            }
++        }
++        this.theServerListeningThread.mcplusCloseLan();
++        if (this.lanServerPing != null) {
++            this.lanServerPing.interrupt();
++            this.lanServerPing = null;
++        }
++        this.isPublic = false;
++        this.getLogAgent().logInfo("Stopped hosting");
++    }
++
+     public boolean getPublic() {
+         return this.isPublic;
+     }

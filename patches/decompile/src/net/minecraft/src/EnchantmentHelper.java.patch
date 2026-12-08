@@ -1,0 +1,40 @@
+--- a/src/net/minecraft/src/EnchantmentHelper.java
++++ b/src/net/minecraft/src/EnchantmentHelper.java
+@@ -10,8 +10,8 @@
+ 
+ public class EnchantmentHelper {
+     private static final Random enchantmentRand = new Random();
+-    private static final EnchantmentModifierDamage enchantmentModifierDamage = new EnchantmentModifierDamage(null);
+-    private static final EnchantmentModifierLiving enchantmentModifierLiving = new EnchantmentModifierLiving(null);
++    private static final EnchantmentModifierDamage enchantmentModifierDamage = new EnchantmentModifierDamage();
++    private static final EnchantmentModifierLiving enchantmentModifierLiving = new EnchantmentModifierLiving();
+ 
+     public static int getEnchantmentLevel(int var0, ItemStack var1) {
+         if (var1 == null) {
+@@ -51,7 +51,7 @@
+     public static void setEnchantments(Map var0, ItemStack var1) {
+         NBTTagList var2 = new NBTTagList();
+ 
+-        for (int var4 : var0.keySet()) {
++        for (int var4 : (Iterable<Integer>)var0.keySet()) {
+             NBTTagCompound var5 = new NBTTagCompound();
+             var5.setShort("id", (short)var4);
+             var5.setShort("lvl", (short)((Integer)var0.get(var4)).intValue());
+@@ -199,7 +199,7 @@
+         }
+ 
+         if (var3 != null) {
+-            for (EnchantmentData var6 : var3) {
++            for (EnchantmentData var6 : (Iterable<EnchantmentData>)var3) {
+                 if (var4) {
+                     Item.enchantedBook.addEnchantment(var1, var6);
+                 } else {
+@@ -242,7 +242,7 @@
+                         Integer var13 = (Integer)var12.next();
+                         boolean var14 = true;
+ 
+-                        for (EnchantmentData var16 : var8) {
++                        for (EnchantmentData var16 : (Iterable<EnchantmentData>)var8) {
+                             if (!var16.enchantmentobj.canApplyTogether(Enchantment.enchantmentsList[var13])) {
+                                 var14 = false;
+                                 break;

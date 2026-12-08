@@ -1,0 +1,19 @@
+--- a/src/net/minecraft/src/Packet32EntityLook.java
++++ b/src/net/minecraft/src/Packet32EntityLook.java
+@@ -16,14 +16,14 @@
+     }
+ 
+     @Override
+-    public void readPacketData(DataInput var1) {
++    public void readPacketData(DataInput var1) throws java.io.IOException {
+         super.readPacketData(var1);
+         this.yaw = var1.readByte();
+         this.pitch = var1.readByte();
+     }
+ 
+     @Override
+-    public void writePacketData(DataOutput var1) {
++    public void writePacketData(DataOutput var1) throws java.io.IOException {
+         super.writePacketData(var1);
+         var1.writeByte(this.yaw);
+         var1.writeByte(this.pitch);

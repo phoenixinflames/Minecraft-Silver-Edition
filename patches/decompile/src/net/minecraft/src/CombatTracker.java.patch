@@ -1,0 +1,11 @@
+--- a/src/net/minecraft/src/CombatTracker.java
++++ b/src/net/minecraft/src/CombatTracker.java
+@@ -96,7 +96,7 @@
+         float var3 = 0.0F;
+         float var4 = 0.0F;
+ 
+-        for (CombatEntry var6 : this.field_94556_a) {
++        for (CombatEntry var6 : (Iterable<CombatEntry>)this.field_94556_a) {
+             if (var6.getDamageSrc().getEntity() instanceof EntityPlayer && (var2 == null || var6.func_94563_c() > var4)) {
+                 var4 = var6.func_94563_c();
+                 var2 = (EntityPlayer)var6.getDamageSrc().getEntity();

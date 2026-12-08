@@ -1,0 +1,21 @@
+--- a/src/net/minecraft/src/ResourcePack.java
++++ b/src/net/minecraft/src/ResourcePack.java
+@@ -5,15 +5,15 @@
+ import java.util.Set;
+ 
+ public interface ResourcePack {
+-    InputStream getInputStream(ResourceLocation var1);
++    InputStream getInputStream(ResourceLocation var1) throws java.io.IOException;
+ 
+     boolean resourceExists(ResourceLocation var1);
+ 
+     Set getResourceDomains();
+ 
+-    MetadataSection getPackMetadata(MetadataSerializer var1, String var2);
++    MetadataSection getPackMetadata(MetadataSerializer var1, String var2) throws java.io.IOException;
+ 
+-    BufferedImage getPackImage();
++    BufferedImage getPackImage() throws java.io.IOException;
+ 
+     String getPackName();
+ }

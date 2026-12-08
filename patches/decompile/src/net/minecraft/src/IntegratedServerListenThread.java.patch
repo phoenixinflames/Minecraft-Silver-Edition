@@ -1,0 +1,20 @@
+--- a/src/net/minecraft/src/IntegratedServerListenThread.java
++++ b/src/net/minecraft/src/IntegratedServerListenThread.java
+@@ -10,7 +10,7 @@
+     private boolean field_71756_f;
+     private ServerListenThread myServerListenThread;
+ 
+-    public IntegratedServerListenThread(IntegratedServer var1) {
++    public IntegratedServerListenThread(IntegratedServer var1) throws IOException {
+         super(var1);
+         this.netMemoryConnection = new MemoryConnection(var1.getLogAgent(), null);
+     }
+@@ -20,7 +20,7 @@
+         this.field_71759_e = var2;
+     }
+ 
+-    public String func_71755_c() {
++    public String func_71755_c() throws IOException {
+         if (this.myServerListenThread == null) {
+             int var1 = -1;
+ 

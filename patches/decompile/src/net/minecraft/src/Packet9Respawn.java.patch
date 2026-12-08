@@ -1,0 +1,20 @@
+--- a/src/net/minecraft/src/Packet9Respawn.java
++++ b/src/net/minecraft/src/Packet9Respawn.java
+@@ -27,7 +27,7 @@
+     }
+ 
+     @Override
+-    public void readPacketData(DataInput var1) {
++    public void readPacketData(DataInput var1) throws java.io.IOException {
+         this.respawnDimension = var1.readInt();
+         this.difficulty = var1.readByte();
+         this.gameType = EnumGameType.getByID(var1.readByte());
+@@ -40,7 +40,7 @@
+     }
+ 
+     @Override
+-    public void writePacketData(DataOutput var1) {
++    public void writePacketData(DataOutput var1) throws java.io.IOException {
+         var1.writeInt(this.respawnDimension);
+         var1.writeByte(this.difficulty);
+         var1.writeByte(this.gameType.getID());

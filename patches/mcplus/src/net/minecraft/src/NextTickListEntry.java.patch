@@ -1,0 +1,13 @@
+--- a/src/net/minecraft/src/NextTickListEntry.java
++++ b/src/net/minecraft/src/NextTickListEntry.java
+@@ -30,7 +30,9 @@
+ 
+     @Override
+     public int hashCode() {
+-        return (this.xCoord * 1024 * 1024 + this.zCoord * 1024 + this.yCoord) * 256;
++        // mcplus: vanilla's hash left the low bits empty and collided heavily in HashSets
++        int h = this.xCoord * 0x61C88647 ^ this.zCoord * 0x9E3779B9 ^ this.yCoord * 0x85EBCA6B;
++        return h ^ h >>> 15;
+     }
+ 
+     public NextTickListEntry setScheduledTime(long var1) {

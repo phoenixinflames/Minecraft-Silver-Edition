@@ -1,0 +1,11 @@
+--- a/src/net/minecraft/src/GuiFlatPresets.java
++++ b/src/net/minecraft/src/GuiFlatPresets.java
+@@ -107,7 +107,7 @@
+         var5.setBiome(var2.biomeID);
+         var5.func_82645_d();
+         if (var3 != null) {
+-            for (String var7 : var3) {
++            for (String var7 : (Iterable<String>)var3) {
+                 var5.getWorldFeatures().put(var7, new HashMap());
+             }
+         }

@@ -1,0 +1,19 @@
+--- a/src/net/minecraft/src/TcpMasterThread.java
++++ b/src/net/minecraft/src/TcpMasterThread.java
+@@ -14,14 +14,14 @@
+             Thread.sleep(5000L);
+             if (TcpConnection.getReadThread(this.theTcpConnection).isAlive()) {
+                 try {
+-                    TcpConnection.getReadThread(this.theTcpConnection).stop();
++                    TcpConnection.getReadThread(this.theTcpConnection).interrupt(); // mcplus: Thread.stop() throws on Java 20+; the socket is already closed, interrupt wakes a sleeping thread
+                 } catch (Throwable var3) {
+                 }
+             }
+ 
+             if (TcpConnection.getWriteThread(this.theTcpConnection).isAlive()) {
+                 try {
+-                    TcpConnection.getWriteThread(this.theTcpConnection).stop();
++                    TcpConnection.getWriteThread(this.theTcpConnection).interrupt(); // mcplus: Thread.stop() throws on Java 20+; the socket is already closed, interrupt wakes a sleeping thread
+                 } catch (Throwable var2) {
+                 }
+             }

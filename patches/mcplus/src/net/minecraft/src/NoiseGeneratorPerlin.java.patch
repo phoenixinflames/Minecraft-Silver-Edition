@@ -1,0 +1,125 @@
+--- a/src/net/minecraft/src/NoiseGeneratorPerlin.java
++++ b/src/net/minecraft/src/NoiseGeneratorPerlin.java
+@@ -100,6 +100,50 @@
+                 }
+             }
+         } else {
++            this.mcplusPopulate3D(var1, var2, var4, var6, var8, var9, var10, var11, var13, var15, var17, null);
++        }
++    }
++
++    /**
++     * mcplus: the vanilla 3D loop, optionally only for the entries with need[i] set (the rest are left
++     * untouched). Every computed entry gets exactly the vanilla value: the y-cell cache only ever
++     * reuses values computed from the same inputs.
++     */
++    /**
++     * mcplus: grad() without its unpredictable branches: the result is always (+-one coordinate) +
++     * (+-another), so it is a dot product with a +-1/0 vector. Multiplying by +-1 and adding 0 are exact,
++     * so values match grad() (checked by the world generation self-test).
++     */
++    private static final double[] GX = new double[16];
++    private static final double[] GY = new double[16];
++    private static final double[] GZ = new double[16];
++
++    static {
++        for (int h = 0; h < 16; h++) {
++            double s1 = (h & 1) == 0 ? 1.0 : -1.0;
++            double s2 = (h & 2) == 0 ? 1.0 : -1.0;
++            // first term: x below 8, else y; second: y below 4, x for 12 and 14, else z
++            if (h < 8) {
++                GX[h] += s1;
++            } else {
++                GY[h] += s1;
++            }
++            if (h < 4) {
++                GY[h] += s2;
++            } else if (h == 12 || h == 14) {
++                GX[h] += s2;
++            } else {
++                GZ[h] += s2;
++            }
++        }
++    }
++
++    private static double mcplusGrad(int h, double x, double y, double z) {
++        h &= 15;
++        return GX[h] * x + GY[h] * y + GZ[h] * z;
++    }
++
++    void mcplusPopulate3D(double[] var1, double var2, double var4, double var6, int var8, int var9, int var10, double var11, double var13, double var15, double var17, boolean[] need) {
+             int var19 = 0;
+             double var20 = 1.0 / var17;
+             int var22 = -1;
+@@ -113,6 +157,9 @@
+             double var31 = 0.0;
+             double var33 = 0.0;
+             double var35 = 0.0;
++            double trigY = 0.0;
++            boolean fast = !ChunkProviderGenerate.mcplusVanillaNoise; // the self-test compares with grad()
++            boolean stale = false;
+ 
+             for (int var37 = 0; var37 < var8; var37++) {
+                 double var38 = var2 + var37 * var11 + this.xCoord;
+@@ -146,8 +193,21 @@
+                         int var55 = var54 & 0xFF;
+                         var52 -= var54;
+                         double var56 = var52 * var52 * var52 * (var52 * (var52 * 6.0 - 15.0) + 10.0);
++                        // Vanilla quirk kept exactly: the corner gradients are computed once per y cell, using the
++                        // y fraction of the cell's first sample. A skipped sample still decides when that happens.
+                         if (var51 == 0 || var55 != var22) {
+                             var22 = var55;
++                            trigY = var52;
++                            stale = true;
++                        }
++                        if (need != null && !need[var19]) {
++                            var19++;
++                            continue;
++                        }
++                        if (stale) {
++                            stale = false;
++                            double var52c = var52;
++                            var52 = trigY;
+                             var23 = this.permutations[var41] + var55;
+                             var24 = this.permutations[var23] + var48;
+                             var25 = this.permutations[var23 + 1] + var48;
+@@ -155,23 +215,24 @@
+                             var27 = this.permutations[var26] + var48;
+                             var28 = this.permutations[var26 + 1] + var48;
+                             var29 = this.lerp(
+-                                var42, this.grad(this.permutations[var24], var38, var52, var45), this.grad(this.permutations[var27], var38 - 1.0, var52, var45)
++                                var42, (fast ? mcplusGrad(this.permutations[var24], var38, var52, var45) : this.grad(this.permutations[var24], var38, var52, var45)), (fast ? mcplusGrad(this.permutations[var27], var38 - 1.0, var52, var45) : this.grad(this.permutations[var27], var38 - 1.0, var52, var45))
+                             );
+                             var31 = this.lerp(
+                                 var42,
+-                                this.grad(this.permutations[var25], var38, var52 - 1.0, var45),
+-                                this.grad(this.permutations[var28], var38 - 1.0, var52 - 1.0, var45)
++                                (fast ? mcplusGrad(this.permutations[var25], var38, var52 - 1.0, var45) : this.grad(this.permutations[var25], var38, var52 - 1.0, var45)),
++                                (fast ? mcplusGrad(this.permutations[var28], var38 - 1.0, var52 - 1.0, var45) : this.grad(this.permutations[var28], var38 - 1.0, var52 - 1.0, var45))
+                             );
+                             var33 = this.lerp(
+                                 var42,
+-                                this.grad(this.permutations[var24 + 1], var38, var52, var45 - 1.0),
+-                                this.grad(this.permutations[var27 + 1], var38 - 1.0, var52, var45 - 1.0)
++                                (fast ? mcplusGrad(this.permutations[var24 + 1], var38, var52, var45 - 1.0) : this.grad(this.permutations[var24 + 1], var38, var52, var45 - 1.0)),
++                                (fast ? mcplusGrad(this.permutations[var27 + 1], var38 - 1.0, var52, var45 - 1.0) : this.grad(this.permutations[var27 + 1], var38 - 1.0, var52, var45 - 1.0))
+                             );
+                             var35 = this.lerp(
+                                 var42,
+-                                this.grad(this.permutations[var25 + 1], var38, var52 - 1.0, var45 - 1.0),
+-                                this.grad(this.permutations[var28 + 1], var38 - 1.0, var52 - 1.0, var45 - 1.0)
+-                            );
++                                (fast ? mcplusGrad(this.permutations[var25 + 1], var38, var52 - 1.0, var45 - 1.0) : this.grad(this.permutations[var25 + 1], var38, var52 - 1.0, var45 - 1.0)),
++                                (fast ? mcplusGrad(this.permutations[var28 + 1], var38 - 1.0, var52 - 1.0, var45 - 1.0) : this.grad(this.permutations[var28 + 1], var38 - 1.0, var52 - 1.0, var45 - 1.0))
++                            );
++                            var52 = var52c;
+                         }
+ 
+                         double var58 = this.lerp(var56, var29, var31);
+@@ -181,6 +242,5 @@
+                     }
+                 }
+             }
+-        }
+     }
+ }

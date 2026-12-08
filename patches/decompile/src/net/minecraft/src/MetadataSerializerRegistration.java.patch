@@ -1,0 +1,11 @@
+--- a/src/net/minecraft/src/MetadataSerializerRegistration.java
++++ b/src/net/minecraft/src/MetadataSerializerRegistration.java
+@@ -6,7 +6,7 @@
+     // $VF: synthetic field
+     final MetadataSerializer field_110501_c;
+ 
+-    private MetadataSerializerRegistration(MetadataSerializer var1, MetadataSectionSerializer var2, Class var3) {
++    MetadataSerializerRegistration(MetadataSerializer var1, MetadataSectionSerializer var2, Class var3) {
+         this.field_110501_c = var1;
+         this.field_110502_a = var2;
+         this.field_110500_b = var3;

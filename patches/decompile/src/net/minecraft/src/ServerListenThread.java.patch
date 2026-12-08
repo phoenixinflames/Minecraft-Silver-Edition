@@ -1,0 +1,11 @@
+--- a/src/net/minecraft/src/ServerListenThread.java
++++ b/src/net/minecraft/src/ServerListenThread.java
+@@ -18,7 +18,7 @@
+     private final InetAddress myServerAddress;
+     private final int myPort;
+ 
+-    public ServerListenThread(NetworkListenThread var1, InetAddress var2, int var3) {
++    public ServerListenThread(NetworkListenThread var1, InetAddress var2, int var3) throws IOException {
+         super("Listen thread");
+         this.myNetworkListenThread = var1;
+         this.myPort = var3;

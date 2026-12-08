@@ -1,0 +1,72 @@
+--- a/src/net/minecraft/src/VillageCollection.java
++++ b/src/net/minecraft/src/VillageCollection.java
+@@ -24,7 +24,7 @@
+     public void func_82566_a(World var1) {
+         this.worldObj = var1;
+ 
+-        for (Village var3 : this.villageList) {
++        for (Village var3 : (Iterable<Village>)this.villageList) {
+             var3.func_82691_a(var1);
+         }
+     }
+@@ -40,7 +40,7 @@
+     public void tick() {
+         this.tickCounter++;
+ 
+-        for (Village var2 : this.villageList) {
++        for (Village var2 : (Iterable<Village>)this.villageList) {
+             var2.tick(this.tickCounter);
+         }
+ 
+@@ -72,7 +72,7 @@
+         Village var5 = null;
+         float var6 = Float.MAX_VALUE;
+ 
+-        for (Village var8 : this.villageList) {
++        for (Village var8 : (Iterable<Village>)this.villageList) {
+             float var9 = var8.getCenter().getDistanceSquared(var1, var2, var3);
+             if (!(var9 >= var6)) {
+                 float var10 = var4 + var8.getVillageRadius();
+@@ -97,7 +97,7 @@
+             VillageDoorInfo var2 = (VillageDoorInfo)this.newDoors.get(var1);
+             boolean var3 = false;
+ 
+-            for (Village var5 : this.villageList) {
++            for (Village var5 : (Iterable<Village>)this.villageList) {
+                 int var6 = (int)var5.getCenter().getDistanceSquared(var2.posX, var2.posY, var2.posZ);
+                 int var7 = 32 + var5.getVillageRadius();
+                 if (var6 <= var7 * var7) {
+@@ -140,13 +140,13 @@
+     }
+ 
+     private VillageDoorInfo getVillageDoorAt(int var1, int var2, int var3) {
+-        for (VillageDoorInfo var5 : this.newDoors) {
++        for (VillageDoorInfo var5 : (Iterable<VillageDoorInfo>)this.newDoors) {
+             if (var5.posX == var1 && var5.posZ == var3 && Math.abs(var5.posY - var2) <= 1) {
+                 return var5;
+             }
+         }
+ 
+-        for (Village var8 : this.villageList) {
++        for (Village var8 : (Iterable<Village>)this.villageList) {
+             VillageDoorInfo var6 = var8.getVillageDoorAt(var1, var2, var3);
+             if (var6 != null) {
+                 return var6;
+@@ -198,7 +198,7 @@
+     }
+ 
+     private boolean isVillagerPositionPresent(int var1, int var2, int var3) {
+-        for (ChunkCoordinates var5 : this.villagerPositionsList) {
++        for (ChunkCoordinates var5 : (Iterable<ChunkCoordinates>)this.villagerPositionsList) {
+             if (var5.posX == var1 && var5.posY == var2 && var5.posZ == var3) {
+                 return true;
+             }
+@@ -230,7 +230,7 @@
+         var1.setInteger("Tick", this.tickCounter);
+         NBTTagList var2 = new NBTTagList("Villages");
+ 
+-        for (Village var4 : this.villageList) {
++        for (Village var4 : (Iterable<Village>)this.villageList) {
+             NBTTagCompound var5 = new NBTTagCompound("Village");
+             var4.writeVillageDataToNBT(var5);
+             var2.appendTag(var5);

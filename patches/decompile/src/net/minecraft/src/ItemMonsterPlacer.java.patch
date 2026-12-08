@@ -1,0 +1,11 @@
+--- a/src/net/minecraft/src/ItemMonsterPlacer.java
++++ b/src/net/minecraft/src/ItemMonsterPlacer.java
+@@ -136,7 +136,7 @@
+ 
+     @Override
+     public void getSubItems(int var1, CreativeTabs var2, List var3) {
+-        for (EntityEggInfo var5 : EntityList.entityEggs.values()) {
++        for (EntityEggInfo var5 : (Iterable<EntityEggInfo>)EntityList.entityEggs.values()) {
+             var3.add(new ItemStack(var1, 1, var5.spawnedID));
+         }
+     }

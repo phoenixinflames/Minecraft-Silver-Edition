@@ -1,0 +1,11 @@
+--- a/src/net/minecraft/src/EntityHanging.java
++++ b/src/net/minecraft/src/EntityHanging.java
+@@ -147,7 +147,7 @@
+             }
+         }
+ 
+-        for (Entity var12 : this.worldObj.getEntitiesWithinAABBExcludingEntity(this, this.boundingBox)) {
++        for (Entity var12 : (Iterable<Entity>)this.worldObj.getEntitiesWithinAABBExcludingEntity(this, this.boundingBox)) {
+             if (var12 instanceof EntityHanging) {
+                 return false;
+             }

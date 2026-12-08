@@ -1,0 +1,11 @@
+--- a/src/net/minecraft/src/LanServerList.java
++++ b/src/net/minecraft/src/LanServerList.java
+@@ -28,7 +28,7 @@
+             var4 = var2.getHostAddress() + ":" + var4;
+             boolean var5 = false;
+ 
+-            for (LanServer var7 : this.listOfLanServers) {
++            for (LanServer var7 : (Iterable<LanServer>)this.listOfLanServers) {
+                 if (var7.getServerIpPort().equals(var4)) {
+                     var7.updateLastSeen();
+                     var5 = true;

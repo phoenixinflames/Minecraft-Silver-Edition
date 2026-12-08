@@ -1,0 +1,34 @@
+--- a/src/net/minecraft/src/BlockGrass.java
++++ b/src/net/minecraft/src/BlockGrass.java
+@@ -33,6 +33,9 @@
+         }
+ 
+         Material var6 = var1.getBlockMaterial(var2, var3 + 1, var4);
++        if ((var6 == Material.snow || var6 == Material.craftedSnow) && McplusOptions.betterGrass > 0) {
++            return Block.blockSnow.getBlockTextureFromSide(1); // mcplus: Better Snow
++        }
+         return var6 != Material.snow && var6 != Material.craftedSnow ? this.blockIcon : this.iconSnowSide;
+     }
+ 
+@@ -58,20 +61,7 @@
+ 
+     @Override
+     public int colorMultiplier(IBlockAccess var1, int var2, int var3, int var4) {
+-        int var5 = 0;
+-        int var6 = 0;
+-        int var7 = 0;
+-
+-        for (int var8 = -1; var8 <= 1; var8++) {
+-            for (int var9 = -1; var9 <= 1; var9++) {
+-                int var10 = var1.getBiomeGenForCoords(var2 + var9, var4 + var8).getBiomeGrassColor();
+-                var5 += (var10 & 0xFF0000) >> 16;
+-                var6 += (var10 & 0xFF00) >> 8;
+-                var7 += var10 & 0xFF;
+-            }
+-        }
+-
+-        return (var5 / 9 & 0xFF) << 16 | (var6 / 9 & 0xFF) << 8 | var7 / 9 & 0xFF;
++        return McplusBiomeBlend.color(var1, var2, var4, McplusBiomeBlend.GRASS); // mcplus: smooth biome blend
+     }
+ 
+     @Override

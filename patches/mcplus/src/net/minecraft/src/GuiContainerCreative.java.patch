@@ -1,0 +1,138 @@
+--- a/src/net/minecraft/src/GuiContainerCreative.java
++++ b/src/net/minecraft/src/GuiContainerCreative.java
+@@ -34,6 +34,9 @@
+     public void updateScreen() {
+         if (!this.mc.playerController.isInCreativeMode()) {
+             this.mc.displayGuiScreen(new GuiInventory(this.mc.thePlayer));
++        }
++        if (this.searchField != null) {
++            this.searchField.updateCursorCounter(); // mcplus: blinking cursor
+         }
+     }
+ 
+@@ -159,6 +162,7 @@
+             this.buttonList.clear();
+             Keyboard.enableRepeatEvents(true);
+             this.searchField = new GuiTextField(this.fontRenderer, this.guiLeft + 82, this.guiTop + 6, 89, this.fontRenderer.FONT_HEIGHT);
++            this.searchField.mcplusBar = true;
+             this.searchField.setMaxStringLength(15);
+             this.searchField.setEnableBackgroundDrawing(false);
+             this.searchField.setVisible(false);
+@@ -185,25 +189,28 @@
+ 
+     @Override
+     protected void keyTyped(char var1, int var2) {
++        if (var2 == 33 && isCtrlKeyDown()) { // mcplus: Ctrl+F opens the search tab, or selects its text
++            if (selectedTabIndex != CreativeTabs.tabAllSearch.getTabIndex()) {
++                this.setCurrentCreativeTab(CreativeTabs.tabAllSearch);
++            }
++            this.searchField.setFocused(true);
++            this.searchField.setCursorPositionEnd();
++            this.searchField.setSelectionPos(0);
++            return;
++        }
+         if (selectedTabIndex != CreativeTabs.tabAllSearch.getTabIndex()) {
+             if (GameSettings.isKeyDown(this.mc.gameSettings.keyBindChat)) {
+                 this.setCurrentCreativeTab(CreativeTabs.tabAllSearch);
+             } else {
+                 super.keyTyped(var1, var2);
+             }
+-        } else {
+-            if (this.field_74234_w) {
+-                this.field_74234_w = false;
+-                this.searchField.setText("");
+-            }
+-
+-            if (!this.checkHotbarKeys(var2)) {
+-                if (this.searchField.textboxKeyTyped(var1, var2)) {
+-                    this.updateCreativeSearch();
+-                } else {
+-                    super.keyTyped(var1, var2);
+-                }
+-            }
++        } else if (this.searchField.isFocused() && var2 != 1) {
++            // mcplus: like a normal text box: while focused every key types (no hotbar keys, no surprise clearing)
++            if (this.searchField.textboxKeyTyped(var1, var2)) {
++                this.updateCreativeSearch();
++            }
++        } else if (!this.checkHotbarKeys(var2)) {
++            super.keyTyped(var1, var2);
+         }
+     }
+ 
+@@ -256,6 +263,19 @@
+ 
+     @Override
+     protected void mouseClicked(int var1, int var2, int var3) {
++        if (this.searchField != null && selectedTabIndex == CreativeTabs.tabAllSearch.getTabIndex()) {
++            // mcplus: click the search box to type, click anywhere else to stop; right-click it to clear it
++            boolean inside = var1 >= this.guiLeft + 82 && var1 < this.guiLeft + 82 + 89 && var2 >= this.guiTop + 6 && var2 < this.guiTop + 6 + this.fontRenderer.FONT_HEIGHT;
++            this.searchField.mouseClicked(var1, var2, var3);
++            if (inside) {
++                this.searchField.setFocused(true);
++                if (var3 == 1) {
++                    this.searchField.setText("");
++                    this.updateCreativeSearch();
++                }
++                return;
++            }
++        }
+         if (var3 == 0) {
+             int var4 = var1 - this.guiLeft;
+             int var5 = var2 - this.guiTop;
+@@ -343,7 +363,7 @@
+         if (this.searchField != null) {
+             if (var1 == CreativeTabs.tabAllSearch) {
+                 this.searchField.setVisible(true);
+-                this.searchField.setCanLoseFocus(false);
++                this.searchField.setCanLoseFocus(true);
+                 this.searchField.setFocused(true);
+                 this.searchField.setText("");
+                 this.updateCreativeSearch();
+@@ -356,6 +376,29 @@
+ 
+         this.currentScroll = 0.0F;
+         var3.scrollTo(0.0F);
++    }
++
++    @Override
++    boolean mcplusPadButton(int b) {
++        // mcplus: LB/RB change tab
++        if (b == McplusController.LB || b == McplusController.RB) {
++            int i = selectedTabIndex;
++            do {
++                i = (i + (b == McplusController.RB ? 1 : CreativeTabs.creativeTabArray.length - 1)) % CreativeTabs.creativeTabArray.length;
++            } while (CreativeTabs.creativeTabArray[i] == null);
++            this.setCurrentCreativeTab(CreativeTabs.creativeTabArray[i]);
++            return true;
++        }
++        return false;
++    }
++
++    @Override
++    void mcplusScroll(int notches) {
++        if (this.needsScrollBars()) {
++            int rows = ((ContainerCreative)this.inventorySlots).itemList.size() / 9 - 5 + 1;
++            this.currentScroll = Math.max(0.0F, Math.min(1.0F, this.currentScroll - (float)Integer.signum(notches) / rows));
++            ((ContainerCreative)this.inventorySlots).scrollTo(this.currentScroll);
++        }
+     }
+ 
+     @Override
+@@ -603,6 +646,16 @@
+     }
+ 
+     // $VF: synthetic method
++    /** mcplus: true on the Survival Inventory tab (real slots, normal shift-click). */
++    /** mcplus: for the self-test. */
++    void mcplusSelectTab(CreativeTabs t) {
++        this.setCurrentCreativeTab(t);
++    }
++
++    static boolean mcplusInventoryTab() {
++        return selectedTabIndex == CreativeTabs.tabInventory.getTabIndex();
++    }
++
+     static InventoryBasic getInventory() {
+         return inventory;
+     }

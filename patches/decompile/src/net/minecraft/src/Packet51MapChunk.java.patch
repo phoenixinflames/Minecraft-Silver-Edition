@@ -1,0 +1,20 @@
+--- a/src/net/minecraft/src/Packet51MapChunk.java
++++ b/src/net/minecraft/src/Packet51MapChunk.java
+@@ -44,7 +44,7 @@
+     }
+ 
+     @Override
+-    public void readPacketData(DataInput var1) {
++    public void readPacketData(DataInput var1) throws IOException {
+         this.xCh = var1.readInt();
+         this.zCh = var1.readInt();
+         this.includeInitialize = var1.readBoolean();
+@@ -81,7 +81,7 @@
+     }
+ 
+     @Override
+-    public void writePacketData(DataOutput var1) {
++    public void writePacketData(DataOutput var1) throws IOException {
+         var1.writeInt(this.xCh);
+         var1.writeInt(this.zCh);
+         var1.writeBoolean(this.includeInitialize);

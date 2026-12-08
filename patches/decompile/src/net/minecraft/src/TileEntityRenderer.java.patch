@@ -1,0 +1,20 @@
+--- a/src/net/minecraft/src/TileEntityRenderer.java
++++ b/src/net/minecraft/src/TileEntityRenderer.java
+@@ -31,7 +31,7 @@
+         this.specialRendererMap.put(TileEntityBeacon.class, new TileEntityBeaconRenderer());
+         this.specialRendererMap.put(TileEntitySkull.class, new TileEntitySkullRenderer());
+ 
+-        for (TileEntitySpecialRenderer var2 : this.specialRendererMap.values()) {
++        for (TileEntitySpecialRenderer var2 : (Iterable<TileEntitySpecialRenderer>)this.specialRendererMap.values()) {
+             var2.setTileEntityRenderer(this);
+         }
+     }
+@@ -97,7 +97,7 @@
+     public void setWorld(World var1) {
+         this.worldObj = var1;
+ 
+-        for (TileEntitySpecialRenderer var3 : this.specialRendererMap.values()) {
++        for (TileEntitySpecialRenderer var3 : (Iterable<TileEntitySpecialRenderer>)this.specialRendererMap.values()) {
+             if (var3 != null) {
+                 var3.onWorldChange(var1);
+             }

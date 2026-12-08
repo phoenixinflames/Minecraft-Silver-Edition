@@ -1,0 +1,19 @@
+--- a/src/net/minecraft/src/KeyBinding.java
++++ b/src/net/minecraft/src/KeyBinding.java
+@@ -10,6 +10,8 @@
+     public int keyCode;
+     public boolean pressed;
+     public int pressTime;
++    /** mcplus: default key, for the Reset buttons in Controls. */
++    public final int mcplusDefault;
+ 
+     public static void onTick(int var0) {
+         KeyBinding var1 = (KeyBinding)hash.lookup(var0);
+@@ -42,6 +44,7 @@
+     public KeyBinding(String var1, int var2) {
+         this.keyDescription = var1;
+         this.keyCode = var2;
++        this.mcplusDefault = var2;
+         keybindArray.add(this);
+         hash.addKey(var2, this);
+     }

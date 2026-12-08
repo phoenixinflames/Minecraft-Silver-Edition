@@ -1,0 +1,11 @@
+--- a/src/net/minecraft/src/EntityAIHurtByTarget.java
++++ b/src/net/minecraft/src/EntityAIHurtByTarget.java
+@@ -23,7 +23,7 @@
+         if (this.entityCallsForHelp) {
+             double var1 = this.getTargetDistance();
+ 
+-            for (EntityCreature var5 : this.taskOwner
++            for (EntityCreature var5 : (Iterable<EntityCreature>) this.taskOwner
+                 .worldObj
+                 .getEntitiesWithinAABB(
+                     this.taskOwner.getClass(),

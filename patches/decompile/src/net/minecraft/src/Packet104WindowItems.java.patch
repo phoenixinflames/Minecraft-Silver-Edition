@@ -1,0 +1,20 @@
+--- a/src/net/minecraft/src/Packet104WindowItems.java
++++ b/src/net/minecraft/src/Packet104WindowItems.java
+@@ -22,7 +22,7 @@
+     }
+ 
+     @Override
+-    public void readPacketData(DataInput var1) {
++    public void readPacketData(DataInput var1) throws java.io.IOException {
+         this.windowId = var1.readByte();
+         short var2 = var1.readShort();
+         this.itemStack = new ItemStack[var2];
+@@ -33,7 +33,7 @@
+     }
+ 
+     @Override
+-    public void writePacketData(DataOutput var1) {
++    public void writePacketData(DataOutput var1) throws java.io.IOException {
+         var1.writeByte(this.windowId);
+         var1.writeShort(this.itemStack.length);
+ 

@@ -1,0 +1,20 @@
+--- a/src/net/minecraft/src/ComponentMineshaftRoom.java
++++ b/src/net/minecraft/src/ComponentMineshaftRoom.java
+@@ -137,7 +137,7 @@
+             false
+         );
+ 
+-        for (StructureBoundingBox var5 : this.roomsLinkedToTheRoom) {
++        for (StructureBoundingBox var5 : (Iterable<StructureBoundingBox>)this.roomsLinkedToTheRoom) {
+             this.fillWithBlocks(var1, var3, var5.minX, var5.maxY - 2, var5.minZ, var5.maxX, var5.maxY, var5.maxZ, 0, 0, false);
+         }
+ 
+@@ -160,7 +160,7 @@
+     protected void func_143012_a(NBTTagCompound var1) {
+         NBTTagList var2 = new NBTTagList("Entrances");
+ 
+-        for (StructureBoundingBox var4 : this.roomsLinkedToTheRoom) {
++        for (StructureBoundingBox var4 : (Iterable<StructureBoundingBox>)this.roomsLinkedToTheRoom) {
+             var2.appendTag(var4.func_143047_a(""));
+         }
+ 

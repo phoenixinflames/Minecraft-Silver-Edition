@@ -1,0 +1,3 @@
+resources/assets/minecraft/textures/blocks/log_birch_top.png
+resources/assets/minecraft/textures/blocks/log_jungle_top.png
+resources/assets/minecraft/textures/blocks/log_spruce_top.png

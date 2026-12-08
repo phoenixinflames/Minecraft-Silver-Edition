@@ -1,0 +1,18 @@
+--- a/src/net/minecraft/src/Packet252SharedKey.java
++++ b/src/net/minecraft/src/Packet252SharedKey.java
+@@ -21,13 +21,13 @@
+     }
+ 
+     @Override
+-    public void readPacketData(DataInput var1) {
++    public void readPacketData(DataInput var1) throws java.io.IOException {
+         this.sharedSecret = readBytesFromStream(var1);
+         this.verifyToken = readBytesFromStream(var1);
+     }
+ 
+     @Override
+-    public void writePacketData(DataOutput var1) {
++    public void writePacketData(DataOutput var1) throws java.io.IOException {
+         writeByteArray(var1, this.sharedSecret);
+         writeByteArray(var1, this.verifyToken);
+     }

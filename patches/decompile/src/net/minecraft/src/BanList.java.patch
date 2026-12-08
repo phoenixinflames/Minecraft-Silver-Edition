@@ -1,0 +1,11 @@
+--- a/src/net/minecraft/src/BanList.java
++++ b/src/net/minecraft/src/BanList.java
+@@ -105,7 +105,7 @@
+                 var2.println();
+             }
+ 
+-            for (BanEntry var4 : this.theBanList.values()) {
++            for (BanEntry var4 : (Iterable<BanEntry>)this.theBanList.values()) {
+                 var2.println(var4.buildBanString());
+             }
+ 

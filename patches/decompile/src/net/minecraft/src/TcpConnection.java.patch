@@ -1,0 +1,41 @@
+--- a/src/net/minecraft/src/TcpConnection.java
++++ b/src/net/minecraft/src/TcpConnection.java
+@@ -48,11 +48,11 @@
+     private PrivateKey field_74463_A;
+     private int chunkDataPacketsDelay = 50;
+ 
+-    public TcpConnection(ILogAgent var1, Socket var2, String var3, NetHandler var4) {
++    public TcpConnection(ILogAgent var1, Socket var2, String var3, NetHandler var4) throws java.io.IOException {
+         this(var1, var2, var3, var4, null);
+     }
+ 
+-    public TcpConnection(ILogAgent var1, Socket var2, String var3, NetHandler var4, PrivateKey var5) {
++    public TcpConnection(ILogAgent var1, Socket var2, String var3, NetHandler var4, PrivateKey var5) throws java.io.IOException {
+         this.field_74463_A = var5;
+         this.networkSocket = var2;
+         this.tcpConLogAgent = var1;
+@@ -165,7 +165,7 @@
+             return false;
+         }
+ 
+-        for (Packet var5 : var2 ? this.chunkDataPackets : this.dataPackets) {
++        for (Packet var5 : (Iterable<Packet>) (var2 ? this.chunkDataPackets : this.dataPackets)) {
+             if (var5.getPacketId() == var1.getPacketId()) {
+                 return var1.containsSameEntityIDAs(var5);
+             }
+@@ -303,13 +303,13 @@
+         }
+     }
+ 
+-    private void decryptInputStream() {
++    private void decryptInputStream() throws java.io.IOException {
+         this.isInputBeingDecrypted = true;
+         InputStream var1 = this.networkSocket.getInputStream();
+         this.socketInputStream = new DataInputStream(CryptManager.decryptInputStream(this.sharedKeyForEncryption, var1));
+     }
+ 
+-    private void encryptOuputStream() {
++    private void encryptOuputStream() throws java.io.IOException {
+         this.socketOutputStream.flush();
+         this.isOutputEncrypted = true;
+         BufferedOutputStream var1 = new BufferedOutputStream(

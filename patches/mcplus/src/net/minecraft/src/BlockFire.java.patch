@@ -1,0 +1,20 @@
+--- a/src/net/minecraft/src/BlockFire.java
++++ b/src/net/minecraft/src/BlockFire.java
+@@ -28,6 +28,7 @@
+         this.setBurnRate(Block.tnt.blockID, 15, 100);
+         this.setBurnRate(Block.tallGrass.blockID, 60, 100);
+         this.setBurnRate(Block.cloth.blockID, 30, 60);
++        this.setBurnRate(Block.carpet.blockID, 60, 20); // mcplus: MC-14865, carpets were fireproof
+         this.setBurnRate(Block.vine.blockID, 15, 100);
+         this.setBurnRate(Block.coalBlock.blockID, 5, 5);
+         this.setBurnRate(Block.hay.blockID, 60, 20);
+@@ -322,4 +323,9 @@
+     public Icon getIcon(int var1, int var2) {
+         return this.iconArray[0];
+     }
++
++    /** mcplus: for the self-test. */
++    boolean mcplusFlammable(int id) {
++        return this.chanceToEncourageFire[id] > 0 && this.abilityToCatchFire[id] > 0;
++    }
+ }

@@ -1,0 +1,20 @@
+--- a/src/net/minecraft/src/Packet1Login.java
++++ b/src/net/minecraft/src/Packet1Login.java
+@@ -28,7 +28,7 @@
+     }
+ 
+     @Override
+-    public void readPacketData(DataInput var1) {
++    public void readPacketData(DataInput var1) throws java.io.IOException {
+         this.clientEntityId = var1.readInt();
+         String var2 = readString(var1, 16);
+         this.terrainType = WorldType.parseWorldType(var2);
+@@ -47,7 +47,7 @@
+     }
+ 
+     @Override
+-    public void writePacketData(DataOutput var1) {
++    public void writePacketData(DataOutput var1) throws java.io.IOException {
+         var1.writeInt(this.clientEntityId);
+         writeString(this.terrainType == null ? "" : this.terrainType.getWorldTypeName(), var1);
+         int var2 = this.gameType.getID();

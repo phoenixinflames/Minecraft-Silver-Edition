@@ -1,0 +1,19 @@
+--- a/src/net/minecraft/src/McoServerListUpdateTask.java
++++ b/src/net/minecraft/src/McoServerListUpdateTask.java
+@@ -10,7 +10,7 @@
+     // $VF: synthetic field
+     final McoServerList field_140067_a;
+ 
+-    private McoServerListUpdateTask(McoServerList var1) {
++    McoServerListUpdateTask(McoServerList var1) {
+         this.field_140067_a = var1;
+     }
+ 
+@@ -64,6 +64,6 @@
+     }
+ 
+     private void func_140065_a(List var1) {
+-        Collections.sort(var1, new McoServerListUpdateTaskComparator(this, McoServerList.func_100014_a(this.field_140067_a).getUsername(), null));
++        Collections.sort(var1, new McoServerListUpdateTaskComparator(this, McoServerList.func_100014_a(this.field_140067_a).getUsername()));
+     }
+ }

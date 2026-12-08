@@ -1,0 +1,11 @@
+--- a/src/net/minecraft/src/CrashReport.java
++++ b/src/net/minecraft/src/CrashReport.java
+@@ -58,7 +58,7 @@
+             var1.append("\n");
+         }
+ 
+-        for (CrashReportCategory var7 : this.crashReportSections) {
++        for (CrashReportCategory var7 : (Iterable<CrashReportCategory>)this.crashReportSections) {
+             var7.func_85072_a(var1);
+             var1.append("\n\n");
+         }

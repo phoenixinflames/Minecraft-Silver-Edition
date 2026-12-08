@@ -1,0 +1,383 @@
+--- a/src/net/minecraft/src/World.java
++++ b/src/net/minecraft/src/World.java
+@@ -642,6 +642,9 @@
+                 if (var3 < 256) {
+                     if (this.chunkExists(var2 >> 4, var4 >> 4)) {
+                         Chunk var6 = this.getChunkFromChunkCoords(var2 >> 4, var4 >> 4);
++                        if (this.isRemote && var6.getSavedLightValue(var1, var2 & 15, var3, var4 & 15) == var5) {
++                            return; // mcplus: unchanged light, no need to rebuild the chunk's mesh
++                        }
+                         var6.setLightValue(var1, var2 & 15, var3, var4 & 15, var5);
+ 
+                         for (int var7 = 0; var7 < this.worldAccesses.size(); var7++) {
+@@ -1232,7 +1235,63 @@
+     public void scheduleBlockUpdateFromLoad(int var1, int var2, int var3, int var4, int var5, int var6) {
+     }
+ 
++    /** mcplus: chunk positions of the players this tick, for the simulation distance (server only). */
++    private int[] mcplusSimChunks = new int[8];
++    private int mcplusSimCount = -1;
++    private int mcplusSimRadius;
++
++    private void mcplusPrepareSimulation() {
++        this.mcplusSimCount = -1;
++        if (this.isRemote || McplusOptions.simDistance <= 0) {
++            return;
++        }
++        int n = this.playerEntities.size();
++        if (this.mcplusSimChunks.length < n * 2 + 2) {
++            this.mcplusSimChunks = new int[n * 2 + 2];
++        }
++        for (int i = 0; i < n; i++) {
++            Entity p = (Entity)this.playerEntities.get(i);
++            this.mcplusSimChunks[i * 2] = MathHelper.floor_double(p.posX) >> 4;
++            this.mcplusSimChunks[i * 2 + 1] = MathHelper.floor_double(p.posZ) >> 4;
++        }
++        this.mcplusSimCount = n;
++        this.mcplusSimRadius = McplusOptions.simDistance;
++        this.mcplusSimSpawn = this.provider.canRespawnHere();
++        if (this.mcplusSimSpawn) {
++            // the spawn chunks stay loaded with no one there, and keep running as in vanilla
++            ChunkCoordinates c = this.getSpawnPoint();
++            this.mcplusSimChunks[n * 2] = c.posX >> 4;
++            this.mcplusSimChunks[n * 2 + 1] = c.posZ >> 4;
++        }
++    }
++
++    private boolean mcplusSimSpawn;
++
++    /** mcplus: whether block x/z is within the simulation distance of a player (always true on the client). */
++    public boolean mcplusSimulated(int x, int z) {
++        if (this.mcplusSimCount < 0) {
++            return true;
++        }
++        int cx = x >> 4;
++        int cz = z >> 4;
++        int r = this.mcplusSimRadius;
++        for (int i = 0; i < this.mcplusSimCount; i++) {
++            int dx = this.mcplusSimChunks[i * 2] - cx;
++            int dz = this.mcplusSimChunks[i * 2 + 1] - cz;
++            if (dx <= r && dx >= -r && dz <= r && dz >= -r) {
++                return true;
++            }
++        }
++        if (this.mcplusSimSpawn) {
++            int dx = this.mcplusSimChunks[this.mcplusSimCount * 2] - cx;
++            int dz = this.mcplusSimChunks[this.mcplusSimCount * 2 + 1] - cz;
++            return dx <= 8 && dx >= -8 && dz <= 8 && dz >= -8;
++        }
++        return false;
++    }
++
+     public void updateEntities() {
++        this.mcplusPrepareSimulation();
+         this.theProfiler.startSection("entities");
+         this.theProfiler.startSection("global");
+ 
+@@ -1323,7 +1382,8 @@
+ 
+         while (var12.hasNext()) {
+             TileEntity var15 = (TileEntity)var12.next();
+-            if (!var15.isInvalid() && var15.hasWorldObj() && this.blockExists(var15.xCoord, var15.yCoord, var15.zCoord)) {
++            if (!var15.isInvalid() && var15.hasWorldObj() && this.blockExists(var15.xCoord, var15.yCoord, var15.zCoord)
++                && this.mcplusSimulated(var15.xCoord, var15.zCoord)) { // mcplus: simulation distance
+                 try {
+                     var15.updateEntity();
+                 } catch (Throwable var6) {
+@@ -1394,6 +1454,14 @@
+         int var3 = MathHelper.floor_double(var1.posX);
+         int var4 = MathHelper.floor_double(var1.posZ);
+         byte var5 = 32;
++        if (var2 && !(var1 instanceof EntityPlayer) && !this.mcplusSimulated(var3, var4)) {
++            // mcplus: outside the simulation distance the entity is frozen, like modern Minecraft.
++            // Mobs that vanilla would despawn (over 128 blocks from every player) still go.
++            if (var1 instanceof EntityLiving && (this.getTotalWorldTime() + var1.entityId) % 20L == 0L) {
++                ((EntityLiving)var1).mcplusFarDespawn();
++            }
++            return;
++        }
+         if (!var2 || this.checkChunksExist(var3 - var5, 0, var4 - var5, var3 + var5, 0, var4 + var5)) {
+             var1.lastTickPosX = var1.posX;
+             var1.lastTickPosY = var1.posY;
+@@ -1978,7 +2046,7 @@
+             EntityPlayer var2 = (EntityPlayer)this.playerEntities.get(var1);
+             int var3 = MathHelper.floor_double(var2.posX / 16.0);
+             int var4 = MathHelper.floor_double(var2.posZ / 16.0);
+-            byte var5 = 7;
++            int var5 = this.isRemote || McplusOptions.simDistance <= 0 ? 7 : Math.min(7, McplusOptions.simDistance); // mcplus: random ticks follow the simulation distance
+ 
+             for (int var6 = -var5; var6 <= var5; var6++) {
+                 for (int var7 = -var5; var7 <= var5; var7++) {
+@@ -2154,13 +2222,196 @@
+         return var6;
+     }
+ 
++    // mcplus: light updates read thousands of blocks, all within 18 of where they start, and each read
++    // went through two chunk lookups. The few chunks around the start are fetched once per update
++    // ("window", 4x4 chunks, filled lazily) and read directly. A chunk that isn't loaded is never
++    // cached: those reads go the vanilla way (which may load it), so results are exactly vanilla.
++    private final Chunk[] mcplusLw = new Chunk[16];
++    private final boolean[] mcplusLwKnown = new boolean[16];
++    private int mcplusLwX;
++    private int mcplusLwZ;
++    private boolean mcplusLwOn;
++    /** True = vanilla light reads (self-test comparison). */
++    static volatile boolean mcplusVanillaLight = Boolean.getBoolean("mcplus.vanillalight");
++    private static final boolean MCPLUS_LIGHT_CHECK = Boolean.getBoolean("mcplus.lightcheck");
++    static final java.util.concurrent.atomic.AtomicLong mcplusLightMismatch = new java.util.concurrent.atomic.AtomicLong();
++
++    /** Bumped whenever a chunk is unloaded: chunks remembered by the light window stay valid until then. */
++    int mcplusChunkEpoch;
++    private int mcplusLwEpoch = -1;
++
++    private void mcplusLightWindow(int x, int z) {
++        boolean far = x < -29999000 || z < -29999000 || x >= 29999000 || z >= 29999000;
++        this.mcplusLwOn = !far && !mcplusVanillaLight;
++        int ox = (x - 18) >> 4;
++        int oz = (z - 18) >> 4;
++        // the same window is kept for updates that start in the same place (a column of sky light checks)
++        if (ox != this.mcplusLwX || oz != this.mcplusLwZ || this.mcplusLwEpoch != this.mcplusChunkEpoch) {
++            this.mcplusLwX = ox;
++            this.mcplusLwZ = oz;
++            this.mcplusLwEpoch = this.mcplusChunkEpoch;
++            java.util.Arrays.fill(this.mcplusLwKnown, false);
++        }
++    }
++
++    /** doChunksNearChunkExist(x, y, z, 17) answered from the window (which covers 18 blocks around). */
++    private boolean mcplusNearExist(int x, int y, int z) {
++        if (y + 17 < 0 || y - 17 >= 256) {
++            return false;
++        }
++        int x0 = (x - 17) >> 4;
++        int x1 = (x + 17) >> 4;
++        int z0 = (z - 17) >> 4;
++        int z1 = (z + 17) >> 4;
++        // a yes stays a yes until a chunk unloads (a column of updates asks the same thing many times)
++        if (this.mcplusNeEpoch == this.mcplusChunkEpoch && x0 == this.mcplusNe[0] && x1 == this.mcplusNe[1] && z0 == this.mcplusNe[2] && z1 == this.mcplusNe[3]) {
++            return true;
++        }
++        for (int cx = x0; cx <= x1; cx++) {
++            for (int cz = z0; cz <= z1; cz++) {
++                if (this.mcplusLwChunk(cx << 4, cz << 4) == null) {
++                    return false;
++                }
++            }
++        }
++        this.mcplusNe[0] = x0;
++        this.mcplusNe[1] = x1;
++        this.mcplusNe[2] = z0;
++        this.mcplusNe[3] = z1;
++        this.mcplusNeEpoch = this.mcplusChunkEpoch;
++        return true;
++    }
++
++    private final int[] mcplusNe = new int[4];
++    private int mcplusNeEpoch = -1;
++
++    private Chunk mcplusLwChunk(int x, int z) {
++        if (!this.mcplusLwOn) {
++            return null;
++        }
++        int i = (x >> 4) - this.mcplusLwX;
++        int j = (z >> 4) - this.mcplusLwZ;
++        if (((i | j) & ~3) != 0) {
++            return null;
++        }
++        int k = i | j << 2;
++        if (!this.mcplusLwKnown[k]) {
++            Chunk c = this.chunkExists(x >> 4, z >> 4) ? this.getChunkFromChunkCoords(x >> 4, z >> 4) : null;
++            if (c == null) {
++                return null; // not loaded: ask again next time, it may get loaded
++            }
++            this.mcplusLwKnown[k] = true;
++            this.mcplusLw[k] = c;
++        }
++        return this.mcplusLw[k];
++    }
++
++    private int mcplusLight(EnumSkyBlock t, int x, int y, int z) {
++        Chunk c = this.mcplusLwChunk(x, z);
++        if (c == null) {
++            return this.getSavedLightValue(t, x, y, z);
++        }
++        int v = c.getSavedLightValue(t, x & 15, y < 0 ? 0 : y >= 256 ? 255 : y, z & 15);
++        if (MCPLUS_LIGHT_CHECK && v != this.getSavedLightValue(t, x, y, z)) {
++            mcplusLightMismatch.incrementAndGet();
++        }
++        return v;
++    }
++
++    private int mcplusBlock(int x, int y, int z) {
++        if (y < 0 || y >= 256) {
++            return 0;
++        }
++        Chunk c = this.mcplusLwChunk(x, z);
++        if (c == null) {
++            return this.getBlockId(x, y, z);
++        }
++        int v = c.getBlockID(x & 15, y, z & 15);
++        if (MCPLUS_LIGHT_CHECK && v != this.getBlockId(x, y, z)) {
++            mcplusLightMismatch.incrementAndGet();
++        }
++        return v;
++    }
++
++    private boolean mcplusSeeSky(int x, int y, int z) {
++        Chunk c = this.mcplusLwChunk(x, z);
++        if (c == null) {
++            return this.canBlockSeeTheSky(x, y, z);
++        }
++        boolean v = c.canBlockSeeTheSky(x & 15, y, z & 15);
++        if (MCPLUS_LIGHT_CHECK && v != this.canBlockSeeTheSky(x, y, z)) {
++            mcplusLightMismatch.incrementAndGet();
++        }
++        return v;
++    }
++
++    private int mcplusComputeLight(int var1, int var2, int var3, EnumSkyBlock var4) {
++        if (var4 == EnumSkyBlock.Sky && this.mcplusSeeSky(var1, var2, var3)) {
++            return 15;
++        }
++
++        int var5 = this.mcplusBlock(var1, var2, var3);
++        int var6 = var4 == EnumSkyBlock.Sky ? 0 : Block.lightValue[var5];
++        int var7 = Block.lightOpacity[var5];
++        if (var7 >= 15 && Block.lightValue[var5] > 0) {
++            var7 = 1;
++        }
++
++        if (var7 < 1) {
++            var7 = 1;
++        }
++
++        if (var7 >= 15) {
++            return 0;
++        }
++
++        if (var6 >= 14) {
++            return var6;
++        }
++
++        for (int var8 = 0; var8 < 6; var8++) {
++            int var9 = var1 + Facing.offsetsXForSide[var8];
++            int var10 = var2 + Facing.offsetsYForSide[var8];
++            int var11 = var3 + Facing.offsetsZForSide[var8];
++            int var12 = this.mcplusLight(var4, var9, var10, var11) - var7;
++            if (var12 > var6) {
++                var6 = var12;
++            }
++
++            if (var6 >= 14) {
++                return var6;
++            }
++        }
++
++        return var6;
++    }
++
+     public void updateLightByType(EnumSkyBlock var1, int var2, int var3, int var4) {
+-        if (this.doChunksNearChunkExist(var2, var3, var4, 17)) {
++        // mcplus: most updates are for a solid, unlit block whose light can't change (ore replacing stone,
++        // world generation). Vanilla then computes the same value as saved and does nothing; answer that
++        // directly. Only in a loaded chunk, so nothing gets loaded that vanilla wouldn't load.
++        if (var3 >= 0 && var3 < 256 && !mcplusVanillaLight && var2 >= -29999000 && var4 >= -29999000 && var2 < 29999000 && var4 < 29999000
++            && this.chunkExists(var2 >> 4, var4 >> 4)) {
++            Chunk c = this.getChunkFromChunkCoords(var2 >> 4, var4 >> 4);
++            int id = c.getBlockID(var2 & 15, var3, var4 & 15);
++            if (Block.lightValue[id] == 0 && Block.lightOpacity[id] >= 15) {
++                int computed = var1 == EnumSkyBlock.Sky && c.canBlockSeeTheSky(var2 & 15, var3, var4 & 15) ? 15 : 0;
++                if (computed == c.getSavedLightValue(var1, var2 & 15, var3, var4 & 15)) {
++                    return;
++                }
++            }
++        }
++        this.mcplusLightWindow(var2, var4);
++        boolean mcplusNear = this.mcplusLwOn ? this.mcplusNearExist(var2, var3, var4) : this.doChunksNearChunkExist(var2, var3, var4, 17);
++        if (MCPLUS_LIGHT_CHECK && mcplusNear != this.doChunksNearChunkExist(var2, var3, var4, 17)) {
++            mcplusLightMismatch.incrementAndGet();
++        }
++        if (mcplusNear) {
+             int var5 = 0;
+             int var6 = 0;
+             this.theProfiler.startSection("getBrightness");
+-            int var7 = this.getSavedLightValue(var1, var2, var3, var4);
+-            int var8 = this.computeLightValue(var2, var3, var4, var1);
++            int var7 = this.mcplusLight(var1, var2, var3, var4);
++            int var8 = this.mcplusComputeLight(var2, var3, var4, var1);
+             if (var8 > var7) {
+                 this.lightUpdateBlockList[var6++] = 133152;
+             } else if (var8 < var7) {
+@@ -2172,7 +2423,7 @@
+                     int var11 = (var9 >> 6 & 63) - 32 + var3;
+                     int var12 = (var9 >> 12 & 63) - 32 + var4;
+                     int var13 = var9 >> 18 & 15;
+-                    int var14 = this.getSavedLightValue(var1, var10, var11, var12);
++                    int var14 = this.mcplusLight(var1, var10, var11, var12);
+                     if (var14 == var13) {
+                         this.setLightValue(var1, var10, var11, var12, 0);
+                         if (var13 > 0) {
+@@ -2184,8 +2435,8 @@
+                                     int var19 = var10 + Facing.offsetsXForSide[var18];
+                                     int var20 = var11 + Facing.offsetsYForSide[var18];
+                                     int var21 = var12 + Facing.offsetsZForSide[var18];
+-                                    int var22 = Math.max(1, Block.lightOpacity[this.getBlockId(var19, var20, var21)]);
+-                                    var14 = this.getSavedLightValue(var1, var19, var20, var21);
++                                    int var22 = Math.max(1, Block.lightOpacity[this.mcplusBlock(var19, var20, var21)]);
++                                    var14 = this.mcplusLight(var1, var19, var20, var21);
+                                     if (var14 == var13 - var22 && var6 < this.lightUpdateBlockList.length) {
+                                         this.lightUpdateBlockList[var6++] = var19 - var2 + 32
+                                             | var20 - var3 + 32 << 6
+@@ -2209,8 +2460,8 @@
+                 int var24 = (var23 & 63) - 32 + var2;
+                 int var25 = (var23 >> 6 & 63) - 32 + var3;
+                 int var26 = (var23 >> 12 & 63) - 32 + var4;
+-                int var27 = this.getSavedLightValue(var1, var24, var25, var26);
+-                int var29 = this.computeLightValue(var24, var25, var26, var1);
++                int var27 = this.mcplusLight(var1, var24, var25, var26);
++                int var29 = this.mcplusComputeLight(var24, var25, var26, var1);
+                 if (var29 != var27) {
+                     this.setLightValue(var1, var24, var25, var26, var29);
+                     if (var29 > var27) {
+@@ -2219,27 +2470,27 @@
+                         int var32 = Math.abs(var26 - var4);
+                         boolean var33 = var6 < this.lightUpdateBlockList.length - 6;
+                         if (var30 + var31 + var32 < 17 && var33) {
+-                            if (this.getSavedLightValue(var1, var24 - 1, var25, var26) < var29) {
++                            if (this.mcplusLight(var1, var24 - 1, var25, var26) < var29) {
+                                 this.lightUpdateBlockList[var6++] = var24 - 1 - var2 + 32 + (var25 - var3 + 32 << 6) + (var26 - var4 + 32 << 12);
+                             }
+ 
+-                            if (this.getSavedLightValue(var1, var24 + 1, var25, var26) < var29) {
++                            if (this.mcplusLight(var1, var24 + 1, var25, var26) < var29) {
+                                 this.lightUpdateBlockList[var6++] = var24 + 1 - var2 + 32 + (var25 - var3 + 32 << 6) + (var26 - var4 + 32 << 12);
+                             }
+ 
+-                            if (this.getSavedLightValue(var1, var24, var25 - 1, var26) < var29) {
++                            if (this.mcplusLight(var1, var24, var25 - 1, var26) < var29) {
+                                 this.lightUpdateBlockList[var6++] = var24 - var2 + 32 + (var25 - 1 - var3 + 32 << 6) + (var26 - var4 + 32 << 12);
+                             }
+ 
+-                            if (this.getSavedLightValue(var1, var24, var25 + 1, var26) < var29) {
++                            if (this.mcplusLight(var1, var24, var25 + 1, var26) < var29) {
+                                 this.lightUpdateBlockList[var6++] = var24 - var2 + 32 + (var25 + 1 - var3 + 32 << 6) + (var26 - var4 + 32 << 12);
+                             }
+ 
+-                            if (this.getSavedLightValue(var1, var24, var25, var26 - 1) < var29) {
++                            if (this.mcplusLight(var1, var24, var25, var26 - 1) < var29) {
+                                 this.lightUpdateBlockList[var6++] = var24 - var2 + 32 + (var25 - var3 + 32 << 6) + (var26 - 1 - var4 + 32 << 12);
+                             }
+ 
+-                            if (this.getSavedLightValue(var1, var24, var25, var26 + 1) < var29) {
++                            if (this.mcplusLight(var1, var24, var25, var26 + 1) < var29) {
+                                 this.lightUpdateBlockList[var6++] = var24 - var2 + 32 + (var25 - var3 + 32 << 6) + (var26 + 1 - var4 + 32 << 12);
+                             }
+                         }
+@@ -2248,6 +2499,7 @@
+             }
+ 
+             this.theProfiler.endSection();
++            this.mcplusLwOn = false;
+         }
+     }
+ 

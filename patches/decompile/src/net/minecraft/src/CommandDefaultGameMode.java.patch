@@ -1,0 +1,11 @@
+--- a/src/net/minecraft/src/CommandDefaultGameMode.java
++++ b/src/net/minecraft/src/CommandDefaultGameMode.java
+@@ -28,7 +28,7 @@
+         MinecraftServer var2 = MinecraftServer.getServer();
+         var2.setGameType(var1);
+         if (var2.getForceGamemode()) {
+-            for (EntityPlayerMP var4 : MinecraftServer.getServer().getConfigurationManager().playerEntityList) {
++            for (EntityPlayerMP var4 : (Iterable<EntityPlayerMP>)MinecraftServer.getServer().getConfigurationManager().playerEntityList) {
+                 var4.setGameType(var1);
+                 var4.fallDistance = 0.0F;
+             }

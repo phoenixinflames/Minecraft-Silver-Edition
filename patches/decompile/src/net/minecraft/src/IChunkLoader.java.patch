@@ -1,0 +1,14 @@
+--- a/src/net/minecraft/src/IChunkLoader.java
++++ b/src/net/minecraft/src/IChunkLoader.java
+@@ -1,9 +1,9 @@
+ package net.minecraft.src;
+ 
+ public interface IChunkLoader {
+-    Chunk loadChunk(World var1, int var2, int var3);
++    Chunk loadChunk(World var1, int var2, int var3) throws java.io.IOException;
+ 
+-    void saveChunk(World var1, Chunk var2);
++    void saveChunk(World var1, Chunk var2) throws MinecraftException, java.io.IOException;
+ 
+     void saveExtraChunkData(World var1, Chunk var2);
+ 

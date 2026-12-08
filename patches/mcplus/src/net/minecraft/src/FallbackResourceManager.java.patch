@@ -1,0 +1,15 @@
+--- a/src/net/minecraft/src/FallbackResourceManager.java
++++ b/src/net/minecraft/src/FallbackResourceManager.java
+@@ -31,9 +31,9 @@
+ 
+         for (int var4 = this.resourcePacks.size() - 1; var4 >= 0; var4--) {
+             ResourcePack var5 = (ResourcePack)this.resourcePacks.get(var4);
+-            if (var2 == null && var5.resourceExists(var3)) {
+-                var2 = var5;
+-            }
++            // mcplus: a file's .mcmeta comes from the same pack (with stacked packs a higher pack's animation
++            // settings must not land on a lower pack's picture)
++            var2 = var5.resourceExists(var3) ? var5 : null;
+ 
+             if (var5.resourceExists(var1)) {
+                 InputStream var6 = null;

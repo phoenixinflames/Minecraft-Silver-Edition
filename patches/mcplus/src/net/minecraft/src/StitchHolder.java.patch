@@ -1,0 +1,18 @@
+--- a/src/net/minecraft/src/StitchHolder.java
++++ b/src/net/minecraft/src/StitchHolder.java
+@@ -6,11 +6,13 @@
+     private final int height;
+     private boolean rotated;
+     private float scaleFactor = 1.0F;
++    /** mcplus: empty border around the sprite in the atlas (filled by McplusMipmaps). */
++    final int mcplusPad = McplusMipmaps.stitchPad;
+ 
+     public StitchHolder(TextureAtlasSprite var1) {
+         this.theTexture = var1;
+-        this.width = var1.getIconWidth();
+-        this.height = var1.getIconHeight();
++        this.width = var1.getIconWidth() + 2 * this.mcplusPad;
++        this.height = var1.getIconHeight() + 2 * this.mcplusPad;
+         this.rotated = this.ceil16(this.height) > this.ceil16(this.width);
+     }
+ 

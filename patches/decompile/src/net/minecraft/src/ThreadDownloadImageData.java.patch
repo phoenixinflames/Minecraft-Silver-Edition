@@ -1,0 +1,11 @@
+--- a/src/net/minecraft/src/ThreadDownloadImageData.java
++++ b/src/net/minecraft/src/ThreadDownloadImageData.java
+@@ -32,7 +32,7 @@
+     }
+ 
+     @Override
+-    public void loadTexture(ResourceManager var1) {
++    public void loadTexture(ResourceManager var1) throws java.io.IOException {
+         if (this.bufferedImage == null) {
+             if (this.imageLocation != null) {
+                 this.imageLocation.loadTexture(var1);

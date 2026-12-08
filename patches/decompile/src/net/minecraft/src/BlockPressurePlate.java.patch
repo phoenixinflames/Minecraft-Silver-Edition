@@ -1,0 +1,11 @@
+--- a/src/net/minecraft/src/BlockPressurePlate.java
++++ b/src/net/minecraft/src/BlockPressurePlate.java
+@@ -36,7 +36,7 @@
+         }
+ 
+         if (var5 != null && !var5.isEmpty()) {
+-            for (Entity var7 : var5) {
++            for (Entity var7 : (Iterable<Entity>)var5) {
+                 if (!var7.doesEntityNotTriggerPressurePlate()) {
+                     return 15;
+                 }

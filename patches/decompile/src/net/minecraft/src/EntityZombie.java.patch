@@ -1,0 +1,11 @@
+--- a/src/net/minecraft/src/EntityZombie.java
++++ b/src/net/minecraft/src/EntityZombie.java
+@@ -295,7 +295,7 @@
+         float var2 = this.worldObj.getLocationTensionFactor(this.posX, this.posY, this.posZ);
+         this.setCanPickUpLoot(this.rand.nextFloat() < 0.55F * var2);
+         if (var1 == null) {
+-            var1 = new EntityZombieGroupData(this, this.worldObj.rand.nextFloat() < 0.05F, this.worldObj.rand.nextFloat() < 0.05F, null);
++            var1 = new EntityZombieGroupData(this, this.worldObj.rand.nextFloat() < 0.05F, this.worldObj.rand.nextFloat() < 0.05F);
+         }
+ 
+         if (var1 instanceof EntityZombieGroupData) {

@@ -1,0 +1,11 @@
+--- a/src/net/minecraft/src/ComponentScatteredFeatureJunglePyramid.java
++++ b/src/net/minecraft/src/ComponentScatteredFeatureJunglePyramid.java
+@@ -22,7 +22,7 @@
+     private static final WeightedRandomChestContent[] junglePyramidsDispenserContents = new WeightedRandomChestContent[]{
+         new WeightedRandomChestContent(Item.arrow.itemID, 0, 2, 7, 30)
+     };
+-    private static StructureScatteredFeatureStones junglePyramidsRandomScatteredStones = new StructureScatteredFeatureStones(null);
++    private static StructureScatteredFeatureStones junglePyramidsRandomScatteredStones = new StructureScatteredFeatureStones();
+ 
+     public ComponentScatteredFeatureJunglePyramid() {
+     }

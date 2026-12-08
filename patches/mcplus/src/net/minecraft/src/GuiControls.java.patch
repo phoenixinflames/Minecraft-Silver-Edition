@@ -1,0 +1,437 @@
+--- a/src/net/minecraft/src/GuiControls.java
++++ b/src/net/minecraft/src/GuiControls.java
+@@ -1,106 +1,352 @@
+ package net.minecraft.src;
+ 
++import java.util.ArrayList;
++import java.util.LinkedHashMap;
++import java.util.List;
++import java.util.Locale;
++import java.util.Map;
++import org.lwjgl.input.Mouse;
++import org.lwjgl.opengl.GL11;
++
++/**
++ * mcplus: Controls screen rewritten as a scrolling, searchable list grouped into
++ * categories (like newer versions), with a Reset button per key and Reset Keys.
++ */
+ public class GuiControls extends GuiScreen {
+-    private GuiScreen parentScreen;
++    private static final int ROW = 22;
++    private static final String[][] CATEGORIES = {
++        {"Movement", "key.forward", "key.left", "key.back", "key.right", "key.jump", "key.sneak", "key.mcplus.sprint"},
++        {"Gameplay", "key.attack", "key.use", "key.pickItem", "key.drop"},
++        {"Inventory", "key.inventory", "key.mcplus.sortInventory", "key.mcplus.hotbar.1", "key.mcplus.hotbar.2", "key.mcplus.hotbar.3",
++            "key.mcplus.hotbar.4", "key.mcplus.hotbar.5", "key.mcplus.hotbar.6", "key.mcplus.hotbar.7", "key.mcplus.hotbar.8", "key.mcplus.hotbar.9"},
++        {"Multiplayer", "key.chat", "key.command", "key.playerlist", "key.mcplus.players", "key.mcplus.commands"},
++        {"Miscellaneous", "key.mcplus.screenshot", "key.mcplus.togglePerspective", "key.mcplus.smoothCamera", "key.mcplus.fullscreen", "key.mcplus.hideGui", "key.mcplus.zoom"},
++    };
++
++    private final GuiScreen parentScreen;
++    private final GameSettings options;
+     protected String screenTitle = "Controls";
+-    private GameSettings options;
+-    private int buttonId = -1;
++    private GuiTextField search;
++    /** Visible rows: a String is a category header, a KeyBinding is a key row. */
++    private final List<Object> rows = new ArrayList<Object>();
++    private final Map<KeyBinding, GuiButton[]> rowButtons = new LinkedHashMap<KeyBinding, GuiButton[]>();
++    private KeyBinding waiting;
++    private float scroll;
++    private float scrollTarget;
++    private long lastNanos;
++    private boolean draggingBar;
++    private GuiButton resetAll;
++    private GuiButton done;
+ 
+     public GuiControls(GuiScreen var1, GameSettings var2) {
+         this.parentScreen = var1;
+         this.options = var2;
+     }
+ 
+-    private int getLeftBorder() {
+-        return this.width / 2 - 155;
++    private int listTop() {
++        return 48;
++    }
++
++    private int listBottom() {
++        return this.height - 34;
+     }
+ 
+     @Override
+     public void initGui() {
+-        int var1 = this.getLeftBorder();
+-
+-        for (int var2 = 0; var2 < this.options.keyBindings.length; var2++) {
+-            this.buttonList
+-                .add(new GuiSmallButton(var2, var1 + var2 % 2 * 160, this.height / 6 + 24 * (var2 >> 1), 70, 20, this.options.getOptionDisplayString(var2)));
+-        }
+-
+-        this.buttonList.add(new GuiButton(200, this.width / 2 - 100, this.height / 6 + 168, I18n.getString("gui.done")));
+         this.screenTitle = I18n.getString("controls.title");
++        String old = this.search == null ? "" : this.search.getText();
++        this.search = new GuiTextField(this.fontRenderer, this.width / 2 - 100, 22, 200, 18);
++        this.search.mcplusBar = true;
++        this.search.setMaxStringLength(40);
++        this.search.setText(old);
++        this.search.setFocused(true);
++        this.rowButtons.clear();
++        for (KeyBinding k : this.options.keyBindings) {
++            this.rowButtons.put(k, new GuiButton[]{new GuiButton(0, 0, 0, 95, 20, ""), new GuiButton(0, 0, 0, 50, 20, "Reset")});
++        }
++        this.buttonList.clear();
++        this.resetAll = new GuiButton(201, this.width / 2 - 50, this.height - 28, 100, 20, "Reset Keys");
++        this.done = new GuiButton(200, this.width / 2 + 55, this.height - 28, 100, 20, I18n.getString("gui.done"));
++        this.buttonList.add(new GuiButton(202, this.width / 2 - 155, this.height - 28, 100, 20, "Controller...")); // mcplus
++        this.buttonList.add(this.resetAll); // mcplus: resets go last, just before Done
++        this.buttonList.add(this.done);
++        this.rebuildRows();
++    }
++
++    private KeyBinding find(String desc) {
++        for (KeyBinding k : this.options.keyBindings) {
++            if (k.keyDescription.equals(desc)) {
++                return k;
++            }
++        }
++        return null;
++    }
++
++    private void rebuildRows() {
++        this.rows.clear();
++        String q = this.search.getText().trim().toLowerCase(Locale.ROOT);
++        List<KeyBinding> placed = new ArrayList<KeyBinding>();
++        List<Object[]> groups = new ArrayList<Object[]>();
++        for (String[] cat : CATEGORIES) {
++            List<KeyBinding> keys = new ArrayList<KeyBinding>();
++            for (int i = 1; i < cat.length; i++) {
++                KeyBinding k = this.find(cat[i]);
++                if (k != null) {
++                    keys.add(k);
++                    placed.add(k);
++                }
++            }
++            groups.add(new Object[]{cat[0], keys});
++        }
++        List<KeyBinding> other = new ArrayList<KeyBinding>();
++        for (KeyBinding k : this.options.keyBindings) {
++            if (!placed.contains(k)) {
++                other.add(k);
++            }
++        }
++        if (!other.isEmpty()) {
++            groups.add(new Object[]{"Other", other});
++        }
++        for (Object[] g : groups) {
++            boolean header = false;
++            for (KeyBinding k : (List<KeyBinding>) g[1]) {
++                String name = I18n.getString(k.keyDescription).toLowerCase(Locale.ROOT);
++                String key = GameSettings.getKeyDisplayString(k.keyCode).toLowerCase(Locale.ROOT);
++                if (q.isEmpty() || name.contains(q) || key.equals(q) || ((String) g[0]).toLowerCase(Locale.ROOT).contains(q)) {
++                    if (!header) {
++                        this.rows.add(g[0]);
++                        header = true;
++                    }
++                    this.rows.add(k);
++                }
++            }
++        }
++        this.clampScroll();
++    }
++
++    private int maxScroll() {
++        return Math.max(0, this.rows.size() * ROW + 4 - (this.listBottom() - this.listTop()));
++    }
++
++    private void clampScroll() {
++        this.scroll = Math.max(0.0F, Math.min(this.scroll, this.maxScroll()));
++    }
++
++    private boolean conflicts(KeyBinding k) {
++        if (k.keyCode == 0) {
++            return false;
++        }
++        for (KeyBinding o : this.options.keyBindings) {
++            if (o != k && o.keyCode == k.keyCode) {
++                return true;
++            }
++        }
++        return false;
++    }
++
++    private void setKey(KeyBinding k, int code) {
++        k.keyCode = code;
++        KeyBinding.resetKeyBindingArrayAndHash();
++        this.options.saveOptions();
+     }
+ 
+     @Override
+     protected void actionPerformed(GuiButton var1) {
+-        for (int var2 = 0; var2 < this.options.keyBindings.length; var2++) {
+-            ((GuiButton)this.buttonList.get(var2)).displayString = this.options.getOptionDisplayString(var2);
+-        }
+-
+-        if (var1.id == 200) {
++        if (var1.id == 202) {
++            this.mc.displayGuiScreen(McplusOptionPages.controller(this));
++        } else if (var1.id == 200) {
+             this.mc.displayGuiScreen(this.parentScreen);
++        } else if (var1.id == 201) {
++            for (KeyBinding k : this.options.keyBindings) {
++                k.keyCode = k.mcplusDefault;
++            }
++            KeyBinding.resetKeyBindingArrayAndHash();
++            this.options.saveOptions();
++        }
++    }
++
++    private int rowY(int index) {
++        return this.listTop() + 4 + index * ROW - (int) this.scroll;
++    }
++
++    @Override
++    protected void mouseClicked(int x, int y, int button) {
++        if (this.waiting != null) {
++            this.setKey(this.waiting, -100 + button);
++            this.waiting = null;
++            return;
++        }
++        this.search.mouseClicked(x, y, button);
++        if (button == 0 && this.maxScroll() > 0 && x >= this.width / 2 + 160 && x <= this.width / 2 + 166
++            && y >= this.listTop() && y < this.listBottom()) {
++            this.draggingBar = true;
++            return;
++        }
++        if (y >= this.listTop() && y < this.listBottom()) {
++            for (int i = 0; i < this.rows.size(); i++) {
++                Object r = this.rows.get(i);
++                if (!(r instanceof KeyBinding)) {
++                    continue;
++                }
++                KeyBinding k = (KeyBinding) r;
++                GuiButton[] b = this.rowButtons.get(k);
++                int ry = this.rowY(i);
++                b[0].yPosition = ry;
++                b[1].yPosition = ry;
++                if (button == 0 && b[0].mousePressed(this.mc, x, y)) {
++                    this.mc.sndManager.playSoundFX("random.click", 1.0F, 1.0F);
++                    this.waiting = k;
++                    return;
++                }
++                if (button == 0 && b[1].mousePressed(this.mc, x, y)) {
++                    this.mc.sndManager.playSoundFX("random.click", 1.0F, 1.0F);
++                    this.setKey(k, k.mcplusDefault);
++                    return;
++                }
++            }
++        }
++        super.mouseClicked(x, y, button);
++    }
++
++    @Override
++    protected void mouseMovedOrUp(int x, int y, int button) {
++        if (button == 0) {
++            this.draggingBar = false;
++        }
++        super.mouseMovedOrUp(x, y, button);
++    }
++
++    @Override
++    void mcplusScroll(int notches) {
++        this.scrollTarget = Math.max(0.0F, Math.min(this.scrollTarget - notches * ROW * 2.0F, this.maxScroll()));
++    }
++
++    @Override
++    public void handleMouseInput() {
++        super.handleMouseInput();
++        int w = Mouse.getEventDWheel();
++        if (w != 0) {
++            this.scrollTarget = Math.max(0.0F, Math.min(this.scrollTarget - Integer.signum(w) * ROW * 2.0F, this.maxScroll()));
++        }
++    }
++
++    @Override
++    protected void keyTyped(char c, int key) {
++        if (this.waiting != null) {
++            this.setKey(this.waiting, key == 1 ? 0 : key); // Esc unbinds
++            this.waiting = null;
++            return;
++        }
++        if (key == 1) {
++            this.mc.displayGuiScreen(this.parentScreen);
++            return;
++        }
++        if (key == 33 && isCtrlKeyDown()) { // mcplus: Ctrl+F jumps to the search box
++            this.search.setFocused(true);
++            this.search.setCursorPositionEnd();
++            this.search.setSelectionPos(0);
++            return;
++        }
++        if (this.search.textboxKeyTyped(c, key)) {
++            this.scroll = 0.0F;
++            this.scrollTarget = 0.0F;
++            this.rebuildRows();
++        }
++    }
++
++    @Override
++    public void updateScreen() {
++        this.search.updateCursorCounter();
++    }
++
++    @Override
++    public void drawScreen(int mx, int my, float partial) {
++        this.drawDefaultBackground();
++        int top = this.listTop();
++        int bottom = this.listBottom();
++        if (this.draggingBar && Mouse.isButtonDown(0)) {
++            float frac = (my - top) / (float) Math.max(1, bottom - top);
++            this.scroll = frac * this.maxScroll();
++            this.clampScroll();
++            this.scrollTarget = this.scroll;
+         } else {
+-            this.buttonId = var1.id;
+-            var1.displayString = "> " + this.options.getOptionDisplayString(var1.id) + " <";
+-        }
+-    }
+-
+-    @Override
+-    protected void mouseClicked(int var1, int var2, int var3) {
+-        if (this.buttonId >= 0) {
+-            this.options.setKeyBinding(this.buttonId, -100 + var3);
+-            ((GuiButton)this.buttonList.get(this.buttonId)).displayString = this.options.getOptionDisplayString(this.buttonId);
+-            this.buttonId = -1;
+-            KeyBinding.resetKeyBindingArrayAndHash();
+-        } else {
+-            super.mouseClicked(var1, var2, var3);
+-        }
+-    }
+-
+-    @Override
+-    protected void keyTyped(char var1, int var2) {
+-        if (this.buttonId >= 0) {
+-            this.options.setKeyBinding(this.buttonId, var2);
+-            ((GuiButton)this.buttonList.get(this.buttonId)).displayString = this.options.getOptionDisplayString(this.buttonId);
+-            this.buttonId = -1;
+-            KeyBinding.resetKeyBindingArrayAndHash();
+-        } else {
+-            super.keyTyped(var1, var2);
+-        }
+-    }
+-
+-    @Override
+-    public void drawScreen(int var1, int var2, float var3) {
+-        this.drawDefaultBackground();
+-        this.drawCenteredString(this.fontRenderer, this.screenTitle, this.width / 2, 20, 16777215);
+-        int var4 = this.getLeftBorder();
+-
+-        for (int var5 = 0; var5 < this.options.keyBindings.length; var5++) {
+-            boolean var6 = false;
+-
+-            for (int var7 = 0; var7 < this.options.keyBindings.length; var7++) {
+-                if (var7 != var5 && this.options.keyBindings[var5].keyCode == this.options.keyBindings[var7].keyCode) {
+-                    var6 = true;
+-                    break;
+-                }
+-            }
+-
+-            if (this.buttonId == var5) {
+-                ((GuiButton)this.buttonList.get(var5)).displayString = ""
+-                    + EnumChatFormatting.WHITE
+-                    + "> "
+-                    + EnumChatFormatting.YELLOW
+-                    + "??? "
+-                    + EnumChatFormatting.WHITE
+-                    + "<";
+-            } else if (var6) {
+-                ((GuiButton)this.buttonList.get(var5)).displayString = EnumChatFormatting.RED + this.options.getOptionDisplayString(var5);
++            long now = System.nanoTime();
++            float dt = this.lastNanos == 0L ? 0.016F : Math.min(0.1F, (now - this.lastNanos) / 1.0E9F);
++            this.lastNanos = now;
++            this.scrollTarget = Math.max(0.0F, Math.min(this.scrollTarget, this.maxScroll()));
++            this.scroll += (this.scrollTarget - this.scroll) * (1.0F - (float) Math.exp(-dt * 16.0F));
++            if (Math.abs(this.scrollTarget - this.scroll) < 0.3F) {
++                this.scroll = this.scrollTarget;
++            }
++        }
++        int left = this.width / 2 - 160;
++        int right = this.width / 2 + 160;
++        drawRect(left, top, right, bottom, 0x90000000);
++        drawRect(left, top, right, top + 1, 0xFF000000);
++        drawRect(left, bottom - 1, right, bottom, 0xFF000000);
++
++        ScaledResolution sr = new ScaledResolution(this.mc.gameSettings, this.mc.displayWidth, this.mc.displayHeight);
++        double f = sr.mcplusScale();
++        GL11.glEnable(GL11.GL_SCISSOR_TEST);
++        GL11.glScissor(0, McplusGuiSS.px((int) (this.mc.displayHeight - bottom * f)), McplusGuiSS.px(this.mc.displayWidth), McplusGuiSS.px((int) ((bottom - top) * f)));
++        boolean inList = my >= top && my < bottom;
++        for (int i = 0; i < this.rows.size(); i++) {
++            int ry = this.rowY(i);
++            if (ry + ROW < top || ry > bottom) {
++                continue;
++            }
++            Object r = this.rows.get(i);
++            if (r instanceof String) {
++                this.drawCenteredString(this.fontRenderer, "§l" + r, this.width / 2, ry + 8, 0xFFFFFF);
++                continue;
++            }
++            KeyBinding k = (KeyBinding) r;
++            GuiButton[] b = this.rowButtons.get(k);
++            this.drawString(this.fontRenderer, I18n.getString(k.keyDescription), left + 8, ry + 6, 0xFFFFFF);
++            b[0].xPosition = this.width / 2 + 2;
++            b[0].yPosition = ry;
++            b[1].xPosition = this.width / 2 + 101;
++            b[1].yPosition = ry;
++            String name = GameSettings.getKeyDisplayString(k.keyCode);
++            if (this.waiting == k) {
++                b[0].displayString = "§f> §e" + name + "§f <";
++            } else if (this.conflicts(k)) {
++                b[0].displayString = "§c" + name;
+             } else {
+-                ((GuiButton)this.buttonList.get(var5)).displayString = this.options.getOptionDisplayString(var5);
+-            }
+-
+-            this.drawString(
+-                this.fontRenderer, this.options.getKeyBindingDescription(var5), var4 + var5 % 2 * 160 + 70 + 6, this.height / 6 + 24 * (var5 >> 1) + 7, -1
+-            );
+-        }
+-
+-        super.drawScreen(var1, var2, var3);
++                b[0].displayString = name;
++            }
++            b[1].enabled = k.keyCode != k.mcplusDefault;
++            b[0].drawButton(this.mc, inList ? mx : -1, inList ? my : -1);
++            b[1].drawButton(this.mc, inList ? mx : -1, inList ? my : -1);
++        }
++        if (this.rows.isEmpty()) {
++            this.drawCenteredString(this.fontRenderer, "§7No keys match", this.width / 2, top + 12, 0xFFFFFF);
++        }
++        GL11.glDisable(GL11.GL_SCISSOR_TEST);
++
++        int max = this.maxScroll();
++        if (max > 0) {
++            int barX = this.width / 2 + 160;
++            int h = bottom - top;
++            int thumb = Math.max(16, h * h / (h + max));
++            int ty = top + (int) ((h - thumb) * (this.scroll / max));
++            drawRect(barX, top, barX + 6, bottom, 0xFF000000);
++            drawRect(barX, ty, barX + 6, ty + thumb, 0xFF808080);
++            drawRect(barX, ty, barX + 5, ty + thumb - 1, 0xFFC0C0C0);
++        }
++
++        this.drawCenteredString(this.fontRenderer, this.screenTitle, this.width / 2, 8, 0xFFFFFF);
++        this.search.drawTextBox();
++        if (this.search.getText().isEmpty() && !this.search.isFocused()) {
++            this.drawString(this.fontRenderer, "§7Search...", this.width / 2 - 94, 27, 0xFFFFFF);
++        } else if (this.search.getText().isEmpty()) {
++            this.drawString(this.fontRenderer, "§8Search...", this.width / 2 - 90, 27, 0xFFFFFF);
++        }
++        boolean anyChanged = false;
++        for (KeyBinding k : this.options.keyBindings) {
++            anyChanged |= k.keyCode != k.mcplusDefault;
++        }
++        this.resetAll.enabled = anyChanged;
++        super.drawScreen(mx, my, partial);
+     }
+ }

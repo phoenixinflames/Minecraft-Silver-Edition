@@ -1,0 +1,20 @@
+--- a/src/net/minecraft/src/Packet34EntityTeleport.java
++++ b/src/net/minecraft/src/Packet34EntityTeleport.java
+@@ -33,7 +33,7 @@
+     }
+ 
+     @Override
+-    public void readPacketData(DataInput var1) {
++    public void readPacketData(DataInput var1) throws java.io.IOException {
+         this.entityId = var1.readInt();
+         this.xPosition = var1.readInt();
+         this.yPosition = var1.readInt();
+@@ -43,7 +43,7 @@
+     }
+ 
+     @Override
+-    public void writePacketData(DataOutput var1) {
++    public void writePacketData(DataOutput var1) throws java.io.IOException {
+         var1.writeInt(this.entityId);
+         var1.writeInt(this.xPosition);
+         var1.writeInt(this.yPosition);

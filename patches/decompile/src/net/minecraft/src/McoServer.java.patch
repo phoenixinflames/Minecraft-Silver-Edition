@@ -1,0 +1,11 @@
+--- a/src/net/minecraft/src/McoServer.java
++++ b/src/net/minecraft/src/McoServer.java
+@@ -101,7 +101,7 @@
+     private static List func_98164_a(List var0) {
+         ArrayList var1 = new ArrayList();
+ 
+-        for (JsonNode var3 : var0) {
++        for (JsonNode var3 : (Iterable<JsonNode>)var0) {
+             var1.add(var3.getStringValue());
+         }
+ 

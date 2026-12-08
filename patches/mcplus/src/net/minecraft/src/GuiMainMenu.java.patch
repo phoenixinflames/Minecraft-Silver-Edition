@@ -1,0 +1,197 @@
+--- a/src/net/minecraft/src/GuiMainMenu.java
++++ b/src/net/minecraft/src/GuiMainMenu.java
+@@ -26,7 +26,11 @@
+     private String field_92025_p;
+     private String field_104024_v;
+     private static final ResourceLocation splashTexts = new ResourceLocation("texts/splashes.txt");
+-    private static final ResourceLocation minecraftTitleTextures = new ResourceLocation("textures/gui/title/minecraft.png");
++    private static final ResourceLocation MCPLUS_LOGO = new ResourceLocation("textures/mcplus/logo.png");
++    /** mcplus: the logo's size on screen (the picture is 1942x376) and where it starts. */
++    private static final double MCPLUS_LOGO_W = 300.0;
++    private static final double MCPLUS_LOGO_H = MCPLUS_LOGO_W * 376.0 / 1942.0;
++    private int mcplusLogoY = 24;
+     private static final ResourceLocation[] titlePanoramaPaths = new ResourceLocation[]{
+         new ResourceLocation("textures/gui/title/background/panorama_0.png"),
+         new ResourceLocation("textures/gui/title/background/panorama_1.png"),
+@@ -44,6 +48,59 @@
+     private int field_92019_w;
+     private ResourceLocation field_110351_G;
+     private GuiButton minecraftRealmsButton;
++
++    /** mcplus: which console panorama this visit shows (picked when the menu is first drawn). */
++    private int mcplusPano = -1;
++    private static final ResourceLocation[] MCPLUS_PANOS = new ResourceLocation[5];
++    /** Shuffled order still to show: every picture once before any repeats, never the same twice in a row. */
++    private static final java.util.ArrayList<Integer> MCPLUS_BAG = new java.util.ArrayList<Integer>();
++
++    static int mcplusNextPano() {
++        if (MCPLUS_BAG.isEmpty()) {
++            for (int i = 0; i < MCPLUS_PANOS.length; i++) {
++                MCPLUS_BAG.add(i);
++            }
++            java.util.Collections.shuffle(MCPLUS_BAG);
++            if (MCPLUS_BAG.get(0) == McplusOptions.lastPanorama) {
++                java.util.Collections.swap(MCPLUS_BAG, 0, 1 + new Random().nextInt(MCPLUS_BAG.size() - 1));
++            }
++        }
++        int p = MCPLUS_BAG.remove(0);
++        McplusOptions.lastPanorama = p;
++        McplusOptions.save();
++        return p;
++    }
++
++    static {
++        for (int i = 0; i < MCPLUS_PANOS.length; i++) {
++            MCPLUS_PANOS[i] = new ResourceLocation("textures/mcplus/panorama/" + i + ".png");
++        }
++    }
++
++    /** mcplus: the console editions' menu background: a wide 360-degree picture slowly scrolling sideways. */
++    private void mcplusConsolePanorama() {
++        if (this.mcplusPano < 0) {
++            this.mcplusPano = mcplusNextPano();
++        }
++        this.mc.getTextureManager().bindTexture(MCPLUS_PANOS[this.mcplusPano]);
++        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_LINEAR);
++        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_LINEAR);
++        int tw = GL11.glGetTexLevelParameteri(GL11.GL_TEXTURE_2D, 0, GL11.GL_TEXTURE_WIDTH);
++        int th = GL11.glGetTexLevelParameteri(GL11.GL_TEXTURE_2D, 0, GL11.GL_TEXTURE_HEIGHT);
++        double w = this.height * (double) Math.max(1, tw) / Math.max(1, th);
++        double off = (System.nanoTime() / 1.0E9 / 150.0) % 1.0 * w; // once round every two and a half minutes
++        GL11.glDisable(GL11.GL_BLEND);
++        GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
++        Tessellator t = Tessellator.instance;
++        t.startDrawingQuads();
++        for (double x = -off; x < this.width; x += w) {
++            t.addVertexWithUV(x, this.height, this.zLevel, 0.0, 1.0);
++            t.addVertexWithUV(x + w, this.height, this.zLevel, 1.0, 1.0);
++            t.addVertexWithUV(x + w, 0.0, this.zLevel, 1.0, 0.0);
++            t.addVertexWithUV(x, 0.0, this.zLevel, 0.0, 0.0);
++        }
++        t.draw();
++    }
+ 
+     public GuiMainMenu() {
+         this.splashText = "missingno";
+@@ -129,8 +186,12 @@
+             this.splashText = "OOoooOOOoooo! Spooky!";
+         }
+ 
+-        byte var2 = 24;
+-        int var3 = this.height / 4 + 48;
++        // mcplus: logo and four long bars (Singleplayer, Multiplayer, Options, Quit) centred as one block;
++        // the language button sits in the top right corner
++        // (round 22: buttons in the middle of the screen like the console editions, the logo halfway between
++        // the top of the screen and the top button)
++        int var3 = Math.max((this.height - 92) / 2 + 8, (int) MCPLUS_LOGO_H + 24);
++        this.mcplusLogoY = Math.max(4, (var3 - (int) MCPLUS_LOGO_H) / 2);
+         if (this.mc.isDemo()) {
+             this.addDemoButtons(var3, 24);
+         } else {
+@@ -138,9 +199,9 @@
+         }
+ 
+         this.func_130020_g();
+-        this.buttonList.add(new GuiButton(0, this.width / 2 - 100, var3 + 72 + 12, 98, 20, I18n.getString("menu.options")));
+-        this.buttonList.add(new GuiButton(4, this.width / 2 + 2, var3 + 72 + 12, 98, 20, I18n.getString("menu.quit")));
+-        this.buttonList.add(new GuiButtonLanguage(5, this.width / 2 - 124, var3 + 72 + 12));
++        this.buttonList.add(new GuiButton(0, this.width / 2 - 100, var3 + 48, I18n.getString("menu.options")));
++        this.buttonList.add(new GuiButton(4, this.width / 2 - 100, var3 + 72, I18n.getString("menu.quit")));
++        this.buttonList.add(new GuiButtonLanguage(5, this.width - 24, 4));
+         synchronized (this.field_104025_t) {
+             this.field_92023_s = this.fontRenderer.getStringWidth(this.field_92025_p);
+             this.field_92024_r = this.fontRenderer.getStringWidth(field_96138_a);
+@@ -170,7 +231,7 @@
+     private void addSingleplayerMultiplayerButtons(int var1, int var2) {
+         this.buttonList.add(new GuiButton(1, this.width / 2 - 100, var1, I18n.getString("menu.singleplayer")));
+         this.buttonList.add(new GuiButton(2, this.width / 2 - 100, var1 + var2 * 1, I18n.getString("menu.multiplayer")));
+-        this.buttonList.add(this.minecraftRealmsButton = new GuiButton(14, this.width / 2 - 100, var1 + var2 * 2, I18n.getString("menu.online")));
++        this.buttonList.add(this.minecraftRealmsButton = new GuiButton(14, this.width / 2 - 100, -100, I18n.getString("menu.online"))); // mcplus: never shown
+         this.minecraftRealmsButton.drawButton = false;
+     }
+ 
+@@ -377,7 +438,7 @@
+         this.rotateAndBlurSkybox(var3);
+         this.rotateAndBlurSkybox(var3);
+         this.rotateAndBlurSkybox(var3);
+-        GL11.glViewport(0, 0, this.mc.displayWidth, this.mc.displayHeight);
++        McplusGuiSS.viewport(0, 0, this.mc.displayWidth, this.mc.displayHeight);
+         Tessellator var4 = Tessellator.instance;
+         var4.startDrawingQuads();
+         float var5 = this.width > this.height ? 120.0F / this.width : 120.0F / this.height;
+@@ -397,36 +458,46 @@
+ 
+     @Override
+     public void drawScreen(int var1, int var2, float var3) {
+-        this.renderSkybox(var1, var2, var3);
+         Tessellator var4 = Tessellator.instance;
+         short var5 = 274;
+         int var6 = this.width / 2 - var5 / 2;
+         byte var7 = 30;
+-        this.drawGradientRect(0, 0, this.width, this.height, -2130706433, 16777215);
+-        this.drawGradientRect(0, 0, this.width, this.height, 0, Integer.MIN_VALUE);
+-        this.mc.getTextureManager().bindTexture(minecraftTitleTextures);
++        if (McplusOptions.panorama == 1) {
++            this.mcplusConsolePanorama();
++            this.drawGradientRect(0, this.height / 2, this.width, this.height, 0, 0x60000000); // a little shade so the text stays readable
++        } else {
++            this.renderSkybox(var1, var2, var3);
++            this.drawGradientRect(0, 0, this.width, this.height, -2130706433, 16777215);
++            this.drawGradientRect(0, 0, this.width, this.height, 0, Integer.MIN_VALUE);
++        }
++        // mcplus: the Silver Edition logo, one high-resolution picture, centred
++        this.mc.getTextureManager().bindTexture(MCPLUS_LOGO);
++        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_LINEAR);
++        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_LINEAR);
++        GL11.glEnable(GL11.GL_BLEND);
++        GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
+         GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
+-        if (this.updateCounter < 1.0E-4) {
+-            this.drawTexturedModalRect(var6 + 0, var7 + 0, 0, 0, 99, 44);
+-            this.drawTexturedModalRect(var6 + 99, var7 + 0, 129, 0, 27, 44);
+-            this.drawTexturedModalRect(var6 + 99 + 26, var7 + 0, 126, 0, 3, 44);
+-            this.drawTexturedModalRect(var6 + 99 + 26 + 3, var7 + 0, 99, 0, 26, 44);
+-            this.drawTexturedModalRect(var6 + 155, var7 + 0, 0, 45, 155, 44);
+-        } else {
+-            this.drawTexturedModalRect(var6 + 0, var7 + 0, 0, 0, 155, 44);
+-            this.drawTexturedModalRect(var6 + 155, var7 + 0, 0, 45, 155, 44);
+-        }
++        double logoW = MCPLUS_LOGO_W;
++        double logoH = MCPLUS_LOGO_H;
++        double logoX = (this.width - logoW) / 2.0;
++        double logoY = this.mcplusLogoY;
++        var4.startDrawingQuads();
++        var4.addVertexWithUV(logoX, logoY + logoH, this.zLevel, 0.0, 1.0);
++        var4.addVertexWithUV(logoX + logoW, logoY + logoH, this.zLevel, 1.0, 1.0);
++        var4.addVertexWithUV(logoX + logoW, logoY, this.zLevel, 1.0, 0.0);
++        var4.addVertexWithUV(logoX, logoY, this.zLevel, 0.0, 0.0);
++        var4.draw();
+ 
+         var4.setColorOpaque_I(16777215);
+         GL11.glPushMatrix();
+-        GL11.glTranslatef(this.width / 2 + 90, 70.0F, 0.0F);
++        GL11.glTranslatef(this.width / 2 + 128, (float) (logoY + logoH - 4.0), 0.0F); // mcplus: right of the logo's edition line
+         GL11.glRotatef(-20.0F, 0.0F, 0.0F, 1.0F);
+         float var8 = 1.8F - MathHelper.abs(MathHelper.sin((float)(Minecraft.getSystemTime() % 1000L) / 1000.0F * (float) Math.PI * 2.0F) * 0.1F);
+         var8 = var8 * 100.0F / (this.fontRenderer.getStringWidth(this.splashText) + 32);
+         GL11.glScalef(var8, var8, var8);
+         this.drawCenteredString(this.fontRenderer, this.splashText, 0, -8, 16776960);
+         GL11.glPopMatrix();
+-        String var9 = "Minecraft 1.6.4";
++        String var9 = "Minecraft SE " + mcplus.Tweaks.VERSION; // the project's version, not Minecraft's
+         if (this.mc.isDemo()) {
+             var9 = var9 + " Demo";
+         }
+@@ -443,6 +514,12 @@
+         }
+ 
+         super.drawScreen(var1, var2, var3);
++        GuiMcplusSplash.drawMenuFade(this); // mcplus: fading in from the boot splash's white
++    }
++
++    @Override
++    Object[] mcplusPrompts() {
++        return new Object[] {McplusController.A, "Select"};
+     }
+ 
+     @Override

@@ -1,0 +1,20 @@
+--- a/src/net/minecraft/src/StitchSlot.java
++++ b/src/net/minecraft/src/StitchSlot.java
+@@ -65,7 +65,7 @@
+                 }
+             }
+ 
+-            for (StitchSlot var9 : this.subSlots) {
++            for (StitchSlot var9 : (Iterable<StitchSlot>)this.subSlots) {
+                 if (var9.addSlot(var1)) {
+                     return true;
+                 }
+@@ -81,7 +81,7 @@
+         if (this.holder != null) {
+             var1.add(this);
+         } else if (this.subSlots != null) {
+-            for (StitchSlot var3 : this.subSlots) {
++            for (StitchSlot var3 : (Iterable<StitchSlot>)this.subSlots) {
+                 var3.getAllStitchSlots(var1);
+             }
+         }

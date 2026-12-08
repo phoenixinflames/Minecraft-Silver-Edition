@@ -1,0 +1,11 @@
+--- a/src/net/minecraft/src/ItemMonsterPlacer.java
++++ b/src/net/minecraft/src/ItemMonsterPlacer.java
+@@ -94,7 +94,7 @@
+                 return var1;
+             }
+ 
+-            if (var2.getBlockMaterial(var5, var6, var7) == Material.water) {
++            if (var2.getBlockMaterial(var5, var6, var7) == Material.water || var2.getBlockMaterial(var5, var6, var7) == Material.lava) { // mcplus: MC-31031 lava too
+                 Entity var8 = spawnCreature(var2, var1.getItemDamage(), var5, var6, var7);
+                 if (var8 != null) {
+                     if (var8 instanceof EntityLivingBase && var1.hasDisplayName()) {

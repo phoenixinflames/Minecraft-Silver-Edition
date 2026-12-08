@@ -1,0 +1,20 @@
+--- a/src/net/minecraft/src/Packet71Weather.java
++++ b/src/net/minecraft/src/Packet71Weather.java
+@@ -24,7 +24,7 @@
+     }
+ 
+     @Override
+-    public void readPacketData(DataInput var1) {
++    public void readPacketData(DataInput var1) throws java.io.IOException {
+         this.entityID = var1.readInt();
+         this.isLightningBolt = var1.readByte();
+         this.posX = var1.readInt();
+@@ -33,7 +33,7 @@
+     }
+ 
+     @Override
+-    public void writePacketData(DataOutput var1) {
++    public void writePacketData(DataOutput var1) throws java.io.IOException {
+         var1.writeInt(this.entityID);
+         var1.writeByte(this.isLightningBolt);
+         var1.writeInt(this.posX);

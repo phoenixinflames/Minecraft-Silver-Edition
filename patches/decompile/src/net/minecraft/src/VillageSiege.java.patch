@@ -1,0 +1,20 @@
+--- a/src/net/minecraft/src/VillageSiege.java
++++ b/src/net/minecraft/src/VillageSiege.java
+@@ -68,7 +68,7 @@
+     }
+ 
+     private boolean func_75529_b() {
+-        for (EntityPlayer var3 : this.worldObj.playerEntities) {
++        for (EntityPlayer var3 : (Iterable<EntityPlayer>)this.worldObj.playerEntities) {
+             this.theVillage = this.worldObj.villageCollectionObj.findNearestVillage((int)var3.posX, (int)var3.posY, (int)var3.posZ, 1);
+             if (this.theVillage != null
+                 && this.theVillage.getNumVillageDoors() >= 10
+@@ -84,7 +84,7 @@
+                     this.field_75539_i = var4.posZ + (int)(MathHelper.sin(this.worldObj.rand.nextFloat() * (float) Math.PI * 2.0F) * var5 * 0.9);
+                     var6 = false;
+ 
+-                    for (Village var9 : this.worldObj.villageCollectionObj.getVillageList()) {
++                    for (Village var9 : (Iterable<Village>)this.worldObj.villageCollectionObj.getVillageList()) {
+                         if (var9 != this.theVillage && var9.isInRange(this.field_75532_g, this.field_75538_h, this.field_75539_i)) {
+                             var6 = true;
+                             break;

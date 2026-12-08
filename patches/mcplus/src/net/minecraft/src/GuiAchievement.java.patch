@@ -1,0 +1,11 @@
+--- a/src/net/minecraft/src/GuiAchievement.java
++++ b/src/net/minecraft/src/GuiAchievement.java
+@@ -36,7 +36,7 @@
+     }
+ 
+     private void updateAchievementWindowScale() {
+-        GL11.glViewport(0, 0, this.theGame.displayWidth, this.theGame.displayHeight);
++        McplusGuiSS.viewport(0, 0, this.theGame.displayWidth, this.theGame.displayHeight);
+         GL11.glMatrixMode(5889);
+         GL11.glLoadIdentity();
+         GL11.glMatrixMode(5888);

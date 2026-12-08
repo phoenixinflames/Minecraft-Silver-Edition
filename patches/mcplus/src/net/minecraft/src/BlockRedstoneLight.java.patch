@@ -1,0 +1,15 @@
+--- a/src/net/minecraft/src/BlockRedstoneLight.java
++++ b/src/net/minecraft/src/BlockRedstoneLight.java
+@@ -47,6 +47,12 @@
+         return Block.redstoneLampIdle.blockID;
+     }
+ 
++    /** mcplus: MC-3973, Silk Touch gave a lit lamp item. */
++    @Override
++    protected ItemStack createStackedBlock(int var1) {
++        return new ItemStack(Block.redstoneLampIdle);
++    }
++
+     @Override
+     public int idPicked(World var1, int var2, int var3, int var4) {
+         return Block.redstoneLampIdle.blockID;

@@ -1,0 +1,26 @@
+--- a/src/net/minecraft/src/EntityTracker.java
++++ b/src/net/minecraft/src/EntityTracker.java
+@@ -50,17 +50,17 @@
+         } else if (var1 instanceof EntityItem) {
+             this.addEntityToTracker(var1, 64, 20, true);
+         } else if (var1 instanceof EntityMinecart) {
+-            this.addEntityToTracker(var1, 80, 3, true);
++            this.addEntityToTracker(var1, 80, 2, true); // mcplus: was every 3 ticks
+         } else if (var1 instanceof EntityBoat) {
+-            this.addEntityToTracker(var1, 80, 3, true);
++            this.addEntityToTracker(var1, 80, 2, true); // mcplus: was every 3 ticks
+         } else if (var1 instanceof EntitySquid) {
+-            this.addEntityToTracker(var1, 64, 3, true);
++            this.addEntityToTracker(var1, 64, 2, true); // mcplus: was every 3 ticks
+         } else if (var1 instanceof EntityWither) {
+-            this.addEntityToTracker(var1, 80, 3, false);
++            this.addEntityToTracker(var1, 80, 2, false); // mcplus: was every 3 ticks
+         } else if (var1 instanceof EntityBat) {
+-            this.addEntityToTracker(var1, 80, 3, false);
++            this.addEntityToTracker(var1, 80, 2, false); // mcplus: was every 3 ticks
+         } else if (var1 instanceof IAnimals) {
+-            this.addEntityToTracker(var1, 80, 3, true);
++            this.addEntityToTracker(var1, 80, 2, true); // mcplus: was every 3 ticks
+         } else if (var1 instanceof EntityDragon) {
+             this.addEntityToTracker(var1, 160, 3, true);
+         } else if (var1 instanceof EntityTNTPrimed) {

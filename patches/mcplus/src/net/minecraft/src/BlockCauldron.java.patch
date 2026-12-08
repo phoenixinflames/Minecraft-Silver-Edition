@@ -1,0 +1,18 @@
+--- a/src/net/minecraft/src/BlockCauldron.java
++++ b/src/net/minecraft/src/BlockCauldron.java
+@@ -161,4 +161,15 @@
+     public static int func_111045_h_(int var0) {
+         return var0;
+     }
++
++    /** mcplus: MC-3871, water in a cauldron puts out burning mobs and players (uses one level, as in 1.7). */
++    @Override
++    public void onEntityCollidedWithBlock(World var1, int var2, int var3, int var4, Entity var5) {
++        int level = func_111045_h_(var1.getBlockMetadata(var2, var3, var4));
++        float surface = var3 + (6.0F + 3 * level) / 16.0F;
++        if (!var1.isRemote && var5.isBurning() && level > 0 && var5.boundingBox.minY <= surface) {
++            var5.extinguish();
++            var1.setBlockMetadataWithNotify(var2, var3, var4, level - 1, 2);
++        }
++    }
+ }
