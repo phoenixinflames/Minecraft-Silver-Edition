@@ -146,10 +146,8 @@ your edits into `patches/mcplus`. New files of your own go next to them; list th
 
 ## AI usage
 
-All of the code in this project was written by AI (Anthropic's Claude), directed and play-tested by me. The Silver
-Edition logo and icon are my own work, made in Photoshop. The console-style menu sounds, panoramas, crafting tab
-icons, pointer and controller button icons come from the Legacy Console editions and existing icon sets, and belong to
-their owners.
+All of the code in this project was written by AI (Claude), directed and play/bug tested by me. The logo and icon
+were made by me in Photoshop.
 
 ## Credits and licences
 
@@ -157,5 +155,10 @@ their owners.
 - Minecraft is © Mojang AB / Microsoft. Not an official Minecraft product, and not approved by or associated with
   Mojang or Microsoft. You need your own copy of Minecraft.
 - MCP 8.11 mappings (Mod Coder Pack), Vineflower and SpecialSource are downloaded by `setup.py` and not included here.
-- Netty (Apache 2.0): see `tools/THIRD-PARTY.txt`. Beta 1.7.3 terrain is based on Moderner Beta: see `licenses/`.
+- Online LAN is ported from [e4mc Retro](https://github.com/xhyrom/e4mc-retro) (Apache 2.0), itself based on e4mc
+  by Skye (MIT), and uses e4mc Retro's relays.
+- The Beta 1.7.3 world type follows Moderner Beta by BlueStaggo and B3spectacled (MIT): see `licenses/moderner-beta.txt`.
+- Netty (Apache 2.0): see `tools/THIRD-PARTY.txt`.
+- The console-style menu sounds, panoramas, crafting tab icons, pointer and controller button icons come from the
+  Legacy Console editions and existing icon sets, and belong to their owners.
 - On Linux (including Steam Deck) Prism downloads [Legacy Fabric's LWJGL 2](https://github.com/Legacy-Fabric/lwjgl2) (BSD licence), because the 2015 LWJGL build Minecraft 1.6.4 uses does not start on Java 21 there.
