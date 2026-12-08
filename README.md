@@ -19,7 +19,13 @@ memory at launch.
 ## Features
 
 - **Console style:** Legacy Console title screen, panoramas, button prompts, menu sounds, crafting and creative menus, a
-  players menu and a commands menu, a fading hotbar, and a paperdoll.
+  fading hotbar, and a paperdoll.
+- **Players menu (P, or D-pad left):** everyone in the world with their skin's face, ping, and Host/Admin tags. The host
+  can change a player's game mode, make them an admin (commands for them) or kick and ban them; admins can manage
+  ordinary players.
+- **Commands menu (O, or D-pad right):** every command you're allowed to use in console-style lists: time, weather,
+  game mode, game rules, teleport (pick players from a list), give, effects and more. Simple ones run straight away,
+  the rest open chat with the command typed in.
 - **Controller support:** Xbox and PlayStation layouts, remappable buttons, and D-pad navigation in every menu.
 - **Performance:**
   - Background chunk building on several threads, with chunks drawn from VBOs.
