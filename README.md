@@ -1,3 +1,5 @@
+<p align="center"><img src="resources/assets/minecraft/textures/mcplus/logo.png" width="640" alt="Minecraft Silver Edition"></p>
+
 # Minecraft Silver Edition
 
 An enhanced Minecraft 1.6.4 with console-edition (Legacy Console) touches, full controller support, faster chunk
@@ -8,7 +10,7 @@ describe our changes to Minecraft's. `setup.py` downloads Minecraft 1.6.4 from M
 the patches. The release zip works the same way: Prism Launcher downloads Minecraft and the game patches it in
 memory at launch.
 
-## Play
+## How to install
 
 1. Install [Prism Launcher](https://prismlauncher.org/) and sign in with your Microsoft account (you need to own Minecraft).
 2. Download `Minecraft-Silver-Edition-<version>.zip` from [Releases](../../releases).
@@ -38,7 +40,78 @@ memory at launch.
   - Chat command suggestions.
   - Stackable resource packs that read pre-1.5, 1.5 and 1.13+ packs.
   - World types: Beta 1.7.3 terrain and Legacy Console island sizes.
-- **Fixes:** dozens of vanilla bugs from the 1.7 fix list, plus fixes for multiplayer desync and hosting lag.
+- **Fixes:** dozens of vanilla bugs, see below.
+
+## Vanilla bug fixes
+
+**From Mojang's own fix list for 1.7** (backported to 1.6.4):
+
+| Bug | Fix |
+| --- | --- |
+| MC-673 | Thunderstorms darken the sky for every player, not just the host |
+| MC-944 | Protection enchantments no longer reduce starvation damage |
+| MC-1105 | Villagers no longer go indoors because it is raining somewhere else |
+| MC-1865 | Spawn eggs, firework stars and dyed armour held by mobs show their colours (were plain white) |
+| MC-2025 | Mobs and items no longer drift or fall through blocks after a save and reload (exact collision box is saved) |
+| MC-2638, MC-4592 | Mobs stop targeting players who switch to Creative |
+| MC-3575 | Double-clicking a server no longer presses Cancel on the connecting screen |
+| MC-3871 | A cauldron with water puts out burning entities |
+| MC-3973 | Silk Touch on a lit redstone lamp gives a normal lamp, not a lit one |
+| MC-4150 | Baby zombies drop loot and experience |
+| MC-4973 | Zombie pigmen from nether portals obey the doMobSpawning rule |
+| MC-10077 | Nether portals light when obsidian frames exist on both axes |
+| MC-10257 | Pigmen made by lightning hold a sword |
+| MC-11027, MC-15688 | Axes speed up wooden slabs instead of stone slabs |
+| MC-11037 | Menus without a world loaded are frame-capped like the title screen |
+| MC-12731 | Editing or deleting a LAN world entry no longer crashes |
+| MC-12769 | /help with a page number out of range says so instead of "unknown command" |
+| MC-12913 | /weather with a bad name no longer resets the weather timers |
+| MC-14865 | Carpets burn (they were fireproof) |
+| MC-16435 | Boats break lily pads instead of breaking themselves |
+| MC-22927 | Animals no longer panic forever after being hit |
+| MC-28289 | Attacking right after switching items uses the new item's damage |
+| MC-28400 | Breeding gives experience and follows doMobLoot |
+| MC-28405 | Saddling a pig plays the saddle sound |
+| MC-28625 | Swapping horse armour plays the armour sound |
+| MC-28768 | Foals get their parents' markings |
+| MC-29088 | Shearing a mooshroom plays the shear sound |
+| MC-29279 | Blue wither skulls no longer destroy command blocks |
+| MC-29321 | Music discs follow the Sound volume, not Music |
+| MC-30070 | TNT no longer destroys flowing lava |
+| MC-31031 | Spawn eggs work on lava |
+
+**Other fixes:**
+- Black patches of darkness under overhangs, lakes and in the distance (sky light is completed once a chunk's neighbours exist).
+- Blocks you mined coming back when the server lags; rubber-banding in single player.
+- Mobs and items shown in slightly wrong places in single player (positions are now exact); jittery mobs when walking past or hitting them.
+- Knockback that showed a tick late and snapped back.
+- Players who teleport staying invisible to others until they walk a few blocks.
+- Players sinking into the ground while their chunk is still loading.
+- Chickens flapping forever on the ground.
+- Rain making no sound with Particles set to Minimal.
+- Spruce, birch and jungle logs showing oak's top texture.
+- See-through clouds at sunset.
+- Skins and capes (the old skin servers are gone; uses Mojang's current API).
+- World generation queuing millions of sand/gravel checks (2 GB of memory and delayed redstone at large view distances).
+- Crashes: chunk unloading, inventory sorting, crash reports on Java 9+ and when out of memory, LAN hosting on Java 20+.
+
+## What was optimised
+
+Measured on the same PC, render distance 12 unless noted.
+
+| Area | Change | Result |
+| --- | --- | --- |
+| Chunk building | Chunks are meshed on up to 4 background threads and drawn from vertex buffers (VBOs), nearest first, within a time budget per frame | ~400 → ~1,100 FPS standing still; ~480 → ~1,450 FPS while loading |
+| Cave culling | Only sections the camera can actually see through open space are drawn | Underground ~900 → ~2,400 FPS |
+| Rebuilds | No rebuilds when lava/water only switches between flowing and still, or light is set to the value it already has | Chunk rebuilds while standing still: 3,100 → ~250 per 10 s |
+| Terrain generation | Noise only computed where it is used, branch-free gradients (identical worlds, checked by checksum) | 1.5 → 0.6 ms per chunk |
+| Chunk loading | Chunk caches, faster lighting reads, smarter ore generation | Full chunk load 1.9 → 1.0 ms per chunk |
+| Single player | Chunk packets are no longer compressed for the built-in server; up to 12 packets of chunks per tick | Server tick while loading 24 → 14 ms; all chunks after a teleport in ~1 s instead of 3+ s |
+| Server | Per-chunk scheduled-tick index, chunk lookup cache, faster pathfinding (no chunk loading) | Chunk-load tick 57.6 → ~19 ms; with 300 mobs 10.2 → ~6 ms |
+| Hosting | Autosave and chunks entering view spread over several ticks | Worst server tick while hosting 1,407 → 70 ms |
+| Simulation distance | Entities and machines far from every player can be frozen, like modern Minecraft (default: vanilla) | Optional |
+| Memory and GC | Runs on Java 21 with ZGC | Garbage collection pauses under 1 ms (up to 12 ms before) |
+| Menus | Title and menus capped at 120 FPS instead of 35 | Smooth scrolling |
 
 ## Build from source
 
