@@ -100,7 +100,7 @@
 +            this.mcplusStatsWanted = false;
 +        }
 +        if (this.mcplusGenTestWanted) {
-+            this.mcplusGenTest = McplusGenTest.run(this) + "\nportal self-test: " + McplusGenTest.portalTest(this) + "\nchunk loading benchmark: " + McplusGenTest.loadBench(this);
++            this.mcplusGenTest = McplusGenTest.run(this) + "\nportal self-test: " + McplusGenTest.portalTest(this) + "\ntree leaves self-test: " + McplusGenTest.leafTest(this) +"\nchunk loading benchmark: " + McplusGenTest.loadBench(this);
 +            this.mcplusGenTestWanted = false;
 +        }
          int var2 = this.pendingTickListEntriesTreeSet.size();

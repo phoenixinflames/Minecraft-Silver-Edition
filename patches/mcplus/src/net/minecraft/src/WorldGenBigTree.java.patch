@@ -1,0 +1,13 @@
+--- a/src/net/minecraft/src/WorldGenBigTree.java
++++ b/src/net/minecraft/src/WorldGenBigTree.java
+@@ -343,6 +343,10 @@
+ 
+     @Override
+     public boolean generate(World var1, Random var2, int var3, int var4, int var5) {
++        return McplusTrees.grow(this, var1, () -> this.mcplusGrow(var1, var2, var3, var4, var5)); // mcplus: no cut-off leaves
++    }
++
++    private boolean mcplusGrow(World var1, Random var2, int var3, int var4, int var5) {
+         this.worldObj = var1;
+         long var6 = var2.nextLong();
+         this.rand.setSeed(var6);

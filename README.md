@@ -90,6 +90,9 @@ memory at launch.
 - Chickens flapping forever on the ground.
 - Rain making no sound with Particles set to Minimal.
 - Spruce, birch and jungle logs showing oak's top texture.
+- Leaves decaying on living trees: big oak, huge jungle, swamp, pine and spruce trees grow leaves further than 4 blocks from a log (up to a quarter of a huge jungle tree's leaves), which then fell off. Leaves now reach 7 blocks like 1.14+, and the few cut-off leaves big trees sometimes grow are left out.
+- Pine and swamp trees not growing above height 128 (the world has been 256 high since 1.2).
+- Slim (Alex-style) skins showing black stripes on the arms: they now get 3-pixel arms.
 - See-through clouds at sunset.
 - Skins and capes (the old skin servers are gone; uses Mojang's current API).
 - World generation queuing millions of sand/gravel checks (2 GB of memory and delayed redstone at large view distances).

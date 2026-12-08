@@ -1,0 +1,21 @@
+--- a/src/net/minecraft/src/WorldGenerator.java
++++ b/src/net/minecraft/src/WorldGenerator.java
+@@ -4,6 +4,8 @@
+ 
+ public abstract class WorldGenerator {
+     private final boolean doBlockNotify;
++    /** mcplus: when set, where this generator put leaves (see McplusTrees). */
++    java.util.List<int[]> mcplusLeaves;
+ 
+     public WorldGenerator() {
+         this.doBlockNotify = false;
+@@ -23,6 +25,9 @@
+     }
+ 
+     protected void setBlockAndMetadata(World var1, int var2, int var3, int var4, int var5, int var6) {
++        if (this.mcplusLeaves != null && var5 == Block.leaves.blockID) {
++            this.mcplusLeaves.add(new int[] {var2, var3, var4});
++        }
+         if (this.doBlockNotify) {
+             var1.setBlock(var2, var3, var4, var5, var6, 3);
+         } else {

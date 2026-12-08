@@ -1,0 +1,13 @@
+--- a/src/net/minecraft/src/WorldGenHugeTrees.java
++++ b/src/net/minecraft/src/WorldGenHugeTrees.java
+@@ -16,6 +16,10 @@
+ 
+     @Override
+     public boolean generate(World var1, Random var2, int var3, int var4, int var5) {
++        return McplusTrees.grow(this, var1, () -> this.mcplusGrow(var1, var2, var3, var4, var5)); // mcplus: no cut-off leaves
++    }
++
++    private boolean mcplusGrow(World var1, Random var2, int var3, int var4, int var5) {
+         int var6 = var2.nextInt(3) + this.baseHeight;
+         boolean var7 = true;
+         if (var4 >= 1 && var4 + var6 + 1 <= 256) {

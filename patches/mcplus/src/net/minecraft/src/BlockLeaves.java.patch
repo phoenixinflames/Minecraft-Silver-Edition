@@ -1,6 +1,14 @@
 --- a/src/net/minecraft/src/BlockLeaves.java
 +++ b/src/net/minecraft/src/BlockLeaves.java
-@@ -46,20 +46,7 @@
+@@ -11,7 +11,6 @@
+     };
+     private int iconType;
+     private Icon[][] iconArray = new Icon[2][];
+-    int[] adjacentTreeBlocks;
+ 
+     protected BlockLeaves(int var1) {
+         super(var1, Material.leaves, false);
+@@ -46,20 +45,7 @@
              return ColorizerFoliage.getFoliageColorBirch();
          }
  
@@ -22,3 +30,141 @@
      }
  
      @Override
+@@ -81,73 +67,75 @@
+         }
+     }
+ 
++    /**
++     * mcplus: leaves stay up to 7 blocks (through leaves) from a log, like 1.14+. Vanilla 1.6.4 allowed 4,
++     * but big oak (and other) trees grow leaves further out than that, and those slowly decayed once a
++     * neighbouring leaf was replaced or broken. BlockLog flags leaves this far around a broken log.
++     */
++    static final int MCPLUS_RANGE = 7;
++
++    /**
++     * mcplus: whether the leaf at x,y,z is within range steps of a log, going through leaves and staying in
++     * the cube of that size around it (what vanilla's spreading array worked out, but stopping at the first log).
++     */
++    static boolean mcplusSupported(World w, int x, int y, int z, int range) {
++        return mcplusSupported(w, x, y, z, range, false);
++    }
++
++    /** loadedOnly: never load chunks; an unloaded block counts as support (unknown). */
++    static boolean mcplusSupported(World w, int x, int y, int z, int range, boolean loadedOnly) {
++        int size = range * 2 + 1;
++        boolean[] seen = new boolean[size * size * size];
++        int[] queue = new int[size * size * size];
++        int head = 0;
++        int tail = 0;
++        int c = range * size * size + range * size + range;
++        seen[c] = true;
++        queue[tail++] = c;
++        for (int depth = 0; depth < range && head < tail; depth++) {
++            for (int end = tail; head < end; head++) {
++                int i = queue[head];
++                int dx = i / (size * size) - range;
++                int dy = i / size % size - range;
++                int dz = i % size - range;
++                for (int f = 0; f < 6; f++) {
++                    int nx = dx + (f == 0 ? -1 : f == 1 ? 1 : 0);
++                    int ny = dy + (f == 2 ? -1 : f == 3 ? 1 : 0);
++                    int nz = dz + (f == 4 ? -1 : f == 5 ? 1 : 0);
++                    if (nx < -range || nx > range || ny < -range || ny > range || nz < -range || nz > range) {
++                        continue;
++                    }
++                    int n = (nx + range) * size * size + (ny + range) * size + nz + range;
++                    if (seen[n]) {
++                        continue;
++                    }
++                    seen[n] = true;
++                    if (loadedOnly && !w.blockExists(x + nx, y + ny, z + nz)) {
++                        return true;
++                    }
++                    int id = w.getBlockId(x + nx, y + ny, z + nz);
++                    if (id == Block.wood.blockID) {
++                        return true;
++                    }
++                    if (id == Block.leaves.blockID) {
++                        queue[tail++] = n;
++                    }
++                }
++            }
++        }
++        return false;
++    }
++
+     @Override
+     public void updateTick(World var1, int var2, int var3, int var4, Random var5) {
+         if (!var1.isRemote) {
+             int var6 = var1.getBlockMetadata(var2, var3, var4);
+             if ((var6 & 8) != 0 && (var6 & 4) == 0) {
+-                byte var7 = 4;
+-                int var8 = var7 + 1;
+-                byte var9 = 32;
+-                int var10 = var9 * var9;
+-                int var11 = var9 / 2;
+-                if (this.adjacentTreeBlocks == null) {
+-                    this.adjacentTreeBlocks = new int[var9 * var9 * var9];
+-                }
+-
+-                if (var1.checkChunksExist(var2 - var8, var3 - var8, var4 - var8, var2 + var8, var3 + var8, var4 + var8)) {
+-                    for (int var12 = -var7; var12 <= var7; var12++) {
+-                        for (int var13 = -var7; var13 <= var7; var13++) {
+-                            for (int var14 = -var7; var14 <= var7; var14++) {
+-                                int var15 = var1.getBlockId(var2 + var12, var3 + var13, var4 + var14);
+-                                if (var15 == Block.wood.blockID) {
+-                                    this.adjacentTreeBlocks[(var12 + var11) * var10 + (var13 + var11) * var9 + var14 + var11] = 0;
+-                                } else if (var15 == Block.leaves.blockID) {
+-                                    this.adjacentTreeBlocks[(var12 + var11) * var10 + (var13 + var11) * var9 + var14 + var11] = -2;
+-                                } else {
+-                                    this.adjacentTreeBlocks[(var12 + var11) * var10 + (var13 + var11) * var9 + var14 + var11] = -1;
+-                                }
+-                            }
+-                        }
+-                    }
+-
+-                    for (int var16 = 1; var16 <= 4; var16++) {
+-                        for (int var18 = -var7; var18 <= var7; var18++) {
+-                            for (int var19 = -var7; var19 <= var7; var19++) {
+-                                for (int var20 = -var7; var20 <= var7; var20++) {
+-                                    if (this.adjacentTreeBlocks[(var18 + var11) * var10 + (var19 + var11) * var9 + var20 + var11] == var16 - 1) {
+-                                        if (this.adjacentTreeBlocks[(var18 + var11 - 1) * var10 + (var19 + var11) * var9 + var20 + var11] == -2) {
+-                                            this.adjacentTreeBlocks[(var18 + var11 - 1) * var10 + (var19 + var11) * var9 + var20 + var11] = var16;
+-                                        }
+-
+-                                        if (this.adjacentTreeBlocks[(var18 + var11 + 1) * var10 + (var19 + var11) * var9 + var20 + var11] == -2) {
+-                                            this.adjacentTreeBlocks[(var18 + var11 + 1) * var10 + (var19 + var11) * var9 + var20 + var11] = var16;
+-                                        }
+-
+-                                        if (this.adjacentTreeBlocks[(var18 + var11) * var10 + (var19 + var11 - 1) * var9 + var20 + var11] == -2) {
+-                                            this.adjacentTreeBlocks[(var18 + var11) * var10 + (var19 + var11 - 1) * var9 + var20 + var11] = var16;
+-                                        }
+-
+-                                        if (this.adjacentTreeBlocks[(var18 + var11) * var10 + (var19 + var11 + 1) * var9 + var20 + var11] == -2) {
+-                                            this.adjacentTreeBlocks[(var18 + var11) * var10 + (var19 + var11 + 1) * var9 + var20 + var11] = var16;
+-                                        }
+-
+-                                        if (this.adjacentTreeBlocks[(var18 + var11) * var10 + (var19 + var11) * var9 + (var20 + var11 - 1)] == -2) {
+-                                            this.adjacentTreeBlocks[(var18 + var11) * var10 + (var19 + var11) * var9 + (var20 + var11 - 1)] = var16;
+-                                        }
+-
+-                                        if (this.adjacentTreeBlocks[(var18 + var11) * var10 + (var19 + var11) * var9 + var20 + var11 + 1] == -2) {
+-                                            this.adjacentTreeBlocks[(var18 + var11) * var10 + (var19 + var11) * var9 + var20 + var11 + 1] = var16;
+-                                        }
+-                                    }
+-                                }
+-                            }
+-                        }
+-                    }
+-                }
+-
+-                int var17 = this.adjacentTreeBlocks[var11 * var10 + var11 * var9 + var11];
+-                if (var17 >= 0) {
++                int r = MCPLUS_RANGE + 1;
++                if (!var1.checkChunksExist(var2 - r, var3 - r, var4 - r, var2 + r, var3 + r, var4 + r)) {
++                    return; // mcplus: decide once the area is loaded (vanilla read a stale result here)
++                }
++                if (mcplusSupported(var1, var2, var3, var4, MCPLUS_RANGE)) {
+                     var1.setBlockMetadataWithNotify(var2, var3, var4, var6 & -9, 4);
+                 } else {
+                     this.removeLeaves(var1, var2, var3, var4);

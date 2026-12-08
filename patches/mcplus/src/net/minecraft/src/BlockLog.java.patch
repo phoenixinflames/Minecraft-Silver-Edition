@@ -1,0 +1,11 @@
+--- a/src/net/minecraft/src/BlockLog.java
++++ b/src/net/minecraft/src/BlockLog.java
+@@ -25,7 +25,7 @@
+ 
+     @Override
+     public void breakBlock(World var1, int var2, int var3, int var4, int var5, int var6) {
+-        byte var7 = 4;
++        int var7 = BlockLeaves.MCPLUS_RANGE; // mcplus: leaves now reach 7 from a log (vanilla 4)
+         int var8 = var7 + 1;
+         if (var1.checkChunksExist(var2 - var8, var3 - var8, var4 - var8, var2 + var8, var3 + var8, var4 + var8)) {
+             for (int var9 = -var7; var9 <= var7; var9++) {

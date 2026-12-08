@@ -105,6 +105,130 @@ final class McplusGenTest {
         }
     }
 
+    /**
+     * Grows trees of every kind high in the sky and counts leaves that would decay if a neighbour changed:
+     * with vanilla's 4-block reach and with ours. Fails if any of our trees would lose leaves.
+     */
+    static String leafTest(WorldServer w) {
+        String[] names = {"oak", "big oak", "birch", "spruce", "pine", "jungle", "huge jungle", "jungle bush", "swamp"};
+        java.util.Random rand = new java.util.Random(1L);
+        StringBuilder out = new StringBuilder();
+        boolean ok = true;
+        int y0 = 180;
+        for (int t = 0; t < names.length; t++) {
+            int leaves = 0;
+            int vanillaBad = 0;
+            int bad = 0;
+            int grown = 0;
+            for (int n = 0; n < 8; n++) {
+                int x0 = 3200 + n * 48;
+                int z0 = 3200 + t * 48;
+                while (!emptySky(w, x0, y0, z0)) {
+                    x0 += 1000; // natural trees or hills there: count only our own tree
+                }
+                for (int x = -1; x <= 2; x++) {
+                    for (int z = -1; z <= 2; z++) {
+                        w.setBlock(x0 + x, y0 - 1, z0 + z, Block.grass.blockID, 0, 2);
+                    }
+                }
+                WorldGenerator g;
+                switch (t) {
+                    case 0: g = new WorldGenTrees(false); break;
+                    case 1: g = new WorldGenBigTree(false); break;
+                    case 2: g = new WorldGenForest(false); break;
+                    case 3: g = new WorldGenTaiga2(false); break;
+                    case 4: g = new WorldGenTaiga1(); break;
+                    case 5: g = new WorldGenTrees(false, 4 + rand.nextInt(7), 3, 3, true); break;
+                    case 6: g = new WorldGenHugeTrees(false, 10 + rand.nextInt(20), 3, 3); break;
+                    case 7: g = new WorldGenShrub(3, 0); break;
+                    default: g = new WorldGenSwamp(); break;
+                }
+                if (g.generate(w, rand, x0, y0, z0)) {
+                    grown++;
+                }
+                for (int x = -16; x <= 16; x++) {
+                    for (int z = -16; z <= 16; z++) {
+                        for (int y = -1; y < 48; y++) {
+                            int id = w.getBlockId(x0 + x, y0 + y, z0 + z);
+                            if (id == Block.leaves.blockID) {
+                                leaves++;
+                                if (!BlockLeaves.mcplusSupported(w, x0 + x, y0 + y, z0 + z, 4)) {
+                                    vanillaBad++;
+                                }
+                                if (!BlockLeaves.mcplusSupported(w, x0 + x, y0 + y, z0 + z, BlockLeaves.MCPLUS_RANGE)) {
+                                    bad++;
+                                    if (Boolean.getBoolean("mcplus.debugleaves")) {
+                                        int d = 8;
+                                        while (d < 24 && !BlockLeaves.mcplusSupported(w, x0 + x, y0 + y, z0 + z, d)) {
+                                            d++;
+                                        }
+                                        System.out.println("[leaves] " + names[t] + " unsupported leaf at " + x + "," + y + "," + z + " needs reach " + d);
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                if (t == 1 && n == 0) {
+                    // chop the tree down: every leaf must then decay (logs flag leaves 7 blocks around)
+                    for (int x = -16; x <= 16; x++) {
+                        for (int z = -16; z <= 16; z++) {
+                            for (int y = -1; y < 48; y++) {
+                                if (w.getBlockId(x0 + x, y0 + y, z0 + z) == Block.wood.blockID) {
+                                    w.setBlock(x0 + x, y0 + y, z0 + z, 0, 0, 2);
+                                }
+                            }
+                        }
+                    }
+                    int left = 0;
+                    for (int round = 0; round < 20; round++) {
+                        left = 0;
+                        for (int x = -16; x <= 16; x++) {
+                            for (int z = -16; z <= 16; z++) {
+                                for (int y = -1; y < 48; y++) {
+                                    if (w.getBlockId(x0 + x, y0 + y, z0 + z) == Block.leaves.blockID) {
+                                        left++;
+                                        Block.leaves.updateTick(w, x0 + x, y0 + y, z0 + z, rand);
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    if (left > 0) {
+                        ok = false;
+                        out.append("chopped big oak kept ").append(left).append(" leaves, ");
+                    }
+                }
+                for (int x = -16; x <= 16; x++) { // tidy up
+                    for (int z = -16; z <= 16; z++) {
+                        for (int y = -1; y < 48; y++) {
+                            if (w.getBlockId(x0 + x, y0 + y, z0 + z) != 0) {
+                                w.setBlock(x0 + x, y0 + y, z0 + z, 0, 0, 2);
+                            }
+                        }
+                    }
+                }
+            }
+            ok &= bad == 0 && grown > 0;
+            out.append(t == 0 ? "" : ", ").append(names[t]).append(' ').append(grown).append(" trees ").append(vanillaBad)
+                .append('/').append(leaves).append(" -> ").append(bad);
+        }
+        return (ok ? "PASS" : "FAIL") + " (leaves that would decay, vanilla -> ours: " + out + ")";
+    }
+
+    private static boolean emptySky(WorldServer w, int x0, int y0, int z0) {
+        for (int x = -16; x <= 16; x++) {
+            for (int z = -16; z <= 16; z++) {
+                for (int y = -1; y < 48; y++) {
+                    if (w.getBlockId(x0 + x, y0 + y, z0 + z) != 0) {
+                        return false;
+                    }
+                }
+            }
+        }
+        return true;
+    }
+
     /** Generates count chunks (a 10-wide strip) starting at chunk (at, at); returns a checksum of their blocks. */
     private static long pass(WorldServer w, long seed, boolean structures, int at, int count) {
         ChunkProviderGenerate gen = new ChunkProviderGenerate(w, seed, structures);
