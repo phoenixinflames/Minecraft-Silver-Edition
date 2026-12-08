@@ -9,7 +9,7 @@ The zip holds no Mojang code or assets, so it can be shared publicly:
     binary patches against Mojang's jar (bsdiff), our own classes and resources ship as they are.
   * mcplus.boot.Boot is the main class: it finds the 1.6.4 client jar Prism downloads from Mojang,
     applies the patches in memory and starts the game.
-  * Prism downloads Minecraft, LWJGL and Netty (Maven Central) itself. The Minecraft component is
+  * Prism downloads Minecraft, LWJGL (on Linux Legacy Fabric's build) and Netty (Maven Central) itself. The Minecraft component is
     customised to ask for Java 21, which Prism then downloads (Mojang's runtime) on first launch.
 """
 import hashlib, io, json, os, shutil, struct, subprocess, sys, urllib.request, zipfile, zlib
@@ -245,7 +245,7 @@ jar_name = "minecraft-se-%s.jar" % version
 pack = {
     "formatVersion": 1,
     "components": [
-        {"uid": "org.lwjgl", "version": "2.9.4-nightly-20150209", "dependencyOnly": True},
+        {"uid": "org.lwjgl", "version": "2.9.4-nightly-20150209"},
         {"uid": "net.minecraft", "version": "1.6.4", "important": True},
         {"uid": "mcplus", "version": version, "cachedName": name},
     ],
@@ -275,6 +275,55 @@ def minecraft_component():
     mc["compatibleJavaName"] = "java-runtime-delta"
     return mc
 
+LF = "https://repo.legacyfabric.net/legacyfabric/"
+LF_VER = "2.9.4+legacyfabric.18"
+LINUX = ["linux", "linux-arm64", "linux-arm32"]
+
+def lf_file(path):
+    """A Legacy Fabric LWJGL file (cached in build/lwjgl-lf), checked against the repository's SHA-1."""
+    url = LF + path.replace("+", "%2B")
+    cache = os.path.join(build, "lwjgl-lf", path.rsplit("/", 1)[1])
+    if not os.path.exists(cache):
+        os.makedirs(os.path.dirname(cache), exist_ok=True)
+        urllib.request.urlretrieve(url, cache)
+    data = open(cache, "rb").read()
+    sha1 = hashlib.sha1(data).hexdigest()
+    if urllib.request.urlopen(url + ".sha1").read().decode().split()[0] != sha1:
+        sys.exit(path + " does not match the Legacy Fabric repository")
+    return {"path": path, "sha1": sha1, "size": len(data), "url": url}
+
+def lwjgl_component():
+    """Prism's LWJGL 2 component, customised for Linux: the 2015 nightly's liblwjgl64.so needs a
+    symbol version (SUNWprivate_1.1 in libjawt.so) that Java 16+ on Linux no longer has, so it can't
+    start on Java 21 (Steam Deck). On Linux the instance uses Legacy Fabric's LWJGL 2.9.4 build
+    instead (same API, rebuilt natives); Windows and macOS keep the nightly."""
+    p = os.path.join(build, "prism-lwjgl-2.9.4.json")
+    if not os.path.exists(p):
+        urllib.request.urlretrieve("https://meta.prismlauncher.org/v1/org.lwjgl/2.9.4-nightly-20150209.json", p)
+    c = json.load(open(p))
+    assert c["uid"] == "org.lwjgl" and c["version"] == "2.9.4-nightly-20150209"
+    c.pop("volatile", None)
+    libs = []
+    for lib in c["libraries"]:
+        g, a = lib["name"].split(":")[:2]
+        if g != "org.lwjgl.lwjgl":
+            libs.append(lib)
+            continue
+        lib["rules"] = [{"action": "allow"}] + [{"action": "disallow", "os": {"name": n}} for n in LINUX]
+        libs.append(lib)
+        d = "org/lwjgl/lwjgl/%s/%s/" % (a, LF_VER)
+        lf = {"name": "org.lwjgl.lwjgl:%s:%s" % (a, LF_VER),
+              "rules": [{"action": "allow", "os": {"name": n}} for n in LINUX]}
+        if a == "lwjgl-platform":
+            lf["downloads"] = {"classifiers": {"natives-linux": lf_file(d + "%s-%s-natives-linux.jar" % (a, LF_VER))}}
+            lf["extract"] = {"exclude": ["META-INF/"]}
+            lf["natives"] = {n: "natives-linux" for n in LINUX}
+        else:
+            lf["downloads"] = {"artifact": lf_file(d + "%s-%s.jar" % (a, LF_VER))}
+        libs.append(lf)
+    c["libraries"] = libs
+    return c
+
 jvm = "-XX:+IgnoreUnrecognizedVMOptions -XX:+UseZGC -XX:+ZGenerational -XX:+DisableExplicitGC"
 if test_args:
     jvm += " " + test_args
@@ -301,6 +350,7 @@ with zipfile.ZipFile(zpath, "w", zipfile.ZIP_DEFLATED) as z:
     put(z, "mmc-pack.json", json.dumps(pack, indent=4))
     put(z, "patches/mcplus.json", json.dumps(component, indent=4))
     put(z, "patches/net.minecraft.json", json.dumps(minecraft_component(), indent=4))
+    put(z, "patches/org.lwjgl.json", json.dumps(lwjgl_component(), indent=4))
     put(z, "libraries/" + jar_name, jar)
     put(z, "minecraft/.keep", "")
     # the instance icon: Prism imports <iconKey>.png from the zip's top folder

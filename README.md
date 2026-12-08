@@ -155,3 +155,4 @@ their owners.
   Mojang or Microsoft. You need your own copy of Minecraft.
 - MCP 8.11 mappings (Mod Coder Pack), Vineflower and SpecialSource are downloaded by `setup.py` and not included here.
 - Netty (Apache 2.0): see `tools/THIRD-PARTY.txt`. Beta 1.7.3 terrain is based on Moderner Beta: see `licenses/`.
+- On Linux (including Steam Deck) Prism downloads [Legacy Fabric's LWJGL 2](https://github.com/Legacy-Fabric/lwjgl2) (BSD licence), because the 2015 LWJGL build Minecraft 1.6.4 uses does not start on Java 21 there.
