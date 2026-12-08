@@ -15,8 +15,8 @@ import org.lwjgl.opengl.Display;
 import org.lwjgl.opengl.GL11;
 
 /**
- * mcplus: gamepad support (Xbox and PlayStation layouts) through JInput's DirectInput plugin, which
- * ships with 1.6.4.
+ * mcplus: gamepad support (Xbox and PlayStation layouts) through JInput's DirectInput plugin on Windows
+ * (ships with 1.6.4), and the joystick device on Linux (McplusLinuxPad, Steam Deck).
  *
  * JInput lists devices only once per plugin, so while no pad is connected a background thread makes
  * a fresh plugin every few seconds (and frees the old one's devices and window): a pad plugged in
@@ -136,13 +136,27 @@ public final class McplusController {
     private static final class Pad {
         final Controller c;
         final DirectInputEnvironmentPlugin env;
+        final McplusLinuxPad linux;
+        final String name;
         final boolean ps;
         final Component x, y, z, rx, ry, rz, pov;
         final Component[] buttons = new Component[14];
 
+        /** A Linux pad: read by McplusLinuxPad, none of the JInput fields. */
+        Pad(McplusLinuxPad l) {
+            this.c = null;
+            this.env = null;
+            this.linux = l;
+            this.name = l.name;
+            this.ps = l.ps;
+            this.x = this.y = this.z = this.rx = this.ry = this.rz = this.pov = null;
+        }
+
         Pad(Controller c, DirectInputEnvironmentPlugin env) {
             this.c = c;
             this.env = env;
+            this.linux = null;
+            this.name = c.getName();
             String n = String.valueOf(c.getName()).toLowerCase();
             // Sony pads call themselves just "Wireless Controller" (other makers often add to that)
             this.ps = n.trim().equals("wireless controller") || n.contains("dualsense") || n.contains("dualshock") || n.contains("ps4")
@@ -194,6 +208,14 @@ public final class McplusController {
     }
 
     private static void scan() {
+        if (McplusLinuxPad.LINUX) {
+            McplusLinuxPad l = McplusLinuxPad.find();
+            if (l != null) {
+                pad = new Pad(l);
+                System.out.println("[mcplus] controller connected: " + l.name);
+            }
+            return;
+        }
         DirectInputEnvironmentPlugin env = new DirectInputEnvironmentPlugin();
         if (!env.isSupported()) {
             return;
@@ -234,7 +256,7 @@ public final class McplusController {
 
     static String padName() {
         Pad p = pad;
-        return p == null ? null : p.c.getName();
+        return p == null ? null : p.name;
     }
 
     static boolean isPs() {
@@ -320,6 +342,8 @@ public final class McplusController {
         return false;
     }
 
+    private static final float[] linuxSticks = new float[4];
+
     private static float axis(Component c) {
         return c == null ? 0.0F : c.getPollData();
     }
@@ -344,6 +368,16 @@ public final class McplusController {
             return true;
         }
         Pad p = pad;
+        if (p.linux != null) {
+            if (!p.linux.read(down, linuxSticks)) {
+                return false;
+            }
+            lx = dead(linuxSticks[0]);
+            ly = dead(linuxSticks[1]);
+            rx = dead(linuxSticks[2]);
+            ry = dead(linuxSticks[3]);
+            return true;
+        }
         if (!p.c.poll()) {
             return false;
         }
@@ -417,7 +451,11 @@ public final class McplusController {
         if (!read()) {
             Pad lost = pad;
             pad = null;
-            free(lost.env);
+            if (lost.linux != null) {
+                lost.linux.close();
+            } else {
+                free(lost.env);
+            }
             releaseAll();
             moveX = moveY = 0.0F;
             if (mc.ingameGUI != null && mc.theWorld != null) {
@@ -427,7 +465,7 @@ public final class McplusController {
         }
         if (!fake && padAnnounced != pad && mc.ingameGUI != null && mc.theWorld != null) {
             padAnnounced = pad;
-            mc.ingameGUI.getChatGUI().printChatMessage("§7Controller connected: " + pad.c.getName());
+            mc.ingameGUI.getChatGUI().printChatMessage("§7Controller connected: " + pad.name);
         }
         long now = System.nanoTime();
         float dt = lastNanos == 0L ? 0.016F : Math.min(0.1F, (now - lastNanos) / 1.0E9F);
