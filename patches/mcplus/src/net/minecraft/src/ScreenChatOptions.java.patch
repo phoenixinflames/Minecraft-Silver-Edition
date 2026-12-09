@@ -1,6 +1,6 @@
 --- a/src/net/minecraft/src/ScreenChatOptions.java
 +++ b/src/net/minecraft/src/ScreenChatOptions.java
-@@ -1,123 +1,18 @@
+@@ -1,123 +1,21 @@
  package net.minecraft.src;
  
 -public class ScreenChatOptions extends GuiScreen {
@@ -135,6 +135,9 @@
 +            McplusOption.vanilla(EnumOptions.CHAT_WIDTH, "Width of the chat box."),
 +            McplusOption.vanilla(EnumOptions.CHAT_HEIGHT_FOCUSED, "Chat height while typing."),
 +            McplusOption.vanilla(EnumOptions.CHAT_HEIGHT_UNFOCUSED, "Chat height while playing."),
-+            McplusOption.vanilla(EnumOptions.SHOW_CAPE, "Show players' capes."));
++            McplusOption.vanilla(EnumOptions.SHOW_CAPE, "Show players' capes."),
++            McplusOption.toggle("Player Locator Bar", () -> McplusOptions.locatorBar, v -> McplusOptions.locatorBar = v, null,
++                "Shows where other players are on a bar in place of the", "experience bar, like newer versions. The experience bar",
++                "comes back for a few seconds when you gain experience."));
      }
  }

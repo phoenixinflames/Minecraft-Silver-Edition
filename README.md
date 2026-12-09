@@ -53,6 +53,9 @@ memory at launch.
 - **Benchmark recorder:** type `/benchmark` in chat to start recording, and again (or leave the world) to save
   `benchmarks/benchmark_<date>.txt`: average FPS, 1% and 0.1% lows, frame time percentiles, stutters, server tick
   times, memory, the slowest frames with what they spent their time on, and one line per second.
+- **Player Locator Bar** (Multiplayer Settings, off by default): like newer versions, other players' faces appear on a
+  bar in place of the experience bar, placed by the direction they are in, with an arrow when they are far above or
+  below. The experience bar comes back for a few seconds whenever your experience changes.
 - **Dimension music:** the Nether plays its own music and the End plays its track (the files were already
   downloaded but never used in 1.6.4).
 - **Fixes:** dozens of vanilla bugs, see below.

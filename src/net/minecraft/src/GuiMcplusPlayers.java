@@ -155,8 +155,12 @@ public class GuiMcplusPlayers extends GuiScreen {
 
     /** A skin's face (with its hat layer) as a square picture. */
     static void face(Minecraft mc, String name, int x, int y, int size) {
+        face(mc, name, x, y, size, 1.0F);
+    }
+
+    static void face(Minecraft mc, String name, int x, int y, int size, float alpha) {
         mc.getTextureManager().bindTexture(skin(mc, name));
-        GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
+        GL11.glColor4f(1.0F, 1.0F, 1.0F, alpha);
         GL11.glEnable(GL11.GL_BLEND);
         GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
         Tessellator t = Tessellator.instance;

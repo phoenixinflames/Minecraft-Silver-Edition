@@ -53,6 +53,7 @@ public final class McplusAutoTest {
     private static final boolean SMOOTH = flag("mcplus.autotest.smooth");
     private static final boolean LAND = flag("mcplus.autotest.land");
     private static final boolean TRAVEL = flag("mcplus.autotest.travel");
+    private static final boolean LOCATOR = flag("mcplus.autotest.locator");
     private static int travelTicks;
     private static double travelX, travelZ;
     /** Landing test: per drop {x, y, z, mesh build to wait for, seen falling (0/1), frames with nothing drawn, frames since done}. */
@@ -414,6 +415,8 @@ public final class McplusAutoTest {
                         next(100);
                     } else if (elapsed() > 3000 && SMOOTH) {
                         next(290);
+                    } else if (elapsed() > 3000 && LOCATOR) {
+                        next(320);
                     } else if (elapsed() > 3000 && TRAVEL) {
                         next(310);
                     } else if (elapsed() > 3000 && LAND) {
@@ -1320,6 +1323,46 @@ public final class McplusAutoTest {
                     }
                     break;
                 }
+                case 320: {
+                    // Player Locator Bar: three other players (ahead-left, ahead-right and high up, one behind)
+                    McplusOptions.locatorBar = true;
+                    mc.thePlayer.sendChatMessage("/gamemode 0");
+                    mc.thePlayer.rotationYaw = 0.0F; // facing +z
+                    mc.thePlayer.rotationPitch = 0.0F;
+                    double px = mc.thePlayer.posX, py = mc.thePlayer.posY, pz = mc.thePlayer.posZ;
+                    double[][] at = {{-12, 0, 20}, {18, 2, 30}, {3, 40, 15}, {0, 0, -20}};
+                    for (int i = 0; i < at.length; i++) {
+                        EntityOtherPlayerMP o = new EntityOtherPlayerMP(mc.theWorld, "Tester" + (i + 2));
+                        o.setPositionAndRotation(px + at[i][0], py + at[i][1], pz + at[i][2], 0.0F, 0.0F);
+                        mc.theWorld.addEntityToWorld(-1000 - i, o);
+                    }
+                    next(321);
+                    break;
+                }
+                case 321:
+                    mc.thePlayer.rotationYaw = 0.0F;
+                    mc.thePlayer.rotationPitch = 0.0F;
+                    if (elapsed() > 4000) {
+                        line("locator bar: " + McplusLocatorBar.drawn + " faces drawn (3 expected: the one behind is left out), bar shown " + McplusLocatorBar.current());
+                        wantShot = true;
+                        mc.thePlayer.sendChatMessage("/xp 7");
+                        next(322);
+                    }
+                    break;
+                case 322:
+                    if (elapsed() > 1000 && phaseStart != 0L) {
+                        line("locator bar 1 s after gaining experience: " + (McplusLocatorBar.current() < 0.01F ? "experience bar shown: PASS" : "FAIL (" + McplusLocatorBar.current() + ")"));
+                        wantShot = true;
+                        next(323);
+                    }
+                    break;
+                case 323:
+                    if (elapsed() > 4000) {
+                        line("locator bar 4 s later: " + (McplusLocatorBar.current() > 0.99F && McplusLocatorBar.drawn == 3 ? "back: PASS" : "FAIL (" + McplusLocatorBar.current() + ", " + McplusLocatorBar.drawn + " faces)"));
+                        McplusOptions.locatorBar = false;
+                        next(8);
+                    }
+                    break;
                 case 310:
                 case 313: {
                     // flying through new land at 11 blocks/s for 30 s, recorded with /benchmark

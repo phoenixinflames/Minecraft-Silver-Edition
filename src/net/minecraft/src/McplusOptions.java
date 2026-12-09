@@ -88,6 +88,8 @@ public final class McplusOptions {
     public static int lastPanorama = -1;
     /** Misc: the hotbar fades out when nothing changes, like the console editions. */
     public static boolean hotbarFade = false;
+    /** Multiplayer: other players' faces on a bar in place of the experience bar (McplusLocatorBar). */
+    public static boolean locatorBar = false;
     /** Misc: every options page as one column of long buttons. */
     public static boolean verticalMenus = false;
     /** GUI Scale is half a step bigger than gameSettings.guiScale (2.5 for 2). */

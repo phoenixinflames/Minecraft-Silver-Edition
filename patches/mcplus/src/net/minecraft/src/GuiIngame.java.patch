@@ -72,7 +72,7 @@
              }
  
              RenderHelper.disableStandardItemLighting();
-@@ -113,40 +137,45 @@
+@@ -113,40 +137,52 @@
              float var37 = this.mc.thePlayer.getHorseJumpPower();
              short var46 = 182;
              int var14 = (int)(var37 * (var46 + 1));
@@ -85,14 +85,22 @@
  
              this.mc.mcProfiler.endSection();
 -        } else if (this.mc.playerController.func_78763_f()) {
-+        } else if (this.mc.playerController.func_78763_f() && mcplusA > 0.02F) {
++        } else if ((this.mc.playerController.func_78763_f() || McplusLocatorBar.wanted(this.mc)) && mcplusA > 0.02F) {
++            // mcplus: Player Locator Bar: shown in place of the experience bar, which comes back when experience changes
++            float mcplusLoc = McplusLocatorBar.mix(this.mc);
++            if (mcplusLoc > 0.0F) {
++                this.mc.mcProfiler.startSection("locatorBar");
++                McplusLocatorBar.draw(this.mc, var35, var7 - hudRaise() - 32 + 3, mcplusA * mcplusLoc, var1);
++                this.mc.mcProfiler.endSection();
++            }
              this.mc.mcProfiler.startSection("expBar");
              this.mc.getTextureManager().bindTexture(Gui.icons);
 +            GL11.glEnable(3042);
 +            GL11.glBlendFunc(770, 771);
-+            GL11.glColor4f(1.0F, 1.0F, 1.0F, mcplusA);
++            GL11.glColor4f(1.0F, 1.0F, 1.0F, mcplusA * (1.0F - mcplusLoc));
              int var38 = this.mc.thePlayer.xpBarCap();
-             if (var38 > 0) {
+-            if (var38 > 0) {
++            if (var38 > 0 && mcplusLoc < 1.0F && this.mc.playerController.func_78763_f()) {
                  short var47 = 182;
                  int var53 = (int)(this.mc.thePlayer.experience * (var47 + 1));
 -                int var59 = var7 - 32 + 3;
@@ -105,7 +113,8 @@
  
 +            GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
              this.mc.mcProfiler.endSection();
-             if (this.mc.thePlayer.experienceLevel > 0) {
+-            if (this.mc.thePlayer.experienceLevel > 0) {
++            if (this.mc.thePlayer.experienceLevel > 0 && this.mc.playerController.func_78763_f()) {
                  this.mc.mcProfiler.startSection("expLevel");
                  boolean var48 = false;
 -                int var54 = var48 ? 16777215 : 8453920;
@@ -127,7 +136,7 @@
                  var8.drawString(var60, var16, var17, var54);
                  this.mc.mcProfiler.endSection();
              }
-@@ -157,7 +186,7 @@
+@@ -157,7 +193,7 @@
              if (this.remainingHighlightTicks > 0 && this.highlightingItemStack != null) {
                  String var39 = this.highlightingItemStack.getDisplayName();
                  int var49 = (var6 - var8.getStringWidth(var39)) / 2;
@@ -136,7 +145,7 @@
                  if (!this.mc.playerController.shouldDrawHUD()) {
                      var55 += 14;
                  }
-@@ -194,10 +223,12 @@
+@@ -194,10 +230,12 @@
              this.mc.mcProfiler.endSection();
          }
  
@@ -150,7 +159,7 @@
              var8.drawStringWithShadow(this.mc.debugInfoRenders(), 2, 12, 16777215);
              var8.drawStringWithShadow(this.mc.getEntityDebug(), 2, 22, 16777215);
              var8.drawStringWithShadow(this.mc.debugInfoEntities(), 2, 32, 16777215);
-@@ -274,7 +305,7 @@
+@@ -274,7 +312,7 @@
  
              if (var51 > 8) {
                  GL11.glPushMatrix();
@@ -159,7 +168,7 @@
                  GL11.glEnable(3042);
                  GL11.glBlendFunc(770, 771);
                  int var57 = 16777215;
-@@ -295,17 +326,20 @@
+@@ -295,17 +333,20 @@
              this.func_96136_a(var44, var7, var6, var8);
          }
  
@@ -181,7 +190,7 @@
              && (!this.mc.isIntegratedServerRunning() || this.mc.thePlayer.sendQueue.playerInfoList.size() > 1 || var44 != null)) {
              this.mc.mcProfiler.startSection("playerList");
              NetClientHandler var52 = this.mc.thePlayer.sendQueue;
-@@ -667,6 +701,10 @@
+@@ -667,6 +708,10 @@
      }
  
      private void renderVignette(float var1, int var2, int var3) {
@@ -192,7 +201,7 @@
          var1 = 1.0F - var1;
          if (var1 < 0.0F) {
              var1 = 0.0F;
-@@ -726,6 +764,45 @@
+@@ -726,6 +771,45 @@
          GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
      }
  
@@ -238,7 +247,7 @@
      private void renderInventorySlot(int var1, int var2, int var3, float var4) {
          ItemStack var5 = this.mc.thePlayer.inventory.mainInventory[var1];
          if (var5 != null) {
-@@ -743,6 +820,12 @@
+@@ -743,6 +827,12 @@
                  GL11.glPopMatrix();
              }
  
