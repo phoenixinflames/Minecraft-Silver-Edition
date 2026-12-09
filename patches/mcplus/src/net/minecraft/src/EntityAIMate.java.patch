@@ -1,5 +1,14 @@
 --- a/src/net/minecraft/src/EntityAIMate.java
 +++ b/src/net/minecraft/src/EntityAIMate.java
+@@ -81,7 +81,7 @@
+                 double var6 = var2.nextGaussian() * 0.02;
+                 double var8 = var2.nextGaussian() * 0.02;
+                 this.theWorld
+-                    .spawnParticle(
++                    .mcplusServerParticle(
+                         "heart",
+                         this.theAnimal.posX + var2.nextFloat() * this.theAnimal.width * 2.0F - this.theAnimal.width,
+                         this.theAnimal.posY + 0.5 + var2.nextFloat() * this.theAnimal.height,
 @@ -92,8 +92,10 @@
                      );
              }

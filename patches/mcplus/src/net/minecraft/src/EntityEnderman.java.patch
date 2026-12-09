@@ -1,0 +1,11 @@
+--- a/src/net/minecraft/src/EntityEnderman.java
++++ b/src/net/minecraft/src/EntityEnderman.java
+@@ -257,7 +257,7 @@
+             double var24 = var7 + (this.posX - var7) * var19 + (this.rand.nextDouble() - 0.5) * this.width * 2.0;
+             double var26 = var9 + (this.posY - var9) * var19 + this.rand.nextDouble() * this.height;
+             double var28 = var11 + (this.posZ - var11) * var19 + (this.rand.nextDouble() - 0.5) * this.width * 2.0;
+-            this.worldObj.spawnParticle("portal", var24, var26, var28, var21, var22, var23);
++            this.worldObj.mcplusServerParticle("portal", var24, var26, var28, var21, var22, var23);
+         }
+ 
+         this.worldObj.playSoundEffect(var7, var9, var11, "mob.endermen.portal", 1.0F, 1.0F);

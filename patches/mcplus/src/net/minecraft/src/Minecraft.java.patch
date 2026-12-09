@@ -141,15 +141,25 @@
          Display.update();
      }
  
-@@ -534,6 +522,7 @@
+@@ -534,9 +522,17 @@
  
          long var6 = System.nanoTime();
          this.mcProfiler.startSection("tick");
 +        McplusController.frame(this); // mcplus: gamepad
  
          for (int var3 = 0; var3 < this.timer.elapsedTicks; var3++) {
++            if (McplusTickSync.holdTick()) { // mcplus: our server is still on its tick: draw, and tick in a later frame
++                this.timer.mcplusHold(this.timer.elapsedTicks - var3);
++                break;
++            }
              this.runTick();
-@@ -556,6 +545,7 @@
++        }
++        if (!this.isGamePaused && !McplusTickSync.OFF) {
++            this.timer.mcplusCatchUp(); // mcplus: the frame is drawn now, not when the ticks began
+         }
+ 
+         this.mcProfiler.endStartSection("preRenderErrors");
+@@ -556,6 +552,7 @@
          if (!Keyboard.isKeyDown(65)) {
              Display.update();
          }
@@ -157,7 +167,7 @@
  
          if (this.thePlayer != null && this.thePlayer.isEntityInsideOpaqueBlock()) {
              this.gameSettings.thirdPersonView = 0;
-@@ -564,14 +554,20 @@
+@@ -564,14 +561,20 @@
          this.mcProfiler.endSection();
          if (!this.skipRenderWorld) {
              this.mcProfiler.endStartSection("gameRenderer");
@@ -180,7 +190,7 @@
          }
  
          if (this.gameSettings.showDebugInfo && this.gameSettings.showDebugProfilerChart) {
-@@ -586,7 +582,9 @@
+@@ -586,7 +589,9 @@
              this.prevFrameTime = System.nanoTime();
          }
  
@@ -191,7 +201,7 @@
          this.mcProfiler.startSection("root");
          Thread.yield();
          if (Keyboard.isKeyDown(65)) {
-@@ -594,6 +592,11 @@
+@@ -594,6 +599,11 @@
          }
  
          this.screenshotListener();
@@ -203,7 +213,7 @@
          if (!this.fullscreen && Display.wasResized()) {
              this.displayWidth = Display.getWidth();
              this.displayHeight = Display.getHeight();
-@@ -632,13 +635,20 @@
+@@ -632,13 +642,20 @@
          }
  
          this.mcProfiler.endSection();
@@ -226,7 +236,7 @@
      }
  
      public void freeMemory() {
-@@ -665,7 +675,7 @@
+@@ -665,7 +682,7 @@
      }
  
      private void screenshotListener() {
@@ -235,7 +245,7 @@
              if (!this.isTakingScreenshot) {
                  this.isTakingScreenshot = true;
                  this.ingameGUI.getChatGUI().printChatMessage(ScreenShotHelper.saveScreenshot(this.mcDataDir, this.displayWidth, this.displayHeight));
-@@ -836,6 +846,7 @@
+@@ -836,6 +853,7 @@
              if (this.isSingleplayer() && !this.theIntegratedServer.getPublic()) {
                  this.sndManager.pauseAllSounds();
              }
@@ -243,7 +253,7 @@
          }
      }
  
-@@ -919,46 +930,229 @@
+@@ -919,46 +937,229 @@
          }
      }
  
@@ -509,7 +519,7 @@
          this.displayWidth = var1 <= 0 ? 1 : var1;
          this.displayHeight = var2 <= 0 ? 1 : var2;
          if (this.currentScreen != null) {
-@@ -970,6 +1164,11 @@
+@@ -970,6 +1171,11 @@
      }
  
      public void runTick() {
@@ -521,7 +531,7 @@
          if (this.rightClickDelayTimer > 0) {
              this.rightClickDelayTimer--;
          }
-@@ -1096,7 +1295,7 @@
+@@ -1096,7 +1302,7 @@
                  }
  
                  if (Keyboard.getEventKeyState()) {
@@ -530,7 +540,7 @@
                          this.toggleFullscreen();
                      } else {
                          if (this.currentScreen != null) {
-@@ -1137,7 +1336,7 @@
+@@ -1137,7 +1343,7 @@
                                  this.gameSettings.saveOptions();
                              }
  
@@ -539,7 +549,7 @@
                                  this.gameSettings.hideGUI = !this.gameSettings.hideGUI;
                              }
  
-@@ -1146,20 +1345,20 @@
+@@ -1146,20 +1352,20 @@
                                  this.gameSettings.showDebugProfilerChart = GuiScreen.isShiftKeyDown();
                              }
  
@@ -563,11 +573,10 @@
                                  this.thePlayer.inventory.currentItem = var9;
                              }
                          }
-@@ -1180,6 +1379,16 @@
-             }
+@@ -1181,6 +1387,16 @@
  
              boolean var11 = this.gameSettings.chatVisibility != 2;
-+
+ 
 +            while (this.gameSettings.keyBindPlayers.isPressed()) {
 +                this.displayGuiScreen(new GuiMcplusPlayers()); // mcplus
 +            }
@@ -577,10 +586,29 @@
 +                    this.displayGuiScreen(GuiMcplusCommands.open(null)); // mcplus (cheats on only)
 +                }
 +            }
- 
++
              while (this.gameSettings.keyBindInventory.isPressed()) {
                  if (this.playerController.func_110738_j()) {
-@@ -1325,6 +1534,9 @@
+                     this.thePlayer.func_110322_i();
+@@ -1260,7 +1476,9 @@
+                     this.theWorld.lastLightningBolt--;
+                 }
+ 
++                McplusTickSync.beforeEntities(this); // mcplus: this tick shows exactly the server's last tick
+                 this.theWorld.updateEntities();
++                McplusLandingBlocks.tick(this.theWorld);
+             }
+ 
+             if (!this.isGamePaused) {
+@@ -1302,6 +1520,7 @@
+ 
+         this.mcProfiler.endSection();
+         this.systemTime = getSystemTime();
++        McplusTickSync.afterTick(this); // mcplus: the server's turn
+     }
+ 
+     public void launchIntegratedServer(String var1, String var2, WorldSettings var3) {
+@@ -1325,6 +1544,9 @@
          this.loadingScreen.displayProgressMessage(I18n.getString("menu.loadingLevel"));
  
          while (!this.theIntegratedServer.serverIsInRunLoop()) {
@@ -590,7 +618,7 @@
              String var6 = this.theIntegratedServer.getUserMessage();
              if (var6 != null) {
                  this.loadingScreen.resetProgresAndWorkingMessage(I18n.getString(var6));
-@@ -1350,6 +1562,29 @@
+@@ -1350,6 +1572,29 @@
  
      public void loadWorld(WorldClient var1) {
          this.loadWorld(var1, "");
@@ -620,7 +648,7 @@
      }
  
      public void loadWorld(WorldClient var1, String var2) {
-@@ -1366,6 +1601,7 @@
+@@ -1366,6 +1611,7 @@
  
              if (this.theIntegratedServer != null) {
                  this.theIntegratedServer.initiateShutdown();

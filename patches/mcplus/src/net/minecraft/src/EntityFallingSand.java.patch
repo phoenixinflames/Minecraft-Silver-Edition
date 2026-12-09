@@ -1,0 +1,11 @@
+--- a/src/net/minecraft/src/EntityFallingSand.java
++++ b/src/net/minecraft/src/EntityFallingSand.java
+@@ -4,6 +4,8 @@
+ 
+ public class EntityFallingSand extends Entity {
+     public int blockID;
++    /** mcplus (client): the chunk build that will show this block once it has landed (McplusLandingBlocks). */
++    int mcplusMeshWait = -1;
+     public int metadata;
+     public int fallTime;
+     public boolean shouldDropItem = true;

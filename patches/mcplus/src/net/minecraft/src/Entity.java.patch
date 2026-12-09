@@ -56,3 +56,15 @@
          } catch (Throwable var5) {
              CrashReport var3 = CrashReport.makeCrashReport(var5, "Loading entity NBT");
              CrashReportCategory var4 = var3.makeCategory("Entity being loaded");
+@@ -1229,6 +1257,11 @@
+         }
+     }
+ 
++    /** mcplus (client, lockstep): the server's position for this tick, put in place after the entity's own update. */
++    boolean mcplusMoving;
++    double mcplusMoveX, mcplusMoveY, mcplusMoveZ;
++    float mcplusMoveYaw, mcplusMovePitch;
++
+     public void setPositionAndRotation2(double var1, double var3, double var5, float var7, float var8, int var9) {
+         this.setPosition(var1, var3, var5);
+         this.setRotation(var7, var8);

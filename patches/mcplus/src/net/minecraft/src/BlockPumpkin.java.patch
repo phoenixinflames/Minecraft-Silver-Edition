@@ -1,0 +1,20 @@
+--- a/src/net/minecraft/src/BlockPumpkin.java
++++ b/src/net/minecraft/src/BlockPumpkin.java
+@@ -46,7 +46,7 @@
+             }
+ 
+             for (int var10 = 0; var10 < 120; var10++) {
+-                var1.spawnParticle(
++                var1.mcplusServerParticle(
+                     "snowshovel", var2 + var1.rand.nextDouble(), var3 - 2 + var1.rand.nextDouble() * 2.5, var4 + var1.rand.nextDouble(), 0.0, 0.0, 0.0
+                 );
+             }
+@@ -73,7 +73,7 @@
+                 var1.spawnEntityInWorld(var7);
+ 
+                 for (int var8 = 0; var8 < 120; var8++) {
+-                    var1.spawnParticle(
++                    var1.mcplusServerParticle(
+                         "snowballpoof", var2 + var1.rand.nextDouble(), var3 - 2 + var1.rand.nextDouble() * 3.9, var4 + var1.rand.nextDouble(), 0.0, 0.0, 0.0
+                     );
+                 }

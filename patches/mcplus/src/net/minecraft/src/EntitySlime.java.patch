@@ -1,0 +1,12 @@
+--- a/src/net/minecraft/src/EntitySlime.java
++++ b/src/net/minecraft/src/EntitySlime.java
+@@ -59,8 +59,8 @@
+             this.isDead = true;
+         }
+ 
++        this.prevSquishFactor = this.squishFactor; // mcplus: before the change (vanilla copied it after, so the squish never interpolated)
+         this.squishFactor = this.squishFactor + (this.squishAmount - this.squishFactor) * 0.5F;
+-        this.prevSquishFactor = this.squishFactor;
+         boolean var1 = this.onGround;
+         super.onUpdate();
+         if (this.onGround && !var1) {

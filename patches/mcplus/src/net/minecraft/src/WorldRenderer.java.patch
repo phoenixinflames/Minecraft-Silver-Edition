@@ -52,7 +52,7 @@
              this.markDirty();
          }
      }
-@@ -83,9 +88,158 @@
+@@ -83,9 +88,167 @@
          GL11.glTranslatef(this.posXClip, this.posYClip, this.posZClip);
      }
  
@@ -103,8 +103,16 @@
 +        return this.mcplusVersion;
 +    }
 +
++    /** mcplus: the build whose mesh is on screen. */
++    private int mcplusShownBuild;
++
++    int mcplusShownVersion() {
++        return this.mcplusShownBuild;
++    }
++
 +    /** mcplus: puts a background build into this chunk's display lists (main thread). */
 +    void mcplusApplyBuild(McplusChunkBuilder.Job job) {
++        this.mcplusShownBuild = job.version;
 +        Tessellator t = Tessellator.instance;
 +        RenderBlocks rb = null;
 +        this.skipRenderPass[0] = true;
@@ -208,10 +216,11 @@
          if (this.needsUpdate) {
              this.needsUpdate = false;
 +            this.mcplusVersion++;
++            this.mcplusShownBuild = this.mcplusVersion; // built right here
              int var1 = this.posX;
              int var2 = this.posY;
              int var3 = this.posZ;
-@@ -103,11 +257,15 @@
+@@ -103,11 +266,15 @@
              this.tileEntityRenderers.clear();
              byte var8 = 1;
              ChunkCache var9 = new ChunkCache(this.worldObj, var1 - var8, var2 - var8, var3 - var8, var4 + var8, var5 + var8, var6 + var8, var8);
@@ -227,7 +236,7 @@
                  for (int var11 = 0; var11 < 2; var11++) {
                      boolean var12 = false;
                      boolean var13 = false;
-@@ -120,13 +278,17 @@
+@@ -120,13 +287,17 @@
                                  if (var18 > 0) {
                                      if (!var14) {
                                          var14 = true;
@@ -252,7 +261,7 @@
                                          tessellator.startDrawingQuads();
                                          tessellator.setTranslation(-this.posX, -this.posY, -this.posZ);
                                      }
-@@ -152,7 +314,12 @@
+@@ -152,7 +323,12 @@
                          }
                      }
  
@@ -266,7 +275,7 @@
                          this.bytesDrawn = this.bytesDrawn + tessellator.draw();
                          GL11.glPopMatrix();
                          GL11.glEndList();
-@@ -179,6 +346,11 @@
+@@ -179,6 +355,11 @@
              this.tileEntities.removeAll(var21);
              this.isChunkLit = Chunk.isLit;
              this.isInitialized = true;
@@ -278,7 +287,7 @@
          }
      }
  
-@@ -196,6 +368,10 @@
+@@ -196,6 +377,10 @@
  
          this.isInFrustum = false;
          this.isInitialized = false;

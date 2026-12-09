@@ -1,19 +1,29 @@
 --- a/src/net/minecraft/src/EntityTrackerEntry.java
 +++ b/src/net/minecraft/src/EntityTrackerEntry.java
-@@ -100,8 +100,10 @@
+@@ -88,7 +88,8 @@
+             }
+ 
+             this.func_111190_b();
+-        } else if (this.ticks % this.updateFrequency == 0 || this.myEntity.isAirBorne || this.myEntity.getDataWatcher().hasChanges()) {
++        } else if (this.ticks % this.updateFrequency == 0 || this.myEntity.isAirBorne || this.myEntity.getDataWatcher().hasChanges()
++            || McplusTickSync.everyTick(this.myEntity.worldObj)) { // mcplus: single player sends every tick
+             if (this.myEntity.ridingEntity == null) {
+                 this.ticksSinceLastForcedTeleport++;
+                 int var23 = this.myEntity.myEntitySize.multiplyBy32AndRound(this.myEntity.posX);
+@@ -100,8 +101,10 @@
                  int var8 = var26 - this.lastScaledYPosition;
                  int var9 = var28 - this.lastScaledZPosition;
                  Packet var10 = null;
 -                boolean var11 = Math.abs(var7) >= 4 || Math.abs(var8) >= 4 || Math.abs(var9) >= 4 || this.ticks % 60 == 0;
 -                boolean var12 = Math.abs(var5 - this.lastYaw) >= 4 || Math.abs(var6 - this.lastPitch) >= 4;
 +                // mcplus: mobs send every small step (vanilla skipped moves under 1/8 block, so slow mobs updated unevenly and stuttered)
-+                int mcplusMin = this.myEntity instanceof EntityLivingBase ? 1 : 4;
++                int mcplusMin = this.myEntity instanceof EntityLivingBase || McplusTickSync.everyTick(this.myEntity.worldObj) ? 1 : 4;
 +                boolean var11 = Math.abs(var7) >= mcplusMin || Math.abs(var8) >= mcplusMin || Math.abs(var9) >= mcplusMin || this.ticks % 60 == 0;
 +                boolean var12 = Math.abs(var5 - this.lastYaw) >= mcplusMin || Math.abs(var6 - this.lastPitch) >= mcplusMin;
                  if (this.ticks > 0 || this.myEntity instanceof EntityArrow) {
                      if (var7 < -128
                          || var7 >= 128
-@@ -136,6 +138,18 @@
+@@ -136,6 +139,18 @@
                      }
                  }
  
@@ -32,7 +42,16 @@
                  if (var10 != null) {
                      this.sendPacketToAllTrackingPlayers(var10);
                  }
-@@ -231,8 +245,11 @@
+@@ -171,7 +186,7 @@
+             }
+ 
+             int var24 = MathHelper.floor_float(this.myEntity.getRotationYawHead() * 256.0F / 360.0F);
+-            if (Math.abs(var24 - this.lastHeadMotion) >= 4) {
++            if (Math.abs(var24 - this.lastHeadMotion) >= (McplusTickSync.everyTick(this.myEntity.worldObj) ? 1 : 4)) { // mcplus: every turn in single player
+                 this.sendPacketToAllTrackingPlayers(new Packet35EntityHeadRotation(this.myEntity.entityId, (byte)var24));
+                 this.lastHeadMotion = var24;
+             }
+@@ -231,8 +246,11 @@
  
      public void tryStartWachingThis(EntityPlayerMP var1) {
          if (var1 != this.myEntity) {
@@ -46,7 +65,7 @@
              if (var2 >= -this.blocksDistanceThreshold
                  && var2 <= this.blocksDistanceThreshold
                  && var4 >= -this.blocksDistanceThreshold
-@@ -314,7 +331,7 @@
+@@ -314,7 +332,7 @@
      }
  
      private boolean isPlayerWatchingThisChunk(EntityPlayerMP var1) {

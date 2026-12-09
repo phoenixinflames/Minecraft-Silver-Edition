@@ -1,0 +1,23 @@
+--- a/src/net/minecraft/src/EntityGhast.java
++++ b/src/net/minecraft/src/EntityGhast.java
+@@ -20,6 +20,20 @@
+ 
+     public boolean func_110182_bF() {
+         return this.dataWatcher.getWatchableObjectByte(16) != 0;
++    }
++
++    /**
++     * mcplus: the swell before a shot (MC-165038). The renderer grows the ghast with its attack counter, which only
++     * the server had since 1.3, so on clients it never swelled. The server shows the shooting face for the last
++     * 10 of the 20 counts before a shot, so the client counts those itself.
++     */
++    @Override
++    public void onUpdate() {
++        if (this.worldObj.isRemote) {
++            this.prevAttackCounter = this.attackCounter;
++            this.attackCounter = this.func_110182_bF() ? Math.min(20, Math.max(10, this.attackCounter) + 1) : 0;
++        }
++        super.onUpdate();
+     }
+ 
+     @Override

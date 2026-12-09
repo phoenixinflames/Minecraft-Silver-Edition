@@ -1,0 +1,22 @@
+--- a/src/net/minecraft/src/Packet63WorldParticles.java
++++ b/src/net/minecraft/src/Packet63WorldParticles.java
+@@ -13,6 +13,19 @@
+     private float offsetZ;
+     private float speed;
+     private int quantity;
++
++    public Packet63WorldParticles() {
++    }
++
++    /** mcplus: the server sends a particle (vanilla 1.6.4 had this packet but never sent it). */
++    public Packet63WorldParticles(String var1, float var2, float var3, float var4, float var5) {
++        this.particleName = var1;
++        this.posX = var2;
++        this.posY = var3;
++        this.posZ = var4;
++        this.speed = var5;
++        this.quantity = 1;
++    }
+ 
+     @Override
+     public void readPacketData(DataInput var1) throws java.io.IOException {

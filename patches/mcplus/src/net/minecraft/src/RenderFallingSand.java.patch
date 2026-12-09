@@ -1,0 +1,11 @@
+--- a/src/net/minecraft/src/RenderFallingSand.java
++++ b/src/net/minecraft/src/RenderFallingSand.java
+@@ -12,7 +12,7 @@
+     public void doRenderFallingSand(EntityFallingSand var1, double var2, double var4, double var6, float var8, float var9) {
+         World var10 = var1.getWorld();
+         Block var11 = Block.blocksList[var1.blockID];
+-        if (var10.getBlockId(MathHelper.floor_double(var1.posX), MathHelper.floor_double(var1.posY), MathHelper.floor_double(var1.posZ)) != var1.blockID) {
++        if (!McplusLandingBlocks.shown(var1)) { // mcplus: until the chunk draws the landed block (it blinked out)
+             GL11.glPushMatrix();
+             GL11.glTranslatef((float)var2, (float)var4, (float)var6);
+             this.bindEntityTexture(var1);

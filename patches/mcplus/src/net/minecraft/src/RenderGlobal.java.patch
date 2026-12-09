@@ -71,7 +71,13 @@
                  if (!var8 && var13 instanceof EntityLiving) {
                      EntityLiving var9 = (EntityLiving)var13;
                      if (var9.getLeashed() && var9.getLeashedToEntity() != null) {
-@@ -330,7 +334,10 @@
+@@ -325,12 +329,16 @@
+                     RenderManager.instance.renderEntity(var13, var3);
+                 }
+             }
++            McplusLandingBlocks.render(var3); // mcplus: landed falling blocks until their chunk shows them
+ 
+             this.theWorld.theProfiler.endStartSection("tileentities");
              RenderHelper.enableStandardItemLighting();
  
              for (int var12 = 0; var12 < this.tileEntities.size(); var12++) {
@@ -83,7 +89,7 @@
              }
  
              this.mc.entityRenderer.disableLightmap(var3);
-@@ -441,7 +448,7 @@
+@@ -441,7 +449,7 @@
              }
          }
  
@@ -92,7 +98,7 @@
              this.loadRenderers();
          }
  
-@@ -469,6 +476,14 @@
+@@ -469,6 +477,14 @@
          }
  
          RenderHelper.disableStandardItemLighting();
@@ -107,7 +113,7 @@
          int var17 = 0;
          if (this.occlusionEnabled && this.mc.gameSettings.advancedOpengl && !this.mc.gameSettings.anaglyph && var2 == 0) {
              int var18 = 0;
-@@ -583,30 +598,119 @@
+@@ -583,30 +599,119 @@
          }
      }
  
@@ -235,7 +241,7 @@
                      var6++;
                  }
              }
-@@ -641,17 +745,64 @@
+@@ -641,17 +746,64 @@
          }
  
          this.renderAllRenderLists(var3, var4);
@@ -302,7 +308,7 @@
      }
  
      public void updateClouds() {
-@@ -735,7 +886,9 @@
+@@ -735,7 +887,9 @@
              GL11.glDepthMask(false);
              GL11.glEnable(2912);
              GL11.glColor3f(var3, var4, var5);
@@ -313,7 +319,7 @@
              GL11.glDisable(2912);
              GL11.glDisable(3008);
              GL11.glEnable(3042);
-@@ -790,7 +943,7 @@
+@@ -790,7 +944,7 @@
              GL11.glTranslatef(var28, var29, var32);
              GL11.glRotatef(-90.0F, 0.0F, 1.0F, 0.0F);
              GL11.glRotatef(this.theWorld.getCelestialAngle(var1) * 360.0F, 1.0F, 0.0F, 0.0F);
@@ -322,7 +328,7 @@
              this.renderEngine.bindTexture(locationSunPng);
              var23.startDrawingQuads();
              var23.addVertexWithUV(-var35, 100.0, -var35, 0.0, 0.0);
-@@ -798,7 +951,7 @@
+@@ -798,7 +952,7 @@
              var23.addVertexWithUV(var35, 100.0, var35, 1.0, 1.0);
              var23.addVertexWithUV(-var35, 100.0, var35, 0.0, 1.0);
              var23.draw();
@@ -331,7 +337,7 @@
              this.renderEngine.bindTexture(locationMoonPhasesPng);
              int var39 = this.theWorld.getMoonPhase();
              int var41 = var39 % 4;
-@@ -815,7 +968,7 @@
+@@ -815,7 +969,7 @@
              var23.draw();
              GL11.glDisable(3553);
              float var20 = this.theWorld.getStarBrightness(var1) * var26;
@@ -340,7 +346,7 @@
                  GL11.glColor4f(var20, var20, var20, var20);
                  GL11.glCallList(this.starGLCallList);
              }
-@@ -877,15 +1030,81 @@
+@@ -877,15 +1031,81 @@
          }
      }
  
@@ -424,7 +430,7 @@
                  Tessellator var5 = Tessellator.instance;
                  this.renderEngine.bindTexture(locationCloudsPng);
                  GL11.glEnable(3042);
-@@ -915,14 +1134,16 @@
+@@ -915,14 +1135,16 @@
                  float var20 = (float)(var13 * var24);
                  float var21 = (float)(var15 * var24);
                  var5.startDrawingQuads();
@@ -446,7 +452,7 @@
                      }
                  }
  
-@@ -976,10 +1197,198 @@
+@@ -976,10 +1198,198 @@
          float var22 = (float)(var8 - MathHelper.floor_double(var8));
          float var23 = (float)(var10 - MathHelper.floor_double(var10));
          byte var24 = 8;
@@ -647,7 +653,7 @@
          for (int var27 = 0; var27 < 2; var27++) {
              if (var27 == 0) {
                  GL11.glColorMask(false, false, false, false);
-@@ -992,152 +1401,126 @@
+@@ -992,152 +1402,126 @@
              } else {
                  GL11.glColorMask(true, true, true, true);
              }
@@ -916,13 +922,25 @@
      }
  
      public boolean updateRenderers(EntityLivingBase var1, boolean var2) {
-@@ -1368,7 +1751,17 @@
+@@ -1368,7 +1752,29 @@
          var2.draw();
      }
  
 +    /** mcplus: -Dmcplus.debugdirty=true: the self-test lists what marked chunks for rebuilding while standing still. */
 +    static final boolean DBG_DIRTY = Boolean.getBoolean("mcplus.debugdirty");
 +    static final java.util.concurrent.ConcurrentHashMap<String, Integer> DBG = new java.util.concurrent.ConcurrentHashMap<String, Integer>();
++
++    /** mcplus: the chunk section renderer holding this block, or null. */
++    WorldRenderer mcplusRendererAt(int x, int y, int z) {
++        if (this.worldRenderers == null) {
++            return null;
++        }
++        int bx = Math.floorMod(MathHelper.bucketInt(x, 16), this.renderChunksWide);
++        int by = Math.floorMod(MathHelper.bucketInt(y, 16), this.renderChunksTall);
++        int bz = Math.floorMod(MathHelper.bucketInt(z, 16), this.renderChunksDeep);
++        WorldRenderer r = this.worldRenderers[(bz * this.renderChunksTall + by) * this.renderChunksWide + bx];
++        return r != null && x >= r.posX && x < r.posX + 16 && y >= r.posY && y < r.posY + 16 && z >= r.posZ && z < r.posZ + 16 ? r : null;
++    }
 +
      public void markBlocksForUpdate(int var1, int var2, int var3, int var4, int var5, int var6) {
 +        if (DBG_DIRTY) {
@@ -934,7 +952,7 @@
          int var7 = MathHelper.bucketInt(var1, 16);
          int var8 = MathHelper.bucketInt(var2, 16);
          int var9 = MathHelper.bucketInt(var3, 16);
-@@ -1421,10 +1814,16 @@
+@@ -1421,10 +1827,16 @@
      }
  
      public void clipRenderersByFrustum(ICamera var1, float var2) {
@@ -951,7 +969,7 @@
          }
  
          this.frustumCheckOffset++;
-@@ -1462,6 +1861,9 @@
+@@ -1462,6 +1874,9 @@
      }
  
      public EntityFX doSpawnParticle(String var1, double var2, double var4, double var6, double var8, double var10, double var12) {
@@ -961,7 +979,7 @@
          if (this.mc != null && this.mc.renderViewEntity != null && this.mc.effectRenderer != null) {
              int var14 = this.mc.gameSettings.particleSetting;
              if (var14 == 1 && this.theWorld.rand.nextInt(3) == 0) {
-@@ -1606,6 +2008,7 @@
+@@ -1606,6 +2021,7 @@
  
      public void deleteAllDisplayLists() {
          GLAllocation.deleteDisplayLists(this.glRenderListBase);

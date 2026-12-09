@@ -54,6 +54,7 @@
 !/src/net/minecraft/src/McplusInvTools.java
 !/src/net/minecraft/src/McplusInventorySorter.java
 !/src/net/minecraft/src/McplusLagometer.java
+!/src/net/minecraft/src/McplusLandingBlocks.java
 !/src/net/minecraft/src/McplusLight.java
 !/src/net/minecraft/src/McplusLinuxPad.java
 !/src/net/minecraft/src/McplusMipmaps.java
@@ -67,6 +68,7 @@
 !/src/net/minecraft/src/McplusProjectiles.java
 !/src/net/minecraft/src/McplusRoles.java
 !/src/net/minecraft/src/McplusSortTest.java
+!/src/net/minecraft/src/McplusTickSync.java
 !/src/net/minecraft/src/McplusTint.java
 !/src/net/minecraft/src/McplusTrees.java
 !/src/net/minecraft/src/McplusUiSound.java

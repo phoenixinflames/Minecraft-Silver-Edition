@@ -46,6 +46,9 @@ memory at launch.
   - Chat command suggestions.
   - Stackable resource packs that read pre-1.5, 1.5 and 1.13+ packs.
   - World types: Beta 1.7.3 terrain and Legacy Console island sizes.
+- **Smooth single player:** the game and its built-in server tick in step, as single player did before 1.3. Every
+  tick you see shows exactly one server tick, so mobs, items and projectiles move evenly and are one tick behind
+  instead of three to five. Hosted worlds and servers keep vanilla timing.
 - **Fixes:** dozens of vanilla bugs, see below.
 
 ## Vanilla bug fixes
@@ -91,6 +94,14 @@ memory at launch.
 - Blocks you mined coming back when the server lags; rubber-banding in single player.
 - Mobs and items shown in slightly wrong places in single player (positions are now exact); jittery mobs when walking past or hitting them.
 - Knockback that showed a tick late and snapped back.
+- Mobs, items and projectiles stuttering in single player: the game and its server ran on separate clocks, so a tick
+  could show zero, one or two server ticks (see Smooth single player above). Frames are also timed to the
+  microsecond instead of the millisecond.
+- Mob heads turning in 5-degree jumps; slime squishing without interpolation; ghasts not swelling up before they shoot
+  (MC-165038).
+- Falling sand and gravel vanishing for a moment as they land.
+- Effects the server made but never sent: smoke when lava meets water or a redstone torch burns out, the puff when
+  building a snow golem, iron golem or Wither, hearts when animals breed, and endermen's teleport trail.
 - Projectiles out of sync: fireballs (ghast, blaze, wither skulls) and arrows were only sent every 10 or 20 ticks, a
   punched fireball kept curving back at you on screen, and arrows landed in a different spot than on the server.
 - Players who teleport staying invisible to others until they walk a few blocks.
@@ -166,5 +177,7 @@ were made by me in Photoshop.
 - Online LAN is ported from [e4mc Retro](https://github.com/xhyrom/e4mc-retro) (Apache 2.0), itself based on e4mc
   by Skye (MIT), and uses e4mc Retro's relays.
 - The Beta 1.7.3 world type follows [Moderner Beta](https://github.com/Nostalgica-Reverie/moderner-beta) by BlueStaggo and B3spectacled (MIT): see `licenses/moderner-beta.txt`.
+- Smooth single player follows the ideas of [Smooth Singleplayer](https://github.com/MehVahdJukaar/smooth_singleplayer)
+  by MehVahdJukaar (for modern versions; no code taken), and the desync work is inspired by TheMasterCaver's World.
 - Netty (Apache 2.0): see `tools/THIRD-PARTY.txt`.
 - On Linux (including Steam Deck) Prism downloads [Legacy Fabric's LWJGL 2](https://github.com/Legacy-Fabric/lwjgl2) (BSD licence), because the 2015 LWJGL build Minecraft 1.6.4 uses does not start on Java 21 there.

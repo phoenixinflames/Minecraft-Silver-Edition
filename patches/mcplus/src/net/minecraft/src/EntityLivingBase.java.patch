@@ -106,7 +106,7 @@
              for (int var2 = 0; var2 < 5; var2++) {
                  ItemStack var3 = this.previousEquipment[var2];
                  ItemStack var4 = this.getCurrentItemOrArmor(var2);
-@@ -1202,7 +1235,9 @@
+@@ -1202,8 +1235,13 @@
                  }
              }
          }
@@ -115,9 +115,13 @@
 +
 +    private void mcplusAfterEquipment() {
          this.onLivingUpdate();
++        if (this.mcplusHeadSteps > 0) {
++            this.rotationYawHead += MathHelper.wrapAngleTo180_float(this.mcplusHeadYaw - this.rotationYawHead) / this.mcplusHeadSteps--;
++        }
          double var9 = this.posX - this.prevPosX;
          double var10 = this.posZ - this.prevPosZ;
-@@ -1297,7 +1332,28 @@
+         float var5 = (float)(var9 * var9 + var10 * var10);
+@@ -1297,7 +1335,28 @@
              this.jumpTicks--;
          }
  
@@ -147,7 +151,7 @@
              double var1 = this.posX + (this.newPosX - this.posX) / this.newPosRotationIncrements;
              double var3 = this.posY + (this.newPosY - this.posY) / this.newPosRotationIncrements;
              double var5 = this.posZ + (this.newPosZ - this.posZ) / this.newPosRotationIncrements;
-@@ -1362,7 +1418,15 @@
+@@ -1362,7 +1421,15 @@
          this.moveStrafing *= 0.98F;
          this.moveForward *= 0.98F;
          this.randomYawVelocity *= 0.9F;
@@ -164,7 +168,7 @@
          this.worldObj.theProfiler.endSection();
          this.worldObj.theProfiler.startSection("push");
          if (!this.worldObj.isRemote) {
-@@ -1408,6 +1472,28 @@
+@@ -1408,6 +1475,29 @@
          this.newRotationYaw = var7;
          this.newRotationPitch = var8;
          this.newPosRotationIncrements = var9;
@@ -184,7 +188,8 @@
 +    static boolean mcplusNoKnockPredict = Boolean.getBoolean("mcplus.noknockpredict");
 +
 +    void mcplusKnock() {
-+        if (!mcplusNoKnockPredict && this.mcplusIsRemoteMob() && this.hurtTime == this.maxHurtTime && this.hurtTime > 0
++        // (not in single player lockstep: there the push shows on the next tick anyway, like every other move)
++        if (!mcplusNoKnockPredict && !McplusTickSync.on() && this.mcplusIsRemoteMob() && this.hurtTime == this.maxHurtTime && this.hurtTime > 0
 +            && this.motionY > 0.3 && this.motionY < 0.401 && this.motionX * this.motionX + this.motionZ * this.motionZ > 0.01) {
 +            // knockback's own push (sent with the hurt status, up by 0.3-0.4), not a normal velocity update or a jump
 +            this.mcplusPredict = 10;
@@ -193,7 +198,7 @@
      }
  
      protected void updateAITick() {
-@@ -1497,6 +1583,23 @@
+@@ -1497,6 +1587,23 @@
          return this.worldObj.clip(var4, var6);
      }
  
@@ -217,3 +222,19 @@
      public boolean isClientWorld() {
          return !this.worldObj.isRemote;
      }
+@@ -1529,6 +1636,15 @@
+     @Override
+     public void setRotationYawHead(float var1) {
+         this.rotationYawHead = var1;
++    }
++
++    /** mcplus: a head turn from the server, spread over the same ticks as moves (it snapped in 5.6 degree steps). */
++    private float mcplusHeadYaw;
++    private int mcplusHeadSteps;
++
++    void mcplusTurnHead(float yaw, int steps) {
++        this.mcplusHeadYaw = yaw;
++        this.mcplusHeadSteps = steps;
+     }
+ 
+     public float getAbsorptionAmount() {

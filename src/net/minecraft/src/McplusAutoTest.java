@@ -50,6 +50,10 @@ public final class McplusAutoTest {
     /** Knockback: hits a pig and compares when the client and the server copy start moving. */
     private static final boolean KNOCK = flag("mcplus.autotest.knock");
     private static final boolean PROJ = flag("mcplus.autotest.proj");
+    private static final boolean SMOOTH = flag("mcplus.autotest.smooth");
+    private static final boolean LAND = flag("mcplus.autotest.land");
+    /** Landing test: per drop {x, y, z, mesh build to wait for, seen falling (0/1), frames with nothing drawn, frames since done}. */
+    private static final java.util.List<int[]> landSpots = new java.util.concurrent.CopyOnWriteArrayList<int[]>();
     private static final boolean MOBS = flag("mcplus.autotest.mobs");
     private static final boolean SPLASH = flag("mcplus.autotest.splash");
     private static final boolean PADUI = flag("mcplus.autotest.padui");
@@ -66,8 +70,15 @@ public final class McplusAutoTest {
     private static boolean mobWasCreative;
     private static int knockId, knockTick, knockRound, knockClientAt, knockServerAt;
     private static volatile int projId = -1;
+    /** Smoothness test: the walking zombie, rendered positions per frame (time ns, x, z), client positions per tick, ticks behind. */
+    private static volatile int smoothId = -1;
+    private static final java.util.List<double[]> smoothFrames = new java.util.ArrayList<double[]>();
+    private static final java.util.List<double[]> smoothTicks = new java.util.ArrayList<double[]>();
+    private static double smoothBehind;
+    private static int smoothBehindN;
     private static int projRound, projTick, projPx, projPy, projPz;
     private static double projOff;
+    private static boolean projMeasure;
     private static final java.util.List<double[]> projPath = new java.util.ArrayList<double[]>();
     private static double knockCx, knockCz, knockSx, knockSz, knockGap;
     private static final boolean CULL = flag("mcplus.autotest.cull");
@@ -113,6 +124,57 @@ public final class McplusAutoTest {
 
     /** Every frame (main thread): records the camera around the player's death for the .death test. */
     static void frame(Minecraft mc, float partial) {
+        for (int[] sp : landSpots) {
+            if (mc.theWorld == null || sp[6] > 20) {
+                continue;
+            }
+            boolean blockThere = mc.theWorld.getBlockId(sp[0], sp[1], sp[2]) == Block.sand.blockID;
+            WorldRenderer r = mc.renderGlobal.mcplusRendererAt(sp[0], sp[1], sp[2]);
+            if (blockThere && sp[3] < 0 && r != null) {
+                sp[3] = r.needsUpdate ? r.mcplusBuildVersion() + 1 : r.mcplusBuildVersion();
+            }
+            boolean meshHas = blockThere && (r == null || r.mcplusShownVersion() >= sp[3]);
+            boolean drawn = false;
+            java.util.List<Entity> es = new java.util.ArrayList<Entity>(mc.theWorld.loadedEntityList);
+            es.addAll(McplusLandingBlocks.landed());
+            for (Entity e : es) {
+                if (e instanceof EntityFallingSand && Math.abs(e.posX - (sp[0] + 0.5)) < 1.0 && Math.abs(e.posZ - (sp[2] + 0.5)) < 1.0) {
+                    if (e.posY < sp[1] + 8) {
+                        sp[4] = 1; // falling (at the start the block it came from hides it, as it should)
+                    }
+                    drawn |= !McplusLandingBlocks.shown((EntityFallingSand) e);
+                }
+            }
+            if (sp[4] == 1 && !meshHas && !drawn) {
+                sp[5]++;
+            }
+            if (meshHas && !drawn) {
+                sp[6]++;
+            }
+        }
+        if (projMeasure && projId >= 0 && mc.theWorld != null && projPath.size() > 1) {
+            // distance from the client's projectile to the path the server's took over the last ticks
+            // (plus two ticks ahead), so a tick of delay between the two doesn't count
+            Entity c = mc.theWorld.getEntityByID(projId);
+            Entity s = MinecraftServer.getServer().worldServers[0].getEntityByID(projId);
+            if (c != null && s != null && !s.isDead) {
+                java.util.List<double[]> pts = new java.util.ArrayList<double[]>(projPath.subList(Math.max(0, projPath.size() - 6), projPath.size()));
+                pts.add(new double[] {s.posX, s.posY, s.posZ});
+                pts.add(new double[] {s.posX + s.motionX * 2.0, s.posY + s.motionY * 2.0, s.posZ + s.motionZ * 2.0});
+                double best = Double.MAX_VALUE;
+                for (int i = 0; i + 1 < pts.size(); i++) {
+                    best = Math.min(best, segDist(c.posX, c.posY, c.posZ, pts.get(i), pts.get(i + 1)));
+                }
+                projOff = Math.max(projOff, best);
+            }
+        }
+        if (smoothId >= 0 && mc.theWorld != null) {
+            Entity c = mc.theWorld.getEntityByID(smoothId);
+            if (c != null) {
+                smoothFrames.add(new double[] {System.nanoTime(), c.lastTickPosX + (c.posX - c.lastTickPosX) * partial,
+                    c.lastTickPosZ + (c.posZ - c.lastTickPosZ) * partial});
+            }
+        }
         if (!deathRec || mc.renderViewEntity == null) {
             return;
         }
@@ -239,6 +301,23 @@ public final class McplusAutoTest {
         report.append(s).append('\n');
     }
 
+    /** Mean absolute deviation from the mean, in percent of the mean. */
+    private static double spread(java.util.List<Double> v) {
+        if (v.size() < 2) {
+            return -1.0;
+        }
+        double m = 0.0;
+        for (double d : v) {
+            m += d;
+        }
+        m /= v.size();
+        double dev = 0.0;
+        for (double d : v) {
+            dev += Math.abs(d - m);
+        }
+        return m <= 0.0 ? -1.0 : 100.0 * dev / v.size() / m;
+    }
+
     private static double segDist(double x, double y, double z, double[] a, double[] b) {
         double dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2];
         double len = dx * dx + dy * dy + dz * dz;
@@ -330,6 +409,10 @@ public final class McplusAutoTest {
                         next(110);
                     } else if (elapsed() > 3000 && BLOCKS) {
                         next(100);
+                    } else if (elapsed() > 3000 && SMOOTH) {
+                        next(290);
+                    } else if (elapsed() > 3000 && LAND) {
+                        next(300);
                     } else if (elapsed() > 3000 && PROJ) {
                         projRound = 0;
                         next(280);
@@ -454,6 +537,7 @@ public final class McplusAutoTest {
                         }
                         line("block ticks: " + ws0.mcplusStats);
                         steadyBuilds = McplusChunkBuilder.builds.get();
+                        McplusTickSync.holds = McplusTickSync.heldNs = McplusTickSync.ticks = McplusTickSync.tickNs = 0L; // lockstep numbers for the steady phase only
                         RenderGlobal.DBG.clear();
                         steadyRebuilds = WorldRenderer.mcplusRebuilds;
                         next(61);
@@ -475,6 +559,9 @@ public final class McplusAutoTest {
                         line(String.format(Locale.ROOT, "steady (all loaded)  %8.1f %10d   (chunk builds meanwhile: %d background, %d total)", sum / (double) Math.max(1, samples.size()), min,
                             McplusChunkBuilder.builds.get() - steadyBuilds, WorldRenderer.mcplusRebuilds - steadyRebuilds));
                         positionCheck(mc);
+                        line(String.format(Locale.ROOT, "lockstep (steady phase): %d client ticks of %d held for the server (%.0f ms each on average), client tick %.2f ms",
+                            McplusTickSync.holds, McplusTickSync.ticks, McplusTickSync.heldNs / 1e6 / Math.max(1, McplusTickSync.holds),
+                            McplusTickSync.tickNs / 1e6 / Math.max(1, McplusTickSync.ticks)));
                         if (RenderGlobal.DBG_DIRTY) {
                             RenderGlobal.DBG.entrySet().stream().sorted((a, b) -> b.getValue() - a.getValue()).limit(12).forEach(e -> line("  dirty " + e.getValue() + " " + e.getKey()));
                         }
@@ -1228,6 +1315,135 @@ public final class McplusAutoTest {
                     }
                     break;
                 }
+                case 300: {
+                    // falling sand landing near (built here) and far (built in the background): frames with nothing drawn
+                    WorldServer w = MinecraftServer.getServer().worldServers[0];
+                    final int px = MathHelper.floor_double(mc.thePlayer.posX), py = 150, pz = MathHelper.floor_double(mc.thePlayer.posZ);
+                    mc.thePlayer.sendChatMessage("/tp " + px + ".5 " + (py + 1) + " " + pz + ".5 -90 20");
+                    mc.thePlayer.rotationYaw = -90.0F;
+                    mc.thePlayer.rotationPitch = 20.0F;
+                    landSpots.clear();
+                    final int[] dist = {4, 7, 10, 24, 30, 36};
+                    for (int d : dist) {
+                        landSpots.add(new int[] {px + d, py + 1, pz, -1, 0, 0, 0});
+                    }
+                    w.mcplusTasks.add(() -> {
+                        for (int x = -2; x <= 40; x++) {
+                            for (int z = -3; z <= 3; z++) {
+                                w.setBlock(px + x, py, pz + z, Block.stone.blockID, 0, 2);
+                                for (int y = 1; y < 14; y++) {
+                                    w.setBlock(px + x, py + y, pz + z, 0, 0, 2);
+                                }
+                            }
+                        }
+                    });
+                    next(301);
+                    break;
+                }
+                case 301: {
+                    if (elapsed() < 3000) {
+                        break; // the floor is drawn first
+                    }
+                    WorldServer w = MinecraftServer.getServer().worldServers[0];
+                    final java.util.List<int[]> spots = new java.util.ArrayList<int[]>(landSpots);
+                    w.mcplusTasks.add(() -> {
+                        for (int[] sp : spots) {
+                            w.setBlock(sp[0], sp[1] + 10, sp[2], Block.sand.blockID, 0, 3);
+                        }
+                    });
+                    next(302);
+                    break;
+                }
+                case 302: {
+                    if (elapsed() < 5000) {
+                        break;
+                    }
+                    StringBuilder sb = new StringBuilder();
+                    int total = 0;
+                    for (int[] sp : landSpots) {
+                        sb.append(' ').append(sp[0] - MathHelper.floor_double(mc.thePlayer.posX)).append("m:").append(sp[4] == 0 ? "never seen falling" : sp[5] + "");
+                        total += sp[5];
+                    }
+                    line(String.format(Locale.ROOT, "landing blocks (%s): frames with nothing drawn where sand landed: %d (by distance%s)",
+                        McplusTickSync.OFF ? "vanilla" : "fixed", total, sb));
+                    landSpots.clear();
+                    next(8);
+                    break;
+                }
+                case 290: {
+                    // smoothness: a zombie walks 24 blocks to a survival player on a flat floor
+                    WorldServer w = MinecraftServer.getServer().worldServers[0];
+                    final int px = MathHelper.floor_double(mc.thePlayer.posX), py = 150, pz = MathHelper.floor_double(mc.thePlayer.posZ);
+                    mc.thePlayer.sendChatMessage("/gamemode 0");
+                    mc.thePlayer.sendChatMessage("/time set 14000");
+                    mc.gameSettings.limitFramerate = 1; // a usual frame rate (uncapped, frames are under a millisecond)
+                    McplusOptions.maxFps = 120;
+                    mc.thePlayer.sendChatMessage("/tp " + px + ".5 " + (py + 1) + " " + pz + ".5");
+                    smoothId = -1;
+                    w.mcplusTasks.add(() -> {
+                        for (int x = -4; x <= 30; x++) {
+                            for (int z = -3; z <= 3; z++) {
+                                w.setBlock(px + x, py, pz + z, Block.stone.blockID, 0, 2);
+                                for (int y = 1; y < 5; y++) {
+                                    w.setBlock(px + x, py + y, pz + z, 0, 0, 2);
+                                }
+                            }
+                        }
+                        EntityZombie zo = new EntityZombie(w);
+                        zo.setLocationAndAngles(px + 26.5, py + 1, pz + 0.5, 90.0F, 0.0F);
+                        w.spawnEntityInWorld(zo);
+                        smoothId = zo.entityId;
+                    });
+                    smoothFrames.clear();
+                    smoothTicks.clear();
+                    smoothBehind = 0.0;
+                    smoothBehindN = 0;
+                    next(291);
+                    break;
+                }
+                case 291: {
+                    WorldServer w = MinecraftServer.getServer().worldServers[0];
+                    Entity c = smoothId < 0 ? null : mc.theWorld.getEntityByID(smoothId);
+                    Entity s = smoothId < 0 ? null : w.getEntityByID(smoothId);
+                    if (c != null && s != null) {
+                        smoothTicks.add(new double[] {c.posX, c.posZ});
+                        double speed = Math.hypot(s.posX - s.prevPosX, s.posZ - s.prevPosZ);
+                        if (speed > 0.05) {
+                            smoothBehind += Math.hypot(s.posX - c.posX, s.posZ - c.posZ) / speed;
+                            smoothBehindN++;
+                        }
+                    }
+                    boolean near = s != null && s.getDistanceToEntity(mc.thePlayer) < 3.0;
+                    if (near || elapsed() > 12000) {
+                        // uneven steps: spread of the per-tick and per-frame (speed) movement while walking
+                        java.util.List<Double> tick = new java.util.ArrayList<Double>();
+                        for (int i = 21; i < smoothTicks.size(); i++) { // skip the first second (start, turning)
+                            tick.add(Math.hypot(smoothTicks.get(i)[0] - smoothTicks.get(i - 1)[0], smoothTicks.get(i)[1] - smoothTicks.get(i - 1)[1]));
+                        }
+                        java.util.List<Double> frame = new java.util.ArrayList<Double>();
+                        long t0 = smoothFrames.isEmpty() ? 0L : (long) smoothFrames.get(0)[0] + 1_000_000_000L;
+                        for (int i = 1; i < smoothFrames.size(); i++) {
+                            double[] a = smoothFrames.get(i - 1), b = smoothFrames.get(i);
+                            double dt = (b[0] - a[0]) / 1e9;
+                            if (a[0] >= t0 && dt > 0.0) {
+                                frame.add(Math.hypot(b[1] - a[1], b[2] - a[2]) / dt);
+                            }
+                        }
+                        line(String.format(Locale.ROOT, "smoothness (%s): walking zombie uneven per tick %.0f%%, per frame %.0f%% (%d frames), %.1f ticks behind the server%s",
+                            McplusTickSync.OFF ? "vanilla timing" : "lockstep", spread(tick), spread(frame), frame.size(),
+                            smoothBehindN == 0 ? -1.0 : smoothBehind / smoothBehindN, near ? "" : " (never arrived)"));
+                        smoothId = -1;
+                        final Entity fs = s;
+                        w.mcplusTasks.add(() -> {
+                            if (fs != null) {
+                                fs.setDead();
+                            }
+                        });
+                        mc.thePlayer.sendChatMessage("/gamemode 1");
+                        next(8);
+                    }
+                    break;
+                }
                 case 280: {
                     // projectiles: how far the client's projectile strays from the server's path
                     WorldServer w = MinecraftServer.getServer().worldServers[0];
@@ -1274,6 +1490,7 @@ public final class McplusAutoTest {
                     });
                     projTick = 0;
                     projOff = 0.0;
+                    projMeasure = false;
                     projPath.clear();
                     next(281);
                     break;
@@ -1294,17 +1511,7 @@ public final class McplusAutoTest {
                     if (s != null && !s.isDead) {
                         projPath.add(new double[] {s.posX, s.posY, s.posZ});
                     }
-                    if (c != null && s != null && !s.isDead && projPath.size() > 1) {
-                        // distance from the client's projectile to the path the server's took over the last ticks
-                        // (plus one tick ahead), so a tick of delay between the two doesn't count
-                        java.util.List<double[]> pts = new java.util.ArrayList<double[]>(projPath.subList(Math.max(0, projPath.size() - 6), projPath.size()));
-                        pts.add(new double[] {s.posX + s.motionX * 2.0, s.posY + s.motionY * 2.0, s.posZ + s.motionZ * 2.0});
-                        double best = Double.MAX_VALUE;
-                        for (int i = 0; i + 1 < pts.size(); i++) {
-                            best = Math.min(best, segDist(c.posX, c.posY, c.posZ, pts.get(i), pts.get(i + 1)));
-                        }
-                        projOff = Math.max(projOff, best);
-                    }
+                    projMeasure = true; // measured in frame(): as drawn, after the client's tick
                     if (projTick >= (projRound <= 1 ? 30 : 50)) {
                         String[] names = {"ghast fireball", "fireball punched back", "arrow landing", "arrow bouncing off a mob"};
                         double fin = c != null && s != null && !s.isDead ? Math.sqrt(c.getDistanceSqToEntity(s)) : -1.0;
@@ -1321,6 +1528,7 @@ public final class McplusAutoTest {
                                 }
                             }
                         });
+                        projMeasure = false;
                         if (++projRound >= 4) {
                             next(8);
                         } else {

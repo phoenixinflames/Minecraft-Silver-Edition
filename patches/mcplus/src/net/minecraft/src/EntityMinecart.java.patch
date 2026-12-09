@@ -1,0 +1,11 @@
+--- a/src/net/minecraft/src/EntityMinecart.java
++++ b/src/net/minecraft/src/EntityMinecart.java
+@@ -735,7 +735,7 @@
+         this.minecartZ = var5;
+         this.minecartYaw = var7;
+         this.minecartPitch = var8;
+-        this.turnProgress = var9 + 2;
++        this.turnProgress = McplusTickSync.on() ? var9 : var9 + 2; // mcplus: no spare steps needed in lockstep
+         this.motionX = this.velocityX;
+         this.motionY = this.velocityY;
+         this.motionZ = this.velocityZ;

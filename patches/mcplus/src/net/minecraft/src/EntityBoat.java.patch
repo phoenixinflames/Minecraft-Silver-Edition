@@ -1,5 +1,14 @@
 --- a/src/net/minecraft/src/EntityBoat.java
 +++ b/src/net/minecraft/src/EntityBoat.java
+@@ -110,7 +110,7 @@
+     @Override
+     public void setPositionAndRotation2(double var1, double var3, double var5, float var7, float var8, int var9) {
+         if (this.field_70279_a) {
+-            this.boatPosRotationIncrements = var9 + 5;
++            this.boatPosRotationIncrements = McplusTickSync.on() ? var9 : var9 + 5; // mcplus: no spare steps needed in lockstep
+         } else {
+             double var10 = var1 - this.posX;
+             double var12 = var3 - this.posY;
 @@ -262,7 +262,7 @@
              }
  

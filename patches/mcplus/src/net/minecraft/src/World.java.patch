@@ -10,7 +10,30 @@
                          var6.setLightValue(var1, var2 & 15, var3, var4 & 15, var5);
  
                          for (int var7 = 0; var7 < this.worldAccesses.size(); var7++) {
-@@ -1232,7 +1235,63 @@
+@@ -881,6 +884,22 @@
+     public void playRecord(String var1, int var2, int var3, int var4) {
+         for (int var5 = 0; var5 < this.worldAccesses.size(); var5++) {
+             ((IWorldAccess)this.worldAccesses.get(var5)).playRecord(var1, var2, var3, var4);
++        }
++    }
++
++    /**
++     * mcplus: a particle made by code that only runs on the server (block ticks, mob AI): lava meeting water, a
++     * redstone torch burning out, building golems and the Wither, breeding hearts, endermen teleporting. Vanilla
++     * dropped these since 1.3; the server now sends them (packet 63, which vanilla clients know). The velocity
++     * becomes a random one of the same size.
++     */
++    public void mcplusServerParticle(String var1, double var2, double var4, double var6, double var8, double var10, double var12) {
++        if (this.isRemote) {
++            this.spawnParticle(var1, var2, var4, var6, var8, var10, var12);
++        } else if (this instanceof WorldServer) {
++            float var14 = (float)Math.sqrt((var8 * var8 + var10 * var10 + var12 * var12) / 3.0);
++            ((WorldServer)this).getMinecraftServer().getConfigurationManager()
++                .sendToAllNear(var2, var4, var6, 64.0, this.provider.dimensionId, new Packet63WorldParticles(var1, (float)var2, (float)var4, (float)var6, var14));
+         }
+     }
+ 
+@@ -1232,7 +1251,63 @@
      public void scheduleBlockUpdateFromLoad(int var1, int var2, int var3, int var4, int var5, int var6) {
      }
  
@@ -74,7 +97,7 @@
          this.theProfiler.startSection("entities");
          this.theProfiler.startSection("global");
  
-@@ -1323,7 +1382,8 @@
+@@ -1323,7 +1398,8 @@
  
          while (var12.hasNext()) {
              TileEntity var15 = (TileEntity)var12.next();
@@ -84,7 +107,7 @@
                  try {
                      var15.updateEntity();
                  } catch (Throwable var6) {
-@@ -1394,6 +1454,14 @@
+@@ -1394,6 +1470,14 @@
          int var3 = MathHelper.floor_double(var1.posX);
          int var4 = MathHelper.floor_double(var1.posZ);
          byte var5 = 32;
@@ -99,7 +122,15 @@
          if (!var2 || this.checkChunksExist(var3 - var5, 0, var4 - var5, var3 + var5, 0, var4 + var5)) {
              var1.lastTickPosX = var1.posX;
              var1.lastTickPosY = var1.posY;
-@@ -1978,7 +2046,7 @@
+@@ -1408,6 +1492,7 @@
+                     var1.onUpdate();
+                 }
+             }
++            McplusTickSync.finishMove(var1); // mcplus: client, lockstep: where the server had it this tick
+ 
+             this.theProfiler.startSection("chunkCheck");
+             if (Double.isNaN(var1.posX) || Double.isInfinite(var1.posX)) {
+@@ -1978,7 +2063,7 @@
              EntityPlayer var2 = (EntityPlayer)this.playerEntities.get(var1);
              int var3 = MathHelper.floor_double(var2.posX / 16.0);
              int var4 = MathHelper.floor_double(var2.posZ / 16.0);
@@ -108,7 +139,7 @@
  
              for (int var6 = -var5; var6 <= var5; var6++) {
                  for (int var7 = -var5; var7 <= var5; var7++) {
-@@ -2154,13 +2222,196 @@
+@@ -2154,13 +2239,196 @@
          return var6;
      }
  
@@ -308,7 +339,7 @@
              if (var8 > var7) {
                  this.lightUpdateBlockList[var6++] = 133152;
              } else if (var8 < var7) {
-@@ -2172,7 +2423,7 @@
+@@ -2172,7 +2440,7 @@
                      int var11 = (var9 >> 6 & 63) - 32 + var3;
                      int var12 = (var9 >> 12 & 63) - 32 + var4;
                      int var13 = var9 >> 18 & 15;
@@ -317,7 +348,7 @@
                      if (var14 == var13) {
                          this.setLightValue(var1, var10, var11, var12, 0);
                          if (var13 > 0) {
-@@ -2184,8 +2435,8 @@
+@@ -2184,8 +2452,8 @@
                                      int var19 = var10 + Facing.offsetsXForSide[var18];
                                      int var20 = var11 + Facing.offsetsYForSide[var18];
                                      int var21 = var12 + Facing.offsetsZForSide[var18];
@@ -328,7 +359,7 @@
                                      if (var14 == var13 - var22 && var6 < this.lightUpdateBlockList.length) {
                                          this.lightUpdateBlockList[var6++] = var19 - var2 + 32
                                              | var20 - var3 + 32 << 6
-@@ -2209,8 +2460,8 @@
+@@ -2209,8 +2477,8 @@
                  int var24 = (var23 & 63) - 32 + var2;
                  int var25 = (var23 >> 6 & 63) - 32 + var3;
                  int var26 = (var23 >> 12 & 63) - 32 + var4;
@@ -339,7 +370,7 @@
                  if (var29 != var27) {
                      this.setLightValue(var1, var24, var25, var26, var29);
                      if (var29 > var27) {
-@@ -2219,27 +2470,27 @@
+@@ -2219,27 +2487,27 @@
                          int var32 = Math.abs(var26 - var4);
                          boolean var33 = var6 < this.lightUpdateBlockList.length - 6;
                          if (var30 + var31 + var32 < 17 && var33) {
@@ -373,7 +404,7 @@
                                  this.lightUpdateBlockList[var6++] = var24 - var2 + 32 + (var25 - var3 + 32 << 6) + (var26 + 1 - var4 + 32 << 12);
                              }
                          }
-@@ -2248,6 +2499,7 @@
+@@ -2248,6 +2516,7 @@
              }
  
              this.theProfiler.endSection();

@@ -1,0 +1,37 @@
+--- a/src/net/minecraft/src/Timer.java
++++ b/src/net/minecraft/src/Timer.java
+@@ -22,7 +22,7 @@
+         long var1 = Minecraft.getSystemTime();
+         long var3 = var1 - this.lastSyncSysClock;
+         long var5 = System.nanoTime() / 1000000L;
+-        double var7 = var5 / 1000.0;
++        double var7 = System.nanoTime() / 1.0E9; // mcplus: was whole milliseconds, so partial ticks jumped in 1 ms steps
+         if (var3 <= 1000L && var3 >= 0L) {
+             this.field_74285_i += var3;
+             if (this.field_74285_i > 1000L) {
+@@ -60,4 +60,25 @@
+ 
+         this.renderPartialTicks = this.elapsedPartialTicks;
+     }
++
++    /**
++     * mcplus: after a frame's ticks ran, adds the time they took to the partial tick (held at 1 until the next
++     * tick), so frames that ran a tick aren't drawn as of before it.
++     */
++    /** mcplus: ticks that were due but didn't run this frame; they run in the next frames. */
++    public void mcplusHold(int var1) {
++        this.elapsedPartialTicks += var1;
++        this.renderPartialTicks = 1.0F;
++    }
++
++    public void mcplusCatchUp() {
++        double var1 = System.nanoTime() / 1.0E9;
++        double var3 = (var1 - this.lastHRTime) * this.timeSyncAdjustment;
++        if (var3 <= 0.0 || var3 > 1.0) {
++            return;
++        }
++        this.lastHRTime = var1;
++        this.elapsedPartialTicks = (float)(this.elapsedPartialTicks + var3 * this.timerSpeed * this.ticksPerSecond);
++        this.renderPartialTicks = Math.min(this.elapsedPartialTicks, 1.0F);
++    }
+ }
