@@ -820,6 +820,13 @@ public final class McplusAutoTest {
                     w.setBlock(px + 2, py + 1, pz + 5, Block.lavaStill.blockID, 0, 2);
                     w.setBlock(px, py + 1, pz + 5, Block.doorWood.blockID, 1, 2);
                     w.setBlock(px, py + 2, pz + 5, Block.doorWood.blockID, 8, 2);
+                    for (int i = 0; i < 8; i++) {
+                        w.setBlock(px - 6 + i, py + 1, pz + 4, Block.snow.blockID, i, 2); // snow layers 1-8 deep (built off-thread)
+                    }
+                    w.setBlock(px + 3, py, pz + 4, Block.waterStill.blockID, 0, 2);
+                    w.setBlock(px + 3, py + 1, pz + 4, Block.waterlily.blockID, 0, 2);
+                    w.setBlock(px + 4, py + 1, pz + 4, Block.railPowered.blockID, 2, 2); // sloped rail
+                    w.setBlock(px + 5, py + 1, pz + 4, Block.torchRedstoneActive.blockID, 5, 2);
                     // a row of mobs at the front (models), standing still
                     EntityLiving[] mobs = {new EntityZombie(w), new EntitySkeleton(w), new EntityPig(w), new EntityChicken(w), new EntitySpider(w), new EntityCow(w),
                         new EntityCreeper(w), new EntityWolf(w), new EntityVillager(w)};

@@ -653,7 +653,7 @@
          for (int var27 = 0; var27 < 2; var27++) {
              if (var27 == 0) {
                  GL11.glColorMask(false, false, false, false);
-@@ -992,152 +1402,126 @@
+@@ -992,152 +1402,185 @@
              } else {
                  GL11.glColorMask(true, true, true, true);
              }
@@ -829,22 +829,41 @@
 +    private double[] mcplusKey = new double[0];
 +    private int[] mcplusHeap = new int[0];
 +
-+    private static void mcplusSiftDown(int[] heap, double[] key, int i, int size) {
++    /** Heap of indices into key: smallest key on top, or largest when max is set. */
++    private static void mcplusSiftDown(int[] heap, double[] key, int i, int size, boolean max) {
 +        int v = heap[i];
-+        double kv = key[v];
++        double kv = max ? -key[v] : key[v];
 +        while (true) {
 +            int c = i * 2 + 1;
 +            if (c >= size) {
 +                break;
 +            }
-+            if (c + 1 < size && key[heap[c + 1]] < key[heap[c]]) {
-+                c++;
++            double kc = max ? -key[heap[c]] : key[heap[c]];
++            if (c + 1 < size) {
++                double kc1 = max ? -key[heap[c + 1]] : key[heap[c + 1]];
++                if (kc1 < kc) {
++                    c++;
++                    kc = kc1;
++                }
 +            }
-+            if (key[heap[c]] >= kv) {
++            if (kc >= kv) {
 +                break;
 +            }
 +            heap[i] = heap[c];
 +            i = c;
++        }
++        heap[i] = v;
++    }
++
++    private static void mcplusSiftUpMax(int[] heap, double[] key, int i) {
++        int v = heap[i];
++        while (i > 0) {
++            int p = (i - 1) / 2;
++            if (key[heap[p]] >= key[v]) {
++                break;
++            }
++            heap[i] = heap[p];
++            i = p;
 +        }
 +        heap[i] = v;
 +    }
@@ -869,38 +888,78 @@
 +        }
 +        int n = 0;
 +        int built = 0;
++        double[] key = this.mcplusKey;
 +        for (int i = 0; i < queue.size(); i++) {
 +            WorldRenderer r = (WorldRenderer)queue.get(i);
 +            if (r == null || !r.needsUpdate) {
 +                continue;
 +            }
-+            if (r.distanceToEntitySquared(e) <= 256.0F) {
++            float d = r.distanceToEntitySquared(e);
++            if (d <= 256.0F) {
 +                r.updateRenderer();
 +                r.needsUpdate = false;
 +                built++;
 +            } else {
++                key[n] = d;
 +                far[n++] = r;
 +            }
 +        }
 +        queue.clear();
-+        if (n > 0 && (!threaded || McplusChunkBuilder.canSubmit())) { // builders busy: nothing to pick this frame
-+            // Priority: visible chunks first, then nearest. A heap gives the next best in log(n), so a
-+            // long queue (high render distance) costs little even when many are taken per frame.
-+            double[] key = this.mcplusKey;
++        int free = threaded ? McplusChunkBuilder.freeSlots() : n;
++        if (n > 0 && free > 0) { // builders busy: nothing to pick this frame
++            // Priority: visible chunks first, then nearest.
 +            int[] heap = this.mcplusHeap;
 +            for (int k = 0; k < n; k++) {
 +                WorldRenderer r = far[k];
-+                key[k] = r.distanceToEntitySquared(e) + (r.isInFrustum && this.mcplusSeen(r) ? 0.0 : 1.0E12);
-+                heap[k] = k;
++                if (!r.isInFrustum || !this.mcplusSeen(r)) {
++                    key[k] += 1.0E12;
++                }
 +            }
-+            int size = n;
-+            for (int k = size / 2 - 1; k >= 0; k--) {
-+                mcplusSiftDown(heap, key, k, size);
++            int size;
++            if (threaded) {
++                // the builders take only a few per frame: keep just that many best (a small heap with the worst
++                // of them on top) instead of ordering the whole queue, which is thousands long while loading
++                int keep = Math.min(n, free + 4); // + a few for empty chunks, which submit() builds at once
++                size = 0;
++                for (int k = 0; k < n; k++) {
++                    if (size < keep) {
++                        heap[size] = k;
++                        mcplusSiftUpMax(heap, key, size++);
++                    } else if (key[k] < key[heap[0]]) {
++                        heap[0] = k;
++                        mcplusSiftDown(heap, key, 0, size, true);
++                    }
++                }
++                // best first (few elements)
++                for (int a = 1; a < size; a++) {
++                    int v = heap[a];
++                    int b = a - 1;
++                    while (b >= 0 && key[heap[b]] > key[v]) {
++                        heap[b + 1] = heap[b];
++                        b--;
++                    }
++                    heap[b + 1] = v;
++                }
++            } else {
++                for (int k = 0; k < n; k++) {
++                    heap[k] = k;
++                }
++                size = n;
++                for (int k = size / 2 - 1; k >= 0; k--) {
++                    mcplusSiftDown(heap, key, k, size, false);
++                }
 +            }
++            int next = 0;
 +            while (size > 0 && (built == 0 || System.nanoTime() < deadline) && (!threaded || McplusChunkBuilder.canSubmit())) {
-+                int best = heap[0];
-+                heap[0] = heap[--size];
-+                mcplusSiftDown(heap, key, 0, size);
++                int best;
++                if (threaded) {
++                    best = heap[next++];
++                    size--;
++                } else {
++                    best = heap[0];
++                    heap[0] = heap[--size];
++                    mcplusSiftDown(heap, key, 0, size, false);
++                }
 +                WorldRenderer r = far[best];
 +                if (threaded) {
 +                    McplusChunkBuilder.submit(r); // built on a background thread, uploaded in a later frame
@@ -922,7 +981,7 @@
      }
  
      public boolean updateRenderers(EntityLivingBase var1, boolean var2) {
-@@ -1368,7 +1752,29 @@
+@@ -1368,7 +1811,29 @@
          var2.draw();
      }
  
@@ -952,7 +1011,7 @@
          int var7 = MathHelper.bucketInt(var1, 16);
          int var8 = MathHelper.bucketInt(var2, 16);
          int var9 = MathHelper.bucketInt(var3, 16);
-@@ -1421,10 +1827,16 @@
+@@ -1421,10 +1886,16 @@
      }
  
      public void clipRenderersByFrustum(ICamera var1, float var2) {
@@ -969,7 +1028,7 @@
          }
  
          this.frustumCheckOffset++;
-@@ -1462,6 +1874,9 @@
+@@ -1462,6 +1933,9 @@
      }
  
      public EntityFX doSpawnParticle(String var1, double var2, double var4, double var6, double var8, double var10, double var12) {
@@ -979,7 +1038,7 @@
          if (this.mc != null && this.mc.renderViewEntity != null && this.mc.effectRenderer != null) {
              int var14 = this.mc.gameSettings.particleSetting;
              if (var14 == 1 && this.theWorld.rand.nextInt(3) == 0) {
-@@ -1606,6 +2021,7 @@
+@@ -1606,6 +2080,7 @@
  
      public void deleteAllDisplayLists() {
          GLAllocation.deleteDisplayLists(this.glRenderListBase);

@@ -1,0 +1,50 @@
+--- a/src/net/minecraft/src/DataWatcher.java
++++ b/src/net/minecraft/src/DataWatcher.java
+@@ -13,6 +13,8 @@
+     private boolean isBlank = true;
+     private static final HashMap dataTypes = new HashMap();
+     private final Map watchedObjects = new HashMap();
++    /** mcplus: the same objects by id (0-31): read many times per entity per tick, without boxing, hashing or locking. */
++    private final WatchableObject[] mcplusById = new WatchableObject[32];
+     private boolean objectChanged;
+     private ReadWriteLock lock = new ReentrantReadWriteLock();
+ 
+@@ -33,6 +35,7 @@
+         WatchableObject var4 = new WatchableObject(var3, var1, var2);
+         this.lock.writeLock().lock();
+         this.watchedObjects.put(var1, var4);
++        this.mcplusById[var1] = var4;
+         this.lock.writeLock().unlock();
+         this.isBlank = false;
+     }
+@@ -41,6 +44,7 @@
+         WatchableObject var3 = new WatchableObject(var2, var1, null);
+         this.lock.writeLock().lock();
+         this.watchedObjects.put(var1, var3);
++        this.mcplusById[var1 & 31] = var3;
+         this.lock.writeLock().unlock();
+         this.isBlank = false;
+     }
+@@ -70,20 +74,8 @@
+     }
+ 
+     private WatchableObject getWatchedObject(int var1) {
+-        this.lock.readLock().lock();
+-
+-        WatchableObject var2;
+-        try {
+-            var2 = (WatchableObject)this.watchedObjects.get(var1);
+-        } catch (Throwable var6) {
+-            CrashReport var4 = CrashReport.makeCrashReport(var6, "Getting synched entity data");
+-            CrashReportCategory var5 = var4.makeCategory("Synched entity data");
+-            var5.addCrashSection("Data ID", var1);
+-            throw new ReportedException(var4);
+-        }
+-
+-        this.lock.readLock().unlock();
+-        return var2;
++        // mcplus: an array read (objects are only ever added, and a reference read is atomic)
++        return var1 >= 0 && var1 < 32 ? this.mcplusById[var1] : null;
+     }
+ 
+     public void updateObject(int var1, Object var2) {

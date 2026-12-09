@@ -30,7 +30,7 @@
      }
  
      @Override
-@@ -81,73 +67,75 @@
+@@ -81,73 +67,93 @@
          }
      }
  
@@ -49,43 +49,61 @@
 +        return mcplusSupported(w, x, y, z, range, false);
 +    }
 +
++    /** Search buffers, reused (a stamp per cell instead of clearing): searches run for every leaf a tree grows. */
++    private static final ThreadLocal<int[][]> MCPLUS_SEARCH = new ThreadLocal<int[][]>();
++    private static final int[] MCPLUS_DX = {-1, 1, 0, 0, 0, 0};
++    private static final int[] MCPLUS_DY = {0, 0, -1, 1, 0, 0};
++    private static final int[] MCPLUS_DZ = {0, 0, 0, 0, -1, 1};
++
 +    /** loadedOnly: never load chunks; an unloaded block counts as support (unknown). */
 +    static boolean mcplusSupported(World w, int x, int y, int z, int range, boolean loadedOnly) {
 +        int size = range * 2 + 1;
-+        boolean[] seen = new boolean[size * size * size];
-+        int[] queue = new int[size * size * size];
++        int[][] buf = MCPLUS_SEARCH.get();
++        if (buf == null || buf[0].length != size * size * size) {
++            buf = new int[][] {new int[size * size * size], new int[size * size * size], {0}};
++            MCPLUS_SEARCH.set(buf);
++        }
++        int[] seen = buf[0];
++        int[] queue = buf[1]; // offsets from the leaf + range, 5 bits each (x, y, z)
++        int stamp = ++buf[2][0];
++        if (stamp == Integer.MAX_VALUE) {
++            java.util.Arrays.fill(seen, 0);
++            stamp = buf[2][0] = 1;
++        }
 +        int head = 0;
 +        int tail = 0;
-+        int c = range * size * size + range * size + range;
-+        seen[c] = true;
-+        queue[tail++] = c;
++        seen[(range * size + range) * size + range] = stamp;
++        queue[tail++] = range << 10 | range << 5 | range;
 +        for (int depth = 0; depth < range && head < tail; depth++) {
 +            for (int end = tail; head < end; head++) {
-+                int i = queue[head];
-+                int dx = i / (size * size) - range;
-+                int dy = i / size % size - range;
-+                int dz = i % size - range;
++                int q = queue[head];
++                int ox = q >> 10;
++                int oy = q >> 5 & 31;
++                int oz = q & 31;
 +                for (int f = 0; f < 6; f++) {
-+                    int nx = dx + (f == 0 ? -1 : f == 1 ? 1 : 0);
-+                    int ny = dy + (f == 2 ? -1 : f == 3 ? 1 : 0);
-+                    int nz = dz + (f == 4 ? -1 : f == 5 ? 1 : 0);
-+                    if (nx < -range || nx > range || ny < -range || ny > range || nz < -range || nz > range) {
++                    int nx = ox + MCPLUS_DX[f];
++                    int ny = oy + MCPLUS_DY[f];
++                    int nz = oz + MCPLUS_DZ[f];
++                    if (nx < 0 || nx >= size || ny < 0 || ny >= size || nz < 0 || nz >= size) {
 +                        continue;
 +                    }
-+                    int n = (nx + range) * size * size + (ny + range) * size + nz + range;
-+                    if (seen[n]) {
++                    int n = (nx * size + ny) * size + nz;
++                    if (seen[n] == stamp) {
 +                        continue;
 +                    }
-+                    seen[n] = true;
-+                    if (loadedOnly && !w.blockExists(x + nx, y + ny, z + nz)) {
++                    seen[n] = stamp;
++                    int bx = x + nx - range;
++                    int by = y + ny - range;
++                    int bz = z + nz - range;
++                    if (loadedOnly && !w.blockExists(bx, by, bz)) {
 +                        return true;
 +                    }
-+                    int id = w.getBlockId(x + nx, y + ny, z + nz);
++                    int id = w.getBlockId(bx, by, bz);
 +                    if (id == Block.wood.blockID) {
 +                        return true;
 +                    }
 +                    if (id == Block.leaves.blockID) {
-+                        queue[tail++] = n;
++                        queue[tail++] = nx << 10 | ny << 5 | nz;
 +                    }
 +                }
 +            }

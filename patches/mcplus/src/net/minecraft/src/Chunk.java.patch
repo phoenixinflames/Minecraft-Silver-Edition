@@ -1,9 +1,44 @@
 --- a/src/net/minecraft/src/Chunk.java
 +++ b/src/net/minecraft/src/Chunk.java
-@@ -157,6 +157,18 @@
-         }
+@@ -89,17 +89,22 @@
      }
  
+     public void generateHeightMap() {
+-        int var1 = this.getTopFilledSegment();
+-
++        // mcplus: walks each column's sections from the top straight through the block arrays, skipping empty
++        // sections (vanilla looked up every block from the top filled section down; every chunk a client receives)
+         for (int var2 = 0; var2 < 16; var2++) {
+             for (int var3 = 0; var3 < 16; var3++) {
+                 this.precipitationHeightMap[var2 + (var3 << 4)] = -999;
+-
+-                for (int var4 = var1 + 16 - 1; var4 > 0; var4--) {
+-                    int var5 = this.getBlockID(var2, var4 - 1, var3);
+-                    if (Block.lightOpacity[var5] != 0) {
+-                        this.heightMap[var3 << 4 | var2] = var4;
+-                        break;
++                columns:
++                for (int sec = this.storageArrays.length - 1; sec >= 0; sec--) {
++                    ExtendedBlockStorage st = this.storageArrays[sec];
++                    if (st == null || st.isEmpty()) {
++                        continue;
++                    }
++                    for (int y = 15; y >= 0; y--) {
++                        if (Block.lightOpacity[st.getExtBlockID(var2, y, var3)] != 0) {
++                            this.heightMap[var3 << 4 | var2] = (sec << 4) + y + 1;
++                            break columns;
++                        }
+                     }
+                 }
+             }
+@@ -153,6 +158,18 @@
+         for (int var7 = 0; var7 < 16; var7++) {
+             for (int var8 = 0; var8 < 16; var8++) {
+                 this.propagateSkylightOcclusion(var7, var8);
++            }
++        }
++    }
++
 +    /** mcplus: true once the one-time relight after generation has run (saved with the chunk). */
 +    public boolean mcplusLightFixed;
 +
@@ -12,14 +47,10 @@
 +        for (int x = 0; x < 16; x++) {
 +            for (int z = 0; z < 16; z++) {
 +                this.propagateSkylightOcclusion(x, z);
-+            }
-+        }
-+    }
-+
-     private void propagateSkylightOcclusion(int var1, int var2) {
-         this.updateSkylightColumns[var1 + var2 * 16] = true;
-         this.isGapLightingUpdated = true;
-@@ -790,7 +802,11 @@
+             }
+         }
+     }
+@@ -790,7 +807,11 @@
          this.storageArrays = var1;
      }
  
@@ -31,7 +62,7 @@
          int var5 = 0;
          boolean var6 = !this.worldObj.provider.hasNoSky;
  
-@@ -893,6 +909,18 @@
+@@ -893,6 +914,18 @@
          this.queuedLightChecks = 0;
      }
  

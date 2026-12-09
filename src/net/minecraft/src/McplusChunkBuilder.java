@@ -193,8 +193,11 @@ public final class McplusChunkBuilder {
                 unsafe |= m1.getDeclaringClass() != Block.class || m2.getDeclaringClass() != Block.class;
                 // drawn from their own render bounds, never the Block's (RenderBlocks.mcplusOffThread)
                 Class<?> c = b.getClass();
-                if (!b.hasTileEntity() && (c == BlockFence.class && b.getRenderType() == 11 || c == BlockPane.class && b.getRenderType() == 18
-                    || c == BlockVine.class && b.getRenderType() == 20)) {
+                int type = b.getRenderType();
+                if (!b.hasTileEntity() && (c == BlockFence.class && type == 11 || c == BlockPane.class && type == 18
+                    || c == BlockVine.class && type == 20 || c == BlockSnow.class && type == 0
+                    || b instanceof BlockTorch && type == 2 || b instanceof BlockRailBase && type == 9
+                    || c == BlockLilyPad.class && type == 23 || c == BlockCocoa.class && type == 28)) {
                     unsafe = false;
                 }
             } catch (Exception e) {
@@ -211,6 +214,10 @@ public final class McplusChunkBuilder {
                 case 11: // fences
                 case 18: // panes and iron bars
                 case 20: // vines
+                case 2: // torches
+                case 9: // rails
+                case 23: // lily pads
+                case 28: // cocoa
                     break;
                 default:
                     unsafe = true;
@@ -256,6 +263,12 @@ public final class McplusChunkBuilder {
     static boolean canSubmit() {
         start();
         return inFlight < threads * 3;
+    }
+
+    /** Jobs the builders can still take now. */
+    static int freeSlots() {
+        start();
+        return threads * 3 - inFlight;
     }
 
     static int inFlight() {

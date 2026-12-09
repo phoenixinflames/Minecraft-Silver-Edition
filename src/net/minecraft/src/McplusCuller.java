@@ -25,18 +25,19 @@ final class McplusCuller {
     private final WorldRenderer[] slots;
     private final long[] vis;
     private final boolean[] geometry;
-    private final int[] secX;
-    private final int[] secZ;
-    private final int[] frame;
+    /** Section x (high half) and z (low half) each slot holds now. */
+    private final long[] pos;
+    /** 2 * frame when the walk reached the slot in that frame, 2 * frame + 1 when it found it off screen. */
+    private final int[] mark;
     private final int[] queue;
     private final int[] info;
-    /** Frame in which a section was found outside the frustum (so it isn't tested again from another side). */
-    private final int[] outside;
     /** This frame's frustum planes as a*x + b*y + c*z + k over section origins (see prepare). */
     private final double[] plane = new double[24];
     private int curFrame;
     /** Last walk's inputs: the same inputs and no section changed means the same result. */
     boolean dirty = true;
+    /** Only some sections' "anything to draw" changed: the last walk's draw list just needs filtering again. */
+    private boolean geometryDirty;
     private final double[] lastIn = new double[6];
     private final float[] lastPlanes = new float[24];
     /** Walks skipped because nothing changed (self-test). */
@@ -57,31 +58,38 @@ final class McplusCuller {
         this.slots = renderers;
         this.vis = new long[n];
         this.geometry = new boolean[n];
-        this.secX = new int[n];
-        this.secZ = new int[n];
-        this.frame = new int[n];
+        this.pos = new long[n];
+        this.mark = new int[n];
         this.queue = new int[n];
         this.info = new int[n];
-        this.outside = new int[n];
         this.visible = new WorldRenderer[n];
         for (int i = 0; i < n; i++) {
             WorldRenderer wr = renderers[i];
             wr.mcplusCuller = this;
             wr.mcplusSlot = i;
-            this.frame[i] = -1;
-            this.outside[i] = -1;
+            this.mark[i] = -1;
+            this.pos[i] = Long.MIN_VALUE;
             this.changed(wr);
         }
     }
 
     /** A renderer moved or was rebuilt (main thread). */
     void changed(WorldRenderer wr) {
-        this.dirty = true;
         int s = wr.mcplusSlot;
+        long p = key(wr.posX >> 4, wr.posZ >> 4);
+        boolean g = !wr.skipRenderPass[0] || !wr.skipRenderPass[1];
+        if (this.vis[s] != wr.mcplusVis || this.pos[s] != p) {
+            this.dirty = true; // the way through it changed, or it moved: walk again
+        } else if (this.geometry[s] != g) {
+            this.geometryDirty = true;
+        }
         this.vis[s] = wr.mcplusVis;
-        this.geometry[s] = !wr.skipRenderPass[0] || !wr.skipRenderPass[1];
-        this.secX[s] = wr.posX >> 4;
-        this.secZ[s] = wr.posZ >> 4;
+        this.geometry[s] = g;
+        this.pos[s] = p;
+    }
+
+    private static long key(int x, int z) {
+        return (long) x << 32 | z & 0xFFFFFFFFL;
     }
 
     /** Grid slot holding this section, or -1 if it isn't in the grid right now. */
@@ -90,11 +98,11 @@ final class McplusCuller {
             return -1;
         }
         int s = (Math.floorMod(z, this.d) * this.h + y) * this.w + Math.floorMod(x, this.w);
-        return this.secX[s] == x && this.secZ[s] == z ? s : -1;
+        return this.pos[s] == key(x, z) ? s : -1;
     }
 
     boolean seen(WorldRenderer wr) {
-        return this.all || this.frame[wr.mcplusSlot] == this.curFrame;
+        return this.all || this.mark[wr.mcplusSlot] == this.curFrame * 2;
     }
 
     /** False only for a section in the grid that the walk didn't reach. */
@@ -103,7 +111,7 @@ final class McplusCuller {
             return true;
         }
         int s = this.slot(x, y, z);
-        return s < 0 || this.frame[s] == this.curFrame;
+        return s < 0 || this.mark[s] == this.curFrame * 2;
     }
 
     /**
@@ -175,14 +183,29 @@ final class McplusCuller {
             // standing still and nothing rebuilt: same walk (vanilla's frustum pass, which changes isInFrustum,
             // only runs while the walk is off and then marks this dirty)
             this.skipped++;
+            if (this.geometryDirty) {
+                // sections that got or lost geometry: the same sections are reached, only the draw list changes
+                this.geometryDirty = false;
+                this.visibleCount = 0;
+                for (int i = 0; i < this.reached; i++) {
+                    int r = this.queue[i];
+                    if (this.geometry[r]) {
+                        WorldRenderer wr = this.slots[r];
+                        wr.isInFrustum = true;
+                        this.visible[this.visibleCount++] = wr;
+                    }
+                }
+            }
             return true;
         }
         this.dirty = false;
+        this.geometryDirty = false;
         this.remember(cx, cy, cz, fx, fy, fz, planes);
         this.curFrame++;
         this.visibleCount = 0;
         this.reached = 0;
-        int frameNo = this.curFrame;
+        int reachedMark = this.curFrame * 2;
+        int offMark = reachedMark + 1;
         int sx = MathHelper.floor_double(cx) >> 4;
         int sy = MathHelper.floor_double(cy) >> 4;
         int sz = MathHelper.floor_double(cz) >> 4;
@@ -193,14 +216,17 @@ final class McplusCuller {
         }
         this.all = false;
         int[] q = this.queue;
-        int[] in = this.info; // bits 0-5: directions travelled, bits 8-10: face entered by (7 = start)
+        // bits 0-5: directions travelled, bits 8-10: face entered by (7 = start), then the slot's grid position
+        // (x bits 11-17, y bits 18-22, z bits 23-29), so the walk needs no divisions
+        int[] in = this.info;
+        int[] mk = this.mark;
+        long[] ps = this.pos;
         int head = 0;
         int tail = 0;
-        this.frame[start] = frameNo;
+        mk[start] = reachedMark;
         q[tail] = start;
-        in[tail++] = 7 << 8;
+        in[tail++] = 7 << 8 | (start % this.w) << 11 | (start / this.w % this.h) << 18 | (start / (this.w * this.h)) << 23;
         this.prepare(planes, fx, fy, fz);
-        int[] out = this.outside;
         while (head < tail) {
             int s = q[head];
             int inf = in[head++];
@@ -210,13 +236,14 @@ final class McplusCuller {
                 this.visible[this.visibleCount++] = wr;
             }
             int dirs = inf & 63;
-            int entered = inf >> 8;
+            int entered = inf >> 8 & 7;
             long v = this.vis[s];
-            int x = this.secX[s];
-            int z = this.secZ[s];
-            int ix = s % this.w;
-            int iy = s / this.w % this.h;
-            int iz = s / (this.w * this.h);
+            long p = ps[s];
+            int x = (int) (p >> 32);
+            int z = (int) p;
+            int ix = inf >> 11 & 127;
+            int iy = inf >> 18 & 31;
+            int iz = inf >> 23 & 127;
             for (int dir = 0; dir < 6; dir++) {
                 if ((dirs >> (dir ^ 1) & 1) != 0) {
                     continue; // never back towards the camera
@@ -235,16 +262,16 @@ final class McplusCuller {
                 int n = (niz * this.h + ny) * this.w + nix;
                 int nx = x + DX[dir];
                 int nz = z + DZ[dir];
-                if (this.secX[n] != nx || this.secZ[n] != nz || this.frame[n] == frameNo || out[n] == frameNo) {
-                    continue; // outside the loaded grid, already reached, or already found off screen
+                if (mk[n] >= reachedMark || ps[n] != key(nx, nz)) {
+                    continue; // already reached or found off screen, or outside the loaded grid
                 }
                 if (!this.inFrustum(nx << 4, ny << 4, nz << 4)) {
-                    out[n] = frameNo;
+                    mk[n] = offMark;
                     continue;
                 }
-                this.frame[n] = frameNo;
+                mk[n] = reachedMark;
                 q[tail] = n;
-                in[tail++] = (dirs | 1 << dir) | (dir ^ 1) << 8;
+                in[tail++] = (dirs | 1 << dir) | (dir ^ 1) << 8 | nix << 11 | ny << 18 | niz << 23;
             }
         }
         this.reached = tail;
