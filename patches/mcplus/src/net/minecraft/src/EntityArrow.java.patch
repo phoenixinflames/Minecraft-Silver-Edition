@@ -1,0 +1,13 @@
+--- a/src/net/minecraft/src/EntityArrow.java
++++ b/src/net/minecraft/src/EntityArrow.java
+@@ -205,6 +205,10 @@
+                     || this.shootingEntity instanceof EntityPlayer && !((EntityPlayer)this.shootingEntity).canAttackPlayer(var22)) {
+                     var4 = null;
+                 }
++            }
++
++            if (var4 != null && var4.entityHit != null && this.worldObj.isRemote && !McplusProjectiles.VANILLA) {
++                var4 = null; // mcplus: the server decides entity hits (the client bounced arrows off every mob)
+             }
+ 
+             if (var4 != null) {

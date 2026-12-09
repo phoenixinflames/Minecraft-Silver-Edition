@@ -91,6 +91,8 @@ memory at launch.
 - Blocks you mined coming back when the server lags; rubber-banding in single player.
 - Mobs and items shown in slightly wrong places in single player (positions are now exact); jittery mobs when walking past or hitting them.
 - Knockback that showed a tick late and snapped back.
+- Projectiles out of sync: fireballs (ghast, blaze, wither skulls) and arrows were only sent every 10 or 20 ticks, a
+  punched fireball kept curving back at you on screen, and arrows landed in a different spot than on the server.
 - Players who teleport staying invisible to others until they walk a few blocks.
 - Players sinking into the ground while their chunk is still loading.
 - Chickens flapping forever on the ground.

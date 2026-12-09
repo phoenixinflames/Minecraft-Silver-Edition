@@ -1,0 +1,20 @@
+--- a/src/net/minecraft/src/EntityFireball.java
++++ b/src/net/minecraft/src/EntityFireball.java
+@@ -64,6 +64,9 @@
+         if (this.worldObj.isRemote
+             || (this.shootingEntity == null || !this.shootingEntity.isDead) && this.worldObj.blockExists((int)this.posX, (int)this.posY, (int)this.posZ)) {
+             super.onUpdate();
++            if (!this.worldObj.isRemote && this.ticksExisted % 4 == 0) {
++                McplusProjectiles.sendAccel(this); // mcplus: corrects a client that guessed a punch wrong
++            }
+             this.setFire(1);
+             if (this.inGround) {
+                 int var1 = this.worldObj.getBlockId(this.xTile, this.yTile, this.zTile);
+@@ -240,6 +243,7 @@
+                 this.accelerationX = this.motionX * 0.1;
+                 this.accelerationY = this.motionY * 0.1;
+                 this.accelerationZ = this.motionZ * 0.1;
++                McplusProjectiles.sendAccel(this); // mcplus
+             }
+ 
+             if (var1.getEntity() instanceof EntityLivingBase) {

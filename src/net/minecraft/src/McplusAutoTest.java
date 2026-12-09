@@ -49,6 +49,7 @@ public final class McplusAutoTest {
     private static final boolean BLOCKS = flag("mcplus.autotest.blocks");
     /** Knockback: hits a pig and compares when the client and the server copy start moving. */
     private static final boolean KNOCK = flag("mcplus.autotest.knock");
+    private static final boolean PROJ = flag("mcplus.autotest.proj");
     private static final boolean MOBS = flag("mcplus.autotest.mobs");
     private static final boolean SPLASH = flag("mcplus.autotest.splash");
     private static final boolean PADUI = flag("mcplus.autotest.padui");
@@ -64,6 +65,10 @@ public final class McplusAutoTest {
     private static double mobCowX, mobCowZ;
     private static boolean mobWasCreative;
     private static int knockId, knockTick, knockRound, knockClientAt, knockServerAt;
+    private static volatile int projId = -1;
+    private static int projRound, projTick, projPx, projPy, projPz;
+    private static double projOff;
+    private static final java.util.List<double[]> projPath = new java.util.ArrayList<double[]>();
     private static double knockCx, knockCz, knockSx, knockSz, knockGap;
     private static final boolean CULL = flag("mcplus.autotest.cull");
     /** GPU timer queries on terrain draws (they make the CPU wait for the GPU, so only for the cull test). */
@@ -234,6 +239,14 @@ public final class McplusAutoTest {
         report.append(s).append('\n');
     }
 
+    private static double segDist(double x, double y, double z, double[] a, double[] b) {
+        double dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2];
+        double len = dx * dx + dy * dy + dz * dz;
+        double t = len <= 0.0 ? 0.0 : Math.max(0.0, Math.min(1.0, ((x - a[0]) * dx + (y - a[1]) * dy + (z - a[2]) * dz) / len));
+        double ex = a[0] + dx * t - x, ey = a[1] + dy * t - y, ez = a[2] + dz * t - z;
+        return Math.sqrt(ex * ex + ey * ey + ez * ez);
+    }
+
     private static void next(int p) {
         phase = p;
         phaseStart = System.currentTimeMillis();
@@ -317,6 +330,9 @@ public final class McplusAutoTest {
                         next(110);
                     } else if (elapsed() > 3000 && BLOCKS) {
                         next(100);
+                    } else if (elapsed() > 3000 && PROJ) {
+                        projRound = 0;
+                        next(280);
                     } else if (elapsed() > 3000 && KNOCK) {
                         next(240);
                     } else if (elapsed() > 3000 && MOBS) {
@@ -1208,6 +1224,107 @@ public final class McplusAutoTest {
                         } else {
                             mc.thePlayer.sendChatMessage("/tp " + MathHelper.floor_double(s.posX) + ".5 " + MathHelper.floor_double(s.posY) + " " + (MathHelper.floor_double(s.posZ) - 2) + ".5");
                             next(241);
+                        }
+                    }
+                    break;
+                }
+                case 280: {
+                    // projectiles: how far the client's projectile strays from the server's path
+                    WorldServer w = MinecraftServer.getServer().worldServers[0];
+                    if (projRound == 0) {
+                        projPx = MathHelper.floor_double(mc.thePlayer.posX);
+                        projPz = MathHelper.floor_double(mc.thePlayer.posZ);
+                        projPy = 150;
+                        mc.thePlayer.sendChatMessage("/tp " + projPx + ".5 " + (projPy + 1) + " " + projPz + ".5");
+                    }
+                    mc.thePlayer.rotationYaw = 90.0F; // looking towards -x: a punched fireball comes back this way
+                    mc.thePlayer.rotationPitch = 0.0F;
+                    final int round = projRound;
+                    final int px = projPx, py = projPy, pz = projPz;
+                    projId = -1;
+                    w.mcplusTasks.add(() -> {
+                        if (round == 0) {
+                            for (int x = -4; x <= 40; x++) {
+                                for (int z = -3; z <= 3; z++) {
+                                    w.setBlock(px + x, py, pz + z, Block.stone.blockID, 0, 2);
+                                    for (int y = 1; y < 12; y++) {
+                                        w.setBlock(px + x, py + y, pz + z, 0, 0, 2);
+                                    }
+                                }
+                            }
+                        }
+                        Entity e;
+                        if (round <= 1) {
+                            e = new EntityLargeFireball(w, px + 2.5, py + 8.0, pz + 0.5, 1.0, 0.0, 0.0);
+                        } else {
+                            if (round == 3) {
+                                EntityPig pig = new EntityPig(w);
+                                pig.setLocationAndAngles(px + 8.5, py + 1, pz + 0.5, 0.0F, 0.0F);
+                                pig.getEntityAttribute(SharedMonsterAttributes.movementSpeed).setAttribute(0.0);
+                                w.spawnEntityInWorld(pig);
+                                pig.hurtResistantTime = 20; // the arrow can't hurt it: it bounces off
+                                pig.lastDamage = 1000.0F;
+                            }
+                            EntityArrow a = new EntityArrow(w, px + 2.5, py + 1.5, pz + 0.5);
+                            a.setThrowableHeading(1.0, round == 3 ? 0.02 : 0.25, 0.0, round == 3 ? 2.0F : 1.2F, 0.0F);
+                            e = a;
+                        }
+                        w.spawnEntityInWorld(e);
+                        projId = e.entityId;
+                    });
+                    projTick = 0;
+                    projOff = 0.0;
+                    projPath.clear();
+                    next(281);
+                    break;
+                }
+                case 281: {
+                    if (projId < 0 || elapsed() < 1500 && projRound == 0) {
+                        break;
+                    }
+                    WorldServer w = MinecraftServer.getServer().worldServers[0];
+                    Entity c = mc.theWorld.getEntityByID(projId);
+                    Entity s = w.getEntityByID(projId);
+                    projTick++;
+                    if (projTick == 6 && projRound == 1 && s instanceof EntityFireball) {
+                        EntityPlayerMP sp = (EntityPlayerMP) w.playerEntities.get(0);
+                        final Entity fs = s;
+                        w.mcplusTasks.add(() -> fs.attackEntityFrom(DamageSource.causePlayerDamage(sp), 1.0F)); // punched back
+                    }
+                    if (s != null && !s.isDead) {
+                        projPath.add(new double[] {s.posX, s.posY, s.posZ});
+                    }
+                    if (c != null && s != null && !s.isDead && projPath.size() > 1) {
+                        // distance from the client's projectile to the path the server's took over the last ticks
+                        // (plus one tick ahead), so a tick of delay between the two doesn't count
+                        java.util.List<double[]> pts = new java.util.ArrayList<double[]>(projPath.subList(Math.max(0, projPath.size() - 6), projPath.size()));
+                        pts.add(new double[] {s.posX + s.motionX * 2.0, s.posY + s.motionY * 2.0, s.posZ + s.motionZ * 2.0});
+                        double best = Double.MAX_VALUE;
+                        for (int i = 0; i + 1 < pts.size(); i++) {
+                            best = Math.min(best, segDist(c.posX, c.posY, c.posZ, pts.get(i), pts.get(i + 1)));
+                        }
+                        projOff = Math.max(projOff, best);
+                    }
+                    if (projTick >= (projRound <= 1 ? 30 : 50)) {
+                        String[] names = {"ghast fireball", "fireball punched back", "arrow landing", "arrow bouncing off a mob"};
+                        double fin = c != null && s != null && !s.isDead ? Math.sqrt(c.getDistanceSqToEntity(s)) : -1.0;
+                        line(String.format(Locale.ROOT, "projectile %s (%s): max gap from the server's path %.2f blocks, final gap %.2f (-1: gone)",
+                            names[projRound], McplusProjectiles.VANILLA ? "vanilla" : "fixed", projOff, fin));
+                        final Entity fs = s;
+                        w.mcplusTasks.add(() -> {
+                            if (fs != null) {
+                                fs.setDead();
+                            }
+                            for (Object o : w.loadedEntityList) {
+                                if (o instanceof EntityPig) {
+                                    ((Entity) o).setDead();
+                                }
+                            }
+                        });
+                        if (++projRound >= 4) {
+                            next(8);
+                        } else {
+                            next(280);
                         }
                     }
                     break;
