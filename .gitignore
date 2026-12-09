@@ -34,6 +34,7 @@
 !/src/net/minecraft/src/GuiMcplusResourcePacks.java
 !/src/net/minecraft/src/GuiMcplusSplash.java
 !/src/net/minecraft/src/McplusAutoTest.java
+!/src/net/minecraft/src/McplusBenchmark.java
 !/src/net/minecraft/src/McplusBetaChunkManager.java
 !/src/net/minecraft/src/McplusBetaChunkProvider.java
 !/src/net/minecraft/src/McplusBetaNoise.java

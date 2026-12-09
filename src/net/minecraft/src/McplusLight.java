@@ -31,7 +31,7 @@ public final class McplusLight {
 
     /** Returns true if a relight was queued for this chunk now. */
     static boolean needsRelight(WorldServer world, Chunk c) {
-        if (DISABLED || c.mcplusLightFixed || !c.isTerrainPopulated || world.provider.hasNoSky) {
+        if (DISABLED || c.mcplusLightFixed || !c.isTerrainPopulated) {
             return false;
         }
         int cx = c.xPosition;
@@ -48,7 +48,14 @@ public final class McplusLight {
                 }
             }
         }
-        c.mcplusFlagAllGaps();
+        if (world.provider.hasNoSky) {
+            // Nether and End: no sky light, but generation leaves the lava seas' block light out. Vanilla fixed
+            // it with light checks spread over 25 s per chunk, on the server and again on every client (the
+            // client's ran on the game thread and stuttered). Done here at once, so clients can skip theirs.
+            c.mcplusFinishRelightChecks();
+        } else {
+            c.mcplusFlagAllGaps();
+        }
         c.mcplusLightFixed = true;
         for (int dx = -1; dx <= 1; dx++) {
             for (int dz = -1; dz <= 1; dz++) {

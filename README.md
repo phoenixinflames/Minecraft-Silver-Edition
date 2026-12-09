@@ -48,7 +48,13 @@ memory at launch.
   - World types: Beta 1.7.3 terrain and Legacy Console island sizes.
 - **Smooth single player:** the game and its built-in server tick in step, as single player did before 1.3. Every
   tick you see shows exactly one server tick, so mobs, items and projectiles move evenly and are one tick behind
-  instead of three to five. Hosted worlds and servers keep vanilla timing.
+  instead of three to five. The game never waits for the server, so it never runs in slow motion. Hosted worlds and
+  servers keep vanilla timing.
+- **Benchmark recorder:** type `/benchmark` in chat to start recording, and again (or leave the world) to save
+  `benchmarks/benchmark_<date>.txt`: average FPS, 1% and 0.1% lows, frame time percentiles, stutters, server tick
+  times, memory, the slowest frames with what they spent their time on, and one line per second.
+- **Dimension music:** the Nether plays its own music and the End plays its track (the files were already
+  downloaded but never used in 1.6.4).
 - **Fixes:** dozens of vanilla bugs, see below.
 
 ## Vanilla bug fixes
@@ -104,6 +110,10 @@ memory at launch.
   building a snow golem, iron golem or Wither, hearts when animals breed, and endermen's teleport trail.
 - Projectiles out of sync: fireballs (ghast, blaze, wither skulls) and arrows were only sent every 10 or 20 ticks, a
   punched fireball kept curving back at you on screen, and arrows landed in a different spot than on the server.
+  A fireball you punch now flies back at once, where your crosshair points.
+- Stutters while exploring the Nether: the game re-checked the light of every freshly generated Nether chunk (on top
+  of the server doing the same), and new fire, glowstone and lava each re-flooded the light around them in one
+  frame (up to 80 ms). The server now finishes Nether lighting once, and the game spreads light updates over frames.
 - Players who teleport staying invisible to others until they walk a few blocks.
 - Players sinking into the ground while their chunk is still loading.
 - Chickens flapping forever on the ground.

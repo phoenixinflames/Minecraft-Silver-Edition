@@ -141,18 +141,25 @@
          Display.update();
      }
  
-@@ -534,9 +522,17 @@
+@@ -436,6 +424,7 @@
+     }
+ 
+     public void shutdownMinecraftApplet() {
++        McplusBenchmark.stopIfOn(this); // mcplus
+         try {
+             this.statFileWriter.syncStats();
+             this.getLogAgent().logInfo("Stopping!");
+@@ -534,9 +523,16 @@
  
          long var6 = System.nanoTime();
          this.mcProfiler.startSection("tick");
 +        McplusController.frame(this); // mcplus: gamepad
  
          for (int var3 = 0; var3 < this.timer.elapsedTicks; var3++) {
-+            if (McplusTickSync.holdTick()) { // mcplus: our server is still on its tick: draw, and tick in a later frame
-+                this.timer.mcplusHold(this.timer.elapsedTicks - var3);
-+                break;
-+            }
++            McplusTickSync.waitForServer(var3 > 0); // mcplus: low frame rate: the server's tick may still be running
++            long mcplusT = McplusBenchmark.begin();
              this.runTick();
++            McplusBenchmark.end(McplusBenchmark.TICKS, mcplusT);
 +        }
 +        if (!this.isGamePaused && !McplusTickSync.OFF) {
 +            this.timer.mcplusCatchUp(); // mcplus: the frame is drawn now, not when the ticks began
@@ -201,11 +208,12 @@
          this.mcProfiler.startSection("root");
          Thread.yield();
          if (Keyboard.isKeyDown(65)) {
-@@ -594,6 +599,11 @@
+@@ -594,6 +599,12 @@
          }
  
          this.screenshotListener();
 +        McplusAutoTest.frame(this, this.timer.renderPartialTicks);
++        McplusBenchmark.frame(this);
 +        if (McplusAutoTest.wantShot) {
 +            McplusAutoTest.wantShot = false;
 +            ScreenShotHelper.saveScreenshot(this.mcDataDir, this.displayWidth, this.displayHeight);
@@ -213,7 +221,7 @@
          if (!this.fullscreen && Display.wasResized()) {
              this.displayWidth = Display.getWidth();
              this.displayHeight = Display.getHeight();
-@@ -632,13 +642,20 @@
+@@ -632,13 +643,20 @@
          }
  
          this.mcProfiler.endSection();
@@ -236,7 +244,7 @@
      }
  
      public void freeMemory() {
-@@ -665,7 +682,7 @@
+@@ -665,7 +683,7 @@
      }
  
      private void screenshotListener() {
@@ -245,7 +253,7 @@
              if (!this.isTakingScreenshot) {
                  this.isTakingScreenshot = true;
                  this.ingameGUI.getChatGUI().printChatMessage(ScreenShotHelper.saveScreenshot(this.mcDataDir, this.displayWidth, this.displayHeight));
-@@ -836,6 +853,7 @@
+@@ -836,6 +854,7 @@
              if (this.isSingleplayer() && !this.theIntegratedServer.getPublic()) {
                  this.sndManager.pauseAllSounds();
              }
@@ -253,7 +261,7 @@
          }
      }
  
-@@ -919,46 +937,229 @@
+@@ -919,46 +938,229 @@
          }
      }
  
@@ -519,7 +527,7 @@
          this.displayWidth = var1 <= 0 ? 1 : var1;
          this.displayHeight = var2 <= 0 ? 1 : var2;
          if (this.currentScreen != null) {
-@@ -970,6 +1171,11 @@
+@@ -970,6 +1172,11 @@
      }
  
      public void runTick() {
@@ -531,7 +539,7 @@
          if (this.rightClickDelayTimer > 0) {
              this.rightClickDelayTimer--;
          }
-@@ -1096,7 +1302,7 @@
+@@ -1096,7 +1303,7 @@
                  }
  
                  if (Keyboard.getEventKeyState()) {
@@ -540,7 +548,7 @@
                          this.toggleFullscreen();
                      } else {
                          if (this.currentScreen != null) {
-@@ -1137,7 +1343,7 @@
+@@ -1137,7 +1344,7 @@
                                  this.gameSettings.saveOptions();
                              }
  
@@ -549,7 +557,7 @@
                                  this.gameSettings.hideGUI = !this.gameSettings.hideGUI;
                              }
  
-@@ -1146,20 +1352,20 @@
+@@ -1146,20 +1353,20 @@
                                  this.gameSettings.showDebugProfilerChart = GuiScreen.isShiftKeyDown();
                              }
  
@@ -573,7 +581,7 @@
                                  this.thePlayer.inventory.currentItem = var9;
                              }
                          }
-@@ -1181,6 +1387,16 @@
+@@ -1181,6 +1388,16 @@
  
              boolean var11 = this.gameSettings.chatVisibility != 2;
  
@@ -590,7 +598,7 @@
              while (this.gameSettings.keyBindInventory.isPressed()) {
                  if (this.playerController.func_110738_j()) {
                      this.thePlayer.func_110322_i();
-@@ -1260,7 +1476,9 @@
+@@ -1260,7 +1477,9 @@
                      this.theWorld.lastLightningBolt--;
                  }
  
@@ -600,7 +608,7 @@
              }
  
              if (!this.isGamePaused) {
-@@ -1302,6 +1520,7 @@
+@@ -1302,6 +1521,7 @@
  
          this.mcProfiler.endSection();
          this.systemTime = getSystemTime();
@@ -608,7 +616,7 @@
      }
  
      public void launchIntegratedServer(String var1, String var2, WorldSettings var3) {
-@@ -1325,6 +1544,9 @@
+@@ -1325,6 +1545,9 @@
          this.loadingScreen.displayProgressMessage(I18n.getString("menu.loadingLevel"));
  
          while (!this.theIntegratedServer.serverIsInRunLoop()) {
@@ -618,12 +626,10 @@
              String var6 = this.theIntegratedServer.getUserMessage();
              if (var6 != null) {
                  this.loadingScreen.resetProgresAndWorkingMessage(I18n.getString(var6));
-@@ -1350,6 +1572,29 @@
- 
-     public void loadWorld(WorldClient var1) {
+@@ -1352,9 +1575,33 @@
          this.loadWorld(var1, "");
-+    }
-+
+     }
+ 
 +    /**
 +     * mcplus: waits until the single player server has stopped and saved. Vanilla returned to the
 +     * menu at once while it was still saving in the background, so quickly reopening or deleting the
@@ -645,10 +651,16 @@
 +            }
 +            Display.processMessages(); // keeps Windows from marking the window "not responding"
 +        }
-     }
- 
++    }
++
      public void loadWorld(WorldClient var1, String var2) {
-@@ -1366,6 +1611,7 @@
+         this.statFileWriter.syncStats();
+         if (var1 == null) {
++            McplusBenchmark.stopIfOn(this); // mcplus: leaving the world saves a running benchmark
+             NetClientHandler var3 = this.getNetHandler();
+             if (var3 != null) {
+                 var3.cleanup();
+@@ -1366,6 +1613,7 @@
  
              if (this.theIntegratedServer != null) {
                  this.theIntegratedServer.initiateShutdown();

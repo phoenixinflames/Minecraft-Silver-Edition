@@ -52,6 +52,9 @@ public final class McplusAutoTest {
     private static final boolean PROJ = flag("mcplus.autotest.proj");
     private static final boolean SMOOTH = flag("mcplus.autotest.smooth");
     private static final boolean LAND = flag("mcplus.autotest.land");
+    private static final boolean TRAVEL = flag("mcplus.autotest.travel");
+    private static int travelTicks;
+    private static double travelX, travelZ;
     /** Landing test: per drop {x, y, z, mesh build to wait for, seen falling (0/1), frames with nothing drawn, frames since done}. */
     private static final java.util.List<int[]> landSpots = new java.util.concurrent.CopyOnWriteArrayList<int[]>();
     private static final boolean MOBS = flag("mcplus.autotest.mobs");
@@ -76,7 +79,7 @@ public final class McplusAutoTest {
     private static final java.util.List<double[]> smoothTicks = new java.util.ArrayList<double[]>();
     private static double smoothBehind;
     private static int smoothBehindN;
-    private static int projRound, projTick, projPx, projPy, projPz;
+    private static int projRound, projTick, projPx, projPy, projPz, projTurned;
     private static double projOff;
     private static boolean projMeasure;
     private static final java.util.List<double[]> projPath = new java.util.ArrayList<double[]>();
@@ -411,6 +414,8 @@ public final class McplusAutoTest {
                         next(100);
                     } else if (elapsed() > 3000 && SMOOTH) {
                         next(290);
+                    } else if (elapsed() > 3000 && TRAVEL) {
+                        next(310);
                     } else if (elapsed() > 3000 && LAND) {
                         next(300);
                     } else if (elapsed() > 3000 && PROJ) {
@@ -537,7 +542,7 @@ public final class McplusAutoTest {
                         }
                         line("block ticks: " + ws0.mcplusStats);
                         steadyBuilds = McplusChunkBuilder.builds.get();
-                        McplusTickSync.holds = McplusTickSync.heldNs = McplusTickSync.ticks = McplusTickSync.tickNs = 0L; // lockstep numbers for the steady phase only
+                        McplusTickSync.waits = McplusTickSync.waitedNs = McplusTickSync.missed = McplusTickSync.ticks = McplusTickSync.tickNs = 0L; // lockstep numbers for the steady phase only
                         RenderGlobal.DBG.clear();
                         steadyRebuilds = WorldRenderer.mcplusRebuilds;
                         next(61);
@@ -559,9 +564,9 @@ public final class McplusAutoTest {
                         line(String.format(Locale.ROOT, "steady (all loaded)  %8.1f %10d   (chunk builds meanwhile: %d background, %d total)", sum / (double) Math.max(1, samples.size()), min,
                             McplusChunkBuilder.builds.get() - steadyBuilds, WorldRenderer.mcplusRebuilds - steadyRebuilds));
                         positionCheck(mc);
-                        line(String.format(Locale.ROOT, "lockstep (steady phase): %d client ticks of %d held for the server (%.0f ms each on average), client tick %.2f ms",
-                            McplusTickSync.holds, McplusTickSync.ticks, McplusTickSync.heldNs / 1e6 / Math.max(1, McplusTickSync.holds),
-                            McplusTickSync.tickNs / 1e6 / Math.max(1, McplusTickSync.ticks)));
+                        line(String.format(Locale.ROOT, "lockstep (steady phase): of %d client ticks, %d waited (%.1f ms on average) and %d found the server still busy; client tick %.2f ms",
+                            McplusTickSync.ticks, McplusTickSync.waits, McplusTickSync.waitedNs / 1e6 / Math.max(1, McplusTickSync.waits),
+                            McplusTickSync.missed, McplusTickSync.tickNs / 1e6 / Math.max(1, McplusTickSync.ticks)));
                         if (RenderGlobal.DBG_DIRTY) {
                             RenderGlobal.DBG.entrySet().stream().sorted((a, b) -> b.getValue() - a.getValue()).limit(12).forEach(e -> line("  dirty " + e.getValue() + " " + e.getKey()));
                         }
@@ -1315,6 +1320,63 @@ public final class McplusAutoTest {
                     }
                     break;
                 }
+                case 310:
+                case 313: {
+                    // flying through new land at 11 blocks/s for 30 s, recorded with /benchmark
+                    boolean nether = phase == 313;
+                    mc.thePlayer.sendChatMessage("/gamemode 1");
+                    travelX = mc.thePlayer.posX;
+                    travelZ = mc.thePlayer.posZ;
+                    travelTicks = 0;
+                    McplusBenchmark.command(mc, "/benchmark");
+                    next(nether ? 314 : 311);
+                    break;
+                }
+                case 311:
+                case 314: {
+                    boolean nether = phase == 314;
+                    travelTicks++;
+                    mc.thePlayer.capabilities.isFlying = true;
+                    mc.thePlayer.motionX = mc.thePlayer.motionY = mc.thePlayer.motionZ = 0.0;
+                    mc.thePlayer.rotationYaw = -90.0F;
+                    mc.thePlayer.rotationPitch = nether ? 0.0F : 15.0F;
+                    mc.thePlayer.setPosition(travelX + 0.55 * travelTicks, nether ? 40.0 : 100.0, travelZ);
+                    if (elapsed() > 30000L) {
+                        McplusBenchmark.command(mc, "/benchmark");
+                        line("travel " + (nether ? "nether" : "overworld") + " (" + (McplusTickSync.OFF ? "vanilla timing" : "tick sync") + "): " + McplusBenchmark.lastSummary);
+                        if (nether) {
+                            next(8);
+                        } else {
+                            WorldServer w = MinecraftServer.getServer().worldServers[0];
+                            EntityPlayerMP sp = (EntityPlayerMP) w.playerEntities.get(0);
+                            w.mcplusTasks.add(() -> {
+                                MinecraftServer.getServer().getConfigurationManager().transferPlayerToDimension(sp, -1);
+                                sp.timeUntilPortal = 100000; // it arrives in a portal: in creative that sent it straight back
+                            });
+                            travelTicks = 0;
+                            McplusBenchmark.command(mc, "/benchmark");
+                            next(312);
+                        }
+                    }
+                    break;
+                }
+                case 312: {
+                    // entering the Nether: does the game run at full speed while it loads?
+                    if (mc.theWorld.provider.dimensionId == -1) {
+                        travelTicks++;
+                    }
+                    if (travelTicks > 0 && travelX != -1e9) {
+                        travelX = -1e9; // first tick in the Nether: time from here
+                        phaseStart = System.currentTimeMillis();
+                        travelTicks = 0;
+                    } else if (travelX == -1e9 && elapsed() > 5000L) {
+                        McplusBenchmark.command(mc, "/benchmark");
+                        line("music: overworld " + mc.sndManager.mcplusMusicSample(0) + ", nether " + mc.sndManager.mcplusMusicSample(-1) + ", end " + mc.sndManager.mcplusMusicSample(1));
+                        line(String.format(Locale.ROOT, "entering the Nether: game ran %d ticks in the first 5 s (100 = full speed); from the switch: %s", travelTicks, McplusBenchmark.lastSummary));
+                        next(313);
+                    }
+                    break;
+                }
                 case 300: {
                     // falling sand landing near (built here) and far (built in the background): frames with nothing drawn
                     WorldServer w = MinecraftServer.getServer().worldServers[0];
@@ -1470,7 +1532,9 @@ public final class McplusAutoTest {
                             }
                         }
                         Entity e;
-                        if (round <= 1) {
+                        if (round == 4) {
+                            e = new EntityLargeFireball(w, px + 2.5, py + 2.5, pz + 0.5, 1.0, 0.0, 0.0); // within reach
+                        } else if (round <= 1) {
                             e = new EntityLargeFireball(w, px + 2.5, py + 8.0, pz + 0.5, 1.0, 0.0, 0.0);
                         } else {
                             if (round == 3) {
@@ -1489,6 +1553,7 @@ public final class McplusAutoTest {
                         projId = e.entityId;
                     });
                     projTick = 0;
+                    projTurned = -1;
                     projOff = 0.0;
                     projMeasure = false;
                     projPath.clear();
@@ -1508,12 +1573,22 @@ public final class McplusAutoTest {
                         final Entity fs = s;
                         w.mcplusTasks.add(() -> fs.attackEntityFrom(DamageSource.causePlayerDamage(sp), 1.0F)); // punched back
                     }
+                    if (projTick == 4 && projRound == 4 && c instanceof EntityFireball) {
+                        mc.playerController.attackEntity(mc.thePlayer, c); // the player punches it, as with a click
+                    }
+                    if (projRound == 4 && projTick > 4 && projTurned < 0 && c != null && c.posX < c.lastTickPosX) {
+                        projTurned = projTick - 5; // client ticks after the punch's own tick until it flew back
+                    }
                     if (s != null && !s.isDead) {
                         projPath.add(new double[] {s.posX, s.posY, s.posZ});
                     }
                     projMeasure = true; // measured in frame(): as drawn, after the client's tick
-                    if (projTick >= (projRound <= 1 ? 30 : 50)) {
-                        String[] names = {"ghast fireball", "fireball punched back", "arrow landing", "arrow bouncing off a mob"};
+                    if (projTick >= (projRound <= 1 || projRound == 4 ? 30 : 50)) {
+                        String[] names = {"ghast fireball", "fireball punched back", "arrow landing", "arrow bouncing off a mob", "fireball punched by the player"};
+                        if (projRound == 4) {
+                            line("projectile fireball punched by the player: flew back " + (projTurned < 0 ? "never" : projTurned == 0 ? "at once" : projTurned + " tick(s) late")
+                                + (McplusTickSync.OFF ? " (vanilla timing)" : ""));
+                        }
                         double fin = c != null && s != null && !s.isDead ? Math.sqrt(c.getDistanceSqToEntity(s)) : -1.0;
                         line(String.format(Locale.ROOT, "projectile %s (%s): max gap from the server's path %.2f blocks, final gap %.2f (-1: gone)",
                             names[projRound], McplusProjectiles.VANILLA ? "vanilla" : "fixed", projOff, fin));
@@ -1529,7 +1604,7 @@ public final class McplusAutoTest {
                             }
                         });
                         projMeasure = false;
-                        if (++projRound >= 4) {
+                        if (++projRound >= 5) {
                             next(8);
                         } else {
                             next(280);

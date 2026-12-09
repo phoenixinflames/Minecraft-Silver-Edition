@@ -18,13 +18,36 @@
      private final ILogAgent field_98214_c;
      private MemoryConnection pairedConnection;
      private NetHandler myNetHandler;
-@@ -53,11 +55,16 @@
+@@ -16,10 +18,16 @@
+     private String shutdownReason = "";
+     private Object[] field_74439_g;
+     private boolean gamePaused;
++    /** mcplus: packets queued for this connection to read (written by the sending thread), and read so far. */
++    volatile long mcplusQueued;
++    private long mcplusRead;
+ 
+     public MemoryConnection(ILogAgent var1, NetHandler var2) {
+         this.myNetHandler = var2;
+         this.field_98214_c = var1;
++        if (var2 instanceof NetClientHandler) {
++            McplusTickSync.clientConnection = this; // mcplus
++        }
+     }
+ 
+     @Override
+@@ -52,12 +60,21 @@
+     public void processReadPackets() {
          int var1 = 2500;
  
-         while (var1-- >= 0 && !this.readPacketCache.isEmpty()) {
+-        while (var1-- >= 0 && !this.readPacketCache.isEmpty()) {
 -            Packet var2 = (Packet)this.readPacketCache.remove(0);
++        long mcplusLimit = McplusTickSync.readLimit(this); // mcplus: only whole server ticks in single player
++        while (var1-- >= 0 && this.mcplusRead < mcplusLimit && !this.readPacketCache.isEmpty()) {
 +            Packet var2 = this.readPacketCache.poll();
++            this.mcplusRead++;
++            long mcplusT = McplusBenchmark.begin();
              var2.processPacket(this.myNetHandler);
++            McplusBenchmark.packet(var2.getPacketId(), mcplusT);
          }
  
 -        if (this.readPacketCache.size() > var1) {
@@ -37,3 +60,11 @@
              this.field_98214_c
                  .logWarning("Memory connection overburdened; after processing 2500 packets, we still have " + this.readPacketCache.size() + " to go!");
          }
+@@ -111,6 +128,7 @@
+             var1.processPacket(this.myNetHandler);
+         } else {
+             this.readPacketCache.add(var1);
++            this.mcplusQueued++; // mcplus: only the sending thread writes it
+         }
+     }
+ }

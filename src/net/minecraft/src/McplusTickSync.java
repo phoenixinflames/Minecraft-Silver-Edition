@@ -10,10 +10,11 @@ import net.minecraft.server.MinecraftServer;
  * were several ticks behind. Now, in single player that isn't hosted:
  * - the server runs one tick after each client tick (it waits for it; if the client stalls for 250 ms, e.g. a
  *   dragged window, the server goes back to its own clock until the client ticks again);
- * - the client's next tick waits for that tick, and reads its packets before moving entities, so every client
- *   tick shows exactly one server tick. Frames keep being drawn meanwhile ({@link #holdTick}): a slow server
- *   tick pauses the world for a moment (as single player did before 1.3) instead of stalling the screen; after
- *   250 ms the client ticks anyway;
+ * - the client reads that tick's packets before moving entities, so every client tick shows exactly one server
+ *   tick. The server's tick takes a few ms and the next client tick comes 50 ms later, so it is normally long
+ *   done. A client tick never waits for a slow server (that made loading run in slow motion and walking into
+ *   new land stutter): it only waits up to 10 ms when it runs several ticks in one frame, at low frame rates
+ *   ({@link #waitForServer}). Otherwise it ticks with what it has, as vanilla did, and the server catches up;
  * - the server reads the player's packets before ticking the world (vanilla: after), so a hit or a move
  *   shows one tick sooner;
  * - entities are sent every tick and shown exactly one tick behind ({@link #moveTo}), instead of three to five;
@@ -23,7 +24,7 @@ import net.minecraft.server.MinecraftServer;
  */
 public final class McplusTickSync {
     static final boolean OFF = Boolean.getBoolean("mcplus.vanillasync");
-    private static final long CLIENT_HOLD_NS = 250_000_000L;
+    private static final long CATCH_UP_WAIT_NS = 10_000_000L;
     private static final long SERVER_WAIT_NS = 250_000_000L;
 
     private static final Object LOCK = new Object();
@@ -34,9 +35,9 @@ public final class McplusTickSync {
     /** The server is following the client's ticks. */
     private static volatile boolean serverOn;
 
-    /** Self-test numbers: time client ticks were held back, ticks held, client tick time, client ticks. */
-    static long heldNs, holds, tickNs, ticks;
-    private static long holdSince, tickStart;
+    /** Self-test numbers: time client ticks waited for the server, ticks that waited, ticks the server missed, client tick time, client ticks. */
+    static long waitedNs, waits, missed, tickNs, ticks;
+    private static long tickStart;
 
     private McplusTickSync() {}
 
@@ -57,6 +58,9 @@ public final class McplusTickSync {
      * one tick behind instead of a tick ahead on their own guess (an arrow went into a mob it bounced off).
      */
     static void moveTo(Entity e, double x, double y, double z, float yaw, float pitch) {
+        if (McplusProjectiles.punchedThisTick(e)) {
+            return; // where it was before the punch; the server's answer comes next tick
+        }
         if (clientOn && !(e instanceof EntityLivingBase) && !(e instanceof EntityMinecart) && !(e instanceof EntityBoat)) {
             e.mcplusMoving = true;
             e.mcplusMoveX = x;
@@ -67,6 +71,14 @@ public final class McplusTickSync {
         } else {
             e.setPositionAndRotation2(x, y, z, yaw, pitch, steps());
         }
+    }
+
+    /**
+     * Client thread: the current client tick in lockstep, else -1. Packets read in a tick were sent before the
+     * server saw anything the player did in that tick.
+     */
+    static long clientTick() {
+        return clientOn ? granted : -1L;
     }
 
     /** Client, after an entity's update: the position the server sent for this tick. */
@@ -88,29 +100,30 @@ public final class McplusTickSync {
     }
 
     /**
-     * Client thread, before each tick of a frame: true while the server is still on the tick our last tick
-     * allowed. The frame is then drawn without ticking, and the tick runs in a later frame.
+     * Client thread, before each tick: with another tick of the same frame just before it (low frame rate), give
+     * the server up to 10 ms to finish the tick the last one allowed. Never waits otherwise.
      */
-    static boolean holdTick() {
+    static void waitForServer(boolean sameFrame) {
         synchronized (LOCK) {
-            long now = System.nanoTime();
             if (!clientOn || !serverOn || finished >= granted) {
-                if (holdSince != 0L) {
-                    heldNs += now - holdSince;
-                    holdSince = 0L;
+                return;
+            }
+            if (sameFrame) {
+                long t0 = System.nanoTime();
+                long end = t0 + CATCH_UP_WAIT_NS;
+                waits++;
+                while (serverOn && finished < granted) {
+                    long left = end - System.nanoTime();
+                    if (left <= 0L) {
+                        break;
+                    }
+                    sleepUpTo(left);
                 }
-                return false;
+                waitedNs += System.nanoTime() - t0;
             }
-            if (holdSince == 0L) {
-                holdSince = now;
-                holds++;
+            if (finished < granted) {
+                missed++; // the server is behind: this tick shows what has arrived, the server catches up
             }
-            if (now - holdSince < CLIENT_HOLD_NS) {
-                return true;
-            }
-            heldNs += now - holdSince; // the server is far behind: tick anyway, as vanilla always did
-            holdSince = 0L;
-            return false;
         }
     }
 
@@ -156,6 +169,7 @@ public final class McplusTickSync {
             if (!serverOn) {
                 serverOn = true;
                 started = finished = granted; // follow from the client's next tick
+                markEndOfTick(); // between ticks: everything sent so far is whole
             }
             long end = System.nanoTime() + SERVER_WAIT_NS;
             while (started >= granted) {
@@ -170,10 +184,31 @@ public final class McplusTickSync {
         }
     }
 
+    /**
+     * The single player client's connection, and how many packets it had been sent when the server last finished
+     * a tick. The client reads only that far ({@link #readLimit}): a client tick that comes while the server is
+     * mid-tick sees the last whole tick, not half of the next (a teleport without the blocks built after it).
+     */
+    static volatile MemoryConnection clientConnection;
+    private static long sentAtTickEnd;
+
+    private static void markEndOfTick() {
+        MemoryConnection c = clientConnection;
+        sentAtTickEnd = c == null ? 0L : c.mcplusQueued;
+    }
+
+    /** Client thread: how many packets in all this connection may have read by now. */
+    static long readLimit(MemoryConnection c) {
+        synchronized (LOCK) {
+            return clientOn && serverOn && c == clientConnection ? sentAtTickEnd : Long.MAX_VALUE;
+        }
+    }
+
     /** Server thread: the tick {@link #serverTurn} allowed is done. */
     public static void serverDone() {
         synchronized (LOCK) {
             finished = started;
+            markEndOfTick();
             LOCK.notifyAll();
         }
     }

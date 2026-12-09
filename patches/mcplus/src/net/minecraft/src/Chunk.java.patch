@@ -31,3 +31,22 @@
          int var5 = 0;
          boolean var6 = !this.worldObj.provider.hasNoSky;
  
+@@ -893,6 +909,18 @@
+         this.queuedLightChecks = 0;
+     }
+ 
++    /** mcplus: no light checks needed (the server lit this chunk fully). */
++    void mcplusSkipRelightChecks() {
++        this.queuedLightChecks = 4096;
++    }
++
++    /** mcplus: runs all of this chunk's remaining light checks now. */
++    void mcplusFinishRelightChecks() {
++        while (this.queuedLightChecks < 4096) {
++            this.enqueueRelightChecks();
++        }
++    }
++
+     public void enqueueRelightChecks() {
+         for (int var1 = 0; var1 < 8; var1++) {
+             if (this.queuedLightChecks >= 4096) {

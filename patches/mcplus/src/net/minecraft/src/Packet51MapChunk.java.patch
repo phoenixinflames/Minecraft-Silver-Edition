@@ -1,18 +1,26 @@
 --- a/src/net/minecraft/src/Packet51MapChunk.java
 +++ b/src/net/minecraft/src/Packet51MapChunk.java
-@@ -28,16 +28,28 @@
+@@ -28,16 +28,35 @@
          this.zCh = var1.zPosition;
          this.includeInitialize = var2;
          Packet51MapChunkData var4 = getMapChunkData(var1, var2, var3);
 -        Deflater var5 = new Deflater(-1);
          this.yChMax = var4.chunkHasAddSectionFlag;
          this.yChMin = var4.chunkExistFlag;
+-
 +        this.compressedChunkData = var4.compressedData;
 +        // mcplus: compressed only when it really goes over a network (writePacketData). In single
 +        // player the packet object is handed straight to the client, which never used the compressed copy.
 +        this.mcplusSize = 17 + var4.compressedData.length / 4;
++        this.mcplusLit = var1.mcplusLightFixed;
 +    }
- 
++
++    /**
++     * mcplus: the server has fully lit this chunk, so the client needn't re-check its light. Never sent over a
++     * network (vanilla clients and servers don't know it): only our own single player client sees it.
++     */
++    public transient boolean mcplusLit;
++
 +    /** mcplus: stable size estimate for queue accounting (the real size is only known once compressed). */
 +    private int mcplusSize;
 +
@@ -34,7 +42,7 @@
          } finally {
              var5.end();
          }
-@@ -87,6 +99,7 @@
+@@ -87,6 +106,7 @@
          var1.writeBoolean(this.includeInitialize);
          var1.writeShort((short)(this.yChMin & 65535));
          var1.writeShort((short)(this.yChMax & 65535));
@@ -42,7 +50,7 @@
          var1.writeInt(this.tempLength);
          var1.write(this.chunkData, 0, this.tempLength);
      }
-@@ -98,7 +111,7 @@
+@@ -98,7 +118,7 @@
  
      @Override
      public int getPacketSize() {

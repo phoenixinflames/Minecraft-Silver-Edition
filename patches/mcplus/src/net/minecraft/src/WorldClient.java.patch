@@ -1,6 +1,43 @@
 --- a/src/net/minecraft/src/WorldClient.java
 +++ b/src/net/minecraft/src/WorldClient.java
-@@ -19,6 +19,8 @@
+@@ -13,12 +13,45 @@
+     private final Minecraft mc = Minecraft.getMinecraft();
+     private final Set previousActiveChunkSet = new HashSet();
+ 
++    /**
++     * mcplus: light checks after block changes, run a few ms per frame instead of all at once. A new light
++     * source re-floods up to 15 blocks around; the server's batches of changed blocks (in the Nether: fire,
++     * glowstone and lava placed by world generation) froze a frame for up to 80 ms. The light now appears a
++     * frame or two later. Off with -Dmcplus.instantlight=true.
++     */
++    private static final boolean MCPLUS_INSTANT_LIGHT = Boolean.getBoolean("mcplus.instantlight");
++    private final java.util.LinkedHashSet<Long> mcplusLightQueue = new java.util.LinkedHashSet<Long>();
++
++    @Override
++    protected void mcplusCheckLight(int var1, int var2, int var3) {
++        if (MCPLUS_INSTANT_LIGHT) {
++            super.mcplusCheckLight(var1, var2, var3);
++            return;
++        }
++        this.mcplusLightQueue.add(((long) (var1 + 30000000) << 34) | ((long) (var3 + 30000000) << 8) | (var2 & 255));
++    }
++
++    /** mcplus: runs queued light checks until the deadline (System.nanoTime), at least one. */
++    public void mcplusRunLightQueue(long deadline) {
++        java.util.Iterator<Long> it = this.mcplusLightQueue.iterator();
++        while (it.hasNext()) {
++            long k = it.next();
++            it.remove();
++            this.updateAllLightTypes((int) (k >>> 34) - 30000000, (int) (k & 255), (int) (k >>> 8 & 0x3FFFFFFL) - 30000000);
++            if (System.nanoTime() >= deadline) {
++                break;
++            }
++        }
++    }
++
+     public WorldClient(NetClientHandler var1, WorldSettings var2, int var3, int var4, Profiler var5, ILogAgent var6) {
+         super(new SaveHandlerMP(), "MpServer", WorldProvider.getProviderForDimension(var3), var2, var5, var6);
+         this.sendQueue = var1;
          this.difficultySetting = var4;
          this.setSpawnLocation(8, 64, 8);
          this.mapStorage = var1.mapStorage;
@@ -9,7 +46,7 @@
      }
  
      @Override
-@@ -60,6 +62,7 @@
+@@ -60,6 +93,7 @@
      @Override
      protected void tickBlocksAndAmbiance() {
          super.tickBlocksAndAmbiance();
@@ -17,7 +54,7 @@
          this.previousActiveChunkSet.retainAll(this.activeChunkSet);
          if (this.previousActiveChunkSet.size() == this.activeChunkSet.size()) {
              this.previousActiveChunkSet.clear();
-@@ -164,6 +167,13 @@
+@@ -164,6 +198,13 @@
  
      public boolean setBlockAndMetadataAndInvalidate(int var1, int var2, int var3, int var4, int var5) {
          this.invalidateBlockReceiveRegion(var1, var2, var3, var1, var2, var3);

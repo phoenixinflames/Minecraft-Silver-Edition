@@ -1,0 +1,32 @@
+--- a/src/net/minecraft/src/EntityClientPlayerMP.java
++++ b/src/net/minecraft/src/EntityClientPlayerMP.java
+@@ -39,6 +39,19 @@
+             } else {
+                 this.sendMotionUpdates();
+             }
++        }
++    }
++
++    /**
++     * mcplus: sends the current look now if it changed since the last update, so an attack right after it is
++     * judged with the look the player sees (a punched fireball flies where the crosshair points, knockback goes
++     * the right way). Vanilla sent the look only at the end of the tick, after the attack.
++     */
++    void mcplusSendLook() {
++        if (this.rotationYaw != this.oldRotationYaw || this.rotationPitch != this.oldRotationPitch) {
++            this.sendQueue.addToSendQueue(new Packet12PlayerLook(this.rotationYaw, this.rotationPitch, this.onGround));
++            this.oldRotationYaw = this.rotationYaw;
++            this.oldRotationPitch = this.rotationPitch;
+         }
+     }
+ 
+@@ -117,6 +130,9 @@
+     }
+ 
+     public void sendChatMessage(String var1) {
++        if (McplusBenchmark.command(this.mc, var1)) {
++            return; // mcplus: /benchmark is the game's own command
++        }
+         this.sendQueue.addToSendQueue(new Packet3Chat(var1));
+     }
+ 

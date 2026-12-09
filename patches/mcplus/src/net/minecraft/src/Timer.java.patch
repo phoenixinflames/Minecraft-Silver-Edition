@@ -9,7 +9,7 @@
          if (var3 <= 1000L && var3 >= 0L) {
              this.field_74285_i += var3;
              if (this.field_74285_i > 1000L) {
-@@ -60,4 +60,25 @@
+@@ -60,4 +60,19 @@
  
          this.renderPartialTicks = this.elapsedPartialTicks;
      }
@@ -18,12 +18,6 @@
 +     * mcplus: after a frame's ticks ran, adds the time they took to the partial tick (held at 1 until the next
 +     * tick), so frames that ran a tick aren't drawn as of before it.
 +     */
-+    /** mcplus: ticks that were due but didn't run this frame; they run in the next frames. */
-+    public void mcplusHold(int var1) {
-+        this.elapsedPartialTicks += var1;
-+        this.renderPartialTicks = 1.0F;
-+    }
-+
 +    public void mcplusCatchUp() {
 +        double var1 = System.nanoTime() / 1.0E9;
 +        double var3 = (var1 - this.lastHRTime) * this.timeSyncAdjustment;

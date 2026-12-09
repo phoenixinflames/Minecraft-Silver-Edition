@@ -103,7 +103,7 @@
                  } catch (Throwable var12) {
                      CrashReport var10 = CrashReport.makeCrashReport(var12, "Rendering screen");
                      CrashReportCategory var11 = var10.makeCategory("Screen render details");
-@@ -793,12 +823,14 @@
+@@ -793,12 +823,21 @@
              if (var13 == 0) {
                  this.mc.mcProfiler.endStartSection("updatechunks");
  
@@ -113,6 +113,11 @@
 -                        break;
 -                    }
 -                }
++                // mcplus: light from block changes, 2 ms per frame (WorldClient.mcplusCheckLight), before the
++                // rebuilds so they pick it up
++                long mcplusT0 = McplusBenchmark.begin();
++                this.mc.theWorld.mcplusRunLightQueue(System.nanoTime() + 2000000L);
++                McplusBenchmark.end(McplusBenchmark.LIGHT, mcplusT0);
 +                // mcplus: time-budgeted chunk rebuilds (1 ms per frame, or the spare time before a capped frame ends)
 +                long mcplusNow = System.nanoTime();
 +                long mcplusBudget = McplusOptions.chunkBudgetNanos(var4.posX == var4.prevPosX && var4.posY == var4.prevPosY && var4.posZ == var4.prevPosZ);
@@ -120,11 +125,13 @@
 +                if (var2 != 0L && var2 - mcplusNow > mcplusBudget && var2 - mcplusNow < 1000000000L) {
 +                    mcplusDeadline = var2;
 +                }
++                long mcplusT = McplusBenchmark.begin();
 +                this.mc.renderGlobal.mcplusUpdateRenderers(var4, mcplusDeadline);
++                McplusBenchmark.end(McplusBenchmark.CHUNKS, mcplusT);
              }
  
              if (var4.posY < 128.0) {
-@@ -920,6 +952,12 @@
+@@ -920,6 +959,12 @@
              this.mc.mcProfiler.endStartSection("clouds");
              GL11.glPushMatrix();
              this.setupFog(0, var2);
@@ -137,7 +144,7 @@
              GL11.glEnable(2912);
              var1.renderClouds(var2);
              GL11.glDisable(2912);
-@@ -928,11 +966,15 @@
+@@ -928,11 +973,15 @@
          }
      }
  
@@ -156,7 +163,7 @@
  
          if (var1 != 0.0F) {
              this.random.setSeed(this.rendererUpdateCount * 312987231L);
-@@ -947,13 +989,13 @@
+@@ -947,13 +996,13 @@
              double var12 = 0.0;
              int var14 = 0;
              int var15 = (int)(100.0F * var1 * var1);
@@ -175,7 +182,7 @@
                  int var17 = var4 + this.random.nextInt(var7) - this.random.nextInt(var7);
                  int var18 = var6 + this.random.nextInt(var7) - this.random.nextInt(var7);
                  int var19 = var3.getPrecipitationHeight(var17, var18);
-@@ -964,7 +1006,7 @@
+@@ -964,7 +1013,7 @@
                      float var23 = this.random.nextFloat();
                      if (var20 > 0) {
                          if (Block.blocksList[var20].blockMaterial == Material.lava) {
@@ -184,7 +191,7 @@
                                  .effectRenderer
                                  .addEffect(
                                      new EntitySmokeFX(
-@@ -978,9 +1020,11 @@
+@@ -978,9 +1027,11 @@
                                  var12 = var18 + var23;
                              }
  
@@ -199,7 +206,7 @@
                          }
                      }
                  }
-@@ -988,6 +1032,7 @@
+@@ -988,6 +1039,7 @@
  
              if (var14 > 0 && this.random.nextInt(3) < this.rainSoundCounter++) {
                  this.rainSoundCounter = 0;
@@ -207,7 +214,7 @@
                  if (var10 > var2.posY + 1.0
                      && var3.getPrecipitationHeight(MathHelper.floor_double(var2.posX), MathHelper.floor_double(var2.posZ)) > MathHelper.floor_double(var2.posY)
                      )
-@@ -1001,6 +1046,9 @@
+@@ -1001,6 +1053,9 @@
      }
  
      protected void renderRainSnow(float var1) {
@@ -217,7 +224,7 @@
          float var2 = this.mc.theWorld.getRainStrength(var1);
          if (!(var2 <= 0.0F)) {
              this.enableLightmap(var1);
-@@ -1036,14 +1084,14 @@
+@@ -1036,14 +1091,14 @@
              double var13 = var41.lastTickPosZ + (var41.posZ - var41.lastTickPosZ) * var1;
              int var15 = MathHelper.floor_double(var11);
              byte var16 = 5;
@@ -234,7 +241,7 @@
                  var16 = 10;
              }
  
-@@ -1378,8 +1426,12 @@
+@@ -1378,8 +1433,12 @@
                  if (var1 < 0) {
                      GL11.glFogf(2915, 0.0F);
                      GL11.glFogf(2916, var10 * 0.8F);
@@ -248,7 +255,7 @@
                      GL11.glFogf(2916, var10);
                  }
  
-@@ -1406,7 +1458,10 @@
+@@ -1406,7 +1465,10 @@
      }
  
      public static int performanceToFps(int var0) {

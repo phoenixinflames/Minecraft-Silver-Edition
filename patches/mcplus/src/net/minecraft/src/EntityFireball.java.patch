@@ -10,11 +10,24 @@
              this.setFire(1);
              if (this.inGround) {
                  int var1 = this.worldObj.getBlockId(this.xTile, this.yTile, this.zTile);
-@@ -240,6 +243,7 @@
+@@ -224,6 +227,9 @@
+         return 1.0F;
+     }
+ 
++    /** mcplus: client tick of the player's punch (McplusProjectiles.punched). */
++    long mcplusPunchTick = -1L;
++
+     @Override
+     public boolean attackEntityFrom(DamageSource var1, float var2) {
+         if (this.isEntityInvulnerable()) {
+@@ -240,6 +246,10 @@
                  this.accelerationX = this.motionX * 0.1;
                  this.accelerationY = this.motionY * 0.1;
                  this.accelerationZ = this.motionZ * 0.1;
 +                McplusProjectiles.sendAccel(this); // mcplus
++                if (this.worldObj.isRemote) {
++                    McplusProjectiles.punched(this); // mcplus
++                }
              }
  
              if (var1.getEntity() instanceof EntityLivingBase) {

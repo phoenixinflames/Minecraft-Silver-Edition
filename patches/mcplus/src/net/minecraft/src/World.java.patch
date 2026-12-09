@@ -1,6 +1,26 @@
 --- a/src/net/minecraft/src/World.java
 +++ b/src/net/minecraft/src/World.java
-@@ -642,6 +642,9 @@
+@@ -266,10 +266,16 @@
+             var8 = var7.getBlockID(var1 & 15, var2, var3 & 15);
+         }
+ 
++        int mcplusOld = this.isRemote ? var7.getBlockID(var1 & 15, var2, var3 & 15) : -1;
+         boolean var9 = var7.setBlockIDWithMetadata(var1 & 15, var2, var3 & 15, var4, var5);
+-        this.theProfiler.startSection("checkLight");
+-        this.updateAllLightTypes(var1, var2, var3);
+-        this.theProfiler.endSection();
++        // mcplus: on clients, a block that glows and lets light through exactly like the old one can't change
++        // the light (lava/water settling, fire; in the Nether each lava change re-flooded 15 blocks around and
++        // stuttered). Servers still check every change: world generation relies on it.
++        if (mcplusOld < 0 || Block.lightValue[mcplusOld] != Block.lightValue[var4] || Block.lightOpacity[mcplusOld] != Block.lightOpacity[var4]) {
++            this.theProfiler.startSection("checkLight");
++            this.mcplusCheckLight(var1, var2, var3);
++            this.theProfiler.endSection();
++        }
+         if (var9) {
+             if ((var6 & 2) != 0 && (!this.isRemote || (var6 & 4) == 0)) {
+                 this.markBlockForUpdate(var1, var2, var3);
+@@ -642,6 +648,9 @@
                  if (var3 < 256) {
                      if (this.chunkExists(var2 >> 4, var4 >> 4)) {
                          Chunk var6 = this.getChunkFromChunkCoords(var2 >> 4, var4 >> 4);
@@ -10,7 +30,7 @@
                          var6.setLightValue(var1, var2 & 15, var3, var4 & 15, var5);
  
                          for (int var7 = 0; var7 < this.worldAccesses.size(); var7++) {
-@@ -881,6 +884,22 @@
+@@ -881,6 +890,22 @@
      public void playRecord(String var1, int var2, int var3, int var4) {
          for (int var5 = 0; var5 < this.worldAccesses.size(); var5++) {
              ((IWorldAccess)this.worldAccesses.get(var5)).playRecord(var1, var2, var3, var4);
@@ -33,7 +53,7 @@
          }
      }
  
-@@ -1232,7 +1251,63 @@
+@@ -1232,7 +1257,63 @@
      public void scheduleBlockUpdateFromLoad(int var1, int var2, int var3, int var4, int var5, int var6) {
      }
  
@@ -97,7 +117,7 @@
          this.theProfiler.startSection("entities");
          this.theProfiler.startSection("global");
  
-@@ -1323,7 +1398,8 @@
+@@ -1323,7 +1404,8 @@
  
          while (var12.hasNext()) {
              TileEntity var15 = (TileEntity)var12.next();
@@ -107,7 +127,7 @@
                  try {
                      var15.updateEntity();
                  } catch (Throwable var6) {
-@@ -1394,6 +1470,14 @@
+@@ -1394,6 +1476,14 @@
          int var3 = MathHelper.floor_double(var1.posX);
          int var4 = MathHelper.floor_double(var1.posZ);
          byte var5 = 32;
@@ -122,7 +142,7 @@
          if (!var2 || this.checkChunksExist(var3 - var5, 0, var4 - var5, var3 + var5, 0, var4 + var5)) {
              var1.lastTickPosX = var1.posX;
              var1.lastTickPosY = var1.posY;
-@@ -1408,6 +1492,7 @@
+@@ -1408,6 +1498,7 @@
                      var1.onUpdate();
                  }
              }
@@ -130,7 +150,7 @@
  
              this.theProfiler.startSection("chunkCheck");
              if (Double.isNaN(var1.posX) || Double.isInfinite(var1.posX)) {
-@@ -1978,7 +2063,7 @@
+@@ -1978,7 +2069,7 @@
              EntityPlayer var2 = (EntityPlayer)this.playerEntities.get(var1);
              int var3 = MathHelper.floor_double(var2.posX / 16.0);
              int var4 = MathHelper.floor_double(var2.posZ / 16.0);
@@ -139,7 +159,19 @@
  
              for (int var6 = -var5; var6 <= var5; var6++) {
                  for (int var7 = -var5; var7 <= var5; var7++) {
-@@ -2154,13 +2239,196 @@
+@@ -2105,6 +2196,11 @@
+         return false;
+     }
+ 
++    /** mcplus: light check after a block change; clients spread these over frames (WorldClient). */
++    protected void mcplusCheckLight(int var1, int var2, int var3) {
++        this.updateAllLightTypes(var1, var2, var3);
++    }
++
+     public void updateAllLightTypes(int var1, int var2, int var3) {
+         if (!this.provider.hasNoSky) {
+             this.updateLightByType(EnumSkyBlock.Sky, var1, var2, var3);
+@@ -2154,13 +2250,196 @@
          return var6;
      }
  
@@ -339,7 +371,7 @@
              if (var8 > var7) {
                  this.lightUpdateBlockList[var6++] = 133152;
              } else if (var8 < var7) {
-@@ -2172,7 +2440,7 @@
+@@ -2172,7 +2451,7 @@
                      int var11 = (var9 >> 6 & 63) - 32 + var3;
                      int var12 = (var9 >> 12 & 63) - 32 + var4;
                      int var13 = var9 >> 18 & 15;
@@ -348,7 +380,7 @@
                      if (var14 == var13) {
                          this.setLightValue(var1, var10, var11, var12, 0);
                          if (var13 > 0) {
-@@ -2184,8 +2452,8 @@
+@@ -2184,8 +2463,8 @@
                                      int var19 = var10 + Facing.offsetsXForSide[var18];
                                      int var20 = var11 + Facing.offsetsYForSide[var18];
                                      int var21 = var12 + Facing.offsetsZForSide[var18];
@@ -359,7 +391,7 @@
                                      if (var14 == var13 - var22 && var6 < this.lightUpdateBlockList.length) {
                                          this.lightUpdateBlockList[var6++] = var19 - var2 + 32
                                              | var20 - var3 + 32 << 6
-@@ -2209,8 +2477,8 @@
+@@ -2209,8 +2488,8 @@
                  int var24 = (var23 & 63) - 32 + var2;
                  int var25 = (var23 >> 6 & 63) - 32 + var3;
                  int var26 = (var23 >> 12 & 63) - 32 + var4;
@@ -370,7 +402,7 @@
                  if (var29 != var27) {
                      this.setLightValue(var1, var24, var25, var26, var29);
                      if (var29 > var27) {
-@@ -2219,27 +2487,27 @@
+@@ -2219,27 +2498,27 @@
                          int var32 = Math.abs(var26 - var4);
                          boolean var33 = var6 < this.lightUpdateBlockList.length - 6;
                          if (var30 + var31 + var32 < 17 && var33) {
@@ -404,7 +436,7 @@
                                  this.lightUpdateBlockList[var6++] = var24 - var2 + 32 + (var25 - var3 + 32 << 6) + (var26 + 1 - var4 + 32 << 12);
                              }
                          }
-@@ -2248,6 +2516,7 @@
+@@ -2248,6 +2527,7 @@
              }
  
              this.theProfiler.endSection();

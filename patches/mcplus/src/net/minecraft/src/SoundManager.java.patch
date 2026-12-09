@@ -1,6 +1,28 @@
 --- a/src/net/minecraft/src/SoundManager.java
 +++ b/src/net/minecraft/src/SoundManager.java
-@@ -62,6 +62,7 @@
+@@ -22,6 +22,12 @@
+     private final SoundPool soundPoolSounds;
+     private final SoundPool soundPoolStreaming;
+     private final SoundPool soundPoolMusic;
++    /**
++     * mcplus: the Nether's and the End's own music (the asset index 1.6.4 uses already downloads them as
++     * sounds/music/game/nether/*.ogg and end/end.ogg; 1.7 started playing them). The overworld tracks played there.
++     */
++    private final SoundPool mcplusNetherMusic, mcplusEndMusic;
++    private int mcplusMusicDimension;
+     private int latestSoundID;
+     private final GameSettings options;
+     private final File fileAssets;
+@@ -36,6 +42,8 @@
+         this.soundPoolSounds = new SoundPool(var1, "sound", true);
+         this.soundPoolStreaming = new SoundPool(var1, "records", false);
+         this.soundPoolMusic = new SoundPool(var1, "music", true);
++        this.mcplusNetherMusic = new SoundPool(var1, "sounds/music/game/nether", true);
++        this.mcplusEndMusic = new SoundPool(var1, "sounds/music/game/end", true);
+ 
+         try {
+             SoundSystemConfig.addLibrary(LibraryLWJGLOpenAL.class);
+@@ -62,6 +70,7 @@
                  this.loadSoundFile(var3);
              }
          }
@@ -8,7 +30,18 @@
      }
  
      private void loadSoundFile(File var1) {
-@@ -105,13 +106,12 @@
+@@ -76,6 +85,10 @@
+                 this.addStreaming(var2);
+             } else if ("music".equalsIgnoreCase(var4)) {
+                 this.addMusic(var2);
++            } else if ("sounds".equalsIgnoreCase(var4) && var2.startsWith("music/game/nether/")) {
++                this.mcplusNetherMusic.addSound(var2.substring("music/game/nether/".length()));
++            } else if ("sounds".equalsIgnoreCase(var4) && var2.equals("music/game/end/end.ogg")) {
++                this.mcplusEndMusic.addSound("end.ogg");
+             }
+         }
+     }
+@@ -105,13 +118,12 @@
  
      public void onSoundOptionsChanged() {
          if (this.loaded) {
@@ -28,10 +61,11 @@
          }
      }
  
-@@ -134,15 +134,72 @@
+@@ -134,15 +146,93 @@
          this.soundPoolMusic.addSound(var1);
      }
  
+-    public void playRandomMusicIfReady() {
 +    /** mcplus: ticks until the next track, by the Music Frequency setting. */
 +    private int mcplusMusicDelay() {
 +        switch (McplusOptions.musicFrequency) {
@@ -87,7 +121,28 @@
 +        }
 +    }
 +
-     public void playRandomMusicIfReady() {
++    /** mcplus: the music for a dimension (the overworld's where a dimension has none). */
++    private SoundPool mcplusMusicFor(int dimension) {
++        SoundPool p = dimension == -1 ? this.mcplusNetherMusic : dimension == 1 ? this.mcplusEndMusic : this.soundPoolMusic;
++        return p.getRandomSound() != null ? p : this.soundPoolMusic;
++    }
++
++    /** mcplus self-test: a track that would play in this dimension. */
++    String mcplusMusicSample(int dimension) {
++        SoundPoolEntry e = this.mcplusMusicFor(dimension).getRandomSound();
++        return e == null ? "none" : e.getSoundName();
++    }
++
++    public void playRandomMusicIfReady(int dimension) {
++        // mcplus: a different dimension's music: stop the old track and start the new one within 30 s (as 1.7)
++        if (dimension != this.mcplusMusicDimension) {
++            boolean change = this.mcplusMusicFor(dimension) != this.mcplusMusicFor(this.mcplusMusicDimension);
++            this.mcplusMusicDimension = dimension;
++            if (change && this.loaded) {
++                this.sndSystem.stop("BgMusic");
++                this.ticksBeforeMusic = this.rand.nextInt(600);
++            }
++        }
          if (this.loaded && this.options.musicVolume != 0.0F) {
              if (!this.sndSystem.playing("BgMusic") && !this.sndSystem.playing("streaming")) {
 +                // mcplus: Music Frequency; a shorter setting also shortens a wait already running
@@ -95,14 +150,15 @@
                  if (this.ticksBeforeMusic > 0) {
                      this.ticksBeforeMusic--;
                  } else {
-                     SoundPoolEntry var1 = this.soundPoolMusic.getRandomSound();
+-                    SoundPoolEntry var1 = this.soundPoolMusic.getRandomSound();
++                    SoundPoolEntry var1 = this.mcplusMusicFor(this.mcplusMusicDimension).getRandomSound();
                      if (var1 != null) {
 -                        this.ticksBeforeMusic = this.rand.nextInt(12000) + 12000;
 +                        this.ticksBeforeMusic = mcplusMusicDelay();
                          this.sndSystem.backgroundMusic("BgMusic", var1.getSoundUrl(), var1.getSoundName(), false);
                          this.sndSystem.setVolume("BgMusic", this.options.musicVolume);
                          this.sndSystem.play("BgMusic");
-@@ -321,8 +378,14 @@
+@@ -321,8 +411,14 @@
          }
      }
  
@@ -117,7 +173,7 @@
              SoundPoolEntry var4 = this.soundPoolSounds.getRandomSoundFromSoundPool(var1);
              if (var4 != null && var2 > 0.0F) {
                  this.latestSoundID = (this.latestSoundID + 1) % 256;
-@@ -332,7 +395,7 @@
+@@ -332,7 +428,7 @@
                      var2 = 1.0F;
                  }
  

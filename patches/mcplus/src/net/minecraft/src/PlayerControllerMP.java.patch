@@ -1,0 +1,21 @@
+--- a/src/net/minecraft/src/PlayerControllerMP.java
++++ b/src/net/minecraft/src/PlayerControllerMP.java
+@@ -188,7 +188,7 @@
+ 
+     public void updateController() {
+         this.syncCurrentPlayItem();
+-        this.mc.sndManager.playRandomMusicIfReady();
++        this.mc.sndManager.playRandomMusicIfReady(this.mc.theWorld.provider.dimensionId); // mcplus: Nether/End music
+     }
+ 
+     private boolean sameToolAndBlock(int var1, int var2, int var3) {
+@@ -271,6 +271,9 @@
+ 
+     public void attackEntity(EntityPlayer var1, Entity var2) {
+         this.syncCurrentPlayItem();
++        if (var1 instanceof EntityClientPlayerMP) {
++            ((EntityClientPlayerMP) var1).mcplusSendLook(); // mcplus
++        }
+         this.netClientHandler.addToSendQueue(new Packet7UseEntity(var1.entityId, var2.entityId, 1));
+         var1.attackTargetEntityWithCurrentItem(var2);
+     }

@@ -179,7 +179,7 @@
              if (var4 != null) {
                  URI var5 = var4.getURI();
                  if (var5 != null) {
-@@ -224,9 +361,107 @@
+@@ -224,9 +361,110 @@
          drawRect(2, this.height - 14, this.width - 2, this.height - 2, Integer.MIN_VALUE);
          this.inputField.drawTextBox();
          super.drawScreen(var1, var2, var3);
@@ -275,6 +275,9 @@
 +                if (s.length() > 0) {
 +                    set.add(s);
 +                }
++            }
++            if (forText.startsWith("/") && forText.indexOf(' ') < 0 && "/benchmark".startsWith(forText.toLowerCase(java.util.Locale.ROOT))) {
++                set.add("/benchmark"); // mcplus: the game's own command (McplusBenchmark)
 +            }
 +            this.mcSugg.clear();
 +            this.mcSugg.addAll(set);

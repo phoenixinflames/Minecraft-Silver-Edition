@@ -57,11 +57,29 @@ final class McplusProjectiles {
         ((WorldServer) f.worldObj).getEntityTracker().sendPacketToAllPlayersTrackingEntity(f, new Packet250CustomPayload(CHANNEL, b.toByteArray()));
     }
 
+    /**
+     * Client: the player punched this fireball. In single player (lockstep) it flies the new way at once: what the
+     * server sent for this tick still describes the old path, so it is ignored ({@link #punchedThisTick}); next
+     * tick brings the server's answer, which corrects it if the server saw something else.
+     */
+    static void punched(EntityFireball f) {
+        long t = McplusTickSync.clientTick();
+        if (!VANILLA && t >= 0L) {
+            f.mcplusPunchTick = t;
+            f.mcplusMoving = false;
+        }
+    }
+
+    /** Client: a server update for this entity that predates the player's punch in this tick. */
+    static boolean punchedThisTick(Entity e) {
+        return e instanceof EntityFireball && ((EntityFireball) e).mcplusPunchTick == McplusTickSync.clientTick() && ((EntityFireball) e).mcplusPunchTick >= 0L;
+    }
+
     /** Client: the server's new acceleration for a fireball. */
     static void receiveAccel(World w, byte[] data) {
         try (DataInputStream in = new DataInputStream(new ByteArrayInputStream(data))) {
             Entity e = w.getEntityByID(in.readInt());
-            if (e instanceof EntityFireball) {
+            if (e instanceof EntityFireball && !punchedThisTick(e)) {
                 EntityFireball f = (EntityFireball) e;
                 f.accelerationX = in.readDouble();
                 f.accelerationY = in.readDouble();
