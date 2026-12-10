@@ -17,7 +17,6 @@ memory at launch.
 3. In Prism: **Add Instance → Import**, pick the zip, then **Play**. Prism downloads Minecraft 1.6.4 and Java 21.
 
 ## Features
-
 - **Console style:** Legacy Console title screen, panoramas, button prompts, menu sounds, crafting and creative menus, a
   fading hotbar, and a paperdoll.
 - **Players menu (P, or D-pad left):** everyone in the world with their skin's face, ping, and Host/Admin tags. The host
@@ -41,6 +40,7 @@ memory at launch.
 - **Online LAN:** host your world over the internet from Host World. It uses e4mc or a Cloudflare tunnel, and comes with
   moderation commands.
 - **Quality of life:**
+  - Simple automatic updates.
   - Inventory sorting, plus Mouse Tweaks-style dragging and scrolling.
   - A searchable Controls screen and new key bindings.
   - Chat command suggestions.
