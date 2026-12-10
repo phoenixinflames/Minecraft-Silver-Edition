@@ -15,39 +15,45 @@
 - **In-Game Button Prompts** (Controller settings, off by default): shows what your buttons and triggers do in game,
   for example Place, Eat, Draw Bow, Mine or Attack, depending on what you hold and look at.
 - **Player colours** like the console editions: each player gets a colour for their map arrow and name tag.
-- **Players menu:** Teleport to and Bring here.
-- **Hotbar Height** (Misc Settings): Bottom, Raised or Console. Also **Riding Hand Fix**.
+- **Players menu:** new Teleport to and Bring here buttons for each player.
+- **Hotbar Height** (Misc Settings): keep the hotbar at the bottom of the screen, raise it slightly, or place it higher
+  up like the console editions.
+- **Riding Hand Fix** (Misc Settings, on by default): while riding a boat, minecart, horse or pig, your arm stays in
+  its normal place in first person instead of being raised in front of you.
 - **New console panoramas:** seven title screen backgrounds (day and night), a different one every time you come back
   to the title screen.
 - **Crash safety:** the previous game log is kept, a report is written if the game freezes for 20 seconds or runs out
   of memory, and a running `/benchmark` is saved when the game crashes.
 
 ### Changes
-- Controller button prompts: A and B on the left, X and Y on the right, along the bottom of the screen. The pause menu
-  shows the Silver Edition logo.
-- Allow Cheats when hosting gives cheats to the host only. The Host World choices are remembered for each world.
-- Creative players also wait for the full Nether portal animation (vanilla sent them through at once).
-- While flying with a controller, crouch only works while held, so you no longer keep sinking.
-- Console creative menu: moving between items is silent, like the inventories.
-- Sharper menus at half GUI scales, a smaller paperdoll, a higher console hotbar, darker Players and Commands rows.
-- Online LAN tries both connection methods at once and uses whichever works first.
+- Controller button prompts sit along the bottom of the screen: A and B on the left, X and Y on the right. The pause
+  menu shows the Silver Edition logo instead of "Game menu".
+- When hosting a world, Allow Cheats now gives cheats only to you, not to everyone who joins. Your Host World settings
+  are remembered for each world.
+- Nether portals take the same time in creative as in survival, so you see the full portal animation instead of being
+  sent through instantly.
+- While flying with a controller, crouch (fly down) only works while you hold the button, instead of toggling.
+- Moving between items in the console-style creative menu no longer plays a sound, the same as the inventories.
+- Menus look sharper at half GUI scales. The paperdoll is smaller, the console hotbar sits higher, and the Players and
+  Commands menus have darker rows.
+- Hosting online tries both connection methods at the same time and uses whichever works first, so hosting starts
+  faster.
 
 ### Fixes
-- Shadows changing on distant land as you got closer: lighting is now fixed as soon as land loads, not when you get
-  near it.
-- Stepping back into a Nether portal soon after using it sent you through almost at once.
-- B didn't always close the pause menu. B now also closes chat and signs in one press (the sign is saved).
-- Zombies hit players through doors.
-- Boats broke on dropped items such as lily pads, and jittered while you rode them.
-- Riders were left behind when their horse, boat or minecart went far away.
-- Dropped items appeared from your feet and a moment late; they now leave your hands at once.
-- Block-breaking crumbs were hidden behind water.
-- A short freeze every autosave when you had maps.
-- The camera jumped when closing a menu.
-- Water surfaces without smooth lighting.
-- Mobs at the edge of the screen popping out of view.
-- The selected text in search boxes was a pixel off.
-- The title screen panoramas had seams and a white line at the bottom.
+- Shadows on distant land no longer change as you walk towards it.
+- Walking back into a Nether portal shortly after using it no longer sends you through almost instantly.
+- B on a controller closes the pause menu, and closes chat or a sign in one press (signs are saved).
+- Zombies can no longer hit you through a closed door.
+- Boats no longer break when they hit dropped items such as lily pads, and no longer jitter while you ride them.
+- Players riding a horse, boat or minecart no longer get left behind when the vehicle travels far.
+- Items you drop come out of your hands straight away, instead of appearing at your feet a moment later.
+- Block-breaking particles are no longer hidden behind water.
+- Autosaving no longer freezes the game for a moment in worlds with maps.
+- The camera no longer jumps when you close a menu.
+- Water surfaces are now smooth-lit like other blocks.
+- Mobs at the edge of the screen no longer disappear early.
+- Highlighted text in search boxes lines up with the letters.
+- The console-style title screen backgrounds no longer show a seam where they loop or a white line along the bottom.
 
 ## 1.1
 
