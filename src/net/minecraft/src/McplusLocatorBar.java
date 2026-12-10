@@ -65,14 +65,21 @@ final class McplusLocatorBar {
     }
 
     /** Draws the bar at the experience bar's place (x, y: its top left corner; 182 x 5). */
+    /** The dark bar, drawn where the experience bar goes (under the level number). */
+    static void drawBar(int x, int y, float alpha) {
+        if (alpha > 0.01F) {
+            Gui.drawRect(x, y, x + 182, y + 5, (int) (alpha * 255.0F) << 24);
+            Gui.drawRect(x + 1, y + 1, x + 181, y + 4, (int) (alpha * 160.0F) << 24 | 0x2A2A2A);
+        }
+    }
+
+    /** The players' faces on the bar, drawn after the level number so they are on top of it. */
     static void draw(Minecraft mc, int x, int y, float alpha, float partial) {
         drawn = 0;
         if (alpha <= 0.01F) {
             return;
         }
         int a = (int) (alpha * 255.0F) << 24;
-        Gui.drawRect(x, y, x + 182, y + 5, a);
-        Gui.drawRect(x + 1, y + 1, x + 181, y + 4, (int) (alpha * 160.0F) << 24 | 0x2A2A2A);
 
         EntityLivingBase v = mc.renderViewEntity;
         double vx = v.prevPosX + (v.posX - v.prevPosX) * partial;

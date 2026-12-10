@@ -1,0 +1,28 @@
+--- a/src/net/minecraft/src/GuiEditSign.java
++++ b/src/net/minecraft/src/GuiEditSign.java
+@@ -9,6 +9,15 @@
+     private TileEntitySign entitySign;
+     private int updateCounter;
+     private int editLine;
++
++    /** mcplus: the line being edited (the on-screen keyboard shows it). */
++    String mcplusLine() {
++        return this.entitySign.signText[this.editLine];
++    }
++
++    int mcplusLineNumber() {
++        return this.editLine;
++    }
+     private GuiButton doneBtn;
+ 
+     public GuiEditSign(TileEntitySign var1) {
+@@ -76,6 +85,9 @@
+     @Override
+     public void drawScreen(int var1, int var2, float var3) {
+         this.drawDefaultBackground();
++        if (this.mc.currentScreen != this || McplusController.padInUse()) {
++            return; // mcplus: the on-screen keyboard shows the line instead of the title and the sign
++        }
+         this.drawCenteredString(this.fontRenderer, this.screenTitle, this.width / 2, 40, 16777215);
+         GL11.glPushMatrix();
+         GL11.glTranslatef(this.width / 2, 0.0F, 50.0F);

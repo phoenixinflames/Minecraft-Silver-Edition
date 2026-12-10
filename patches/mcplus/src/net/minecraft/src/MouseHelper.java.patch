@@ -1,11 +1,22 @@
 --- a/src/net/minecraft/src/MouseHelper.java
 +++ b/src/net/minecraft/src/MouseHelper.java
-@@ -8,14 +8,14 @@
+@@ -6,20 +6,34 @@
+ public class MouseHelper {
+     public int deltaX;
      public int deltaY;
++    /**
++     * mcplus: frames whose mouse movement is thrown away after the mouse is grabbed again (closing a menu).
++     * Grabbing moves the pointer to the window centre, and that jump arrived as movement a frame later:
++     * the camera turned towards where the pointer had been in the inventory.
++     */
++    private int mcplusSkip;
  
      public void grabMouseCursor() {
 -        Mouse.setGrabbed(true);
 +        McplusMouse.setGrabbed(true);
++        Mouse.getDX();
++        Mouse.getDY();
++        this.mcplusSkip = 2;
          this.deltaX = 0;
          this.deltaY = 0;
      }
@@ -18,3 +29,12 @@
      }
  
      public void mouseXYChange() {
+         this.deltaX = Mouse.getDX();
+         this.deltaY = Mouse.getDY();
++        if (this.mcplusSkip > 0) {
++            this.mcplusSkip--;
++            this.deltaX = 0;
++            this.deltaY = 0;
++        }
+     }
+ }

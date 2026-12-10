@@ -8,7 +8,15 @@
  import org.lwjgl.opengl.GL11;
  
  public abstract class GuiContainer extends GuiScreen {
-@@ -129,6 +128,7 @@
+@@ -62,6 +61,7 @@
+         GL11.glDisable(2896);
+         GL11.glDisable(2929);
+         super.drawScreen(var1, var2, var3);
++        McplusInvTools.drawButtons(this, var1, var2); // mcplus: sort buttons under items and tooltips
+         RenderHelper.enableGUIStandardItemLighting();
+         GL11.glPushMatrix();
+         GL11.glTranslatef(var4, var5, 0.0F);
+@@ -129,6 +129,7 @@
              this.drawItemStackTooltip(var19, var1, var2);
          }
  
@@ -16,7 +24,7 @@
          GL11.glEnable(2896);
          GL11.glEnable(2929);
          RenderHelper.enableStandardItemLighting();
-@@ -329,6 +329,10 @@
+@@ -329,6 +330,10 @@
  
      @Override
      protected void mouseClicked(int var1, int var2, int var3) {
@@ -27,7 +35,7 @@
          super.mouseClicked(var1, var2, var3);
          boolean var4 = var3 == this.mc.gameSettings.keyBindPickBlock.keyCode + 100;
          Slot var5 = this.getSlotAtPosition(var1, var2);
-@@ -367,7 +371,7 @@
+@@ -367,7 +372,7 @@
                          if (var3 == this.mc.gameSettings.keyBindPickBlock.keyCode + 100) {
                              this.handleMouseClick(var5, var11, var3, 3);
                          } else {
@@ -36,7 +44,7 @@
                              byte var13 = 0;
                              if (var12) {
                                  this.field_94075_K = var5 != null && var5.getHasStack() ? var5.getStack() : null;
-@@ -401,6 +405,9 @@
+@@ -401,6 +406,9 @@
  
      @Override
      protected void mouseClickMove(int var1, int var2, int var3, long var4) {
@@ -46,7 +54,7 @@
          Slot var6 = this.getSlotAtPosition(var1, var2);
          ItemStack var7 = this.mc.thePlayer.inventory.getItemStack();
          if (this.clickedSlot != null && this.mc.gameSettings.touchscreen) {
-@@ -438,7 +445,20 @@
+@@ -438,7 +446,20 @@
      }
  
      @Override
@@ -67,7 +75,7 @@
          Slot var4 = this.getSlotAtPosition(var1, var2);
          int var5 = this.guiLeft;
          int var6 = this.guiTop;
-@@ -527,7 +547,7 @@
+@@ -527,7 +548,7 @@
                  if (var3 == this.mc.gameSettings.keyBindPickBlock.keyCode + 100) {
                      this.handleMouseClick(var4, var8, var3, 3);
                  } else {
@@ -76,7 +84,7 @@
                      if (var9) {
                          this.field_94075_K = var4 != null && var4.getHasStack() ? var4.getStack() : null;
                      }
-@@ -542,6 +562,13 @@
+@@ -542,6 +563,13 @@
          }
  
          this.field_94076_q = false;
@@ -90,7 +98,7 @@
      }
  
      private boolean isMouseOverSlot(Slot var1, int var2, int var3) {
-@@ -571,6 +598,10 @@
+@@ -571,6 +599,10 @@
          }
  
          this.checkHotbarKeys(var2);
@@ -101,7 +109,7 @@
          if (this.theSlot != null && this.theSlot.getHasStack()) {
              if (var2 == this.mc.gameSettings.keyBindPickBlock.keyCode) {
                  this.handleMouseClick(this.theSlot, this.theSlot.slotNumber, 0, 3);
-@@ -583,7 +614,7 @@
+@@ -583,7 +615,7 @@
      protected boolean checkHotbarKeys(int var1) {
          if (this.mc.thePlayer.inventory.getItemStack() == null && this.theSlot != null) {
              for (int var2 = 0; var2 < 9; var2++) {
@@ -110,7 +118,7 @@
                      this.handleMouseClick(this.theSlot, this.theSlot.slotNumber, var2, 2);
                      return true;
                  }
-@@ -612,4 +643,10 @@
+@@ -612,4 +644,10 @@
              this.mc.thePlayer.closeScreen();
          }
      }

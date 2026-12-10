@@ -165,8 +165,8 @@ public final class McplusInvTools {
         return null;
     }
 
-    /** Draws the buttons and their tooltip. Called at the end of GuiContainer.drawScreen. */
-    static void draw(GuiContainer gui, int mx, int my) {
+    /** Draws the buttons, under the slots' items, the held item and tooltips. Called after the GuiScreen buttons. */
+    static void drawButtons(GuiContainer gui, int mx, int my) {
         List<Btn> list = buttons(gui);
         if (list.isEmpty()) {
             return;
@@ -192,7 +192,16 @@ public final class McplusInvTools {
             String letter = LETTERS[b.action];
             gui.fontRenderer.drawStringWithShadow(letter, b.x + (SIZE - gui.fontRenderer.getStringWidth(letter)) / 2 + 1, b.y + (SIZE - 8) / 2 + 1, ink);
         }
+        org.lwjgl.opengl.GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
+    }
+
+    /** Draws the hovered button's tooltip, on top of everything. Called at the end of GuiContainer.drawScreen. */
+    static void draw(GuiContainer gui, int mx, int my) {
+        List<Btn> list = buttons(gui);
+        Btn hover = list.isEmpty() || gui.mc.thePlayer.inventory.getItemStack() != null ? null : at(list, mx, my);
         if (hover != null) {
+            org.lwjgl.opengl.GL11.glDisable(org.lwjgl.opengl.GL11.GL_LIGHTING);
+            org.lwjgl.opengl.GL11.glDisable(org.lwjgl.opengl.GL11.GL_DEPTH_TEST);
             String name = (hover.container ? NAMES_DOWN : NAMES_UP)[hover.action];
             List<String> lines = new ArrayList<String>();
             lines.add(name);
@@ -200,8 +209,8 @@ public final class McplusInvTools {
                 lines.add("§7Shortcut: " + GameSettings.getKeyDisplayString(gui.mc.gameSettings.keyBindSortInventory.keyCode));
             }
             McplusGui.drawTooltip(gui, gui.fontRenderer, lines, mx, my, gui.width, gui.height);
+            org.lwjgl.opengl.GL11.glEnable(org.lwjgl.opengl.GL11.GL_DEPTH_TEST);
         }
-        org.lwjgl.opengl.GL11.glEnable(org.lwjgl.opengl.GL11.GL_DEPTH_TEST);
     }
 
     /** Returns true if a button was clicked (the click is then consumed). */

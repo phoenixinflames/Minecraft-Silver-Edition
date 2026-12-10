@@ -78,8 +78,12 @@ public final class McplusOptionPages {
                 "The hotbar fades away after a few seconds when nothing", "changes and comes back when you switch items, pick", "something up, or your health, food or armour changes."),
             McplusOption.cycle("Paperdoll", new String[] {"OFF", "Auto", "Always"}, () -> McplusOptions.paperdoll, v -> McplusOptions.paperdoll = v, null,
                 "A small model of you in the top left, like the console editions.", "Auto: while you sprint, sneak, fly, jump, ride, eat or get hurt."),
-            McplusOption.toggle("Raised Hotbar", () -> McplusOptions.raisedHotbar, v -> McplusOptions.raisedHotbar = v, null,
-                "Lifts the hotbar, health and chat a little off the bottom edge."),
+            McplusOption.cycle("Hotbar Height", new String[] {"Bottom", "Raised", "Console"}, () -> McplusOptions.hotbarHeight, v -> McplusOptions.hotbarHeight = Math.max(0, Math.min(2, v)), null,
+                "Lifts the hotbar, health and chat off the bottom edge.", "Bottom: at the edge like vanilla. Raised: a little.", "Console: high up like the console editions."),
+            McplusOption.toggle("Riding Hand Fix", () -> McplusOptions.ridingHandFix, v -> McplusOptions.ridingHandFix = v, null,
+                "While riding a boat, minecart, horse or pig your arm", "in first person stays in its normal place (vanilla", "showed it raised up in front of you)."),
+            McplusOption.toggle("Check for Updates", () -> McplusOptions.checkUpdates, v -> McplusOptions.checkUpdates = v, null,
+                "When the game starts, ask GitHub whether a newer", "Minecraft SE is out. The title screen shows it top left", "with a button that installs it (worlds and settings kept)."),
             McplusOption.toggle("Vertical Menus", () -> McplusOptions.verticalMenus, v -> McplusOptions.verticalMenus = v, null,
                 "Every options page as one column of long buttons, like", "the console editions, instead of two columns.",
                 "Long pages scroll with the mouse wheel or right stick."));
@@ -107,6 +111,8 @@ public final class McplusOptionPages {
                 "Push the right stick up to look down."),
             McplusOption.cycle("Button Icons", new String[] {"Auto", "Xbox", "PlayStation"}, () -> McplusOptions.controllerLayout,
                 v -> McplusOptions.controllerLayout = v, null, "Which button pictures the prompts show. Auto picks PlayStation", "for Sony pads, Xbox for the rest. Only changes the pictures."),
+            McplusOption.toggle("In-Game Button Prompts", () -> McplusOptions.padGamePrompts, v -> McplusOptions.padGamePrompts = v, null,
+                "While playing with a controller, shows what the main buttons do", "at the bottom left (Crafting, Inventory, Place, Mine...)."),
             McplusOption.page("Button Mapping", GuiMcplusPadMapping::new, "Choose which buttons do what in game.").wide());
     }
 
@@ -175,6 +181,8 @@ public final class McplusOptionPages {
                 "How far away clouds are drawn. They fade out at the edge.").steps(14),
             McplusOption.cycle("Fog", new String[] {"Near", "Normal", "Far", "OFF"}, () -> McplusOptions.fog, v -> McplusOptions.fog = v, null,
                 "Where distance fog starts. OFF removes it (not underwater or in lava)."),
+            McplusOption.cycle("Fog Style", new String[] {"Classic", "Smooth"}, () -> McplusOptions.skyFog ? 1 : 0, v -> McplusOptions.skyFog = v == 1, null,
+                "Smooth: fog by the real distance, coloured by the sunset glow in", "each direction, so far land melts into the dusk sky. Classic: vanilla's fog and sunset."),
             McplusOption.cycle("Weather", new String[] {"Fancy", "Fast", "OFF"}, () -> McplusOptions.weather, v -> McplusOptions.weather = v, null,
                 "How falling rain and snow is drawn. OFF only hides it; it still rains."),
             McplusOption.vanilla(EnumOptions.PARTICLES, "How many particles are shown."),

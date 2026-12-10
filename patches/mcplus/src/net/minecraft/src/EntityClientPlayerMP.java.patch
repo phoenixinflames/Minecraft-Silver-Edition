@@ -20,7 +20,15 @@
          }
      }
  
-@@ -117,6 +130,9 @@
+@@ -108,6 +121,7 @@
+     @Override
+     public EntityItem dropOneItem(boolean var1) {
+         int var2 = var1 ? 3 : 4;
++        McplusDropPredict.predict(this, var1); // mcplus: show the thrown item at once
+         this.sendQueue.addToSendQueue(new Packet14BlockDig(var2, 0, 0, 0, 0));
+         return null;
+     }
+@@ -117,6 +131,9 @@
      }
  
      public void sendChatMessage(String var1) {

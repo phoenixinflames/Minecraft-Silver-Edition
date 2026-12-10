@@ -99,6 +99,11 @@ public final class McplusMsaa {
         depthRb = 0;
     }
 
+    /** The multisampled buffer being drawn into, or 0 (drawing to the window). */
+    static int activeFbo() {
+        return active ? fbo : 0;
+    }
+
     /** Samples actually in use (0 when off), for the self-test. */
     static int activeSamples() {
         return fbo != 0 ? samples : 0;

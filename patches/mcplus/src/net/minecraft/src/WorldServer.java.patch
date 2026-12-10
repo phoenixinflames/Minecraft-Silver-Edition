@@ -29,15 +29,16 @@
              var7.updateSkylight();
              this.theProfiler.endStartSection("thunder");
              if (this.rand.nextInt(100000) == 0 && this.isRaining() && this.isThundering()) {
-@@ -262,6 +270,7 @@
+@@ -262,6 +270,8 @@
  
              this.theProfiler.endSection();
          }
++        McplusLight.relightLoaded(this, this.theChunkProviderServer.mcplusLoaded());
 +        McplusLight.flush(this);
      }
  
      @Override
-@@ -306,6 +315,7 @@
+@@ -306,6 +316,7 @@
              if (!this.pendingTickListEntriesHashSet.contains(var7)) {
                  this.pendingTickListEntriesHashSet.add(var7);
                  this.pendingTickListEntriesTreeSet.add(var7);
@@ -45,7 +46,7 @@
              }
          }
      }
-@@ -321,6 +331,7 @@
+@@ -321,6 +332,7 @@
          if (!this.pendingTickListEntriesHashSet.contains(var7)) {
              this.pendingTickListEntriesHashSet.add(var7);
              this.pendingTickListEntriesTreeSet.add(var7);
@@ -53,7 +54,7 @@
          }
      }
  
-@@ -341,8 +352,52 @@
+@@ -341,8 +353,52 @@
          this.updateEntityTick = 0;
      }
  
@@ -106,7 +107,7 @@
          int var2 = this.pendingTickListEntriesTreeSet.size();
          if (var2 != this.pendingTickListEntriesHashSet.size()) {
              throw new IllegalStateException("TickNextTick list out of synch");
-@@ -362,6 +417,7 @@
+@@ -362,6 +418,7 @@
  
              this.pendingTickListEntriesTreeSet.remove(var4);
              this.pendingTickListEntriesHashSet.remove(var4);
@@ -114,7 +115,7 @@
              this.pendingTickListEntriesThisTick.add(var4);
          }
  
-@@ -405,6 +461,36 @@
+@@ -405,6 +462,36 @@
          return !this.pendingTickListEntriesTreeSet.isEmpty();
      }
  
@@ -151,7 +152,7 @@
      @Override
      public List getPendingBlockUpdates(Chunk var1, boolean var2) {
          ArrayList var3 = null;
-@@ -414,31 +500,50 @@
+@@ -414,31 +501,50 @@
          int var7 = (var4.chunkZPos << 4) - 2;
          int var8 = var7 + 16 + 2;
  
@@ -226,7 +227,7 @@
              }
          }
  
-@@ -487,6 +592,10 @@
+@@ -487,6 +593,10 @@
      protected void initialize(WorldSettings var1) {
          if (this.entityIdMap == null) {
              this.entityIdMap = new IntHashMap();
@@ -237,7 +238,7 @@
          }
  
          if (this.pendingTickListEntriesHashSet == null) {
-@@ -525,6 +634,8 @@
+@@ -525,6 +635,8 @@
              while (!this.provider.canCoordinateBeSpawn(var6, var8)) {
                  var6 += var4.nextInt(64) - var4.nextInt(64);
                  var8 += var4.nextInt(64) - var4.nextInt(64);
@@ -246,7 +247,7 @@
                  if (++var9 == 1000) {
                      break;
                  }
-@@ -567,6 +678,20 @@
+@@ -567,6 +679,20 @@
              }
  
              this.chunkProvider.saveChunks(var1, var2);
@@ -267,7 +268,7 @@
          }
      }
  
-@@ -700,7 +825,13 @@
+@@ -700,7 +826,13 @@
      @Override
      protected void updateWeather() {
          boolean var1 = this.isRaining();

@@ -70,10 +70,11 @@ final class McplusConsoleUi {
     static boolean row(GuiButton b, int mx, int my) {
         boolean over = mx >= b.xPosition && my >= b.yPosition && mx < b.xPosition + b.width && my < b.yPosition + b.height;
         b.field_82253_i = over;
-        slot(b.xPosition, b.yPosition, b.width, b.height, over ? 0xFF9AA89A : SLOT);
+        // dark rows so the white names stand out against the light panel; the chosen one lighter and green-tinted
+        slot(b.xPosition, b.yPosition, b.width, b.height, over ? 0xFF4C664C : 0xFF3E3E3E);
         if (over) {
-            Gui.drawRect(b.xPosition - 1, b.yPosition - 1, b.xPosition + b.width + 1, b.yPosition, 0xFF4A5A4A);
-            Gui.drawRect(b.xPosition - 1, b.yPosition + b.height, b.xPosition + b.width + 1, b.yPosition + b.height + 1, 0xFF4A5A4A);
+            Gui.drawRect(b.xPosition - 1, b.yPosition - 1, b.xPosition + b.width + 1, b.yPosition, 0xFF2A3A2A);
+            Gui.drawRect(b.xPosition - 1, b.yPosition + b.height, b.xPosition + b.width + 1, b.yPosition + b.height + 1, 0xFF2A3A2A);
         }
         return over;
     }

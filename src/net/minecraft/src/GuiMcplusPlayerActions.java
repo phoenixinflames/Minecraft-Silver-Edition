@@ -18,7 +18,7 @@ public class GuiMcplusPlayerActions extends GuiScreen {
     private int mode = -1;
     private boolean madeAdmin;
     private int py;
-    /** Which buttons show (bits 1 game mode, 2 admin, 4 kick/ban); the screen is rebuilt when it changes. */
+    /** Which buttons show (bits 1 game mode, 2 admin, 4 kick/ban, 8 teleport); the screen is rebuilt when it changes. */
     private int shown = -1;
 
     public GuiMcplusPlayerActions(GuiScreen parent, String name) {
@@ -53,8 +53,26 @@ public class GuiMcplusPlayerActions extends GuiScreen {
         return MinecraftServer.getServer() != null ? GuiMcplusPlayers.admin(this.name) : this.madeAdmin;
     }
 
-    /** What you may do to this player (see the class comment). */
+    /** What you may do to this player (see the class comment), plus teleporting to/from anyone else. */
     private int allowed() {
+        int a = this.allowedNoTeleport();
+        return this.mayTeleport() ? a | 8 : a;
+    }
+
+    /** Teleports are commands: the host, admins and anyone on someone else's server (it decides). */
+    private boolean mayTeleport() {
+        if (this.self()) {
+            return false;
+        }
+        String me = this.mc.thePlayer.getCommandSenderName();
+        MinecraftServer s = MinecraftServer.getServer();
+        if (s != null) {
+            return s.getConfigurationManager().isPlayerOpped(me);
+        }
+        return !McplusRoles.known() || McplusRoles.mayUseCommands(me);
+    }
+
+    private int allowedNoTeleport() {
         String me = this.mc.thePlayer.getCommandSenderName();
         boolean local = MinecraftServer.getServer() != null;
         boolean other = !this.self() && !this.isHost();
@@ -79,11 +97,16 @@ public class GuiMcplusPlayerActions extends GuiScreen {
     public void initGui() {
         this.buttonList.clear();
         this.shown = this.allowed();
-        int rows = ((this.shown & 1) != 0 ? 1 : 0) + ((this.shown & 2) != 0 ? 1 : 0) + ((this.shown & 4) != 0 ? 1 : 0);
+        int rows = Integer.bitCount(this.shown & 15);
         int h = 52 + Math.max(1, rows) * 24 + 32;
         this.py = Math.max(4, (this.height - h - 14) / 2);
         int x = this.width / 2 - 100;
         int y = this.py + 50;
+        if ((this.shown & 8) != 0) {
+            this.buttonList.add(new GuiButton(4, x, y, 98, 20, "Teleport to"));
+            this.buttonList.add(new GuiButton(5, x + 102, y, 98, 20, "Bring here"));
+            y += 24;
+        }
         if ((this.shown & 1) != 0) {
             this.buttonList.add(new GuiButton(0, x, y, ""));
             y += 24;
@@ -139,6 +162,13 @@ public class GuiMcplusPlayerActions extends GuiScreen {
             case 1:
                 this.madeAdmin = !this.admin();
                 this.command((this.madeAdmin ? "/op " : "/deop ") + this.name);
+                break;
+            case 4:
+                this.command("/tp " + this.name);
+                this.mc.displayGuiScreen(null);
+                break;
+            case 5:
+                this.command("/tp " + this.name + " " + this.mc.thePlayer.getCommandSenderName());
                 break;
             case 2:
                 this.mc.displayGuiScreen(new GuiYesNo(this, "Kick " + this.name + "?", "They can join again.", 2));

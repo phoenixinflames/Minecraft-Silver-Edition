@@ -17,7 +17,8 @@ import net.minecraft.src.Minecraft;
  * Glue between the game and e4mc: "Open to LAN" also publishes the world on a
  * public address, so friends can join without port forwarding.
  *
- * Backends, tried in order (backend=auto):
+ * Backends (backend=auto starts both at once; the first with an address wins and the other is stopped, so a
+ * relay that is down no longer delays the address by its time-outs):
  *  1. e4mc relay ("quiclime") - gives a normal address anyone can join with any 1.6.4 client.
  *  2. Cloudflare quick tunnel - gives a cloudflared://... address; joiners need this game build.
  */
@@ -35,9 +36,10 @@ public final class E4mc {
 
     public static Config config = new Config();
     public static volatile int localPort;
+    /** The backend in use, once one has an address. */
     private static HostSession session;
-    private static List<String> plan = new ArrayList<String>();
-    private static int planIndex;
+    /** Backends started and still trying for an address. */
+    private static List<HostSession> racing = new ArrayList<HostSession>();
     private static final ConcurrentLinkedQueue<String> pendingChat = new ConcurrentLinkedQueue<String>();
     private static boolean shutdownHookAdded;
 
@@ -97,16 +99,13 @@ public final class E4mc {
             return;
         }
         stop();
-        plan = new ArrayList<String>();
+        chat("§7Getting an address so friends outside your network can join too...");
         if (!"cloudflared".equals(config.backend)) {
-            plan.add("quiclime");
+            start("quiclime");
         }
         if (!"quiclime".equals(config.backend)) {
-            plan.add("cloudflared");
+            start("cloudflared");
         }
-        planIndex = 0;
-        chat("§7Getting an address so friends outside your network can join too...");
-        startCurrent();
         if (!shutdownHookAdded) {
             shutdownHookAdded = true;
             Runtime.getRuntime().addShutdownHook(new Thread(() -> {
@@ -116,23 +115,22 @@ public final class E4mc {
         }
     }
 
-    private static void startCurrent() {
-        String backend = plan.get(planIndex);
+    private static void start(String backend) {
         log("starting backend " + backend);
-        session = "cloudflared".equals(backend) ? new Cloudflared.HostTunnel() : new QuiclimeSession(config.brokerUrl);
-        session.startAsync();
+        HostSession s = "cloudflared".equals(backend) ? new Cloudflared.HostTunnel() : new QuiclimeSession(config.brokerUrl);
+        racing.add(s);
+        s.startAsync();
     }
 
     static synchronized void onSessionFailed(HostSession failed, boolean wasStarted) {
-        if (failed != session) {
-            return; // an old session that was replaced or stopped
-        }
-        if (!wasStarted && planIndex + 1 < plan.size()) {
-            log("backend " + plan.get(planIndex) + " failed, trying " + plan.get(planIndex + 1));
+        if (racing.remove(failed)) {
+            log("backend " + failed.getClass().getSimpleName() + " failed");
             failed.stop();
-            planIndex++;
-            startCurrent();
-            return;
+            if (!racing.isEmpty() || session != null) {
+                return; // another backend is still trying
+            }
+        } else if (failed != session) {
+            return; // an old session that was replaced or stopped
         }
         chat(wasStarted
             ? "§eOnline hosting connection lost. Type /e4mc restart to reconnect."
@@ -141,6 +139,13 @@ public final class E4mc {
 
     static void onAddressReady(HostSession s, String address, boolean needsThisBuild) {
         synchronized (E4mc.class) {
+            if (session == null && racing.remove(s)) {
+                session = s; // first with an address: stop the others
+                for (HostSession other : racing) {
+                    other.stop();
+                }
+                racing.clear();
+            }
             if (s != session) {
                 return;
             }
@@ -158,6 +163,10 @@ public final class E4mc {
     }
 
     public static synchronized void stop() {
+        for (HostSession other : racing) {
+            other.stop();
+        }
+        racing.clear();
         if (session != null) {
             HostSession s = session;
             session = null;
@@ -175,7 +184,7 @@ public final class E4mc {
 
     public static synchronized String status() {
         if (session == null) {
-            return "not running";
+            return racing.isEmpty() ? "not running" : "starting";
         }
         return session.state() == HostSession.State.STARTED ? "online at " + session.address() : session.state().name().toLowerCase(Locale.ROOT);
     }

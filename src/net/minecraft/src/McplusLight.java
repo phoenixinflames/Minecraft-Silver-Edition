@@ -11,6 +11,36 @@ public final class McplusLight {
     public static final boolean DISABLED = Boolean.getBoolean("mcplus.nolightfix");
 
     private static final java.util.Set<Long> resend = new java.util.LinkedHashSet<Long>();
+    /** Self-test (.travel=1): chunks sent again after a relight, by distance from the nearest player in whole chunks (last slot: 15 or more). */
+    static final int[] resentAt = new int[16];
+    private static final boolean COUNT = System.getProperty("mcplus.autotest") != null;
+    private static int cursor;
+    /** Only near players, as before (to compare). */
+    private static final boolean NEAR_ONLY = Boolean.getBoolean("mcplus.nearrelight");
+
+    /**
+     * Relights loaded chunks wherever they are, not only those within 7 chunks of a player (the only ones vanilla
+     * ticks): before, a chunk was fixed and sent again as the player came near, and its shadows visibly changed.
+     */
+    static void relightLoaded(WorldServer world, java.util.List<Chunk> chunks) {
+        if (DISABLED || NEAR_ONLY || chunks.isEmpty()) {
+            return;
+        }
+        long end = System.nanoTime() + 2000000L; // 2 ms a tick
+        int n = chunks.size();
+        int fixed = 0;
+        for (int i = 0; i < n && fixed < 16; i++) {
+            if ((i & 15) == 15 && System.nanoTime() > end) {
+                break;
+            }
+            cursor = (cursor + 1) % n;
+            Chunk c = chunks.get(cursor);
+            if (!c.mcplusLightFixed && needsRelight(world, c)) {
+                c.updateSkylight();
+                fixed++;
+            }
+        }
+    }
 
     private McplusLight() {}
 
@@ -23,10 +53,24 @@ public final class McplusLight {
             int cx = (int) (k >> 32);
             int cz = (int) k;
             if (world.getChunkProvider().chunkExists(cx, cz)) {
+                if (COUNT) {
+                    countResend(world, cx, cz);
+                }
                 world.getPlayerManager().mcplusResendChunk(cx, cz);
             }
         }
         resend.clear();
+    }
+
+    private static void countResend(WorldServer world, int cx, int cz) {
+        double best = Double.MAX_VALUE;
+        for (Object o : world.playerEntities) {
+            EntityPlayer p = (EntityPlayer) o;
+            double dx = p.posX / 16.0 - cx - 0.5;
+            double dz = p.posZ / 16.0 - cz - 0.5;
+            best = Math.min(best, dx * dx + dz * dz);
+        }
+        resentAt[Math.min(15, (int) Math.sqrt(best))]++;
     }
 
     /** Returns true if a relight was queued for this chunk now. */

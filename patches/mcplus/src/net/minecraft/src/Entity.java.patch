@@ -1,6 +1,18 @@
 --- a/src/net/minecraft/src/Entity.java
 +++ b/src/net/minecraft/src/Entity.java
-@@ -351,6 +351,8 @@
+@@ -225,7 +225,10 @@
+             if (this.inPortal) {
+                 if (var1.getAllowNether()) {
+                     if (this.ridingEntity == null && this.portalCounter++ >= var2) {
+-                        this.portalCounter = var2;
++                        // mcplus: start from nothing on the other side (vanilla kept the full count, which only drains
++                        // 4 a tick once you step out, so walking back in soon after travelled almost at once instead
++                        // of after the whole portal animation)
++                        this.portalCounter = 0;
+                         this.timeUntilPortal = this.getPortalCooldown();
+                         byte var3;
+                         if (this.worldObj.provider.dimensionId == -1) {
+@@ -351,6 +354,8 @@
              this.posZ = (this.boundingBox.minZ + this.boundingBox.maxZ) / 2.0;
          } else {
              this.worldObj.theProfiler.startSection("move");
@@ -9,7 +21,7 @@
              this.ySize *= 0.4F;
              double var7 = this.posX;
              double var9 = this.posY;
-@@ -984,6 +986,10 @@
+@@ -984,6 +989,10 @@
              var1.setInteger("PortalCooldown", this.timeUntilPortal);
              var1.setLong("UUIDMost", this.entityUniqueID.getMostSignificantBits());
              var1.setLong("UUIDLeast", this.entityUniqueID.getLeastSignificantBits());
@@ -20,7 +32,7 @@
              this.writeEntityToNBT(var1);
              if (this.ridingEntity != null) {
                  NBTTagCompound var2 = new NBTTagCompound("Riding");
-@@ -996,6 +1002,27 @@
+@@ -996,6 +1005,27 @@
              CrashReportCategory var4 = var3.makeCategory("Entity being saved");
              this.addEntityCrashInfo(var4);
              throw new ReportedException(var3);
@@ -48,7 +60,7 @@
          }
      }
  
-@@ -1041,6 +1068,7 @@
+@@ -1041,6 +1071,7 @@
              if (this.shouldSetPosAfterLoading()) {
                  this.setPosition(this.posX, this.posY, this.posZ);
              }
@@ -56,7 +68,7 @@
          } catch (Throwable var5) {
              CrashReport var3 = CrashReport.makeCrashReport(var5, "Loading entity NBT");
              CrashReportCategory var4 = var3.makeCategory("Entity being loaded");
-@@ -1229,6 +1257,11 @@
+@@ -1229,6 +1260,11 @@
          }
      }
  

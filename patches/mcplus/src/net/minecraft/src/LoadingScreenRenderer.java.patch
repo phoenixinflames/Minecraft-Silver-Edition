@@ -1,0 +1,10 @@
+--- a/src/net/minecraft/src/LoadingScreenRenderer.java
++++ b/src/net/minecraft/src/LoadingScreenRenderer.java
+@@ -118,6 +118,7 @@
+                     .fontRenderer
+                     .drawStringWithShadow(this.field_73727_a, (var5 - this.mc.fontRenderer.getStringWidth(this.field_73727_a)) / 2, var6 / 2 - 4 + 8, 16777215);
+                 Display.update();
++                McplusCrashSafety.frame(); // mcplus: loading screens are not a freeze
+ 
+                 try {
+                     Thread.yield();

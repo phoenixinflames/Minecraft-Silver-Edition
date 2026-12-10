@@ -24,7 +24,17 @@
          Entity var8 = null;
          if (var1.type == 10) {
              var8 = EntityMinecart.createMinecart(this.worldClient, var2, var4, var6, var1.throwerEntityId);
-@@ -272,8 +279,11 @@
+@@ -216,6 +223,9 @@
+ 
+             var8.entityId = var1.entityId;
+             this.worldClient.addEntityToWorld(var1.entityId, var8);
++            if (var8 instanceof EntityItem) {
++                McplusDropPredict.arrived((EntityItem)var8); // mcplus: takes over from the item shown at once
++            }
+             if (var1.throwerEntityId > 0) {
+                 if (var1.type == 60) {
+                     Entity var13 = this.getEntityByID(var1.throwerEntityId);
+@@ -272,8 +282,11 @@
      @Override
      public void handleEntityVelocity(Packet28EntityVelocity var1) {
          Entity var2 = this.getEntityByID(var1.entityId);
@@ -37,7 +47,7 @@
          }
      }
  
-@@ -321,9 +331,14 @@
+@@ -321,9 +334,14 @@
              double var3 = var2.serverPosX / 32.0;
              double var5 = var2.serverPosY / 32.0 + 0.015625;
              double var7 = var2.serverPosZ / 32.0;
@@ -53,7 +63,7 @@
          }
      }
  
-@@ -344,9 +359,14 @@
+@@ -344,9 +362,14 @@
              double var3 = var2.serverPosX / 32.0;
              double var5 = var2.serverPosY / 32.0;
              double var7 = var2.serverPosZ / 32.0;
@@ -69,7 +79,7 @@
          }
      }
  
-@@ -355,13 +375,21 @@
+@@ -355,13 +378,21 @@
          Entity var2 = this.getEntityByID(var1.entityId);
          if (var2 != null) {
              float var3 = var1.headRotationYaw * 360 / 256.0F;
@@ -92,7 +102,7 @@
              this.worldClient.removeEntityFromWorld(var1.entityId[var2]);
          }
      }
-@@ -445,8 +473,11 @@
+@@ -445,8 +476,11 @@
  
          if (var2 != null) {
              var2.fillChunk(var1.getCompressedChunkData(), var1.yChMin, var1.yChMax, var1.includeInitialize);
@@ -105,7 +115,7 @@
                  var2.resetRelightChecks();
              }
          }
-@@ -454,6 +485,9 @@
+@@ -454,6 +488,9 @@
  
      @Override
      public void handleBlockChange(Packet53BlockChange var1) {
@@ -115,7 +125,7 @@
          this.worldClient.setBlockAndMetadataAndInvalidate(var1.xPosition, var1.yPosition, var1.zPosition, var1.type, var1.metadata);
      }
  
-@@ -569,6 +603,11 @@
+@@ -569,6 +606,11 @@
          double var2 = var1.xPosition / 32.0;
          double var4 = var1.yPosition / 32.0;
          double var6 = var1.zPosition / 32.0;
@@ -127,7 +137,7 @@
          float var8 = var1.yaw * 360 / 256.0F;
          float var9 = var1.pitch * 360 / 256.0F;
          EntityLivingBase var10 = (EntityLivingBase)EntityList.createEntityByID(var1.type, this.mc.theWorld);
-@@ -952,8 +991,11 @@
+@@ -952,8 +994,11 @@
  
              if (var5 != null) {
                  var5.fillChunk(var1.getChunkCompressedData(var2), var1.field_73590_a[var2], var1.field_73588_b[var2], true);
@@ -140,7 +150,7 @@
                      var5.resetRelightChecks();
                  }
              }
-@@ -980,6 +1022,8 @@
+@@ -980,6 +1025,8 @@
          } else if (var3 == 2) {
              this.worldClient.getWorldInfo().setRaining(false);
              this.worldClient.setRainStrength(1.0F);
@@ -149,7 +159,7 @@
          } else if (var3 == 3) {
              this.mc.playerController.setGameType(EnumGameType.getByID(var4));
          } else if (var3 == 4) {
-@@ -1104,8 +1148,24 @@
+@@ -1104,8 +1151,32 @@
          this.mc.theWorld.playSound(var1.getEffectX(), var1.getEffectY(), var1.getEffectZ(), var1.getSoundName(), var1.getVolume(), var1.getPitch(), false);
      }
  
@@ -165,6 +175,14 @@
 +        }
 +        if (McplusProjectiles.CHANNEL.equals(var1.channel) && var1.data != null && this.worldClient != null) {
 +            McplusProjectiles.receiveAccel(this.worldClient, var1.data); // mcplus: a punched fireball's new direction
++            return;
++        }
++        if (McplusPlayerColors.CHANNEL.equals(var1.channel) && var1.data != null) {
++            McplusPlayerColors.receive(this, var1.data); // mcplus: player colours
++            return;
++        }
++        if (McplusPlayerColors.MAP_CHANNEL.equals(var1.channel) && var1.data != null) {
++            McplusPlayerColors.receiveMap(var1.data); // mcplus: colours of a map's player arrows
 +            return;
 +        }
 +        if (McplusRoles.CHANNEL.equals(var1.channel) && var1.data != null) {

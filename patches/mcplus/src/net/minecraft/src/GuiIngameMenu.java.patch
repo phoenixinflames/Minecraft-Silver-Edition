@@ -63,13 +63,25 @@
          }
      }
  
-@@ -62,10 +79,20 @@
+@@ -62,10 +79,49 @@
          this.updateCounter++;
      }
  
-+    /** mcplus: the first button's top: the title (20) and six buttons with a gap before the last (156) centred. */
++    /** mcplus: the title screen's logo above the buttons (the picture is 1942x376), as wide as fits. */
++    private static final ResourceLocation MCPLUS_LOGO = new ResourceLocation("textures/mcplus/logo.png");
++
++    private int mcplusLogoW() {
++        return Math.min(300, Math.max(120, (this.height - 156 - 24) * 1942 / 376));
++    }
++
++    private int mcplusLogoH() {
++        return this.mcplusLogoW() * 376 / 1942;
++    }
++
++    /** mcplus: the first button's top: the logo, a gap and six buttons with a gap before the last (156) centred. */
 +    private int mcplusTop() {
-+        return Math.max(22, (this.height - 176) / 2 + 20);
++        int above = this.mcplusLogoH() + 14;
++        return Math.max(above, (this.height - 156 - above) / 2 + above);
 +    }
 +
 +    @Override
@@ -81,7 +93,24 @@
      public void drawScreen(int var1, int var2, float var3) {
          this.drawDefaultBackground();
 -        this.drawCenteredString(this.fontRenderer, "Game menu", this.width / 2, 40, 16777215);
-+        this.drawCenteredString(this.fontRenderer, "Game menu", this.width / 2, this.mcplusTop() - 20, 16777215);
++        // mcplus: the Silver Edition logo instead of "Game menu"
++        int lw = this.mcplusLogoW();
++        int lh = this.mcplusLogoH();
++        double lx = (this.width - lw) / 2.0;
++        double ly = (this.mcplusTop() - lh) / 2.0; // halfway between the screen top and the top button
++        this.mc.getTextureManager().bindTexture(MCPLUS_LOGO);
++        org.lwjgl.opengl.GL11.glTexParameteri(org.lwjgl.opengl.GL11.GL_TEXTURE_2D, org.lwjgl.opengl.GL11.GL_TEXTURE_MIN_FILTER, org.lwjgl.opengl.GL11.GL_LINEAR);
++        org.lwjgl.opengl.GL11.glTexParameteri(org.lwjgl.opengl.GL11.GL_TEXTURE_2D, org.lwjgl.opengl.GL11.GL_TEXTURE_MAG_FILTER, org.lwjgl.opengl.GL11.GL_LINEAR);
++        org.lwjgl.opengl.GL11.glEnable(org.lwjgl.opengl.GL11.GL_BLEND);
++        org.lwjgl.opengl.GL11.glBlendFunc(org.lwjgl.opengl.GL11.GL_SRC_ALPHA, org.lwjgl.opengl.GL11.GL_ONE_MINUS_SRC_ALPHA);
++        org.lwjgl.opengl.GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
++        Tessellator t = Tessellator.instance;
++        t.startDrawingQuads();
++        t.addVertexWithUV(lx, ly + lh, this.zLevel, 0.0, 1.0);
++        t.addVertexWithUV(lx + lw, ly + lh, this.zLevel, 1.0, 1.0);
++        t.addVertexWithUV(lx + lw, ly, this.zLevel, 1.0, 0.0);
++        t.addVertexWithUV(lx, ly, this.zLevel, 0.0, 0.0);
++        t.draw();
          super.drawScreen(var1, var2, var3);
      }
  }

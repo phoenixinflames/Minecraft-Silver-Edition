@@ -1,0 +1,33 @@
+--- a/src/net/minecraft/src/MapStorage.java
++++ b/src/net/minecraft/src/MapStorage.java
+@@ -87,9 +87,27 @@
+                     var1.writeToNBT(var3);
+                     NBTTagCompound var4 = new NBTTagCompound();
+                     var4.setCompoundTag("data", var3);
+-                    FileOutputStream var5 = new FileOutputStream(var2);
+-                    CompressedStreamTools.writeCompressed(var4, var5);
+-                    var5.close();
++                    // mcplus: compressing and writing happen on the chunk saving thread. Structure files grow large
++                    // (Mineshaft.dat several hundred KB) and were rewritten on the server thread at every autosave,
++                    // a ~50-100 ms hitch for everyone playing. A full save (closing the world) waits for that thread.
++                    final NBTTagCompound mcplusTag = (NBTTagCompound) var4.copy();
++                    final File mcplusFile = var2;
++                    ThreadedFileIOBase.threadedIOInstance.queueIO(new IThreadedFileIO() {
++                        @Override
++                        public boolean writeNextIO() {
++                            try {
++                                FileOutputStream out = new FileOutputStream(mcplusFile);
++                                try {
++                                    CompressedStreamTools.writeCompressed(mcplusTag, out);
++                                } finally {
++                                    out.close();
++                                }
++                            } catch (Exception e) {
++                                e.printStackTrace();
++                            }
++                            return false;
++                        }
++                    });
+                 }
+             } catch (Exception var6) {
+                 var6.printStackTrace();

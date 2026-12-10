@@ -1,0 +1,22 @@
+--- a/src/net/minecraft/src/RendererLivingEntity.java
++++ b/src/net/minecraft/src/RendererLivingEntity.java
+@@ -411,6 +411,19 @@
+             var15.addVertex(-var17 - 1, 8 + var16, 0.0);
+             var15.addVertex(var17 + 1, 8 + var16, 0.0);
+             var15.addVertex(var17 + 1, -1 + var16, 0.0);
++            if (var1 instanceof EntityPlayer) {
++                // mcplus: a frame in the player's colour, like the console editions (same as their map arrow)
++                int c = McplusPlayerColors.of(var1.getEntityName());
++                var15.setColorRGBA_I(c, 200);
++                double l = -var17 - 2, r = var17 + 2, t = -2 + var16, b = 9 + var16;
++                double[][] edges = {{l, t, r, t + 1}, {l, b - 1, r, b}, {l, t + 1, l + 1, b - 1}, {r - 1, t + 1, r, b - 1}};
++                for (double[] e : edges) {
++                    var15.addVertex(e[0], e[1], 0.0);
++                    var15.addVertex(e[0], e[3], 0.0);
++                    var15.addVertex(e[2], e[3], 0.0);
++                    var15.addVertex(e[2], e[1], 0.0);
++                }
++            }
+             var15.draw();
+             GL11.glEnable(3553);
+             var12.drawString(var2, -var12.getStringWidth(var2) / 2, var16, 553648127);

@@ -105,7 +105,7 @@ public class GuiMcplusCreative extends GuiContainer {
     boolean mcplusPadButton(int b) {
         if (b == McplusController.LB || b == McplusController.RB) {
             this.setTab(tab + (b == McplusController.RB ? 1 : -1));
-            McplusUiSound.focus(this.mc);
+            McplusUiSound.tab(this.mc);
             return true;
         }
         return false;
@@ -129,7 +129,7 @@ public class GuiMcplusCreative extends GuiContainer {
                 if (x >= gx + c * TAB && x < gx + c * TAB + TAB - 1) {
                     if (c != tab) {
                         this.setTab(c);
-                        McplusUiSound.focus(this.mc);
+                        McplusUiSound.tab(this.mc);
                     }
                     return;
                 }

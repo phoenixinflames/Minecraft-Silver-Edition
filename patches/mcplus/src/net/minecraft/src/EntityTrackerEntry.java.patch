@@ -1,6 +1,13 @@
 --- a/src/net/minecraft/src/EntityTrackerEntry.java
 +++ b/src/net/minecraft/src/EntityTrackerEntry.java
-@@ -88,7 +88,8 @@
+@@ -82,13 +82,15 @@
+                         Packet var33 = Item.map.createMapDataPacket(var27, this.myEntity.worldObj, var32);
+                         if (var33 != null) {
+                             var32.playerNetServerHandler.sendPacketToPlayer(var33);
++                            McplusPlayerColors.afterMapPacket(var32, var27, var33); // mcplus
+                         }
+                     }
+                 }
              }
  
              this.func_111190_b();
@@ -10,7 +17,7 @@
              if (this.myEntity.ridingEntity == null) {
                  this.ticksSinceLastForcedTeleport++;
                  int var23 = this.myEntity.myEntitySize.multiplyBy32AndRound(this.myEntity.posX);
-@@ -100,8 +101,10 @@
+@@ -100,8 +102,10 @@
                  int var8 = var26 - this.lastScaledYPosition;
                  int var9 = var28 - this.lastScaledZPosition;
                  Packet var10 = null;
@@ -23,7 +30,7 @@
                  if (this.ticks > 0 || this.myEntity instanceof EntityArrow) {
                      if (var7 < -128
                          || var7 >= 128
-@@ -136,6 +139,18 @@
+@@ -136,6 +140,18 @@
                      }
                  }
  
@@ -42,7 +49,7 @@
                  if (var10 != null) {
                      this.sendPacketToAllTrackingPlayers(var10);
                  }
-@@ -171,7 +186,7 @@
+@@ -171,7 +187,7 @@
              }
  
              int var24 = MathHelper.floor_float(this.myEntity.getRotationYawHead() * 256.0F / 360.0F);
@@ -51,21 +58,33 @@
                  this.sendPacketToAllTrackingPlayers(new Packet35EntityHeadRotation(this.myEntity.entityId, (byte)var24));
                  this.lastHeadMotion = var24;
              }
-@@ -231,8 +246,11 @@
+@@ -231,12 +247,19 @@
  
      public void tryStartWachingThis(EntityPlayerMP var1) {
          if (var1 != this.myEntity) {
 -            double var2 = var1.posX - this.lastScaledXPosition / 32;
 -            double var4 = var1.posZ - this.lastScaledZPosition / 32;
+-            if (var2 >= -this.blocksDistanceThreshold
+-                && var2 <= this.blocksDistanceThreshold
+-                && var4 >= -this.blocksDistanceThreshold
+-                && var4 <= this.blocksDistanceThreshold) {
 +            // mcplus: the entity's current position. Right after a teleport the last sent position and the
 +            // entity's chunk are still the old ones, this check failed, and it wasn't tried again until the
 +            // entity moved 4 more blocks: a teleported player stayed invisible until they walked.
 +            double var2 = var1.posX - this.myEntity.posX;
 +            double var4 = var1.posZ - this.myEntity.posZ;
-             if (var2 >= -this.blocksDistanceThreshold
-                 && var2 <= this.blocksDistanceThreshold
-                 && var4 >= -this.blocksDistanceThreshold
-@@ -314,7 +332,7 @@
++            // mcplus: a boat, minecart or horse with a player on it is seen as far as players are (512, within view).
++            // Riders' positions aren't sent (they follow their mount), so when the boat went out of range the
++            // rider stayed where it was last seen: a player sailing away seemed to jump back to the others.
++            int range = this.myEntity.riddenByEntity instanceof EntityPlayerMP ? Math.max(this.blocksDistanceThreshold, 512) : this.blocksDistanceThreshold;
++            if (var2 >= -range
++                && var2 <= range
++                && var4 >= -range
++                && var4 <= range) {
+                 if (!this.trackingPlayers.contains(var1) && (this.isPlayerWatchingThisChunk(var1) || this.myEntity.forceSpawn)) {
+                     this.trackingPlayers.add(var1);
+                     Packet var6 = this.getPacketForThisEntity();
+@@ -314,7 +337,7 @@
      }
  
      private boolean isPlayerWatchingThisChunk(EntityPlayerMP var1) {

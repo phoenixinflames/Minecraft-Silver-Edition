@@ -1,6 +1,6 @@
 --- a/src/net/minecraft/src/ChunkProviderServer.java
 +++ b/src/net/minecraft/src/ChunkProviderServer.java
-@@ -2,12 +2,28 @@
+@@ -2,18 +2,40 @@
  
  import java.io.IOException;
  import java.util.ArrayList;
@@ -31,7 +31,19 @@
      private Chunk defaultEmptyChunk;
      private IChunkProvider currentChunkProvider;
      private IChunkLoader currentChunkLoader;
-@@ -25,7 +41,15 @@
+     public boolean loadChunkOnProvideRequest = true;
+     private LongHashMap loadedChunkHashMap = new LongHashMap();
+     private List loadedChunks = new ArrayList();
++
++    /** mcplus: every loaded chunk (McplusLight relights them wherever they are). */
++    @SuppressWarnings("unchecked")
++    java.util.List<Chunk> mcplusLoaded() {
++        return this.loadedChunks;
++    }
+     private WorldServer worldObj;
+ 
+     public ChunkProviderServer(WorldServer var1, IChunkLoader var2, IChunkProvider var3) {
+@@ -25,7 +47,15 @@
  
      @Override
      public boolean chunkExists(int var1, int var2) {
@@ -48,7 +60,7 @@
      }
  
      public void unloadChunksIfNotNearSpawn(int var1, int var2) {
-@@ -35,10 +59,10 @@
+@@ -35,10 +65,10 @@
              int var5 = var2 * 16 + 8 - var3.posZ;
              short var6 = 128;
              if (var4 < -var6 || var4 > var6 || var5 < -var6 || var5 > var6) {
@@ -61,7 +73,7 @@
          }
      }
  
-@@ -51,7 +75,7 @@
+@@ -51,7 +81,7 @@
      @Override
      public Chunk loadChunk(int var1, int var2) {
          long var3 = ChunkCoordIntPair.chunkXZ2Int(var1, var2);
@@ -70,7 +82,7 @@
          Chunk var5 = (Chunk)this.loadedChunkHashMap.getValueByKey(var3);
          if (var5 == null) {
              var5 = this.safeLoadChunk(var1, var2);
-@@ -73,6 +97,9 @@
+@@ -73,6 +103,9 @@
              }
  
              this.loadedChunkHashMap.add(var3, var5);
@@ -80,7 +92,7 @@
              this.loadedChunks.add(var5);
              if (var5 != null) {
                  var5.onChunkLoad();
-@@ -86,7 +113,16 @@
+@@ -86,7 +119,16 @@
  
      @Override
      public Chunk provideChunk(int var1, int var2) {
@@ -98,7 +110,7 @@
          if (var3 == null) {
              return !this.worldObj.findingSpawnPoint && !this.loadChunkOnProvideRequest ? this.defaultEmptyChunk : this.loadChunk(var1, var2);
          } else {
-@@ -172,6 +208,43 @@
+@@ -172,6 +214,43 @@
          return true;
      }
  
@@ -142,7 +154,7 @@
      @Override
      public void saveExtraData() {
          if (this.currentChunkLoader != null) {
-@@ -184,14 +257,28 @@
+@@ -184,14 +263,28 @@
          if (!this.worldObj.canNotSave) {
              for (int var1 = 0; var1 < 100; var1++) {
                  if (!this.chunksToUnload.isEmpty()) {

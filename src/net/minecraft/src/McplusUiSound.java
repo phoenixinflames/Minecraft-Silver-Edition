@@ -51,6 +51,14 @@ public final class McplusUiSound {
     }
 
     static void focus(Minecraft mc) {
+        if (Minecraft.getMinecraft().currentScreen instanceof GuiMcplusCreative) {
+            return; // moving between items in the console creative menu is silent (like the inventories)
+        }
+        play(mc, "focus");
+    }
+
+    /** Changing tab in the console creative menu (still makes the move sound). */
+    static void tab(Minecraft mc) {
         play(mc, "focus");
     }
 

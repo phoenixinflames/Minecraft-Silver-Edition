@@ -44,7 +44,15 @@
              }
          }
  
-@@ -660,6 +675,9 @@
+@@ -169,6 +184,7 @@
+                     Packet var8 = ((ItemMapBase)Item.itemsList[var6.itemID]).createMapDataPacket(var6, this.worldObj, this);
+                     if (var8 != null) {
+                         this.playerNetServerHandler.sendPacketToPlayer(var8);
++                        McplusPlayerColors.afterMapPacket(this, var6, var8); // mcplus: coloured player arrows
+                     }
+                 }
+             }
+@@ -660,6 +676,9 @@
      public boolean canCommandSenderUseCommand(int var1, String var2) {
          if ("seed".equals(var2) && !this.mcServer.isDedicatedServer()) {
              return true;

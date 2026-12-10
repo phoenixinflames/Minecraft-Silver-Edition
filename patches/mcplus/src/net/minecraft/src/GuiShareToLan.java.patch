@@ -1,6 +1,17 @@
 --- a/src/net/minecraft/src/GuiShareToLan.java
 +++ b/src/net/minecraft/src/GuiShareToLan.java
-@@ -14,10 +14,13 @@
+@@ -9,15 +9,24 @@
+ 
+     public GuiShareToLan(GuiScreen var1) {
+         this.parentScreen = var1;
++        // mcplus: the world remembers how it was last hosted
++        String[] last = McplusRoles.lastHosting();
++        if (last != null) {
++            this.gameMode = last[0];
++            this.allowCommands = "true".equals(last[1]);
++        }
+     }
+ 
      @Override
      public void initGui() {
          this.buttonList.clear();
@@ -18,7 +29,11 @@
          this.func_74088_g();
      }
  
-@@ -53,7 +56,8 @@
+@@ -50,10 +59,12 @@
+             this.func_74088_g();
+         } else if (var1.id == 101) {
+             this.mc.displayGuiScreen(null);
++            McplusRoles.saveHosting(this.gameMode, this.allowCommands); // mcplus
              String var2 = this.mc.getIntegratedServer().shareToLAN(EnumGameType.getByName(this.gameMode), this.allowCommands);
              ChatMessageComponent var3;
              if (var2 != null) {
@@ -28,7 +43,7 @@
              } else {
                  var3 = ChatMessageComponent.createFromText("commands.publish.failed");
              }
-@@ -62,11 +66,15 @@
+@@ -62,11 +73,15 @@
          }
      }
  

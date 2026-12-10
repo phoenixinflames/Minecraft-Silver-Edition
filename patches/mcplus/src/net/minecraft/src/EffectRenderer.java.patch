@@ -1,0 +1,18 @@
+--- a/src/net/minecraft/src/EffectRenderer.java
++++ b/src/net/minecraft/src/EffectRenderer.java
+@@ -70,10 +70,13 @@
+                 }
+ 
+                 GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
+-                GL11.glDepthMask(false);
++                // mcplus: block and item crumbs are solid pixels: they write depth, so the water drawn after them
++                // no longer covers crumbs in front of it (they looked like they were under water)
++                boolean mcplusSolid = var8 != 0;
++                GL11.glDepthMask(mcplusSolid);
+                 GL11.glEnable(3042);
+                 GL11.glBlendFunc(770, 771);
+-                GL11.glAlphaFunc(516, 0.003921569F);
++                GL11.glAlphaFunc(516, mcplusSolid ? 0.1F : 0.003921569F);
+                 Tessellator var9 = Tessellator.instance;
+                 var9.startDrawingQuads();
+ 

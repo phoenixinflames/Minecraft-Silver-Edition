@@ -1,0 +1,18 @@
+--- a/src/net/minecraft/src/EntityItem.java
++++ b/src/net/minecraft/src/EntityItem.java
+@@ -38,8 +38,15 @@
+         this.getDataWatcher().addObjectByDataType(10, 5);
+     }
+ 
++    /** mcplus: a drawing offset that fades over a few ticks (see McplusDropPredict). */
++    double mcplusOffX, mcplusOffY, mcplusOffZ;
++    int mcplusOffTicks;
++
+     @Override
+     public void onUpdate() {
++        if (this.mcplusOffTicks > 0) {
++            this.mcplusOffTicks--;
++        }
+         super.onUpdate();
+         if (this.delayBeforeCanPickup > 0) {
+             this.delayBeforeCanPickup--;

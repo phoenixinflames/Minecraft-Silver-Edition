@@ -46,7 +46,7 @@ public final class McplusController {
         {"padAttack", "Attack / Mine"}, {"padUse", "Use / Place"}, {"padPickBlock", "Pick Block"},
         {"padDrop", "Drop Item"}, {"padInventory", "Inventory"}, {"padCrafting", "Crafting"},
         {"padHotbarLeft", "Hotbar Left"}, {"padHotbarRight", "Hotbar Right"},
-        {"padPerspective", "Camera View"}, {"padPlayerList", "Player List"}, {"padPlayers", "Players Menu"}, {"padCommands", "Commands Menu"}, {"padPause", "Pause"}};
+        {"padPerspective", "Camera View"}, {"padPlayerList", "Player List"}, {"padPlayers", "Players Menu"}, {"padChat", "Chat / Commands"}, {"padCommandsMenu", "Commands Menu"}, {"padPause", "Pause"}};
     private static final float DEAD = 0.2F;
     private static final ResourceLocation XBOX_ICONS = new ResourceLocation("textures/mcplus/pad_xbox.png");
     private static final ResourceLocation PS_ICONS = new ResourceLocation("textures/mcplus/pad_ps.png");
@@ -105,6 +105,8 @@ public final class McplusController {
     private static long sliderTickAt;
     /** Select (Back) in a menu: the left stick steps between options like the D-pad instead of moving the pointer. */
     static boolean stickNav;
+    /** When Select last switched the left stick between the pointer and stepping options (for the notice). */
+    private static long cursorNoteAt;
     /** Select the first option once the new screen has been drawn (it was opened with the pad). */
     private static int selectFirstIn;
     private static Cursor blank;
@@ -272,6 +274,74 @@ public final class McplusController {
     /** Whether the pad is what's being used now (for pad-only hints such as tooltips beside the selection). */
     static boolean padInUse() {
         return inUse() && padCursor;
+    }
+
+    /** The first button of a binding (for its prompt picture), or -1 when unbound. */
+    private static int firstButton(String field) {
+        int m = bound(field);
+        return m == 0 ? -1 : Integer.numberOfTrailingZeros(m);
+    }
+
+    /**
+     * In game with the pad (option In-Game Button Prompts): what the main buttons do, like the console editions.
+     * Bottom left X Crafting, Y Inventory (and sneak to dismount); bottom right the triggers, always shown, their
+     * words following what is held and aimed at (LT Place/Eat/Drink/Draw Bow/Block/Use, RT Mine/Attack).
+     */
+    static void drawGameHints(Minecraft mc, int w, int h) {
+        if (!McplusOptions.padGamePrompts || !inUse() || mc.currentScreen != null || mc.gameSettings.hideGUI || mc.thePlayer == null) {
+            return;
+        }
+        List<Object> items = new ArrayList<Object>();
+        EntityPlayer p = mc.thePlayer;
+        ItemStack held = p.getCurrentEquippedItem();
+        MovingObjectPosition hit = mc.objectMouseOver;
+        boolean block = hit != null && hit.typeOfHit == EnumMovingObjectType.TILE;
+        hint(items, "padCrafting", "Crafting");
+        hint(items, "padInventory", "Inventory");
+        String use = "Use";
+        if (held != null && held.getItem() instanceof ItemFood && p.canEat(held.itemID == Item.appleGold.itemID)) {
+            use = "Eat";
+        } else if (held != null && held.getItemUseAction() == EnumAction.drink) {
+            use = "Drink";
+        } else if (held != null && held.getItemUseAction() == EnumAction.bow) {
+            use = "Draw Bow";
+        } else if (held != null && held.getItemUseAction() == EnumAction.block) {
+            use = "Block";
+        } else if (block && held != null && held.getItem() instanceof ItemBlock) {
+            use = "Place";
+        }
+        if (p.ridingEntity != null) {
+            hint(items, "padSneak", "Dismount");
+        }
+        List<Object> right = new ArrayList<Object>();
+        hint(right, "padUse", use);
+        hint(right, "padAttack", block ? "Mine" : "Attack");
+        GL11.glDisable(GL11.GL_DEPTH_TEST);
+        drawPrompts(mc, 10, h - PROMPT_UP, items.toArray());
+        int w2 = 0;
+        for (int i = 0; i < right.size(); i += 2) {
+            w2 += 16 + mc.fontRenderer.getStringWidth((String) right.get(i + 1)) + 10;
+        }
+        drawPrompts(mc, w - w2, h - PROMPT_UP, right.toArray());
+        GL11.glEnable(GL11.GL_DEPTH_TEST);
+    }
+
+    private static void hint(List<Object> items, String field, String label) {
+        int b = firstButton(field);
+        if (b >= 0) {
+            items.add(b);
+            items.add(label);
+        }
+    }
+
+    /** The pad was what was used just now (a screen it opened: chat, a sign it placed). */
+    static boolean padJustUsed() {
+        return inUse() && (padCursor || System.currentTimeMillis() - lastUse < 3000L);
+    }
+
+    /** Self-test: counts as the pad being used just now. */
+    static void markUsed() {
+        lastUse = System.currentTimeMillis();
     }
 
     static boolean inUse() {
@@ -591,6 +661,11 @@ public final class McplusController {
             sneakToggledAt = System.currentTimeMillis();
         }
         boolean sneakWant = sneakToggle || holdingM(sneak & ~stick);
+        if (p.capabilities.isFlying) {
+            // flying: sneak flies down, so it is held whatever the button (a toggle would keep sinking)
+            sneakToggle = false;
+            sneakWant = holdingM(sneak);
+        }
         if (sneakWant != sneakHeld) {
             gs.keyBindSneak.pressed = sneakWant;
             sneakHeld = sneakWant;
@@ -606,7 +681,14 @@ public final class McplusController {
             mc.displayGuiScreen(new GuiMcplusPlayers());
             return;
         }
-        if (pressedM(bound("padCommands")) && GuiMcplusCommands.available(mc)) {
+        if (pressedM(bound("padChat"))) {
+            releaseAll();
+            GuiChat chat = new GuiChat();
+            mc.displayGuiScreen(chat);
+            GuiMcplusKeyboard.open(chat); // typing straight away with the on-screen keyboard
+            return;
+        }
+        if (pressedM(bound("padCommandsMenu")) && GuiMcplusCommands.available(mc)) {
             releaseAll();
             mc.displayGuiScreen(GuiMcplusCommands.open(null));
             return;
@@ -705,6 +787,10 @@ public final class McplusController {
                 return;
             }
         }
+        // Y in a menu with a text box: type in it with the on-screen keyboard
+        if (pressed(Y) && GuiMcplusKeyboard.openFor(s)) {
+            return;
+        }
         // buttons the screen handles itself (console crafting, creative tabs)
         int[] own = {A, B, X, Y, LB, RB, UP, DOWN, LEFT, RIGHT, START};
         boolean[] fire = FIRE;
@@ -724,6 +810,7 @@ public final class McplusController {
         boolean moved = false;
         if (pressed(BACK) && s.mcplusPadCursor()) {
             stickNav = !stickNav;
+            cursorNoteAt = System.currentTimeMillis();
             McplusUiSound.focus(mc);
             if (stickNav && !navMode) {
                 selectNearest(s);
@@ -926,6 +1013,15 @@ public final class McplusController {
     /** B in a menu: back one screen (its Done button, or the screen it came from), never straight out of the pause menu's pages. */
     private static void back(Minecraft mc, GuiScreen s) {
         McplusUiSound.back(mc);
+        if (s instanceof GuiIngameMenu) {
+            for (Object o : s.buttonList) {
+                GuiButton b = (GuiButton) o;
+                if (b.id == 4) {
+                    s.actionPerformed(b); // Back to Game, exactly as A on it (resumes the sounds too)
+                    return;
+                }
+            }
+        }
         for (Object o : s.buttonList) {
             GuiButton b = (GuiButton) o;
             if (b.id == 200 && b.drawButton && b.enabled) {
@@ -971,8 +1067,16 @@ public final class McplusController {
             }
         }
         int[] best = null;
-        for (int[] t : targets(s)) {
+        java.util.List<int[]> all = targets(s);
+        boolean below = false; // small corner buttons (update notice, language) are never the first choice
+        for (int[] t : all) {
+            below |= rect(t)[1] >= 26;
+        }
+        for (int[] t : all) {
             int[] r = rect(t);
+            if (below && r[1] < 26) {
+                continue;
+            }
             if (best == null || r[1] < rect(best)[1] - 2 || Math.abs(r[1] - rect(best)[1]) <= 2 && r[0] < rect(best)[0]) {
                 best = t;
             }
@@ -1063,7 +1167,7 @@ public final class McplusController {
         List<int[]> targets = new ArrayList<int[]>();
         for (Object o : s.buttonList) {
             GuiButton b = (GuiButton) o;
-            if (b.drawButton) {
+            if (b.drawButton && b.enabled) { // greyed-out buttons can't be chosen (Play Selected World with none picked)
                 targets.add(new int[] {b.xPosition + b.width / 2, b.yPosition + b.height / 2, b.xPosition, b.yPosition, b.width, b.height});
             }
         }
@@ -1233,27 +1337,62 @@ public final class McplusController {
         }
     }
 
+    /** Prompts sit this far above the screen bottom (clear of the title screen's version line). */
+    static final int PROMPT_UP = 15;
+
     /** After the screen is drawn: the crosshair cursor while the pad moves it (like the console editions). */
     static void drawCursor(Minecraft mc, GuiScreen s) {
         if (s != null && padInUse()) {
             Object[] p = s.mcplusPrompts();
+            boolean keys = !(s instanceof GuiChat) && GuiMcplusKeyboard.typeable(s);
+            if (p == null && keys) {
+                p = new Object[0];
+            }
             if (p != null) {
                 // like the console editions: bottom left, except X Info, bottom right (clear of the buttons)
+                // A and B always first, in the same place on every screen
                 java.util.List<Object> left = new java.util.ArrayList<Object>();
                 java.util.List<Object> right = new java.util.ArrayList<Object>();
-                for (int i = 0; i + 1 < p.length; i += 2) {
-                    java.util.List<Object> to = Integer.valueOf(X).equals(p[i]) && "Info".equals(p[i + 1]) ? right : left;
-                    to.add(p[i]);
-                    to.add(p[i + 1]);
+                for (int pass = 0; pass < 3; pass++) {
+                    for (int i = 0; i + 1 < p.length; i += 2) {
+                        int b = (Integer) p[i];
+                        if (pass == 0 ? b != A : pass == 1 ? b != B : b == A || b == B) {
+                            continue;
+                        }
+                        java.util.List<Object> to = b == X || b == Y ? right : left; // X and Y always on the right
+                        to.add(p[i]);
+                        to.add(p[i + 1]);
+                    }
+                }
+                if (keys) {
+                    right.add(Y); // Y opens the on-screen keyboard (to the right of Info)
+                    right.add("Keyboard");
+                }
+                if (s.mcplusPadCursor()) {
+                    right.add(BACK); // Select: free pointer <-> stick steps through the options
+                    right.add(stickNav ? "Free Cursor" : "Lock Cursor");
                 }
                 GL11.glDisable(GL11.GL_DEPTH_TEST);
-                drawPrompts(mc, 10, s.height - 26, left.toArray()); // above the version line
+                drawPrompts(mc, 10, s.height - s.mcplusPromptUp(), left.toArray()); // just above the version line
                 if (!right.isEmpty()) {
                     int w = 0;
                     for (int i = 0; i < right.size(); i += 2) {
                         w += 16 + mc.fontRenderer.getStringWidth((String) right.get(i + 1)) + 10;
                     }
-                    drawPrompts(mc, s.width - w, s.height - 26, right.toArray());
+                    drawPrompts(mc, s.width - w, s.height - s.mcplusPromptUp(), right.toArray());
+                }
+                long since = System.currentTimeMillis() - cursorNoteAt;
+                if (since < 1500L && s.mcplusPadCursor()) {
+                    // what Select just did, in the middle above the prompts, fading out
+                    int a = (int) (255 * Math.min(1.0, (1500L - since) / 400.0));
+                    if (a > 8) {
+                        String note = stickNav ? "Cursor locked: the stick moves between options" : "Cursor free: the stick moves the pointer";
+                        int nw = mc.fontRenderer.getStringWidth(note);
+                        int ny = s.height - s.mcplusPromptUp() - 22;
+                        GL11.glEnable(GL11.GL_BLEND);
+                        Gui.drawRect(s.width / 2 - nw / 2 - 6, ny - 5, s.width / 2 + nw / 2 + 6, ny + 13, (a * 2 / 3) << 24);
+                        mc.fontRenderer.drawStringWithShadow(note, s.width / 2 - nw / 2, ny, 0xFFFFFF | a << 24);
+                    }
                 }
                 GL11.glEnable(GL11.GL_DEPTH_TEST);
             }
@@ -1261,7 +1400,13 @@ public final class McplusController {
         if (!padCursor || s == null || cx < 0.0F || !s.mcplusPadCursor() || s.mcplusOverlay()) {
             return;
         }
-        if (grabbed != null || navMode && navRect != null) {
+        // inventories: no outline, the pointer stays and the slot under it lights up, like the console editions
+        // buttons: no outline either, their own highlight (blue, yellow text) shows the choice, like the console editions
+        boolean button = grabbed == null && navMode && navRect != null && buttonAt(s, navRect[0] + navRect[2] / 2, navRect[1] + navRect[3] / 2) != null;
+        if (button) {
+            return;
+        }
+        if (grabbed != null || navMode && navRect != null && !(s instanceof GuiContainer)) {
             // D-pad selection: an outline around the chosen thing, no crosshair (yellow: a slider being moved)
             int[] nr = grabbed != null ? new int[] {grabbed.xPosition, grabbed.yPosition, grabbed.width, grabbed.height} : navRect;
             GL11.glDisable(GL11.GL_DEPTH_TEST);

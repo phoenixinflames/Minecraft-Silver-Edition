@@ -76,8 +76,16 @@ public final class McplusOptions {
     public static int paperdoll = 1;
     /** Display: the dark screen-edge shading in game (Fancy graphics). */
     public static boolean vignette = true;
-    /** Hotbar, bars and chat a few pixels off the bottom edge. */
-    public static boolean raisedHotbar = true;
+    /** Fog Style: true = Smooth (McplusSkyFog: real distance, dusk-coloured by direction, glow below the horizon), false = Classic. */
+    public static boolean skyFog = true;
+    /** In game with a controller: what the main buttons do, bottom left (McplusController.drawGameHints). */
+    public static boolean padGamePrompts = false; // (was padGameHints, on: renamed so it starts off)
+    /** Hotbar, bars and chat off the bottom edge: 0 at the edge (vanilla), 1 a little, 2 high like the console editions. */
+    public static int hotbarHeight = 1;
+    /** Misc: the first-person arm keeps its normal pose while riding (vanilla showed it raised). */
+    public static boolean ridingHandFix = true;
+    /** Look for a newer release on GitHub when the game starts (title screen, top left). */
+    public static boolean checkUpdates = true;
     /** Resolution for fullscreen (and the window size when windowed); 0 = the screen's own. */
     public static int resolutionW = 0;
     public static int resolutionH = 0;
@@ -113,9 +121,12 @@ public final class McplusOptions {
     public static int padPause = 7;         // Start
     public static int padSprint = 8;        // left stick click
     public static int padSneak = 9;         // right stick click (toggles)
-    public static int padPlayerList = 10;   // D-pad up
+    public static int padPlayerList = -1;   // unbound (the Players menu on D-pad left lists everyone)
     public static int padPlayers = 12;      // D-pad left: the Players menu
-    public static int padCommands = 13;     // D-pad right: the Commands menu
+    public static int padChat = 10;         // D-pad up: chat (with the on-screen keyboard; "/" for commands)
+    /** Saved controller layout version: 0 = before chat moved to D-pad up (load() moves the old defaults). */
+    public static int padLayout = 0;
+    public static int padCommandsMenu = -1; // the Commands menu: unbound by default (was D-pad right as padCommands)
     public static int padPickBlock = 11;    // D-pad down
     public static int padAttack = 15;       // RT
     public static int padUse = 14;          // LT
@@ -202,6 +213,22 @@ public final class McplusOptions {
     public static void load(File dir) {
         file = new File(dir, "optionsplus.txt");
         loadFile();
+        if (padLayout < 1) {
+            // chat took D-pad up from the player list, which moved to D-pad right (only where they were the defaults)
+            if (padPlayerList == 10) {
+                padPlayerList = 13;
+            }
+            if (padChat == 13) {
+                padChat = 10;
+            }
+            padLayout = 1;
+        }
+        if (padLayout < 2) {
+            if (padPlayerList == 13) {
+                padPlayerList = -1; // the player list is unbound by default now
+            }
+            padLayout = 2;
+        }
         // self-test overrides: -Dmcplus.opt.<field>=<value>
         for (Field f : McplusOptions.class.getFields()) {
             String v = System.getProperty("mcplus.opt." + f.getName());

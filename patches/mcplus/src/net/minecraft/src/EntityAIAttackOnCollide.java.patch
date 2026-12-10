@@ -1,0 +1,11 @@
+--- a/src/net/minecraft/src/EntityAIAttackOnCollide.java
++++ b/src/net/minecraft/src/EntityAIAttackOnCollide.java
+@@ -79,7 +79,7 @@
+         this.attackTick = Math.max(this.attackTick - 1, 0);
+         double var2 = this.attacker.width * 2.0F * (this.attacker.width * 2.0F) + var1.width;
+         if (!(this.attacker.getDistanceSq(var1.posX, var1.boundingBox.minY, var1.posZ) > var2)) {
+-            if (this.attackTick <= 0) {
++            if (this.attackTick <= 0 && this.attacker.getEntitySenses().canSee(var1)) { // mcplus: not through closed doors or walls
+                 this.attackTick = 20;
+                 if (this.attacker.getHeldItem() != null) {
+                     this.attacker.swingItem();

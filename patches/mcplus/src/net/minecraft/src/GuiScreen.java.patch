@@ -19,7 +19,7 @@
          int var3 = Mouse.getEventButton();
          if (Minecraft.isRunningOnMac && var3 == 0 && (Keyboard.isKeyDown(29) || Keyboard.isKeyDown(157))) {
              var3 = 1;
-@@ -192,6 +193,46 @@
+@@ -192,6 +193,64 @@
      }
  
      public static boolean isShiftKeyDown() {
@@ -27,12 +27,25 @@
 +        return Keyboard.isKeyDown(42) || Keyboard.isKeyDown(54) || McplusController.shift;
 +    }
 +
++    /** mcplus: true while a click comes from the controller (a text box chosen this way opens the on-screen keyboard). */
++    static boolean mcplusPadClicking;
++
 +    /** mcplus: a gamepad button acting as a mouse button (same steps as a real click in handleMouseInput). */
 +    void mcplusPadClick(int x, int y, int button, boolean down) {
 +        // eventButton stays unset: the real mouse moving under the pad must not drag items around
 +        if (down) {
 +            this.lastMouseEvent = Minecraft.getSystemTime();
-+            this.mouseClicked(x, y, button);
++            mcplusPadClicking = true;
++            GuiMcplusKeyboard.requested = false;
++            try {
++                this.mouseClicked(x, y, button);
++            } finally {
++                mcplusPadClicking = false;
++            }
++            if (GuiMcplusKeyboard.requested) {
++                GuiMcplusKeyboard.requested = false;
++                GuiMcplusKeyboard.open(this); // a text box was chosen with the pad: type with the on-screen keyboard
++            }
 +        } else {
 +            this.mouseMovedOrUp(x, y, button);
 +        }
@@ -44,6 +57,11 @@
 +    }
 +
 +    /** mcplus: button prompts shown in the bottom left while a controller is used ({button, label, ...}), or null. */
++    /** mcplus: how far above the screen bottom the pad prompts sit (screens with text along the bottom go higher). */
++    int mcplusPromptUp() {
++        return McplusController.PROMPT_UP;
++    }
++
 +    Object[] mcplusPrompts() {
 +        return null;
 +    }

@@ -1,0 +1,16 @@
+--- a/src/net/minecraft/src/RenderItem.java
++++ b/src/net/minecraft/src/RenderItem.java
+@@ -17,6 +17,13 @@
+     }
+ 
+     public void doRenderItem(EntityItem var1, double var2, double var4, double var6, float var8, float var9) {
++        if (var1.mcplusOffTicks > 0) {
++            // mcplus: glide from where the item shown at once was to the real one (McplusDropPredict)
++            float f = Math.max(0.0F, (var1.mcplusOffTicks - var9) / McplusDropPredict.GLIDE);
++            var2 += var1.mcplusOffX * f;
++            var4 += var1.mcplusOffY * f;
++            var6 += var1.mcplusOffZ * f;
++        }
+         this.bindEntityTexture(var1);
+         this.random.setSeed(187L);
+         ItemStack var10 = var1.getEntityItem();

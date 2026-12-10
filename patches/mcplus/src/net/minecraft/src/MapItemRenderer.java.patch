@@ -1,0 +1,13 @@
+--- a/src/net/minecraft/src/MapItemRenderer.java
++++ b/src/net/minecraft/src/MapItemRenderer.java
+@@ -75,6 +75,10 @@
+             float var13 = (var21.iconSize % 4 + 1) / 4.0F;
+             float var14 = (var21.iconSize / 4 + 1) / 4.0F;
+             var17.startDrawingQuads();
++            int mcplusColor = var21.iconSize == 0 || var21.iconSize == 6 ? McplusPlayerColors.mapIcon(var3, var19) : -1; // mcplus
++            if (mcplusColor >= 0) {
++                var17.setColorOpaque_I(mcplusColor);
++            }
+             var17.addVertexWithUV(-1.0, 1.0, var19 * 0.001F, var22, var12);
+             var17.addVertexWithUV(1.0, 1.0, var19 * 0.001F, var13, var12);
+             var17.addVertexWithUV(1.0, -1.0, var19 * 0.001F, var13, var14);

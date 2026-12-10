@@ -38,6 +38,7 @@ public final class McplusAutoTest {
     private static boolean menusMode;
     private static long menusAt;
     private static final boolean SUNSET = flag("mcplus.autotest.sunset");
+    private static final boolean SUNSET_HIGH = Boolean.getBoolean("mcplus.autotest.sunsethigh");
     private static final boolean INVSKY = flag("mcplus.autotest.invsky");
     private static final boolean CRAFTLIST = flag("mcplus.autotest.craftlist");
     private static final boolean LIGHT = flag("mcplus.autotest.light");
@@ -54,6 +55,10 @@ public final class McplusAutoTest {
     private static final boolean LAND = flag("mcplus.autotest.land");
     private static final boolean TRAVEL = flag("mcplus.autotest.travel");
     private static final boolean LOCATOR = flag("mcplus.autotest.locator");
+    private static final boolean STAIRS = flag("mcplus.autotest.stairs");
+    private static final boolean UPDATE = flag("mcplus.autotest.update");
+    private static final boolean KEYBOARD = flag("mcplus.autotest.keyboard");
+    private static int stairsX, stairsY, stairsZ;
     private static int travelTicks;
     private static double travelX, travelZ;
     /** Landing test: per drop {x, y, z, mesh build to wait for, seen falling (0/1), frames with nothing drawn, frames since done}. */
@@ -300,6 +305,18 @@ public final class McplusAutoTest {
         }
     }
 
+    /** Presses the on-screen keyboard key with this label. */
+    private static void kbPress(GuiMcplusKeyboard k, String label) {
+        for (Object o : k.buttonList) {
+            GuiButton b = (GuiButton) o;
+            if (b.enabled && b.displayString.replaceAll("§.", "").equals(label)) {
+                k.actionPerformed(b);
+                return;
+            }
+        }
+        line("keyboard: no key " + label);
+    }
+
     private static void line(String s) {
         System.out.println("[autotest] " + s);
         report.append(s).append('\n');
@@ -417,6 +434,12 @@ public final class McplusAutoTest {
                         next(290);
                     } else if (elapsed() > 3000 && LOCATOR) {
                         next(320);
+                    } else if (elapsed() > 3000 && KEYBOARD) {
+                        next(350);
+                    } else if (elapsed() > 3000 && UPDATE) {
+                        next(340);
+                    } else if (elapsed() > 3000 && STAIRS) {
+                        next(330);
                     } else if (elapsed() > 3000 && TRAVEL) {
                         next(310);
                     } else if (elapsed() > 3000 && LAND) {
@@ -1040,6 +1063,19 @@ public final class McplusAutoTest {
                             for (String n : McplusUiSound.NAMES) {
                                 if (!mc.sndManager.mcplusHas("mcplus." + n)) padBad.add("console sound missing: " + n);
                             }
+                            d[McplusController.START] = true; // pause again
+                            break;
+                        case 31:
+                            if (!(mc.currentScreen instanceof GuiIngameMenu)) padBad.add("Start in game did not open the pause menu (" + scr + ")");
+                            break;
+                        case 32:
+                            d[McplusController.B] = true; // B: back to the game
+                            break;
+                        case 33:
+                        case 34:
+                            break;
+                        case 35:
+                            if (mc.currentScreen != null) padBad.add("B did not close the pause menu (" + scr + ")");
                             McplusController.fake = false;
                             line("controller self-test: " + (padBad.isEmpty() ? "PASS" : "FAIL " + padBad));
                             next(8);
@@ -1330,6 +1366,204 @@ public final class McplusAutoTest {
                     }
                     break;
                 }
+                case 350: {
+                    // on-screen keyboard over chat: Shift, letters, the symbols page, Delete, then Enter sends it
+                    GuiChat chat = new GuiChat();
+                    mc.displayGuiScreen(chat);
+                    GuiMcplusKeyboard.open(chat);
+                    GuiMcplusKeyboard k = (GuiMcplusKeyboard) mc.currentScreen;
+                    for (String key : new String[] {"Shift", "H", "i", "x", "Delete", "#+=", "!", "ABC"}) {
+                        kbPress(k, key);
+                    }
+                    line("keyboard over chat: typed \"" + chat.inputField.getText() + "\" (expected \"Hi!\"): " + ("Hi!".equals(chat.inputField.getText()) ? "PASS" : "FAIL"));
+                    wantShot = true;
+                    next(351);
+                    break;
+                }
+                case 351:
+                    if (elapsed() > 1500) {
+                        GuiMcplusKeyboard k = (GuiMcplusKeyboard) mc.currentScreen;
+                        kbPress(k, "Enter");
+                        java.util.List<?> sent = mc.ingameGUI.getChatGUI().getSentMessages();
+                        boolean ok = !sent.isEmpty() && "Hi!".equals(sent.get(sent.size() - 1)) && mc.currentScreen == null;
+                        line("keyboard Enter sends the message and closes chat: " + (ok ? "PASS" : "FAIL (screen " + mc.currentScreen + ")"));
+                        GuiChat again = new GuiChat();
+                        mc.displayGuiScreen(again);
+                        GuiMcplusKeyboard.open(again);
+                        ((GuiMcplusKeyboard) mc.currentScreen).mcplusPadButton(McplusController.B);
+                        line("keyboard B closes chat in one press: " + (mc.currentScreen == null ? "PASS" : "FAIL (screen " + mc.currentScreen + ")"));
+                        mc.thePlayer.sendChatMessage("/gamemode 1");
+                        next(352);
+                    }
+                    break;
+                case 352:
+                    if (elapsed() > 1500 && mc.playerController.isInCreativeMode()) {
+                        // creative search: the box is chosen with a pad click, which opens the keyboard by itself
+                        GuiContainerCreative inv = new GuiContainerCreative(mc.thePlayer);
+                        mc.displayGuiScreen(inv);
+                        inv.mcplusSelectTab(CreativeTabs.tabAllSearch);
+                        inv.mcplusPadClick(inv.guiLeft + 100, inv.guiTop + 8, 0, true);
+                        inv.mcplusPadClick(inv.guiLeft + 100, inv.guiTop + 8, 0, false);
+                        boolean opened = mc.currentScreen instanceof GuiMcplusKeyboard;
+                        if (opened) {
+                            for (String key : new String[] {"d", "i", "r", "t"}) {
+                                kbPress((GuiMcplusKeyboard) mc.currentScreen, key);
+                            }
+                        }
+                        line("keyboard opens from a pad click on the creative search box: " + (opened ? "PASS" : "FAIL"));
+                        next(353);
+                    }
+                    break;
+                case 353:
+                    if (elapsed() > 1500) {
+                        wantShot = true;
+                        GuiMcplusKeyboard k = mc.currentScreen instanceof GuiMcplusKeyboard ? (GuiMcplusKeyboard) mc.currentScreen : null;
+                        if (k != null) {
+                            k.mcplusPadButton(McplusController.B);
+                        }
+                        line("keyboard B goes back to the inventory, still open: " + (mc.currentScreen instanceof GuiContainerCreative ? "PASS" : "FAIL"));
+                        next(354);
+                    }
+                    break;
+                case 354:
+                    if (elapsed() > 1000) {
+                        // controller Y: the keyboard over any menu with a text box, nothing on one without
+                        boolean inv = GuiMcplusKeyboard.openFor(mc.currentScreen) && mc.currentScreen instanceof GuiMcplusKeyboard;
+                        mc.displayGuiScreen(new GuiIngameMenu());
+                        boolean none = !GuiMcplusKeyboard.openFor(mc.currentScreen) && mc.currentScreen instanceof GuiIngameMenu;
+                        line("keyboard on Y: opens over the creative search " + (inv ? "PASS" : "FAIL") + ", nothing in the pause menu " + (none ? "PASS" : "FAIL"));
+                        mc.displayGuiScreen(null);
+                        next(8);
+                    }
+                    break;
+                case 340:
+                    // update notice on the title screen (-Dmcplus.update.instance=<fake instance>), then download and install
+                    if (!(mc.currentScreen instanceof GuiMainMenu)) {
+                        McplusOptions.checkUpdates = true;
+                        mc.displayGuiScreen(new GuiMainMenu());
+                    }
+                    if (McplusUpdater.state != McplusUpdater.State.CHECKING && elapsed() > 2000) {
+                        line("update check: " + McplusUpdater.state + ", latest " + McplusUpdater.latest + ", instance " + McplusUpdater.instance(mc));
+                        wantShot = true;
+                        next(341);
+                    } else if (elapsed() > 20000) {
+                        line("update check: still checking after 20 s");
+                        next(8);
+                    }
+                    break;
+                case 341:
+                    if (elapsed() > 1000 && !(mc.currentScreen instanceof GuiMcplusUpdate)) {
+                        mc.displayGuiScreen(new GuiMcplusUpdate(mc.currentScreen));
+                        wantShot = true; // the question
+                        McplusUpdater.startInstall(mc);
+                    }
+                    if (McplusUpdater.install == McplusUpdater.Install.READY || McplusUpdater.install == McplusUpdater.Install.FAILED) {
+                        mc.currentScreen.initGui();
+                        line("update download: " + McplusUpdater.install + (McplusUpdater.installError != null ? " (" + McplusUpdater.installError + ")" : ""));
+                        next(342);
+                    } else if (elapsed() > 60000) {
+                        line("update download: not done after 60 s");
+                        next(8);
+                    }
+                    break;
+                case 342:
+                    if (elapsed() > 1500) {
+                        wantShot = true;
+                        next(8);
+                    }
+                    break;
+                case 330: {
+                    // stairs against a wall in daylight, and a dark hut with a torch (reported: odd lighting on stairs)
+                    World w = MinecraftServer.getServer().worldServers[0];
+                    mc.thePlayer.sendChatMessage("/gamerule doDaylightCycle false");
+                    mc.thePlayer.sendChatMessage("/time set 6000");
+                    int px = stairsX = MathHelper.floor_double(mc.thePlayer.posX);
+                    int pz = stairsZ = MathHelper.floor_double(mc.thePlayer.posZ) + 8;
+                    int py = stairsY = 120;
+                    for (int x = -8; x <= 8; x++) {
+                        for (int z = -2; z <= 8; z++) {
+                            for (int y = 0; y < 7; y++) {
+                                w.setBlock(px + x, py + y, pz + z, y == 0 ? Block.stone.blockID : 0, 0, 2);
+                            }
+                        }
+                    }
+                    for (int x = -5; x <= 0; x++) {
+                        w.setBlock(px + x, py + 1, pz + 1, Block.stairsCobblestone.blockID, 2, 2); // lower step
+                        w.setBlock(px + x, py + 1, pz + 2, Block.cobblestone.blockID, 0, 2);
+                        w.setBlock(px + x, py + 2, pz + 2, Block.stairsCobblestone.blockID, 2, 2); // upper step
+                        for (int y = 1; y <= 4; y++) {
+                            w.setBlock(px + x, py + y, pz + 3, Block.cobblestone.blockID, 0, 2); // wall behind
+                        }
+                    }
+                    for (int y = 1; y <= 4; y++) {
+                        w.setBlock(px - 6, py + y, pz + 1, Block.stoneBrick.blockID, 0, 2);
+                        w.setBlock(px - 6, py + y, pz + 2, Block.stoneBrick.blockID, 0, 2);
+                    }
+                    // a hut: plank walls, stair roof, torch inside, open front
+                    for (int x = 2; x <= 6; x++) {
+                        for (int z = 0; z <= 5; z++) {
+                            boolean edge = x == 2 || x == 6 || z == 5;
+                            for (int y = 1; y <= 3; y++) {
+                                if (edge && !(z == 0 && x > 2 && x < 6)) {
+                                    w.setBlock(px + x, py + y, pz + z, Block.planks.blockID, 0, 2);
+                                }
+                            }
+                            w.setBlock(px + x, py + 4, pz + z, Block.stairsWoodOak.blockID, z < 3 ? 2 : 3, 2);
+                        }
+                    }
+                    w.setBlock(px + 4, py + 2, pz + 4, Block.torchWood.blockID, 4, 2);
+                    w.setBlock(px + 3, py + 1, pz + 3, Block.stairsWoodOak.blockID, 1, 2);
+                    mc.thePlayer.sendChatMessage("/tp " + px + " " + (py + 3) + " " + (pz - 6));
+                    next(331);
+                    break;
+                }
+                case 331:
+                case 332:
+                case 333:
+                    mc.thePlayer.capabilities.isFlying = true;
+                    mc.thePlayer.rotationYaw = 0.0F;
+                    mc.thePlayer.rotationPitch = 18.0F;
+                    if (elapsed() > 6000) {
+                        // client light against the server's, block by block, over the scene
+                        World w = MinecraftServer.getServer().worldServers[0];
+                        int sky = 0, blk = 0, n = 0;
+                        StringBuilder where = new StringBuilder();
+                        for (int x = -8; x <= 8; x++) {
+                            for (int z = -2; z <= 8; z++) {
+                                for (int y = 0; y < 7; y++) {
+                                    int ax = stairsX + x, ay = stairsY + y, az = stairsZ + z;
+                                    n++;
+                                    int cs = mc.theWorld.getSavedLightValue(EnumSkyBlock.Sky, ax, ay, az), ss = w.getSavedLightValue(EnumSkyBlock.Sky, ax, ay, az);
+                                    int cb = mc.theWorld.getSavedLightValue(EnumSkyBlock.Block, ax, ay, az), sb = w.getSavedLightValue(EnumSkyBlock.Block, ax, ay, az);
+                                    sky += cs != ss ? 1 : 0;
+                                    blk += cb != sb ? 1 : 0;
+                                    if ((cs != ss || cb != sb) && where.length() < 300) {
+                                        where.append(String.format(Locale.ROOT, " [%d,%d,%d id %d sky %d/%d block %d/%d]", x, y, z, w.getBlockId(ax, ay, az), cs, ss, cb, sb));
+                                    }
+                                }
+                            }
+                        }
+                        String[] what = {"background building", "main-thread building", "after block changes"};
+                        line("stairs " + what[phase - 331] + ": client light differs from the server's at " + sky + " (sky) and " + blk + " (block) of " + n + " blocks" + where);
+                        wantShot = true;
+                        if (phase == 331) {
+                            McplusOptions.threadedChunks = false;
+                            mc.renderGlobal.loadRenderers();
+                            next(332);
+                        } else if (phase == 332) {
+                            McplusOptions.threadedChunks = true;
+                            mc.renderGlobal.loadRenderers();
+                            // changes the way a player makes them (block change packets): stairs and slabs added, a block removed
+                            w.setBlock(stairsX + 1, stairsY + 1, stairsZ + 2, Block.stairsCobblestone.blockID, 3, 3);
+                            w.setBlock(stairsX + 1, stairsY + 1, stairsZ + 3, Block.stoneSingleSlab.blockID, 0, 3);
+                            w.setBlock(stairsX - 2, stairsY + 4, stairsZ + 3, 0, 0, 3);
+                            w.setBlock(stairsX + 4, stairsY + 4, stairsZ + 2, 0, 0, 3);
+                            next(333);
+                        } else {
+                            next(8);
+                        }
+                    }
+                    break;
                 case 320: {
                     // Player Locator Bar: three other players (ahead-left, ahead-right and high up, one behind)
                     McplusOptions.locatorBar = true;
@@ -1375,6 +1609,7 @@ public final class McplusAutoTest {
                     // flying through new land at 11 blocks/s for 30 s, recorded with /benchmark
                     boolean nether = phase == 313;
                     mc.thePlayer.sendChatMessage("/gamemode 1");
+                    java.util.Arrays.fill(McplusLight.resentAt, 0);
                     travelX = mc.thePlayer.posX;
                     travelZ = mc.thePlayer.posZ;
                     travelTicks = 0;
@@ -1394,6 +1629,7 @@ public final class McplusAutoTest {
                     if (elapsed() > 30000L) {
                         McplusBenchmark.command(mc, "/benchmark");
                         line("travel " + (nether ? "nether" : "overworld") + " (" + (McplusTickSync.OFF ? "vanilla timing" : "tick sync") + "): " + McplusBenchmark.lastSummary);
+                        line("  chunks sent again after a light fix: " + java.util.Arrays.toString(McplusLight.resentAt) + ", render " + mc.gameSettings.mcplusRenderChunks);
                         if (nether) {
                             next(8);
                         } else {
@@ -2474,7 +2710,7 @@ public final class McplusAutoTest {
             return;
         }
         if (INVSKY) {
-            // the sky behind the inventory: standing still, then walking with the pad (reported: it goes dark)
+            // the sky behind the inventory while the pointer moves (reported: it goes dark)
             int i = shotStep++ - 1;
             if (i < 0) {
                 mc.thePlayer.sendChatMessage("/gamerule doDaylightCycle false");
@@ -2482,24 +2718,29 @@ public final class McplusAutoTest {
                 mc.thePlayer.sendChatMessage("/tp " + MathHelper.floor_double(mc.thePlayer.posX) + " 140 " + MathHelper.floor_double(mc.thePlayer.posZ));
                 return;
             }
-            McplusController.fake = true;
             mc.thePlayer.capabilities.isFlying = true;
             mc.thePlayer.rotationPitch = -15.0F;
-            String[] what = {"still", "still + inventory", "moving", "moving + inventory"};
-            if (i >= 8) {
-                McplusController.fakeAxes[1] = 0.0F;
-                McplusController.fake = false;
+            String[] what = {"no inventory", "pointer centre", "pointer top", "pointer bottom", "pointer left", "pointer right"};
+            int[][] at = {{1, 1}, {1, 1}, {1, 0}, {1, 2}, {0, 1}, {2, 1}};
+            if (i >= 2 * what.length) {
                 mc.displayGuiScreen(null);
                 line("inventory sky screenshots saved");
                 shotStep = 0;
                 next(8);
                 return;
             }
-            McplusController.fakeAxes[1] = i >= 4 ? -1.0F : 0.0F;
+            int k = i / 2;
             if (i % 2 == 0) {
-                mc.displayGuiScreen(i % 4 == 2 ? new GuiInventory(mc.thePlayer) : null);
+                if (k == 0) {
+                    mc.displayGuiScreen(null);
+                } else if (!(mc.currentScreen instanceof GuiInventory)) {
+                    mc.displayGuiScreen(new GuiInventory(mc.thePlayer));
+                }
+                McplusMouse.setPosition(mc.displayWidth * (1 + 4 * at[k][0]) / 10, mc.displayHeight * (1 + 4 * at[k][1]) / 10);
             } else {
-                line("shot: " + what[i / 2]);
+                java.nio.ByteBuffer px = org.lwjgl.BufferUtils.createByteBuffer(4);
+                org.lwjgl.opengl.GL11.glReadPixels(mc.displayWidth / 2, mc.displayHeight - 20, 1, 1, org.lwjgl.opengl.GL11.GL_RGBA, org.lwjgl.opengl.GL11.GL_UNSIGNED_BYTE, px);
+                line(String.format(Locale.ROOT, "inventory sky, %s: sky pixel %d %d %d", what[k], px.get(0) & 255, px.get(1) & 255, px.get(2) & 255));
                 wantShot = true;
             }
             return;
@@ -2510,8 +2751,13 @@ public final class McplusAutoTest {
             if (i < 0) {
                 mc.thePlayer.capabilities.isFlying = true;
                 mc.thePlayer.sendChatMessage("/gamerule doDaylightCycle false");
-                mc.thePlayer.sendChatMessage("/time set 12200");
-                mc.thePlayer.sendChatMessage("/tp " + MathHelper.floor_double(mc.thePlayer.posX) + " 110 " + MathHelper.floor_double(mc.thePlayer.posZ));
+                // .sunsethigh=true: high above the land at a deeper sunset, for the fog at the edge of the world
+                mc.thePlayer.sendChatMessage("/time set " + (SUNSET_HIGH ? 12700 : 12200));
+                if (SUNSET_HIGH) {
+                    McplusController.fake = true; // the in-game button prompts show in these shots
+                    mc.thePlayer.sendChatMessage("/give " + mc.thePlayer.getCommandSenderName() + " 1 64");
+                }
+                mc.thePlayer.sendChatMessage("/tp " + MathHelper.floor_double(mc.thePlayer.posX) + (SUNSET_HIGH ? " " + Integer.getInteger("mcplus.autotest.sunsety", 170) + " " : " 110 ") + MathHelper.floor_double(mc.thePlayer.posZ));
                 return;
             }
             if (i >= 8) {
@@ -2521,9 +2767,12 @@ public final class McplusAutoTest {
                 next(8);
                 return;
             }
-            mc.thePlayer.rotationYaw = i < 4 ? 90.0F : 270.0F;
+            mc.thePlayer.rotationYaw = (i < 4 ? 90.0F : 270.0F) + Integer.getInteger("mcplus.autotest.sunsetyaw", 0); // yaw offset: the horizon beside the sun
             mc.thePlayer.renderYawOffset = mc.thePlayer.prevRenderYawOffset = mc.thePlayer.rotationYawHead = mc.thePlayer.prevRotationYawHead = mc.thePlayer.rotationYaw; // paperdoll head straight
-            mc.thePlayer.rotationPitch = -8.0F;
+            mc.thePlayer.rotationPitch = SUNSET_HIGH ? 12.0F : -8.0F;
+            if (SUNSET_HIGH) {
+                McplusController.markUsed();
+            }
             if (i % 4 == 0) {
                 mc.displayGuiScreen(null);
             } else if (i % 4 == 2) {

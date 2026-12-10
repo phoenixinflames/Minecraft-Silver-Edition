@@ -1,6 +1,38 @@
 --- a/src/net/minecraft/src/EntityPlayer.java
 +++ b/src/net/minecraft/src/EntityPlayer.java
-@@ -786,6 +786,7 @@
+@@ -199,7 +199,7 @@
+ 
+     @Override
+     public int getMaxInPortalTime() {
+-        return this.capabilities.disableDamage ? 0 : 80;
++        return 80; // mcplus: creative too (vanilla 0: creative players went through at once, without the animation)
+     }
+ 
+     @Override
+@@ -466,7 +466,9 @@
+             return null;
+         }
+ 
+-        EntityItem var3 = new EntityItem(this.worldObj, this.posX, this.posY - 0.3F + this.getEyeHeight(), this.posZ, var1);
++        // mcplus: thrown from 0.3 below the eyes like modern versions (on the server posY is the feet and
++        // getEyeHeight() 0.12, so items came out at the feet, well under the middle of the screen)
++        EntityItem var3 = new EntityItem(this.worldObj, this.posX, var2 ? this.posY - 0.3F + this.getEyeHeight() : mcplusDropY(this), this.posZ, var1);
+         var3.delayBeforeCanPickup = 40;
+         float var4 = 0.1F;
+         if (var2) {
+@@ -491,6 +493,11 @@
+         this.joinEntityItemWithWorld(var3);
+         this.addStat(StatList.dropStat, 1);
+         return var3;
++    }
++
++    /** mcplus: where a player's thrown items start: 0.3 below the eyes. */
++    static double mcplusDropY(EntityPlayer p) {
++        return p.boundingBox.minY + (p.isSneaking() ? 1.54 : 1.62) - 0.3;
+     }
+ 
+     protected void joinEntityItemWithWorld(EntityItem var1) {
+@@ -786,6 +793,7 @@
      }
  
      public void attackTargetEntityWithCurrentItem(Entity var1) {

@@ -31,7 +31,7 @@
 +        if (s == null) {
 +            return null;
 +        }
-+        while (s.endsWith(".") || s.endsWith("\u2026")) {
++        while (s.length() > 1 && s.endsWith(".") || s.length() > 1 && s.endsWith("\u2026")) {
 +            s = s.substring(0, s.length() - 1);
 +        }
 +        return s.trim();

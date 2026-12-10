@@ -34,7 +34,7 @@
          float var10 = 1.0F;
          GL11.glColor3f(var10, var10, var10);
          ItemStack var11 = var1.inventory.getCurrentItem();
-@@ -299,6 +319,7 @@
+@@ -299,11 +319,19 @@
      }
  
      public void renderFirstPersonArm(EntityPlayer var1) {
@@ -42,3 +42,15 @@
          float var2 = 1.0F;
          GL11.glColor3f(var2, var2, var2);
          this.modelBipedMain.onGround = 0.0F;
++        // mcplus: the model is shared, and drawing you riding (third person, paperdoll) left isRiding set,
++        // which raises the arms: the first-person arm stuck up in front of you in boats and minecarts
++        boolean mcplusRiding = this.modelBipedMain.isRiding;
++        if (McplusOptions.ridingHandFix) {
++            this.modelBipedMain.isRiding = false;
++        }
+         this.modelBipedMain.setRotationAngles(0.0F, 0.0F, 0.0F, 0.0F, 0.0F, 0.0625F, var1);
+         this.modelBipedMain.bipedRightArm.render(0.0625F);
++        this.modelBipedMain.isRiding = mcplusRiding;
+     }
+ 
+     protected void renderPlayerSleep(AbstractClientPlayer var1, double var2, double var4, double var6) {

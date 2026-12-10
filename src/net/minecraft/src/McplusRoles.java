@@ -62,6 +62,36 @@ final class McplusRoles {
         }
     }
 
+    /** The Host World settings this world was last hosted with ({game mode, cheats}), or null. */
+    static String[] lastHosting() {
+        MinecraftServer s = hosted();
+        File f = s == null ? null : s.worldServers[0] == null ? null : s.worldServers[0].getSaveHandler().getMapFileFromName("mcplus-hosting");
+        if (f == null || !f.isFile()) {
+            return null;
+        }
+        try {
+            String[] v = new String(Files.readAllBytes(f.toPath()), StandardCharsets.UTF_8).trim().split(" ");
+            return v.length == 2 && (v[0].equals("survival") || v[0].equals("creative") || v[0].equals("adventure")) ? v : null;
+        } catch (IOException e) {
+            return null;
+        }
+    }
+
+    /** Remembers the Host World settings with the world (see lastHosting). */
+    static void saveHosting(String gameMode, boolean cheats) {
+        MinecraftServer s = hosted();
+        File f = s == null ? null : file(s);
+        if (f != null) {
+            f = new File(f.getParentFile(), "mcplus-hosting.dat");
+            try {
+                f.getParentFile().mkdirs();
+                Files.write(f.toPath(), (gameMode + " " + cheats).getBytes(StandardCharsets.UTF_8));
+            } catch (IOException e) {
+                System.out.println("[mcplus] can't save " + f + ": " + e);
+            }
+        }
+    }
+
     /** Admins changed: save them with the world and tell everyone. */
     static void changed() {
         MinecraftServer s = hosted();

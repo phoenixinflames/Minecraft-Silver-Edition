@@ -1,6 +1,17 @@
 --- a/src/net/minecraft/src/EntityBoat.java
 +++ b/src/net/minecraft/src/EntityBoat.java
-@@ -110,7 +110,7 @@
+@@ -36,7 +36,9 @@
+ 
+     @Override
+     public AxisAlignedBB getCollisionBox(Entity var1) {
+-        return var1.boundingBox;
++        // mcplus: only solid things (mobs, players, boats, minecarts) stop a boat. Vanilla also counted dropped
++        // items, so the lily pads a boat breaks (they drop) broke the boat when it ran into them.
++        return var1.canBePushed() && var1 != this.riddenByEntity ? var1.boundingBox : null;
+     }
+ 
+     @Override
+@@ -110,7 +112,7 @@
      @Override
      public void setPositionAndRotation2(double var1, double var3, double var5, float var7, float var8, int var9) {
          if (this.field_70279_a) {
@@ -9,7 +20,22 @@
          } else {
              double var10 = var1 - this.posX;
              double var12 = var3 - this.posY;
-@@ -262,7 +262,7 @@
+@@ -135,6 +137,14 @@
+ 
+     @Override
+     public void setVelocity(double var1, double var3, double var5) {
++        if (this.worldObj.isRemote && !this.field_70279_a) {
++            // mcplus: the boat you sit in moves itself on your side; the server's speed arrives late and kept
++            // pulling it back and forth (jitter). Its positions still correct it when it drifts a block off.
++            this.velocityX = var1;
++            this.velocityY = var3;
++            this.velocityZ = var5;
++            return;
++        }
+         this.velocityX = this.motionX = var1;
+         this.velocityY = this.motionY = var3;
+         this.velocityZ = this.motionZ = var5;
+@@ -262,7 +272,7 @@
              }
  
              this.moveEntity(this.motionX, this.motionY, this.motionZ);
@@ -18,7 +44,7 @@
                  this.motionX *= 0.99F;
                  this.motionY *= 0.95F;
                  this.motionZ *= 0.99F;
-@@ -330,6 +330,26 @@
+@@ -330,6 +340,26 @@
          }
      }
  

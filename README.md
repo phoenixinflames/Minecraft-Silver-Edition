@@ -13,7 +13,7 @@ memory at launch.
 ## How to install
 
 1. Install [Prism Launcher](https://prismlauncher.org/) and sign in with your Microsoft account (you need to own Minecraft).
-2. Download `Minecraft-Silver-Edition-<version>.zip` from [Releases](../../releases).
+2. Download `Minecraft-Silver-Edition.zip` from [Releases](../../releases).
 3. In Prism: **Add Instance → Import**, pick the zip, then **Play**. Prism downloads Minecraft 1.6.4 and Java 21.
 
 ## Features
@@ -22,10 +22,13 @@ memory at launch.
 - **Players menu (P, or D-pad left):** everyone in the world with their skin's face, ping, and Host/Admin tags. The host
   can change a player's game mode, make them an admin (commands for them) or kick and ban them; admins can manage
   ordinary players.
-- **Commands menu (O, or D-pad right):** every command you're allowed to use in console-style lists: time, weather,
+- **Commands menu (O):** every command you're allowed to use in console-style lists: time, weather,
   game mode, game rules, teleport (pick players from a list), give, effects and more. Simple ones run straight away,
   the rest open chat with the command typed in.
-- **Controller support:** Xbox and PlayStation layouts, remappable buttons, and D-pad navigation in every menu.
+- **Controller support:** Xbox and PlayStation layouts, remappable buttons, D-pad navigation in every menu, an
+  on-screen keyboard for typing, and optional in-game button prompts.
+- **Automatic updates:** the title screen tells you when a new version is out and installs it into your Prism instance
+  for you, keeping your worlds and settings.
 - **Performance:**
   - Background chunk building on several threads, with chunks drawn from VBOs.
   - Cave culling.
@@ -36,7 +39,7 @@ memory at launch.
   - Render distance up to 32 chunks, and borderless fullscreen.
   - Mipmaps with anisotropic filtering, live-switchable antialiasing, and gamma.
   - Biome blend, Better Grass, chunk fade-in, and fancy clouds with a cloud distance setting.
-  - Sky and fog options.
+  - Sky and fog options, including Smooth fog that fades distant land into the sunset or sunrise behind it.
 - **Online LAN:** host your world over the internet from Host World. It uses e4mc or a Cloudflare tunnel, and comes with
   moderation commands.
 - **Quality of life:**

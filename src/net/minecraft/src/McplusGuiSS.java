@@ -7,7 +7,7 @@ import org.lwjgl.opengl.GLContext;
 /**
  * mcplus: crisp menus at half-step GUI scales (1.5, 2.5, 3.5...). At those, one GUI pixel would be 3.5 screen
  * pixels, so letters drawn pixel by pixel come out uneven and thin. Instead the HUD and menus are drawn into a
- * buffer twice the window's size (one GUI pixel = exactly 7 buffer pixels) and shrunk back with smoothing. The
+ * buffer twice the window's size (one GUI pixel = exactly 7 buffer pixels) and shrunk back by plain pixel picking (sharp). The
  * world is copied in first by plain pixel doubling, so shrinking gives it back unchanged.
  */
 public final class McplusGuiSS {
@@ -63,7 +63,8 @@ public final class McplusGuiSS {
         active = false;
         GL30.glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, fbo);
         GL30.glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, 0);
-        GL30.glBlitFramebuffer(0, 0, width, height, 0, 0, displayW, displayH, GL11.GL_COLOR_BUFFER_BIT, GL11.GL_LINEAR);
+        // nearest, not smoothing: every GUI pixel stays sharp (3 or 4 screen pixels wide instead of a soft edge)
+        GL30.glBlitFramebuffer(0, 0, width, height, 0, 0, displayW, displayH, GL11.GL_COLOR_BUFFER_BIT, GL11.GL_NEAREST);
         GL30.glBindFramebuffer(GL30.GL_FRAMEBUFFER, 0);
         GL11.glViewport(0, 0, displayW, displayH);
     }

@@ -103,7 +103,7 @@
                  } catch (Throwable var12) {
                      CrashReport var10 = CrashReport.makeCrashReport(var12, "Rendering screen");
                      CrashReportCategory var11 = var10.makeCategory("Screen render details");
-@@ -793,12 +823,21 @@
+@@ -793,18 +823,28 @@
              if (var13 == 0) {
                  this.mc.mcProfiler.endStartSection("updatechunks");
  
@@ -131,7 +131,23 @@
              }
  
              if (var4.posY < 128.0) {
-@@ -920,6 +959,12 @@
+                 this.renderCloudsCheck(var5, var1);
+             }
+ 
++            McplusSkyFog.captureSky(this.mc); // mcplus: the sky the distant terrain fades into
+             this.mc.mcProfiler.endStartSection("prepareterrain");
+             this.setupFog(0, var1);
+             GL11.glEnable(2912);
+@@ -872,6 +912,8 @@
+                 var5.sortAndRender(var4, 1, var1);
+             }
+ 
++            // mcplus: distant terrain, mobs and water fade into the sky behind them by their real distance
++            McplusSkyFog.apply(this.mc, this.farPlaneDistance, this.fogColorRed, this.fogColorGreen, this.fogColorBlue, var1);
+             GL11.glDepthMask(true);
+             GL11.glEnable(2884);
+             GL11.glDisable(3042);
+@@ -920,6 +962,12 @@
              this.mc.mcProfiler.endStartSection("clouds");
              GL11.glPushMatrix();
              this.setupFog(0, var2);
@@ -144,7 +160,7 @@
              GL11.glEnable(2912);
              var1.renderClouds(var2);
              GL11.glDisable(2912);
-@@ -928,11 +973,15 @@
+@@ -928,11 +976,15 @@
          }
      }
  
@@ -163,7 +179,7 @@
  
          if (var1 != 0.0F) {
              this.random.setSeed(this.rendererUpdateCount * 312987231L);
-@@ -947,13 +996,13 @@
+@@ -947,13 +999,13 @@
              double var12 = 0.0;
              int var14 = 0;
              int var15 = (int)(100.0F * var1 * var1);
@@ -182,7 +198,7 @@
                  int var17 = var4 + this.random.nextInt(var7) - this.random.nextInt(var7);
                  int var18 = var6 + this.random.nextInt(var7) - this.random.nextInt(var7);
                  int var19 = var3.getPrecipitationHeight(var17, var18);
-@@ -964,7 +1013,7 @@
+@@ -964,7 +1016,7 @@
                      float var23 = this.random.nextFloat();
                      if (var20 > 0) {
                          if (Block.blocksList[var20].blockMaterial == Material.lava) {
@@ -191,7 +207,7 @@
                                  .effectRenderer
                                  .addEffect(
                                      new EntitySmokeFX(
-@@ -978,9 +1027,11 @@
+@@ -978,9 +1030,11 @@
                                  var12 = var18 + var23;
                              }
  
@@ -206,7 +222,7 @@
                          }
                      }
                  }
-@@ -988,6 +1039,7 @@
+@@ -988,6 +1042,7 @@
  
              if (var14 > 0 && this.random.nextInt(3) < this.rainSoundCounter++) {
                  this.rainSoundCounter = 0;
@@ -214,7 +230,7 @@
                  if (var10 > var2.posY + 1.0
                      && var3.getPrecipitationHeight(MathHelper.floor_double(var2.posX), MathHelper.floor_double(var2.posZ)) > MathHelper.floor_double(var2.posY)
                      )
-@@ -1001,6 +1053,9 @@
+@@ -1001,6 +1056,9 @@
      }
  
      protected void renderRainSnow(float var1) {
@@ -224,7 +240,7 @@
          float var2 = this.mc.theWorld.getRainStrength(var1);
          if (!(var2 <= 0.0F)) {
              this.enableLightmap(var1);
-@@ -1036,14 +1091,14 @@
+@@ -1036,14 +1094,14 @@
              double var13 = var41.lastTickPosZ + (var41.posZ - var41.lastTickPosZ) * var1;
              int var15 = MathHelper.floor_double(var11);
              byte var16 = 5;
@@ -241,7 +257,17 @@
                  var16 = 10;
              }
  
-@@ -1378,8 +1433,12 @@
+@@ -1181,7 +1239,8 @@
+         this.fogColorRed = (float)var9.xCoord;
+         this.fogColorGreen = (float)var9.yCoord;
+         this.fogColorBlue = (float)var9.zCoord;
+-        if (this.mc.gameSettings.renderDistance < 2) {
++        // mcplus: Fog Style Smooth gives each pixel the glow of its own direction instead (McplusSkyFog)
++        if (this.mc.gameSettings.renderDistance < 2 && !McplusSkyFog.smooth(this.mc)) {
+             Vec3 var10 = MathHelper.sin(var2.getCelestialAngleRadians(var1)) > 0.0F
+                 ? var2.getWorldVec3Pool().getVecFromPool(-1.0, 0.0, 0.0)
+                 : var2.getWorldVec3Pool().getVecFromPool(1.0, 0.0, 0.0);
+@@ -1378,8 +1437,12 @@
                  if (var1 < 0) {
                      GL11.glFogf(2915, 0.0F);
                      GL11.glFogf(2916, var10 * 0.8F);
@@ -255,7 +281,7 @@
                      GL11.glFogf(2916, var10);
                  }
  
-@@ -1406,7 +1465,10 @@
+@@ -1406,7 +1469,10 @@
      }
  
      public static int performanceToFps(int var0) {

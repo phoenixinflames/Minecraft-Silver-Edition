@@ -13,14 +13,14 @@
      private static final ResourceLocation[] titlePanoramaPaths = new ResourceLocation[]{
          new ResourceLocation("textures/gui/title/background/panorama_0.png"),
          new ResourceLocation("textures/gui/title/background/panorama_1.png"),
-@@ -44,6 +48,59 @@
+@@ -44,6 +48,72 @@
      private int field_92019_w;
      private ResourceLocation field_110351_G;
      private GuiButton minecraftRealmsButton;
 +
 +    /** mcplus: which console panorama this visit shows (picked when the menu is first drawn). */
 +    private int mcplusPano = -1;
-+    private static final ResourceLocation[] MCPLUS_PANOS = new ResourceLocation[5];
++    private static final ResourceLocation[] MCPLUS_PANOS = new ResourceLocation[7]; // 0-3 day, 4-6 night (TU5/TU7/TU12 and Build 0016 backgrounds)
 +    /** Shuffled order still to show: every picture once before any repeats, never the same twice in a row. */
 +    private static final java.util.ArrayList<Integer> MCPLUS_BAG = new java.util.ArrayList<Integer>();
 +
@@ -46,6 +46,16 @@
 +        }
 +    }
 +
++    /** mcplus: seconds per full turn of the console panorama (once round every two and a half minutes). */
++    private static final double MCPLUS_PANO_SECONDS = 150.0;
++
++    /** mcplus: a new panorama each time the title screen is shown again (from Options, Singleplayer...). */
++    @Override
++    public void onGuiClosed() {
++        super.onGuiClosed();
++        this.mcplusPano = -1;
++    }
++
 +    /** mcplus: the console editions' menu background: a wide 360-degree picture slowly scrolling sideways. */
 +    private void mcplusConsolePanorama() {
 +        if (this.mcplusPano < 0) {
@@ -54,10 +64,13 @@
 +        this.mc.getTextureManager().bindTexture(MCPLUS_PANOS[this.mcplusPano]);
 +        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_LINEAR);
 +        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_LINEAR);
++        // wraps round sideways only: repeating top to bottom blended the bright sky row into the bottom edge
++        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_S, GL11.GL_REPEAT);
++        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_T, 0x812F); // GL_CLAMP_TO_EDGE
 +        int tw = GL11.glGetTexLevelParameteri(GL11.GL_TEXTURE_2D, 0, GL11.GL_TEXTURE_WIDTH);
 +        int th = GL11.glGetTexLevelParameteri(GL11.GL_TEXTURE_2D, 0, GL11.GL_TEXTURE_HEIGHT);
 +        double w = this.height * (double) Math.max(1, tw) / Math.max(1, th);
-+        double off = (System.nanoTime() / 1.0E9 / 150.0) % 1.0 * w; // once round every two and a half minutes
++        double off = (System.nanoTime() / 1.0E9 / MCPLUS_PANO_SECONDS) % 1.0 * w;
 +        GL11.glDisable(GL11.GL_BLEND);
 +        GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
 +        Tessellator t = Tessellator.instance;
@@ -73,7 +86,15 @@
  
      public GuiMainMenu() {
          this.splashText = "missingno";
-@@ -129,8 +186,12 @@
+@@ -100,6 +170,7 @@
+     @Override
+     public void updateScreen() {
+         this.panoramaTimer++;
++        this.mcplusUpdateTick();
+     }
+ 
+     @Override
+@@ -129,8 +200,12 @@
              this.splashText = "OOoooOOOoooo! Spooky!";
          }
  
@@ -88,7 +109,7 @@
          if (this.mc.isDemo()) {
              this.addDemoButtons(var3, 24);
          } else {
-@@ -138,9 +199,9 @@
+@@ -138,9 +213,14 @@
          }
  
          this.func_130020_g();
@@ -98,10 +119,15 @@
 +        this.buttonList.add(new GuiButton(0, this.width / 2 - 100, var3 + 48, I18n.getString("menu.options")));
 +        this.buttonList.add(new GuiButton(4, this.width / 2 - 100, var3 + 72, I18n.getString("menu.quit")));
 +        this.buttonList.add(new GuiButtonLanguage(5, this.width - 24, 4));
++        if (McplusUpdater.state == McplusUpdater.State.OFF) {
++            McplusUpdater.check(); // mcplus: once per launch; Check Again retries a failed one
++        }
++        this.buttonList.add(this.mcplusUpdateButton = new GuiButton(40, 4, 4, 90, 20, ""));
++        this.mcplusUpdateButtonState();
          synchronized (this.field_104025_t) {
              this.field_92023_s = this.fontRenderer.getStringWidth(this.field_92025_p);
              this.field_92024_r = this.fontRenderer.getStringWidth(field_96138_a);
-@@ -170,7 +231,7 @@
+@@ -170,7 +250,7 @@
      private void addSingleplayerMultiplayerButtons(int var1, int var2) {
          this.buttonList.add(new GuiButton(1, this.width / 2 - 100, var1, I18n.getString("menu.singleplayer")));
          this.buttonList.add(new GuiButton(2, this.width / 2 - 100, var1 + var2 * 1, I18n.getString("menu.multiplayer")));
@@ -110,7 +136,55 @@
          this.minecraftRealmsButton.drawButton = false;
      }
  
-@@ -377,7 +438,7 @@
+@@ -184,8 +264,47 @@
+         }
+     }
+ 
++    /**
++     * mcplus: the update notice, top left, is itself the button: "Update available" asks to update, "Up to date"
++     * asks to reinstall the latest release, "Couldn't check" checks again. Not run from Prism: opens the release page.
++     */
++    private GuiButton mcplusUpdateButton;
++    private McplusUpdater.State mcplusUpdateShown;
++    private McplusUpdater.Install mcplusInstallShown;
++
++    private void mcplusUpdateButtonState() {
++        McplusUpdater.State s = McplusUpdater.state;
++        this.mcplusUpdateShown = s;
++        this.mcplusInstallShown = McplusUpdater.install;
++        GuiButton b = this.mcplusUpdateButton;
++        b.drawButton = s != McplusUpdater.State.OFF;
++        b.enabled = s != McplusUpdater.State.CHECKING;
++        b.displayString = s == McplusUpdater.State.CHECKING ? "Checking for updates..."
++            : s == McplusUpdater.State.FAILED ? "Couldn't check for updates"
++            : McplusUpdater.install == McplusUpdater.Install.READY ? "Installs when the game closes"
++            : s == McplusUpdater.State.NEWER ? "§eUpdate available: " + McplusUpdater.latest
++            : "Up to date";
++        b.width = this.fontRenderer.getStringWidth(b.displayString) + 16;
++    }
++
++    private void mcplusUpdateTick() {
++        if (this.mcplusUpdateButton != null && (McplusUpdater.state != this.mcplusUpdateShown || McplusUpdater.install != this.mcplusInstallShown)) {
++            this.mcplusUpdateButtonState();
++        }
++    }
++
+     @Override
+     protected void actionPerformed(GuiButton var1) {
++        if (var1.id == 40) {
++            if (McplusUpdater.state == McplusUpdater.State.FAILED) {
++                McplusUpdater.check();
++            } else if (McplusUpdater.instance(this.mc) == null) {
++                org.lwjgl.Sys.openURL(McplusUpdater.PAGE);
++            } else {
++                this.mc.displayGuiScreen(new GuiMcplusUpdate(this));
++            }
++            return;
++        }
+         if (var1.id == 0) {
+             this.mc.displayGuiScreen(new GuiOptions(this, this.mc.gameSettings));
+         }
+@@ -377,7 +496,7 @@
          this.rotateAndBlurSkybox(var3);
          this.rotateAndBlurSkybox(var3);
          this.rotateAndBlurSkybox(var3);
@@ -119,7 +193,7 @@
          Tessellator var4 = Tessellator.instance;
          var4.startDrawingQuads();
          float var5 = this.width > this.height ? 120.0F / this.width : 120.0F / this.height;
-@@ -397,36 +458,46 @@
+@@ -397,36 +516,46 @@
  
      @Override
      public void drawScreen(int var1, int var2, float var3) {
@@ -182,11 +256,16 @@
          if (this.mc.isDemo()) {
              var9 = var9 + " Demo";
          }
-@@ -443,6 +514,12 @@
+@@ -443,6 +572,17 @@
          }
  
          super.drawScreen(var1, var2, var3);
 +        GuiMcplusSplash.drawMenuFade(this); // mcplus: fading in from the boot splash's white
++    }
++
++    @Override
++    int mcplusPromptUp() {
++        return 26; // above the version and copyright lines
 +    }
 +
 +    @Override

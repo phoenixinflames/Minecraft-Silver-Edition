@@ -1,4 +1,5 @@
-"""Builds the Prism Launcher release: dist/Minecraft-Silver-Edition-<version>.zip
+"""Builds the Prism Launcher release: dist/Minecraft-Silver-Edition.zip (no version in the name: the
+GitHub release it is attached to says which; Prism names the imported instance after the zip)
 
 Usage (after build.bat): python tools/make_prism.py [version] [--test "<extra JVM args>"] [--out <folder>]
 
@@ -324,7 +325,8 @@ def lwjgl_component():
     c["libraries"] = libs
     return c
 
-jvm = "-XX:+IgnoreUnrecognizedVMOptions -XX:+UseZGC -XX:+ZGenerational -XX:+DisableExplicitGC"
+# a Java crash (driver, out of memory in native code) writes its report next to the game's crash reports
+jvm = "-XX:+IgnoreUnrecognizedVMOptions -XX:+UseZGC -XX:+ZGenerational -XX:+DisableExplicitGC -XX:ErrorFile=crash-reports/java-crash-%p.log"
 if test_args:
     jvm += " " + test_args
 cfg = "\n".join([
@@ -344,7 +346,7 @@ cfg = "\n".join([
 ])
 
 os.makedirs(out_dir, exist_ok=True)
-zpath = os.path.join(out_dir, "Minecraft-Silver-Edition-%s.zip" % version)
+zpath = os.path.join(out_dir, "Minecraft-Silver-Edition.zip")
 with zipfile.ZipFile(zpath, "w", zipfile.ZIP_DEFLATED) as z:
     put(z, "instance.cfg", cfg)
     put(z, "mmc-pack.json", json.dumps(pack, indent=4))

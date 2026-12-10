@@ -8,7 +8,7 @@ import java.util.function.Function;
 import net.minecraft.server.MinecraftServer;
 
 /**
- * mcplus: every command in console-style lists, like the Players menu (O key, D-pad right, or the pause menu): pick a command, then what it should do.
+ * mcplus: every command in console-style lists, like the Players menu (O key, or a controller button set in Button Mapping): pick a command, then what it should do.
  * Entries that need nothing more run straight away; the others open chat with the command typed in, ready for
  * the rest (an item, a player, a number). In your own world only the commands you may use are listed.
  */
