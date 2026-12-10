@@ -58,6 +58,11 @@ public final class McplusTickSync {
      * one tick behind instead of a tick ahead on their own guess (an arrow went into a mob it bounced off).
      */
     static void moveTo(Entity e, double x, double y, double z, float yaw, float pitch) {
+        if (e instanceof EntityHanging) {
+            // paintings and item frames never move; a position update would reset their box to a default-size one
+            // and push them up out of the wall (vanilla's occasional forced teleport did it too)
+            return;
+        }
         if (McplusProjectiles.punchedThisTick(e)) {
             return; // where it was before the punch; the server's answer comes next tick
         }

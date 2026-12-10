@@ -100,6 +100,7 @@ public final class McplusAutoTest {
     private static final boolean PAD = flag("mcplus.autotest.pad");
     /** Screenshot of a grass block held in the hand. */
     private static final boolean HELD = flag("mcplus.autotest.held");
+    private static final boolean PAINT = flag("mcplus.autotest.paint");
     private static final int PRESET = Integer.getInteger("mcplus.autotest.preset", -1);
     private static long presetLast;
     private static long presetWorst;
@@ -412,6 +413,8 @@ public final class McplusAutoTest {
                         line("preset " + PRESET + " applied in " + (System.nanoTime() - t0) / 1000000L + " ms");
                         presetLast = System.currentTimeMillis();
                         next(152);
+                    } else if (elapsed() > 3000 && PAINT) {
+                        next(360);
                     } else if (elapsed() > 3000 && HELD) {
                         mc.thePlayer.inventory.mainInventory[mc.thePlayer.inventory.currentItem] = new ItemStack(Integer.getInteger("mcplus.autotest.helditem", Block.grass.blockID), 1, 0);
                         mc.thePlayer.rotationPitch = 50.0F;
@@ -891,6 +894,75 @@ public final class McplusAutoTest {
                     }
                     break;
                 }
+                case 360: {
+                    // paintings on a wall in the sky: the client's copies must match the server's (art, place, facing),
+                    // checked after 22 s (vanilla's forced teleport every 400 updates used to push them up the wall)
+                    WorldServer w = MinecraftServer.getServer().worldServers[0];
+                    int px = MathHelper.floor_double(mc.thePlayer.posX);
+                    int pz = MathHelper.floor_double(mc.thePlayer.posZ);
+                    int py = 120;
+                    mc.thePlayer.sendChatMessage("/gamemode 1");
+                    w.mcplusTasks.add(() -> {
+                        for (int x = -14; x <= 14; x++) {
+                            for (int z = -6; z <= 6; z++) {
+                                for (int y = 0; y < 7; y++) {
+                                    w.setBlock(px + x, py + y, pz + z, y == 0 || z == 6 ? Block.stoneBrick.blockID : 0, 0, 2);
+                                }
+                            }
+                        }
+                        String[] arts = {"Kebab", "Wanderer", "Sunset", "Match", "Fighters", "Skeleton"};
+                        int[] xs = {-12, -10, -7, -3, 2, 9};
+                        for (int i = 0; i < arts.length; i++) {
+                            w.spawnEntityInWorld(new EntityPainting(w, px + xs[i], py + 2, pz + 6, 2, arts[i]));
+                        }
+                    });
+                    mc.thePlayer.sendChatMessage("/tp " + px + " " + (py + 1) + " " + (pz - 4));
+                    next(361);
+                    break;
+                }
+                case 361:
+                    mc.thePlayer.rotationYaw = 0.0F;
+                    mc.thePlayer.rotationPitch = -8.0F;
+                    if (elapsed() > 22000) {
+                        WorldServer w = MinecraftServer.getServer().worldServers[0];
+                        int n = 0;
+                        java.util.List<String> bad = new java.util.ArrayList<String>();
+                        for (Object o : mc.theWorld.loadedEntityList) {
+                            if (!(o instanceof EntityPainting)) {
+                                continue;
+                            }
+                            EntityPainting c = (EntityPainting) o;
+                            Entity se = w.getEntityByID(c.entityId);
+                            if (!(se instanceof EntityPainting)) {
+                                bad.add("no server painting for " + c.entityId);
+                                continue;
+                            }
+                            EntityPainting sp = (EntityPainting) se;
+                            n++;
+                            String d = c.art.title + ": art " + sp.art.title + "/" + c.art.title + " pos " + String.format("%.3f,%.3f,%.3f / %.3f,%.3f,%.3f", sp.posX, sp.posY, sp.posZ, c.posX, c.posY, c.posZ)
+                                + " yaw " + sp.rotationYaw + "/" + c.rotationYaw + " dir " + sp.hangingDirection + "/" + c.hangingDirection;
+                            if (sp.art != c.art || Math.abs(sp.posX - c.posX) > 1e-3 || Math.abs(sp.posY - c.posY) > 1e-3 || Math.abs(sp.posZ - c.posZ) > 1e-3
+                                || sp.rotationYaw != c.rotationYaw || sp.hangingDirection != c.hangingDirection) {
+                                bad.add(d);
+                            }
+                            line("  painting " + d);
+                        }
+                        line("paintings client vs server: " + n + " seen, " + (bad.isEmpty() && n > 0 ? "PASS" : "FAIL " + bad));
+                        mc.displayGuiScreen(null); // the minimised window opens the pause menu meanwhile
+                        next(362);
+                    }
+                    break;
+                case 362:
+                case 363:
+                    mc.thePlayer.rotationYaw = 0.0F;
+                    mc.thePlayer.rotationPitch = -8.0F;
+                    if (phase == 362 && elapsed() > 800) {
+                        wantShot = true;
+                        next(363);
+                    } else if (phase == 363 && elapsed() > 1500) {
+                        next(8);
+                    }
+                    break;
                 case 150:
                     mc.thePlayer.rotationPitch = 50.0F;
                     if (elapsed() > 2000) {

@@ -40,6 +40,8 @@
   faster.
 
 ### Fixes
+- Paintings and item frames no longer slide up the wall shortly after you load a world, which made paintings show
+  the wrong part of the picture.
 - Shadows on distant land no longer change as you walk towards it.
 - Walking back into a Nether portal shortly after using it no longer sends you through almost instantly.
 - B on a controller closes the pause menu, and closes chat or a sign in one press (signs are saved).

@@ -13,7 +13,7 @@
              this.func_111190_b();
 -        } else if (this.ticks % this.updateFrequency == 0 || this.myEntity.isAirBorne || this.myEntity.getDataWatcher().hasChanges()) {
 +        } else if (this.ticks % this.updateFrequency == 0 || this.myEntity.isAirBorne || this.myEntity.getDataWatcher().hasChanges()
-+            || McplusTickSync.everyTick(this.myEntity.worldObj)) { // mcplus: single player sends every tick
++            || McplusTickSync.everyTick(this.myEntity.worldObj) && !(this.myEntity instanceof EntityHanging)) { // mcplus: single player sends every tick (not paintings/item frames: they never move)
              if (this.myEntity.ridingEntity == null) {
                  this.ticksSinceLastForcedTeleport++;
                  int var23 = this.myEntity.myEntitySize.multiplyBy32AndRound(this.myEntity.posX);
