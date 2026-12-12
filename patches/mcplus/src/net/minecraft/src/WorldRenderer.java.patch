@@ -136,7 +136,7 @@
 +                // mcplus: into a vertex buffer (packed by the builder); blocks that must be drawn here are captured
 +                McplusChunkVbo.Packed pk = job.packed[pass];
 +                if (pk == null || !pk.at(this.posXClip, this.posYClip, this.posZClip)) {
-+                    pk = McplusChunkVbo.pack(job.segments[pass], this.posXClip, this.posYClip, this.posZClip);
++                    pk = McplusChunkVbo.pack(job.segments[pass], this.posXClip, this.posYClip, this.posZClip, job.cache, this.posX, this.posY, this.posZ);
 +                }
 +                if (defs > 0) {
 +                    List<int[]> segs = new ArrayList<int[]>();
@@ -156,7 +156,7 @@
 +                    t.draw();
 +                    t.setTranslation(0.0, 0.0, 0.0);
 +                    t.mcplusCapture = null;
-+                    pk = McplusChunkVbo.join(pk, McplusChunkVbo.pack(segs, this.posXClip, this.posYClip, this.posZClip));
++                    pk = McplusChunkVbo.join(pk, McplusChunkVbo.pack(segs, this.posXClip, this.posYClip, this.posZClip, job.cache, this.posX, this.posY, this.posZ));
 +                }
 +                if (pk == null || pk.isEmpty()) {
 +                    McplusChunkVbo.clearMesh(this.glRenderList + pass);
@@ -281,7 +281,7 @@
 +                        tessellator.draw();
 +                        tessellator.mcplusCapture = null;
 +                        tessellator.setTranslation(0.0, 0.0, 0.0);
-+                        this.bytesDrawn += McplusChunkVbo.upload(this.glRenderList + var11, captured, this.posXClip, this.posYClip, this.posZClip);
++                        this.bytesDrawn += McplusChunkVbo.upload(this.glRenderList + var11, captured, this.posXClip, this.posYClip, this.posZClip, var9, this.posX, this.posY, this.posZ);
 +                    } else if (var14) {
                          this.bytesDrawn = this.bytesDrawn + tessellator.draw();
                          GL11.glPopMatrix();

@@ -826,7 +826,7 @@
          for (int var27 = 0; var27 < 2; var27++) {
              if (var27 == 0) {
                  GL11.glColorMask(false, false, false, false);
-@@ -992,152 +1523,257 @@
+@@ -992,155 +1523,271 @@
              } else {
                  GL11.glColorMask(true, true, true, true);
              }
@@ -979,8 +979,8 @@
          GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
          GL11.glDisable(3042);
          GL11.glEnable(2884);
-+    }
-+
+     }
+ 
 +    /**
 +     * mcplus: Sodium-style chunk rebuild scheduling. Chunks within 16 blocks are always rebuilt
 +     * (block edits show at once); the rest go nearest-visible-first until the time budget runs out.
@@ -1223,10 +1223,24 @@
 +        this.mcplusRankedCount = m;
 +        this.mcplusRankedPos = 0;
 +        this.mcplusScanned = queue.size();
-     }
- 
++    }
++
++    /** mcplus: rebuild every chunk at the next updateRenderers (asked for while drawing). */
++    private boolean mcplusReload;
++
++    void mcplusReloadLater() {
++        this.mcplusReload = true;
++    }
++
      public boolean updateRenderers(EntityLivingBase var1, boolean var2) {
-@@ -1368,7 +2004,29 @@
++        if (this.mcplusReload) {
++            this.mcplusReload = false;
++            this.loadRenderers();
++        }
+         byte var3 = 2;
+         RenderSorter var4 = new RenderSorter(var1);
+         WorldRenderer[] var5 = new WorldRenderer[var3];
+@@ -1368,7 +2015,29 @@
          var2.draw();
      }
  
@@ -1256,7 +1270,7 @@
          int var7 = MathHelper.bucketInt(var1, 16);
          int var8 = MathHelper.bucketInt(var2, 16);
          int var9 = MathHelper.bucketInt(var3, 16);
-@@ -1421,10 +2079,16 @@
+@@ -1421,10 +2090,16 @@
      }
  
      public void clipRenderersByFrustum(ICamera var1, float var2) {
@@ -1273,7 +1287,7 @@
          }
  
          this.frustumCheckOffset++;
-@@ -1462,6 +2126,9 @@
+@@ -1462,6 +2137,9 @@
      }
  
      public EntityFX doSpawnParticle(String var1, double var2, double var4, double var6, double var8, double var10, double var12) {
@@ -1283,7 +1297,7 @@
          if (this.mc != null && this.mc.renderViewEntity != null && this.mc.effectRenderer != null) {
              int var14 = this.mc.gameSettings.particleSetting;
              if (var14 == 1 && this.theWorld.rand.nextInt(3) == 0) {
-@@ -1606,6 +2273,7 @@
+@@ -1606,6 +2284,7 @@
  
      public void deleteAllDisplayLists() {
          GLAllocation.deleteDisplayLists(this.glRenderListBase);

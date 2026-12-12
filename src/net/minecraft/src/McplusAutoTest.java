@@ -98,6 +98,7 @@ public final class McplusAutoTest {
     private static final boolean HOST = flag("mcplus.autotest.host");
     private static final boolean SLOWLINK = flag("mcplus.autotest.slowlink");
     private static final boolean OCCL = flag("mcplus.autotest.occl");
+    private static final boolean CLIGHT = flag("mcplus.autotest.clight");
     private static final boolean FARMOBS = flag("mcplus.autotest.farmobs");
     private static final boolean RDCHANGE = flag("mcplus.autotest.rdchange");
     private static final boolean AA = flag("mcplus.autotest.aa");
@@ -109,6 +110,7 @@ public final class McplusAutoTest {
     private static boolean aaShot;
     private static int rdStep;
     private static int occX, occZ, occSum, occN, occSec;
+    private static boolean clightShot, clightBoom;
     private static int occHidEnt, occHidTile; // hidden with culling on, closed room
     private static McplusTestBot bot;
     private static long botLast;
@@ -139,6 +141,7 @@ public final class McplusAutoTest {
     private static boolean padWasCreative;
     private static float padMusic;
     private static int padStep = -1;
+    private static int padCraftOpt;
     private static float padForward;
 
     private static int count(EntityPlayer p, int id) {
@@ -514,6 +517,27 @@ public final class McplusAutoTest {
                         deleteDir(new File(mc.mcDataDir, "saves/mcplus-autotest"));
                         WorldSettings ws = new WorldSettings(Long.getLong("mcplus.autotest.seed", 4242424242L), EnumGameType.CREATIVE, true, false, autotestWorldType()).enableCommands();
                         line("java " + System.getProperty("java.version") + ", max heap " + Runtime.getRuntime().maxMemory() / 1048576 + " MB, render distance " + mc.gameSettings.mcplusRenderChunks + " chunks");
+                        String copy = System.getProperty("mcplus.autotest.copyworld");
+                        if (copy != null) {
+                            // a copy of one of the player's worlds (theirs stays untouched)
+                            try {
+                                java.nio.file.Path from = new File(mc.mcDataDir, "saves/" + copy).toPath(), to = new File(mc.mcDataDir, "saves/mcplus-autotest").toPath();
+                                try (java.util.stream.Stream<java.nio.file.Path> all = java.nio.file.Files.walk(from)) {
+                                    for (java.nio.file.Path p : (Iterable<java.nio.file.Path>) all::iterator) {
+                                        if (!p.getFileName().toString().equals("session.lock")) {
+                                            java.nio.file.Files.copy(p, to.resolve(from.relativize(p).toString()));
+                                        }
+                                    }
+                                }
+                                java.nio.file.Path pl = to.resolve("players/Player.dat"); // where the player stood
+                                if (java.nio.file.Files.exists(pl)) {
+                                    java.nio.file.Files.copy(pl, to.resolve("players/" + mc.getSession().getUsername() + ".dat"), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+                                }
+                            } catch (java.io.IOException e) {
+                                throw new RuntimeException(e);
+                            }
+                            ws = null;
+                        }
                         mc.launchIntegratedServer("mcplus-autotest", "mcplus-autotest", ws);
                         next(1);
                     }
@@ -596,6 +620,77 @@ public final class McplusAutoTest {
                             }
                         });
                         next(395);
+                    } else if (elapsed() > 3000 && CLIGHT) {
+                        // a closed stone room in the sky with a torch, redstone torch, glowstone, jack o'lantern and lava
+                        occX = MathHelper.floor_double(mc.thePlayer.posX);
+                        occZ = MathHelper.floor_double(mc.thePlayer.posZ);
+                        final WorldServer w = MinecraftServer.getServer().worldServers[0];
+                        final int bx = occX, bz = occZ;
+                        w.mcplusTasks.add(() -> {
+                            for (int x = 2; x <= 20; x++) {
+                                for (int y = 195; y <= 205; y++) {
+                                    for (int z = -9; z <= 9; z++) {
+                                        boolean wall = x == 2 || x == 20 || y == 195 || y == 205 || z == -9 || z == 9;
+                                        w.setBlock(bx + x, y, bz + z, wall ? Block.stone.blockID : 0, 0, 2);
+                                    }
+                                }
+                            }
+                            w.setBlock(bx + 17, 196, bz - 6, Block.torchWood.blockID, 5, 3);
+                            // the redstone torch in its own closed cell beside the room, so only its light is there
+                            for (int x = 22; x <= 26; x++) {
+                                for (int y = 195; y <= 199; y++) {
+                                    for (int z = -2; z <= 2; z++) {
+                                        boolean wall = x == 22 || x == 26 || y == 195 || y == 199 || z == -2 || z == 2;
+                                        w.setBlock(bx + x, y, bz + z, wall ? Block.stone.blockID : 0, 0, 2);
+                                    }
+                                }
+                            }
+                            w.setBlock(bx + 24, 196, bz, Block.torchRedstoneActive.blockID, 5, 3);
+                            w.setBlock(bx + 10, 194, bz + 7, Block.stone.blockID, 0, 2); // under the lava
+                            w.setBlock(bx + 17, 197, bz + 2, Block.glowStone.blockID, 0, 3);
+                            w.setBlock(bx + 17, 196, bz + 6, Block.pumpkinLantern.blockID, 0, 3);
+                            w.setBlock(bx + 10, 195, bz + 7, Block.lavaStill.blockID, 0, 3);
+                            w.setBlock(bx + 10, 195, bz - 7, Block.torchWood.blockID, 0, 3); // replaced by stone later: a light removed
+                            w.setBlock(bx + 10, 196, bz - 7, Block.torchWood.blockID, 5, 3);
+                            // mobs and a chest by the lights, to see they are coloured too
+                            w.setBlock(bx + 15, 196, bz + 4, Block.chest.blockID, 0, 3);
+                            EntityPig pig = new EntityPig(w);
+                            pig.setLocationAndAngles(bx + 12.5, 196.0, bz + 6.5, 90.0F, 0.0F);
+                            pig.func_110163_bv();
+                            w.spawnEntityInWorld(pig);
+                            EntityChicken ch = new EntityChicken(w);
+                            ch.setLocationAndAngles(bx + 13.5, 196.0, bz - 5.5, 90.0F, 0.0F);
+                            ch.func_110163_bv();
+                            w.spawnEntityInWorld(ch);
+                            // a third room, z -30..-12, with only a nether portal against its back wall
+                            for (int x = 2; x <= 20; x++) {
+                                for (int y = 195; y <= 205; y++) {
+                                    for (int z = -30; z <= -12; z++) {
+                                        boolean wall = x == 2 || x == 20 || y == 195 || y == 205 || z == -30 || z == -12;
+                                        w.setBlock(bx + x, y, bz + z, wall ? Block.stone.blockID : 0, 0, 2);
+                                    }
+                                }
+                            }
+                            for (int z = -22; z <= -19; z++) {
+                                for (int y = 196; y <= 200; y++) {
+                                    boolean frame = z == -22 || z == -19 || y == 196 || y == 200;
+                                    w.setBlock(bx + 19, y, bz + z, frame ? Block.obsidian.blockID : Block.portal.blockID, 0, 2);
+                                }
+                            }
+                            // a second room, dark, for dynamic lights
+                            for (int x = 2; x <= 20; x++) {
+                                for (int y = 195; y <= 205; y++) {
+                                    for (int z = 12; z <= 30; z++) {
+                                        boolean wall = x == 2 || x == 20 || y == 195 || y == 205 || z == 12 || z == 30;
+                                        w.setBlock(bx + x, y, bz + z, wall ? Block.stone.blockID : 0, 0, 2);
+                                    }
+                                }
+                            }
+                        });
+                        mc.thePlayer.sendChatMessage("/time set 18000");
+                        mc.thePlayer.sendChatMessage("/gamerule doDaylightCycle false");
+                        mc.thePlayer.sendChatMessage("/difficulty 0"); // no monsters in the dark rooms
+                        next(400);
                     } else if (elapsed() > 3000 && OCCL) {
                         // a closed stone room 16-26 blocks ahead in the sky: 30 pigs, 40 chests, 20 signs inside
                         occX = MathHelper.floor_double(mc.thePlayer.posX);
@@ -825,7 +920,11 @@ public final class McplusAutoTest {
                             sum += v[0];
                             min = Math.min(min, v[0]);
                         }
-                        line(String.format(Locale.ROOT, "steady (all loaded)  %8.1f %10d   (chunk builds meanwhile: %d background, %d total)", sum / (double) Math.max(1, samples.size()), min,
+                        if (McplusDynamicLight.dbgFrames > 0) {
+                line(String.format(Locale.ROOT, "  dynamic lights: %.1f per frame, %.1f chunk passes in reach per frame",
+                    McplusDynamicLight.dbgLights / (double) McplusDynamicLight.dbgFrames, McplusDynamicLight.dbgNear / (double) McplusDynamicLight.dbgFrames));
+            }
+            line(String.format(Locale.ROOT, "steady (all loaded)  %8.1f %10d   (chunk builds meanwhile: %d background, %d total)", sum / (double) Math.max(1, samples.size()), min,
                             McplusChunkBuilder.builds.get() - steadyBuilds, WorldRenderer.mcplusRebuilds - steadyRebuilds));
                         positionCheck(mc);
                         line(String.format(Locale.ROOT, "lockstep (steady phase): of %d client ticks, %d waited (%.1f ms on average) and %d found the server still busy; client tick %.2f ms",
@@ -1312,6 +1411,159 @@ public final class McplusAutoTest {
                     }
                     break;
                 }
+                case 400:
+                case 401:
+                case 402: {
+                    // coloured light: 400 on, 401 off, 402 on again after a torch is removed
+                    mc.thePlayer.capabilities.isFlying = true;
+                    mc.thePlayer.setPosition(occX + (phase == 402 ? 9.5 : 4.5), phase == 402 ? 198.0 : 199.0, occZ + (phase == 402 ? -20.0 : 0.5)); // 402: the portal room
+                    mc.thePlayer.motionX = mc.thePlayer.motionY = mc.thePlayer.motionZ = 0.0;
+                    mc.thePlayer.rotationYaw = -90.0F;
+                    mc.thePlayer.rotationPitch = phase == 402 ? 15.0F : 25.0F;
+                    if (elapsed() < 7000) {
+                        break;
+                    }
+                    if (!clightShot) {
+                        clightShot = true;
+                        if (phase != 401) {
+                            // ours against vanilla: the brightest channel is vanilla's block light (every colour here has one channel at 1)
+                            int lit = 0, diff = 0, warm = 0, vanillaMore = 0;
+                            String firstDiff = "";
+                            for (int x = occX - 14; x <= occX + 36; x++) {
+                                for (int y = 180; y <= 220; y++) {
+                                    for (int z = occZ - 25; z <= occZ + 25; z++) {
+                                        int v = mc.theWorld.getSavedLightValue(EnumSkyBlock.Block, x, y, z);
+                                        int c = McplusColorLight.levelAt(mc.theWorld, x, y, z);
+                                        int m = Math.max(c & 15, Math.max(c >> 4 & 15, c >> 8 & 15));
+                                        if (v > 0 || m > 0) {
+                                            lit++;
+                                            if (v != m) {
+                                                if (v > m) vanillaMore++;
+                                                if (diff++ % 300 == 0 && firstDiff.length() < 400) firstDiff += " [" + (x - occX) + " " + y + " " + (z - occZ) + " id " + mc.theWorld.getBlockId(x, y, z)
+                                                    + ": vanilla " + v + ", ours " + Integer.toHexString(c) + "]";
+                                            }
+                                            if ((c & 15) > (c >> 8 & 15)) {
+                                                warm++;
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            int rt = McplusColorLight.levelAt(mc.theWorld, occX + 24, 197, occZ);
+                            line(String.format(Locale.ROOT, "coloured light%s: %d lit blocks, %d differ from vanilla's level (%d where vanilla is brighter; the rest are blocks vanilla's light update left dark)%s, %d warmer than white; next to the redstone torch r%d g%d b%d  %s",
+                                phase == 402 ? " (after removing a torch)" : "", lit, diff, vanillaMore, firstDiff, warm, rt & 15, rt >> 4 & 15, rt >> 8 & 15,
+                                lit > 500 && vanillaMore == 0 && warm > lit / 3 && (rt & 15) > (rt >> 8 & 15) + 3 ? "PASS" : "FAIL"));
+                            line(String.format(Locale.ROOT, "  coloured light work: new chunks %d in %.1f ms, resent chunks with new blocks %d in %.1f ms, block changes %d boxes in %.1f ms",
+                                McplusColorLight.seeds, McplusColorLight.seedNanos / 1e6, McplusColorLight.refills, McplusColorLight.refillNanos / 1e6,
+                                McplusColorLight.changeBoxes, McplusColorLight.changeNanos / 1e6));
+                        }
+                        wantShot = true;
+                        phaseStart = System.currentTimeMillis() - 6000L; // 2 s for the screenshot
+                        break;
+                    }
+                    if (elapsed() < 8000) {
+                        break;
+                    }
+                    clightShot = false;
+                    if (phase == 400) {
+                        McplusOptions.colouredLight = false;
+                        McplusColorLight.update();
+                        mc.renderGlobal.loadRenderers();
+                        next(401);
+                    } else if (phase == 401) {
+                        McplusOptions.colouredLight = true;
+                        McplusColorLight.update();
+                        mc.renderGlobal.loadRenderers();
+                        final WorldServer w = MinecraftServer.getServer().worldServers[0];
+                        final int bx = occX, bz = occZ;
+                        w.mcplusTasks.add(() -> {
+                            w.setBlock(bx + 10, 196, bz - 7, 0, 0, 3);
+                            w.setBlock(bx + 10, 195, bz - 7, Block.stone.blockID, 0, 3);
+                        });
+                        next(402);
+                    } else {
+                        next(410);
+                    }
+                    break;
+                }
+                case 410:
+                case 411:
+                case 412:
+                case 413:
+                case 414: {
+                    // dynamic lights in the dark room: 410 nothing, 411 held torch, 412 dropped glowstone + burning pig,
+                    // 413 an explosion flash, 414 the option off
+                    mc.thePlayer.capabilities.isFlying = true;
+                    mc.thePlayer.setPosition(occX + 4.5, 199.0, occZ + 21.5);
+                    mc.thePlayer.motionX = mc.thePlayer.motionY = mc.thePlayer.motionZ = 0.0;
+                    mc.thePlayer.rotationYaw = -90.0F;
+                    mc.thePlayer.rotationPitch = 25.0F;
+                    final WorldServer w = MinecraftServer.getServer().worldServers[0];
+                    final int bx = occX, bz = occZ;
+                    if (!clightShot && elapsed() < 100) {
+                        clightShot = true;
+                        mc.thePlayer.inventory.currentItem = 0;
+                        mc.thePlayer.inventory.setInventorySlotContents(0, phase == 411 ? new ItemStack(Block.torchWood) : null);
+                        if (phase == 412) {
+                            w.mcplusTasks.add(() -> {
+                                EntityItem it = new EntityItem(w, bx + 10.5, 196.2, bz + 21.5, new ItemStack(Block.glowStone));
+                                it.motionX = it.motionY = it.motionZ = 0.0;
+                                it.delayBeforeCanPickup = 100000;
+                                w.spawnEntityInWorld(it);
+                                EntityPig pig = new EntityPig(w);
+                                pig.setLocationAndAngles(bx + 14.5, 196.0, bz + 17.5, 0.0F, 0.0F);
+                                pig.setFire(1000);
+                                w.spawnEntityInWorld(pig);
+                            });
+                        }
+                        if (phase == 414) {
+                            McplusOptions.dynamicLights = false;
+                        }
+                    }
+                    if (phase == 413 && elapsed() > 4000 && elapsed() < 4100 && !clightBoom) {
+                        clightBoom = true;
+                        w.mcplusTasks.add(() -> w.newExplosion(null, bx + 12.5, 197.0, bz + 25.5, 2.0F, false, false));
+                    }
+                    long shotAt = phase == 413 ? 4150 : 5000;
+                    if (elapsed() > shotAt && clightShot) {
+                        clightShot = false;
+                        line(String.format(Locale.ROOT, "dynamic lights, %s: %d lights, level at the player %.1f",
+                            new String[] {"nothing", "held torch", "dropped glowstone and a burning pig", "explosion flash", "option off"}[phase - 410],
+                            McplusDynamicLight.count, McplusDynamicLight.levelAt(mc.thePlayer.posX, mc.thePlayer.posY, mc.thePlayer.posZ))
+                            + " " + java.util.Arrays.toString(java.util.Arrays.copyOf(McplusDynamicLight.what, McplusDynamicLight.count)));
+                        wantShot = true;
+                    }
+                    if (elapsed() > shotAt + 1500) {
+                        clightShot = false;
+                        clightBoom = false;
+                        if (phase == 414) {
+                            McplusOptions.dynamicLights = true;
+                            next(415);
+                        } else {
+                            next(phase + 1);
+                        }
+                    }
+                    break;
+                }
+                case 415: {
+                    // a held torch where it meets the lava's and jack o'lantern's light (room 1)
+                    mc.thePlayer.capabilities.isFlying = true;
+                    mc.thePlayer.setPosition(occX + 8.5, 197.8, occZ + 4.5);
+                    mc.thePlayer.motionX = mc.thePlayer.motionY = mc.thePlayer.motionZ = 0.0;
+                    mc.thePlayer.rotationYaw = -60.0F;
+                    mc.thePlayer.rotationPitch = 35.0F;
+                    mc.thePlayer.inventory.setInventorySlotContents(0, new ItemStack(Block.torchWood));
+                    if (elapsed() > 4000 && !clightShot) {
+                        clightShot = true;
+                        wantShot = true;
+                    }
+                    if (elapsed() > 5500) {
+                        clightShot = false;
+                        mc.thePlayer.inventory.setInventorySlotContents(0, null);
+                        next(8);
+                    }
+                    break;
+                }
                 case 395: {
                     mc.thePlayer.capabilities.isFlying = true;
                     mc.thePlayer.setPosition(occX + 0.5, 121.0, occZ + 0.5);
@@ -1455,6 +1707,8 @@ public final class McplusAutoTest {
                     String scr = String.valueOf(mc.currentScreen);
                     switch (step) {
                         case 1:
+                            padCraftOpt = McplusOptions.consoleCrafting;
+                            McplusOptions.consoleCrafting = 0; // With Controller (the default), whatever the saved options say
                             padX = p.posX;
                             padZ = p.posZ;
                             ax[1] = -1.0F; // left stick forward for 1.2 s
@@ -1612,11 +1866,44 @@ public final class McplusAutoTest {
                         case 32:
                             d[McplusController.B] = true; // B: back to the game
                             break;
-                        case 33:
+                        case 33: // the Crafting Menu key opens nothing unless Console Crafting is Always
+                            if (mc.currentScreen != null) padBad.add("B did not close the pause menu (" + scr + ")");
+                            McplusOptions.consoleCrafting = 0;
+                            mc.gameSettings.keyBindCrafting.pressTime++;
+                            break;
                         case 34:
+                            if (mc.currentScreen != null) padBad.add("Crafting key opened " + scr + " with Console Crafting: With Controller");
+                            mc.displayGuiScreen(null);
+                            McplusOptions.consoleCrafting = 2;
+                            mc.gameSettings.keyBindCrafting.pressTime++;
                             break;
                         case 35:
-                            if (mc.currentScreen != null) padBad.add("B did not close the pause menu (" + scr + ")");
+                            if (mc.currentScreen != null) padBad.add("Crafting key opened " + scr + " with Console Crafting: Off");
+                            mc.displayGuiScreen(null);
+                            McplusOptions.consoleCrafting = 1;
+                            mc.gameSettings.keyBindCrafting.pressTime++;
+                            break;
+                        case 36:
+                            if (mc.playerController.isInCreativeMode() ? !(mc.currentScreen instanceof GuiMcplusCreative)
+                                    : !(mc.currentScreen instanceof GuiMcplusCrafting)) {
+                                padBad.add("Crafting key did not open the console menu with Console Crafting: Always (" + scr + ")");
+                            } else if (mc.currentScreen instanceof GuiMcplusCrafting) {
+                                mc.currentScreen.keyTyped('g', mc.gameSettings.keyBindCrafting.keyCode); // and closes it again
+                            } else {
+                                mc.displayGuiScreen(null);
+                            }
+                            break;
+                        case 37:
+                            if (mc.currentScreen != null) padBad.add("Crafting key did not close the crafting menu (" + scr + ")");
+                            mc.gameSettings.keyBindInventory.pressTime++; // Always must not turn the inventory into the crafting menu
+                            break;
+                        case 38:
+                            if (mc.currentScreen == null || mc.currentScreen instanceof GuiMcplusCrafting) padBad.add("inventory key with Console Crafting: Always opened " + scr);
+                            mc.displayGuiScreen(null);
+                            McplusOptions.consoleCrafting = padCraftOpt;
+                            break;
+                        case 39:
+                            if (mc.currentScreen != null) padBad.add("inventory did not close (" + scr + ")");
                             McplusController.fake = false;
                             line("controller self-test: " + (padBad.isEmpty() ? "PASS" : "FAIL " + padBad));
                             next(8);
@@ -3285,13 +3572,14 @@ public final class McplusAutoTest {
             if (i < 0) {
                 mc.thePlayer.sendChatMessage("/gamerule doDaylightCycle false");
                 mc.thePlayer.sendChatMessage("/time set 6000");
+                mc.thePlayer.sendChatMessage("/weather clear");
                 mc.thePlayer.sendChatMessage("/tp " + MathHelper.floor_double(mc.thePlayer.posX) + " 140 " + MathHelper.floor_double(mc.thePlayer.posZ));
                 return;
             }
             mc.thePlayer.capabilities.isFlying = true;
             mc.thePlayer.rotationPitch = -15.0F;
-            String[] what = {"no inventory", "pointer centre", "pointer top", "pointer bottom", "pointer left", "pointer right"};
-            int[][] at = {{1, 1}, {1, 1}, {1, 0}, {1, 2}, {0, 1}, {2, 1}};
+            String[] what = {"no inventory", "pointer centre", "pointer top", "pointer bottom", "pointer left", "pointer right", "console crafting, pointer off items", "console crafting, item tooltip", "console crafting closed"};
+            int[][] at = {{1, 1}, {1, 1}, {1, 0}, {1, 2}, {0, 1}, {2, 1}, {0, 0}, {1, 1}, {1, 1}};
             if (i >= 2 * what.length) {
                 mc.displayGuiScreen(null);
                 line("inventory sky screenshots saved");
@@ -3301,10 +3589,19 @@ public final class McplusAutoTest {
             }
             int k = i / 2;
             if (i % 2 == 0) {
-                if (k == 0) {
+                if (k == 0 || k == 8) {
                     mc.displayGuiScreen(null);
+                } else if (k == 6) {
+                    mc.displayGuiScreen(new GuiMcplusCrafting(mc.thePlayer, false, 0, 0, 0));
+                    McplusMouse.setPosition(5, 5);
+                    return;
+                } else if (k == 7) {
+                    ScaledResolution sr = new ScaledResolution(mc.gameSettings, mc.displayWidth, mc.displayHeight);
+                    int[] g = ((GuiMcplusCrafting) mc.currentScreen).firstItemAt();
+                    McplusMouse.setPosition(g[0] * mc.displayWidth / sr.getScaledWidth(), mc.displayHeight - 1 - g[1] * mc.displayHeight / sr.getScaledHeight());
+                    return;
                 } else if (!(mc.currentScreen instanceof GuiInventory)) {
-                    mc.displayGuiScreen(new GuiInventory(mc.thePlayer));
+                    mc.displayGuiScreen(new GuiInventory(mc.thePlayer, true)); // survival-style, with the sort buttons
                 }
                 McplusMouse.setPosition(mc.displayWidth * (1 + 4 * at[k][0]) / 10, mc.displayHeight * (1 + 4 * at[k][1]) / 10);
             } else {

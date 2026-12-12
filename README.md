@@ -32,6 +32,10 @@ memory at launch.
   - Mipmaps with anisotropic filtering, gamma, and antialiasing that switches live: fast FXAA and SMAA (which also
     smooth leaves and grass) or MSAA Low/Medium/High.
   - Mob Distance: see mobs up to 4 times further away.
+  - Coloured lighting: torches, lava, redstone, portals and other lights glow in their own colours, with a Colour
+    Intensity slider. Mobs, items, your hand and particles take the colour too.
+  - Dynamic lights: torches and other glowing items light up the area when held or dropped, and so do burning mobs,
+    fireballs, primed TNT and explosions.
   - Biome blend, Better Grass, chunk fade-in, and fancy clouds with a cloud distance setting.
   - Sky and fog options, including Smooth fog that fades distant land into the sunset or sunrise behind it.
 - **Online LAN:** host your world over the internet from Host World. It uses e4mc or a Cloudflare tunnel, and comes with

@@ -134,7 +134,7 @@ public final class McplusChunkBuilder {
                     }
                     this.drew[pass] = drew;
                     if (this.vbo) {
-                        this.packed[pass] = McplusChunkVbo.pack(this.segments[pass], this.clipX, this.clipY, this.clipZ);
+                        this.packed[pass] = McplusChunkVbo.pack(this.segments[pass], this.clipX, this.clipY, this.clipZ, this.cache, this.x, this.y, this.z);
                     }
                     if (!other) {
                         break;

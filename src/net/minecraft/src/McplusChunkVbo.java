@@ -41,6 +41,7 @@ public final class McplusChunkVbo {
         Arena arena;
         int base;
         int room;
+        int wx, wy, wz;
     }
 
     /**
@@ -219,6 +220,8 @@ public final class McplusChunkVbo {
         int verts;
         /** Where the chunk's corner sits in its render list (posXClip...). */
         int ox, oy, oz;
+        /** The chunk's world corner (dynamic lights pick the chunks within their reach). */
+        int wx, wy, wz;
 
         boolean isEmpty() {
             return this.verts == 0;
@@ -239,9 +242,13 @@ public final class McplusChunkVbo {
      * Converts captured Tessellator segments (its raw format, relative to the chunk's corner) into buffer format,
      * placed at ox, oy, oz inside the render list. Safe on chunk builder threads.
      */
-    static Packed pack(List<int[]> segs, int ox, int oy, int oz) {
+    static Packed pack(List<int[]> segs, int ox, int oy, int oz, ChunkCache cache, int wx, int wy, int wz) {
+        boolean rgb = McplusColorLight.packing();
         Packed out = new Packed();
         out.ox = ox;
+        out.wx = wx;
+        out.wy = wy;
+        out.wz = wz;
         out.oy = oy;
         out.oz = oz;
         int verts = 0;
@@ -267,7 +274,15 @@ public final class McplusChunkVbo {
                 w[p + 2] = Float.floatToRawIntBits(Float.intBitsToFloat(s[o + 2]) * FIX + bz);
                 w[p + 3] = tex ? uv(s[o + 3]) | uv(s[o + 4]) << 16 : 0;
                 w[p + 4] = color ? s[o + 5] : -1;
-                w[p + 5] = light ? s[o + 7] : 0x00F000F0;
+                int l = light ? s[o + 7] : 0x00F000F0;
+                if (rgb) {
+                    // red | green << 8 (first short), blue | sky << 8 (second): read back by the terrain shader
+                    l = McplusColorLight.vertexLight(cache, wx + Float.intBitsToFloat(s[o]), wy + Float.intBitsToFloat(s[o + 1]),
+                        wz + Float.intBitsToFloat(s[o + 2]), l);
+                } else {
+                    l &= ~McplusColorLight.GLOW;
+                }
+                w[p + 5] = l;
                 p += 6;
             }
             addRange(out, flags >> 8, first, n);
@@ -309,6 +324,9 @@ public final class McplusChunkVbo {
         out.ox = a.ox;
         out.oy = a.oy;
         out.oz = a.oz;
+        out.wx = a.wx;
+        out.wy = a.wy;
+        out.wz = a.wz;
         out.data = new int[a.ints + b.ints];
         System.arraycopy(a.data, 0, out.data, 0, a.ints);
         System.arraycopy(b.data, 0, out.data, a.ints, b.ints);
@@ -324,8 +342,8 @@ public final class McplusChunkVbo {
     }
 
     /** Stores a chunk pass from captured segments, its corner at x, y, z in its render list (main thread). */
-    static int upload(int id, List<int[]> segs, int x, int y, int z) {
-        return upload(id, pack(segs, x, y, z));
+    static int upload(int id, List<int[]> segs, int x, int y, int z, ChunkCache cache, int wx, int wy, int wz) {
+        return upload(id, pack(segs, x, y, z, cache, wx, wy, wz));
     }
 
     /** Stores a chunk pass under its display list id (main thread). Returns the bytes uploaded. */
@@ -346,6 +364,9 @@ public final class McplusChunkVbo {
         }
         System.arraycopy(pk.ranges, 0, m.ranges, 0, pk.rangeCount * 3);
         m.rangeCount = pk.rangeCount;
+        m.wx = pk.wx;
+        m.wy = pk.wy;
+        m.wz = pk.wz;
         int p = pk.ints;
         if (staging.capacity() < p * 4) {
             staging = GLAllocation.createDirectByteBuffer(p * 4 + p * 2);
@@ -396,6 +417,7 @@ public final class McplusChunkVbo {
             return;
         }
         drawing = true;
+        McplusColorLight.beginDraw();
         int active = GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE);
         OpenGlHelper.setActiveTexture(OpenGlHelper.defaultTexUnit);
         GL11.glMatrixMode(GL11.GL_TEXTURE);
@@ -421,6 +443,7 @@ public final class McplusChunkVbo {
             return;
         }
         drawing = false;
+        McplusColorLight.endDraw();
         int active = GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE);
         OpenGlHelper.setActiveTexture(OpenGlHelper.defaultTexUnit);
         GL11.glMatrixMode(GL11.GL_TEXTURE);
@@ -525,7 +548,11 @@ public final class McplusChunkVbo {
             }
             return;
         }
-        // gather every shared-buffer chunk by buffer (keeping near-to-far order inside each), draw the rest now
+        // gather every shared-buffer chunk by buffer (keeping near-to-far order inside each), draw the rest now;
+        // chunks within a dynamic light's reach are drawn one by one afterwards with the lights on (the shader's
+        // per-corner light loop is skipped everywhere else)
+        boolean dyn = McplusColorLight.dynamicLights(false);
+        NEAR.clear();
         int stamp = ++drawStamp;
         List<Arena> touched = DRAW_LIST;
         touched.clear();
@@ -539,6 +566,11 @@ public final class McplusChunkVbo {
                 }
                 drawOne(id);
                 bound = true;
+                continue;
+            }
+            if (dyn && McplusColorLight.inDynamicReach(m.wx, m.wy, m.wz)) {
+                McplusDynamicLight.dbgNear++;
+                NEAR.add(m);
                 continue;
             }
             Arena a = m.arena;
@@ -584,12 +616,25 @@ public final class McplusChunkVbo {
                 GL11.glDrawArrays(a.other[r * 3], a.other[r * 3 + 1], a.other[r * 3 + 2]);
             }
         }
+        if (!NEAR.isEmpty()) {
+            McplusColorLight.dynamicLights(true);
+            for (int k = 0; k < NEAR.size(); k++) {
+                Mesh m = NEAR.get(k);
+                m.arena.bind();
+                bound = true;
+                for (int r = 0; r < m.rangeCount; r++) {
+                    GL11.glDrawArrays(m.ranges[r * 3], m.base + m.ranges[r * 3 + 1], m.ranges[r * 3 + 2]);
+                }
+            }
+            McplusColorLight.dynamicLights(false);
+        }
         if (bound && vaos) {
             GL30.glBindVertexArray(0);
         }
     }
 
     private static final List<Arena> DRAW_LIST = new java.util.ArrayList<Arena>();
+    private static final List<Mesh> NEAR = new java.util.ArrayList<Mesh>();
 
     private static IntBuffer grow(IntBuffer b) {
         IntBuffer n = GLAllocation.createDirectIntBuffer(b.capacity() * 2);

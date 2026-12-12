@@ -49,11 +49,13 @@
 !/src/net/minecraft/src/McplusChunkOrder.java
 !/src/net/minecraft/src/McplusChunkVbo.java
 !/src/net/minecraft/src/McplusClientLight.java
+!/src/net/minecraft/src/McplusColorLight.java
 !/src/net/minecraft/src/McplusConsoleUi.java
 !/src/net/minecraft/src/McplusController.java
 !/src/net/minecraft/src/McplusCrashSafety.java
 !/src/net/minecraft/src/McplusCuller.java
 !/src/net/minecraft/src/McplusDropPredict.java
+!/src/net/minecraft/src/McplusDynamicLight.java
 !/src/net/minecraft/src/McplusFrameLimit.java
 !/src/net/minecraft/src/McplusGamma.java
 !/src/net/minecraft/src/McplusGenTest.java

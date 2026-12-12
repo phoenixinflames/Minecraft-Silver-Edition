@@ -1,9 +1,18 @@
 --- a/src/net/minecraft/src/ChunkCache.java
 +++ b/src/net/minecraft/src/ChunkCache.java
-@@ -7,8 +7,24 @@
+@@ -7,8 +7,33 @@
      private boolean isEmpty;
      private World worldObj;
  
++    /** mcplus: a chunk this cache holds, or null (coloured light). */
++    Chunk mcplusChunkAt(int cx, int cz) {
++        int i = cx - this.chunkX, j = cz - this.chunkZ;
++        if (i < 0 || j < 0 || i >= this.chunkArray.length || j >= this.chunkArray[i].length) {
++            return null;
++        }
++        return this.chunkArray[i][j];
++    }
++
 +    // mcplus: per-rebuild light cache (smooth lighting reads each position many times)
 +    private int mcplusMinX;
 +    private int mcplusMinY;
@@ -25,7 +34,7 @@
          this.chunkX = var2 - var8 >> 4;
          this.chunkZ = var4 - var8 >> 4;
          int var9 = var5 + var8 >> 4;
-@@ -18,7 +34,9 @@
+@@ -18,7 +43,9 @@
  
          for (int var11 = this.chunkX; var11 <= var9; var11++) {
              for (int var12 = this.chunkZ; var12 <= var10; var12++) {
@@ -36,7 +45,7 @@
                  if (var13 != null) {
                      this.chunkArray[var11 - this.chunkX][var12 - this.chunkZ] = var13;
                  }
-@@ -40,8 +58,106 @@
+@@ -40,8 +67,106 @@
          return this.isEmpty;
      }
  
@@ -143,7 +152,7 @@
          if (var2 < 0) {
              return 0;
          } else if (var2 >= 256) {
-@@ -60,6 +176,9 @@
+@@ -60,6 +185,9 @@
  
      @Override
      public TileEntity getBlockTileEntity(int var1, int var2, int var3) {
@@ -153,7 +162,7 @@
          int var4 = (var1 >> 4) - this.chunkX;
          int var5 = (var3 >> 4) - this.chunkZ;
          return this.chunkArray[var4][var5].getChunkBlockTileEntity(var1 & 15, var2, var3 & 15);
-@@ -77,8 +196,30 @@
+@@ -77,8 +205,30 @@
  
      @Override
      public int getLightBrightnessForSkyBlocks(int var1, int var2, int var3, int var4) {
@@ -186,7 +195,7 @@
          if (var6 < var4) {
              var6 = var4;
          }
-@@ -171,21 +312,156 @@
+@@ -171,21 +321,156 @@
          return var4 == 0 ? Material.air : Block.blocksList[var4].blockMaterial;
      }
  
@@ -347,7 +356,7 @@
      }
  
      @Override
-@@ -196,6 +472,12 @@
+@@ -196,6 +481,12 @@
  
      @Override
      public Vec3Pool getWorldVec3Pool() {
@@ -360,7 +369,7 @@
          return this.worldObj.getWorldVec3Pool();
      }
  
-@@ -246,6 +528,10 @@
+@@ -246,6 +537,10 @@
  
              return var10;
          } else {
@@ -371,7 +380,7 @@
              int var5 = (var2 >> 4) - this.chunkX;
              int var6 = (var4 >> 4) - this.chunkZ;
              return this.chunkArray[var5][var6].getSavedLightValue(var1, var2 & 15, var3, var4 & 15);
-@@ -262,6 +548,10 @@
+@@ -262,6 +557,10 @@
          }
  
          if (var3 >= 0 && var3 < 256 && var2 >= -30000000 && var4 >= -30000000 && var2 < 30000000 && var4 <= 30000000) {

@@ -11,7 +11,7 @@ import org.lwjgl.opengl.GLSync;
  * wait for the one from FRAMES frames ago keeps the queue short; it costs nothing while the card keeps up.
  */
 final class McplusFrameLimit {
-    private static final int FRAMES = Integer.getInteger("mcplus.framesahead", 3);
+    private static final int FRAMES = Integer.getInteger("mcplus.framesahead", 8);
     private static final GLSync[] FENCES = new GLSync[Math.max(1, FRAMES)];
     private static int next;
     private static Boolean supported;

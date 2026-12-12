@@ -1,5 +1,30 @@
 # Changelog
 
+## 1.4
+
+### New
+- **Coloured Lighting** (Video Settings > Graphics, on): light now has colour. Torches, fire and glowstone glow warm,
+  lava and jack o'lanterns orange, redstone red, Nether portals purple, beacons and ender chests cyan. The colour
+  fades with the light, blends where lights meet, and also falls on mobs, players, dropped items, chests, your hand and
+  particles (only where the light is stronger than daylight). The surfaces of glowing blocks keep their own colours.
+  Nether portals also light up more of their surroundings.
+- **Colour Intensity** (Video Settings > Graphics): how strong the colours are, from 0% (white light, like vanilla) to
+  200%.
+- **Dynamic Lights** (Video Settings > Graphics, on): a torch, glowstone, lava bucket or other glowing item lights up
+  the area around you while you hold it, and around it when dropped. Burning mobs, blazes, magma cubes, fireballs,
+  primed TNT and explosions light up their surroundings too. The light takes the item's colour with Coloured Lighting
+  on.
+- **Crafting Menu key** (Controls > Inventory, G): opens the console crafting menu (in creative, the console item list)
+  when Misc Settings > Console Crafting is set to Always.
+
+### Changes
+- About 20% faster while flying over new land at high render distances, with the stutter fix from 1.3 kept.
+
+### Fixes
+- The sky no longer turns darker behind a menu while an item's tooltip is showing.
+- The letters on the inventory sort buttons are centred.
+- If the game itself crashes (not only the built-in server), it now always writes a crash report.
+
 ## 1.3
 
 FPS figures below were measured on one PC (Ryzen 5 7600X, Radeon RX 7800 XT, 32 GB RAM, 2560x1440). Your numbers will

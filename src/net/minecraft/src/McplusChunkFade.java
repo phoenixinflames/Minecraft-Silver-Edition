@@ -71,6 +71,7 @@ public final class McplusChunkFade {
         // cut-outs (grass, flowers, leaves) are cut at alpha 0.1: scale that with the fade, or they'd vanish
         // until the fade is nearly done and then pop in
         GL11.glAlphaFunc(GL11.GL_GREATER, 0.1F * a);
+        McplusColorLight.fade(a);
         GL11.glPushMatrix();
         GL11.glTranslatef((float) (x - vx), (float) (y - vy), (float) (z - vz));
         McplusChunkVbo.draw(list);

@@ -102,11 +102,12 @@
              this.worldClient.removeEntityFromWorld(var1.entityId[var2]);
          }
      }
-@@ -445,8 +476,11 @@
+@@ -445,8 +476,12 @@
  
          if (var2 != null) {
              var2.fillChunk(var1.getCompressedChunkData(), var1.yChMin, var1.yChMax, var1.includeInitialize);
 +            McplusClientLight.chunkReceived(var1.xCh, var1.zCh); // mcplus
++            McplusColorLight.chunkFilled(this.worldClient, var2); // mcplus
              this.worldClient.markBlockRangeForRenderUpdate(var1.xCh << 4, 0, var1.zCh << 4, (var1.xCh << 4) + 15, 256, (var1.zCh << 4) + 15);
 -            if (!var1.includeInitialize || !(this.worldClient.provider instanceof WorldProviderSurface)) {
 +            if (var1.mcplusLit) {
@@ -115,7 +116,7 @@
                  var2.resetRelightChecks();
              }
          }
-@@ -454,6 +488,9 @@
+@@ -454,6 +489,9 @@
  
      @Override
      public void handleBlockChange(Packet53BlockChange var1) {
@@ -125,7 +126,7 @@
          this.worldClient.setBlockAndMetadataAndInvalidate(var1.xPosition, var1.yPosition, var1.zPosition, var1.type, var1.metadata);
      }
  
-@@ -569,6 +606,11 @@
+@@ -569,6 +607,11 @@
          double var2 = var1.xPosition / 32.0;
          double var4 = var1.yPosition / 32.0;
          double var6 = var1.zPosition / 32.0;
@@ -137,11 +138,20 @@
          float var8 = var1.yaw * 360 / 256.0F;
          float var9 = var1.pitch * 360 / 256.0F;
          EntityLivingBase var10 = (EntityLivingBase)EntityList.createEntityByID(var1.type, this.mc.theWorld);
-@@ -952,8 +994,11 @@
+@@ -697,6 +740,7 @@
+         Explosion var2 = new Explosion(this.mc.theWorld, null, var1.explosionX, var1.explosionY, var1.explosionZ, var1.explosionSize);
+         var2.affectedBlockPositions = var1.chunkPositionRecords;
+         var2.doExplosionB(true);
++        McplusDynamicLight.explosion(var1.explosionX, var1.explosionY, var1.explosionZ, var1.explosionSize); // mcplus
+         this.mc.thePlayer.motionX = this.mc.thePlayer.motionX + var1.getPlayerVelocityX();
+         this.mc.thePlayer.motionY = this.mc.thePlayer.motionY + var1.getPlayerVelocityY();
+         this.mc.thePlayer.motionZ = this.mc.thePlayer.motionZ + var1.getPlayerVelocityZ();
+@@ -952,8 +996,12 @@
  
              if (var5 != null) {
                  var5.fillChunk(var1.getChunkCompressedData(var2), var1.field_73590_a[var2], var1.field_73588_b[var2], true);
 +                McplusClientLight.chunkReceived(var3, var4); // mcplus
++                McplusColorLight.chunkFilled(this.worldClient, var5); // mcplus
                  this.worldClient.markBlockRangeForRenderUpdate(var3 << 4, 0, var4 << 4, (var3 << 4) + 15, 256, (var4 << 4) + 15);
 -                if (!(this.worldClient.provider instanceof WorldProviderSurface)) {
 +                if (var1.mcplusLit != null && var1.mcplusLit[var2]) {
@@ -150,7 +160,7 @@
                      var5.resetRelightChecks();
                  }
              }
-@@ -980,6 +1025,8 @@
+@@ -980,6 +1028,8 @@
          } else if (var3 == 2) {
              this.worldClient.getWorldInfo().setRaining(false);
              this.worldClient.setRainStrength(1.0F);
@@ -159,7 +169,7 @@
          } else if (var3 == 3) {
              this.mc.playerController.setGameType(EnumGameType.getByID(var4));
          } else if (var3 == 4) {
-@@ -1104,8 +1151,32 @@
+@@ -1104,8 +1154,32 @@
          this.mc.theWorld.playSound(var1.getEffectX(), var1.getEffectY(), var1.getEffectZ(), var1.getSoundName(), var1.getVolume(), var1.getPitch(), false);
      }
  

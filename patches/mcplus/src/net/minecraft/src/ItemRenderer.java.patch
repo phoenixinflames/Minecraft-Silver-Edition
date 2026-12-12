@@ -75,3 +75,14 @@
          var0.startDrawingQuads();
          var0.setNormal(0.0F, 0.0F, 1.0F);
          var0.addVertexWithUV(0.0, 0.0, 0.0, var1, var4);
+@@ -184,6 +251,10 @@
+         int var10 = this.mc
+             .theWorld
+             .getLightBrightnessForSkyBlocks(MathHelper.floor_double(var3.posX), MathHelper.floor_double(var3.posY), MathHelper.floor_double(var3.posZ), 0);
++        var10 = McplusDynamicLight.brighten(var10, var3.posX, var3.posY, var3.posZ); // mcplus: dynamic lights
++        if (McplusDynamicLight.itemLight(var3.getHeldItem()) == 0) {
++            McplusColorLight.tintAt(this.mc.theWorld, var3.posX, var3.posY, var3.posZ, var10); // mcplus: coloured light on the hand (a glowing item stays as it is)
++        }
+         int var11 = var10 % 65536;
+         int var12 = var10 / 65536;
+         OpenGlHelper.setLightmapTextureCoords(OpenGlHelper.lightmapTexUnit, var11 / 1.0F, var12 / 1.0F);

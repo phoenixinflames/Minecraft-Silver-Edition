@@ -32,12 +32,13 @@
  lanServer.otherPlayers=Settings for Other Players
  mcoServer.title=Minecraft Online World
  
-@@ -293,9 +297,30 @@
+@@ -293,9 +297,31 @@
  key.fog=Toggle Fog
  key.sneak=Sneak
  key.playerlist=List Players
 +key.mcplus.players=Players Menu
 +key.mcplus.commands=Commands Menu
++key.mcplus.crafting=Crafting Menu
 +mcplus.players.title=Players
  key.attack=Attack
  key.use=Use Item

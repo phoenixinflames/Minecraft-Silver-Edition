@@ -50,19 +50,23 @@
              }
          }
      }
-@@ -790,7 +807,11 @@
+@@ -790,7 +807,15 @@
          this.storageArrays = var1;
      }
  
 +    /** mcplus: bumped whenever the client fills this chunk from a packet (its biomes may have changed). */
 +    int mcplusFills;
++    /** Coloured light levels per section (McplusColorLight), client only; null where there is none. */
++    public volatile short[][] mcplusRgb;
++    int[] mcplusRgbHash;
++    boolean mcplusRgbSeeded;
 +
      public void fillChunk(byte[] var1, int var2, int var3, boolean var4) {
 +        this.mcplusFills++;
          int var5 = 0;
          boolean var6 = !this.worldObj.provider.hasNoSky;
  
-@@ -893,6 +914,18 @@
+@@ -893,6 +918,18 @@
          this.queuedLightChecks = 0;
      }
  

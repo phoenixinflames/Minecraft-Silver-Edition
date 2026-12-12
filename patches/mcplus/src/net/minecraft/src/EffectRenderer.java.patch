@@ -1,6 +1,6 @@
 --- a/src/net/minecraft/src/EffectRenderer.java
 +++ b/src/net/minecraft/src/EffectRenderer.java
-@@ -70,10 +70,13 @@
+@@ -70,17 +70,23 @@
                  }
  
                  GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
@@ -16,3 +16,14 @@
                  Tessellator var9 = Tessellator.instance;
                  var9.startDrawingQuads();
  
+                 for (int var10 = 0; var10 < this.fxLayers[var8].size(); var10++) {
+                     EntityFX var11 = (EntityFX)this.fxLayers[var8].get(var10);
+-                    var9.setBrightness(var11.getBrightnessForRender(var2));
++                    int mcplusB = McplusDynamicLight.brighten(var11.getBrightnessForRender(var2), var11.posX, var11.posY, var11.posZ); // mcplus: dynamic lights
++                    var9.setBrightness(mcplusB);
++                    McplusColorLight.tintParticle(var9, var11, mcplusB); // mcplus: coloured light on particles
+                     var11.renderParticle(var9, var2, var3, var7, var4, var5, var6);
++                    var9.mcplusTint = false;
+                 }
+ 
+                 var9.draw();

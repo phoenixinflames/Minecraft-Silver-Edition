@@ -55,7 +55,15 @@
          if (this.mc.playerController.enableEverythingIsScrewedUpMode()) {
              float var4 = 0.6666667F;
              GL11.glScalef(1.0F, var4, 1.0F);
-@@ -641,6 +664,7 @@
+@@ -471,6 +494,7 @@
+                 && !this.mc.playerController.enableEverythingIsScrewedUpMode()) {
+                 this.enableLightmap(var1);
+                 this.itemRenderer.renderItemInFirstPerson(var1);
++                McplusColorLight.tintOff(); // mcplus: the hand's coloured light (ItemRenderer)
+                 this.disableLightmap(var1);
+             }
+ 
+@@ -641,6 +665,7 @@
      }
  
      public void updateCameraAndRender(float var1) {
@@ -63,7 +71,7 @@
          this.mc.mcProfiler.startSection("lightTex");
          if (this.lightmapUpdateNeeded) {
              this.updateLightmap(var1);
-@@ -687,8 +711,8 @@
+@@ -687,8 +712,8 @@
              ScaledResolution var13 = new ScaledResolution(this.mc.gameSettings, this.mc.displayWidth, this.mc.displayHeight);
              int var14 = var13.getScaledWidth();
              int var16 = var13.getScaledHeight();
@@ -74,7 +82,7 @@
              int var20 = performanceToFps(this.mc.gameSettings.limitFramerate);
              if (this.mc.theWorld != null) {
                  this.mc.mcProfiler.startSection("level");
-@@ -697,16 +721,18 @@
+@@ -697,16 +722,18 @@
                  } else {
                      this.renderWorld(var1, this.renderEndNanoTime + 1000000000 / var20);
                  }
@@ -94,7 +102,7 @@
                  GL11.glMatrixMode(5889);
                  GL11.glLoadIdentity();
                  GL11.glMatrixMode(5888);
-@@ -719,7 +745,12 @@
+@@ -719,7 +746,12 @@
                  GL11.glClear(256);
  
                  try {
@@ -107,7 +115,15 @@
                  } catch (Throwable var12) {
                      CrashReport var10 = CrashReport.makeCrashReport(var12, "Rendering screen");
                      CrashReportCategory var11 = var10.makeCategory("Screen render details");
-@@ -793,18 +824,28 @@
+@@ -733,6 +765,7 @@
+     }
+ 
+     public void renderWorld(float var1, long var2) {
++        RenderHelper.disableStandardItemLighting(); // mcplus: item tooltips leave GL lighting on, which darkened the sky behind menus
+         this.mc.mcProfiler.startSection("lightTex");
+         if (this.lightmapUpdateNeeded) {
+             this.updateLightmap(var1);
+@@ -793,18 +826,30 @@
              if (var13 == 0) {
                  this.mc.mcProfiler.endStartSection("updatechunks");
  
@@ -121,6 +137,8 @@
 +                // rebuilds so they pick it up
 +                long mcplusT0 = McplusBenchmark.begin();
 +                this.mc.theWorld.mcplusRunLightQueue(System.nanoTime() + 2000000L);
++                McplusColorLight.runPending();
++                McplusDynamicLight.update(this.mc, var1);
 +                McplusBenchmark.end(McplusBenchmark.LIGHT, mcplusT0);
 +                // mcplus: time-budgeted chunk rebuilds (1 ms per frame, or the spare time before a capped frame ends)
 +                long mcplusNow = System.nanoTime();
@@ -142,7 +160,7 @@
              this.mc.mcProfiler.endStartSection("prepareterrain");
              this.setupFog(0, var1);
              GL11.glEnable(2912);
-@@ -816,7 +857,9 @@
+@@ -816,7 +861,9 @@
              if (this.debugViewDirection == 0) {
                  RenderHelper.enableStandardItemLighting();
                  this.mc.mcProfiler.endStartSection("entities");
@@ -152,7 +170,7 @@
                  this.enableLightmap(var1);
                  this.mc.mcProfiler.endStartSection("litParticles");
                  var6.renderLitParticles(var4, var1);
-@@ -872,9 +915,12 @@
+@@ -872,9 +919,12 @@
                  var5.sortAndRender(var4, 1, var1);
              }
  
@@ -165,7 +183,7 @@
              if (this.cameraZoom == 1.0
                  && var4 instanceof EntityPlayer
                  && !this.mc.gameSettings.hideGUI
-@@ -920,6 +966,12 @@
+@@ -920,6 +970,12 @@
              this.mc.mcProfiler.endStartSection("clouds");
              GL11.glPushMatrix();
              this.setupFog(0, var2);
@@ -178,7 +196,7 @@
              GL11.glEnable(2912);
              var1.renderClouds(var2);
              GL11.glDisable(2912);
-@@ -928,11 +980,15 @@
+@@ -928,11 +984,15 @@
          }
      }
  
@@ -197,7 +215,7 @@
  
          if (var1 != 0.0F) {
              this.random.setSeed(this.rendererUpdateCount * 312987231L);
-@@ -947,13 +1003,13 @@
+@@ -947,13 +1007,13 @@
              double var12 = 0.0;
              int var14 = 0;
              int var15 = (int)(100.0F * var1 * var1);
@@ -216,7 +234,7 @@
                  int var17 = var4 + this.random.nextInt(var7) - this.random.nextInt(var7);
                  int var18 = var6 + this.random.nextInt(var7) - this.random.nextInt(var7);
                  int var19 = var3.getPrecipitationHeight(var17, var18);
-@@ -964,7 +1020,7 @@
+@@ -964,7 +1024,7 @@
                      float var23 = this.random.nextFloat();
                      if (var20 > 0) {
                          if (Block.blocksList[var20].blockMaterial == Material.lava) {
@@ -225,7 +243,7 @@
                                  .effectRenderer
                                  .addEffect(
                                      new EntitySmokeFX(
-@@ -978,9 +1034,11 @@
+@@ -978,9 +1038,11 @@
                                  var12 = var18 + var23;
                              }
  
@@ -240,7 +258,7 @@
                          }
                      }
                  }
-@@ -988,6 +1046,7 @@
+@@ -988,6 +1050,7 @@
  
              if (var14 > 0 && this.random.nextInt(3) < this.rainSoundCounter++) {
                  this.rainSoundCounter = 0;
@@ -248,7 +266,7 @@
                  if (var10 > var2.posY + 1.0
                      && var3.getPrecipitationHeight(MathHelper.floor_double(var2.posX), MathHelper.floor_double(var2.posZ)) > MathHelper.floor_double(var2.posY)
                      )
-@@ -1001,6 +1060,9 @@
+@@ -1001,6 +1064,9 @@
      }
  
      protected void renderRainSnow(float var1) {
@@ -258,7 +276,7 @@
          float var2 = this.mc.theWorld.getRainStrength(var1);
          if (!(var2 <= 0.0F)) {
              this.enableLightmap(var1);
-@@ -1036,14 +1098,14 @@
+@@ -1036,14 +1102,14 @@
              double var13 = var41.lastTickPosZ + (var41.posZ - var41.lastTickPosZ) * var1;
              int var15 = MathHelper.floor_double(var11);
              byte var16 = 5;
@@ -275,7 +293,7 @@
                  var16 = 10;
              }
  
-@@ -1181,7 +1243,8 @@
+@@ -1181,7 +1247,8 @@
          this.fogColorRed = (float)var9.xCoord;
          this.fogColorGreen = (float)var9.yCoord;
          this.fogColorBlue = (float)var9.zCoord;
@@ -285,7 +303,7 @@
              Vec3 var10 = MathHelper.sin(var2.getCelestialAngleRadians(var1)) > 0.0F
                  ? var2.getWorldVec3Pool().getVecFromPool(-1.0, 0.0, 0.0)
                  : var2.getWorldVec3Pool().getVecFromPool(1.0, 0.0, 0.0);
-@@ -1378,8 +1441,12 @@
+@@ -1378,8 +1445,12 @@
                  if (var1 < 0) {
                      GL11.glFogf(2915, 0.0F);
                      GL11.glFogf(2916, var10 * 0.8F);
@@ -299,7 +317,7 @@
                      GL11.glFogf(2916, var10);
                  }
  
-@@ -1406,7 +1473,10 @@
+@@ -1406,7 +1477,10 @@
      }
  
      public static int performanceToFps(int var0) {

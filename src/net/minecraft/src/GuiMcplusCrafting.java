@@ -83,6 +83,21 @@ public class GuiMcplusCrafting extends GuiContainer {
         }
     }
 
+    /**
+     * The pad's crafting button / the Crafting Menu key: this menu, or in creative the item list. The key works only with
+     * Console Crafting set to Always; the pad button opens the vanilla inventory or item list when console menus are off.
+     */
+    public static void openFor(Minecraft mc, boolean key) {
+        if (key && McplusOptions.consoleCrafting != 1) {
+            return;
+        }
+        EntityPlayer p = mc.thePlayer;
+        boolean console = McplusConsoleUi.on();
+        mc.displayGuiScreen(mc.playerController.isInCreativeMode()
+            ? console ? new GuiMcplusCreative(p) : new GuiContainerCreative(p)
+            : console ? new GuiMcplusCrafting(p, false, 0, 0, 0) : new GuiInventory(p));
+    }
+
     public GuiMcplusCrafting(EntityPlayer p, boolean table, int x, int y, int z) {
         super(table ? new ContainerWorkbench(p.inventory, p.worldObj, x, y, z) : p.inventoryContainer);
         this.player = p;
@@ -566,7 +581,7 @@ public class GuiMcplusCrafting extends GuiContainer {
 
     @Override
     protected void keyTyped(char c, int key) {
-        if (key == 1 || key == this.mc.gameSettings.keyBindInventory.keyCode) {
+        if (key == 1 || key == this.mc.gameSettings.keyBindInventory.keyCode || key == this.mc.gameSettings.keyBindCrafting.keyCode) {
             this.mc.thePlayer.closeScreen();
         } else if (key == Keyboard.KEY_LEFT || key == Keyboard.KEY_A) {
             this.select(-1);
@@ -598,6 +613,11 @@ public class GuiMcplusCrafting extends GuiContainer {
         if (wheel != 0) {
             this.select(wheel > 0 ? -1 : 1);
         }
+    }
+
+    /** Self-test: GUI position of the middle of the strip's first item. */
+    int[] firstItemAt() {
+        return new int[] {this.stripX(0) + 10, this.py + STRIP_Y + 10};
     }
 
     private int stripX(int i) {

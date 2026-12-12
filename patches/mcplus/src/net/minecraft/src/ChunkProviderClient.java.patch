@@ -1,6 +1,18 @@
 --- a/src/net/minecraft/src/ChunkProviderClient.java
 +++ b/src/net/minecraft/src/ChunkProviderClient.java
-@@ -26,6 +26,7 @@
+@@ -7,6 +7,11 @@
+     private Chunk blankChunk;
+     private LongHashMap chunkMapping = new LongHashMap();
+     private List chunkListing = new ArrayList();
++
++    /** mcplus: the loaded chunks. */
++    List mcplusLoaded() {
++        return this.chunkListing;
++    }
+     private World worldObj;
+ 
+     public ChunkProviderClient(World var1) {
+@@ -26,6 +31,7 @@
          }
  
          this.chunkMapping.remove(ChunkCoordIntPair.chunkXZ2Int(var1, var2));
@@ -8,7 +20,7 @@
          this.chunkListing.remove(var3);
      }
  
-@@ -33,6 +34,7 @@
+@@ -33,6 +39,7 @@
      public Chunk loadChunk(int var1, int var2) {
          Chunk var3 = new Chunk(this.worldObj, var1, var2);
          this.chunkMapping.add(ChunkCoordIntPair.chunkXZ2Int(var1, var2), var3);

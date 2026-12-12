@@ -79,3 +79,34 @@
          if (this.vertexCount > 0) {
              ((Buffer)this.intBuffer).clear();
              this.intBuffer.put(this.rawBuffer, 0, this.rawBufferIndex);
+@@ -191,7 +249,13 @@
+         this.textureV = var3;
+     }
+ 
++    /** mcplus: the block being drawn glows (coloured light leaves its faces untinted; see McplusColorLight.GLOW). */
++    public boolean mcplusGlow;
++
+     public void setBrightness(int var1) {
++        if (this.mcplusGlow) {
++            var1 |= McplusColorLight.GLOW;
++        }
+         this.hasBrightness = true;
+         this.brightness = var1;
+     }
+@@ -208,7 +272,16 @@
+         this.setColorRGBA(var1, var2, var3, 255);
+     }
+ 
++    /** mcplus: coloured light on particles (main thread's Tessellator only): colours are multiplied by this. */
++    public boolean mcplusTint;
++    public float mcplusTintR = 1.0F, mcplusTintG = 1.0F, mcplusTintB = 1.0F;
++
+     public void setColorRGBA(int var1, int var2, int var3, int var4) {
++        if (this.mcplusTint) {
++            var1 = (int) (var1 * this.mcplusTintR);
++            var2 = (int) (var2 * this.mcplusTintG);
++            var3 = (int) (var3 * this.mcplusTintB);
++        }
+         if (!this.isColorDisabled) {
+             if (var1 > 255) {
+                 var1 = 255;

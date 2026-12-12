@@ -190,7 +190,7 @@ public final class McplusInvTools {
             t.draw();
             // a letter per button (the tooltip says what it does and which way)
             String letter = LETTERS[b.action];
-            gui.fontRenderer.drawStringWithShadow(letter, b.x + (SIZE - gui.fontRenderer.getStringWidth(letter)) / 2 + 1, b.y + (SIZE - 8) / 2 + 1, ink);
+            gui.fontRenderer.drawStringWithShadow(letter, b.x + (SIZE - gui.fontRenderer.getStringWidth(letter)) / 2, b.y + (SIZE - 8) / 2, ink); // letter + shadow centred
         }
         org.lwjgl.opengl.GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
     }

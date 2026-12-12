@@ -1,6 +1,6 @@
 --- a/src/net/minecraft/src/RenderBlocks.java
 +++ b/src/net/minecraft/src/RenderBlocks.java
-@@ -178,13 +178,25 @@
+@@ -178,13 +178,36 @@
          this.renderAllFaces = false;
      }
  
@@ -12,6 +12,17 @@
 +    boolean mcplusOffThread;
 +
      public boolean renderBlockByRenderType(Block var1, int var2, int var3, int var4) {
++        // mcplus: a glowing block's faces are marked so coloured light leaves them as vanilla
++        Tessellator mcplusT = Tessellator.mcplusGet();
++        mcplusT.mcplusGlow = Block.lightValue[var1.blockID] > 0 && McplusColorLight.packing();
++        try {
++            return this.mcplusRenderByType(var1, var2, var3, var4);
++        } finally {
++            mcplusT.mcplusGlow = false;
++        }
++    }
++
++    private boolean mcplusRenderByType(Block var1, int var2, int var3, int var4) {
          int var5 = var1.getRenderType();
          if (var5 == -1) {
              return false;
@@ -27,7 +38,7 @@
              if (var5 == 0) {
                  return this.renderStandardBlock(var1, var2, var3, var4);
              } else if (var5 == 4) {
-@@ -298,7 +310,7 @@
+@@ -298,7 +321,7 @@
      }
  
      private boolean renderBlockBed(Block var1, int var2, int var3, int var4) {
@@ -36,7 +47,7 @@
          int var6 = this.blockAccess.getBlockMetadata(var2, var3, var4);
          int var7 = BlockBed.getDirection(var6);
          boolean var8 = BlockBed.isBlockHeadOfBed(var6);
-@@ -444,7 +456,7 @@
+@@ -444,7 +467,7 @@
          this.renderStandardBlock(var1, var2, var3, var4);
          this.renderAllFaces = false;
          this.clearOverrideBlockTexture();
@@ -45,7 +56,7 @@
          var5.setBrightness(var1.getMixedBrightnessForBlock(this.blockAccess, var2, var3, var4));
          float var6 = 1.0F;
          int var7 = var1.colorMultiplier(this.blockAccess, var2, var3, var4);
-@@ -498,7 +510,7 @@
+@@ -498,7 +521,7 @@
  
      private boolean renderBlockCauldron(BlockCauldron var1, int var2, int var3, int var4) {
          this.renderStandardBlock(var1, var2, var3, var4);
@@ -54,7 +65,7 @@
          var5.setBrightness(var1.getMixedBrightnessForBlock(this.blockAccess, var2, var3, var4));
          float var6 = 1.0F;
          int var7 = var1.colorMultiplier(this.blockAccess, var2, var3, var4);
-@@ -539,7 +551,7 @@
+@@ -539,7 +562,7 @@
  
      private boolean renderBlockFlowerpot(BlockFlowerPot var1, int var2, int var3, int var4) {
          this.renderStandardBlock(var1, var2, var3, var4);
@@ -63,7 +74,7 @@
          var5.setBrightness(var1.getMixedBrightnessForBlock(this.blockAccess, var2, var3, var4));
          float var6 = 1.0F;
          int var7 = var1.colorMultiplier(this.blockAccess, var2, var3, var4);
-@@ -632,7 +644,7 @@
+@@ -632,7 +655,7 @@
      }
  
      public boolean renderBlockAnvilMetadata(BlockAnvil var1, int var2, int var3, int var4, int var5) {
@@ -72,7 +83,7 @@
          var6.setBrightness(var1.getMixedBrightnessForBlock(this.blockAccess, var2, var3, var4));
          float var7 = 1.0F;
          int var8 = var1.colorMultiplier(this.blockAccess, var2, var3, var4);
-@@ -710,7 +722,7 @@
+@@ -710,7 +733,7 @@
          var1.field_82521_b = var5;
          this.setRenderBounds(0.5F - var7, var6, 0.5F - var9, 0.5F + var7, var6 + var8, 0.5F + var9);
          if (var11) {
@@ -81,7 +92,7 @@
              var16.startDrawingQuads();
              var16.setNormal(0.0F, -1.0F, 0.0F);
              this.renderFaceYNeg(var1, 0.0, 0.0, 0.0, this.getBlockIconFromSideAndMetadata(var1, 0, var12));
-@@ -744,7 +756,7 @@
+@@ -744,7 +767,7 @@
  
      public boolean renderBlockTorch(Block var1, int var2, int var3, int var4) {
          int var5 = this.blockAccess.getBlockMetadata(var2, var3, var4);
@@ -90,7 +101,7 @@
          var6.setBrightness(var1.getMixedBrightnessForBlock(this.blockAccess, var2, var3, var4));
          var6.setColorOpaque_F(1.0F, 1.0F, 1.0F);
          double var7 = 0.4F;
-@@ -769,7 +781,7 @@
+@@ -769,7 +792,7 @@
          int var5 = this.blockAccess.getBlockMetadata(var2, var3, var4);
          int var6 = var5 & 3;
          int var7 = (var5 & 12) >> 2;
@@ -99,7 +110,7 @@
          var8.setBrightness(var1.getMixedBrightnessForBlock(this.blockAccess, var2, var3, var4));
          var8.setColorOpaque_F(1.0F, 1.0F, 1.0F);
          double var9 = -0.1875;
-@@ -840,7 +852,7 @@
+@@ -840,7 +863,7 @@
      }
  
      private boolean renderBlockComparator(BlockComparator var1, int var2, int var3, int var4) {
@@ -108,7 +119,7 @@
          var5.setBrightness(var1.getMixedBrightnessForBlock(this.blockAccess, var2, var3, var4));
          var5.setColorOpaque_F(1.0F, 1.0F, 1.0F);
          int var6 = this.blockAccess.getBlockMetadata(var2, var3, var4);
-@@ -886,14 +898,14 @@
+@@ -886,14 +909,14 @@
      }
  
      private boolean renderBlockRedstoneLogic(BlockRedstoneLogic var1, int var2, int var3, int var4) {
@@ -125,7 +136,7 @@
          var6.setBrightness(var1.getMixedBrightnessForBlock(this.blockAccess, var2, var3, var4));
          var6.setColorOpaque_F(1.0F, 1.0F, 1.0F);
          int var7 = this.blockAccess.getBlockMetadata(var2, var3, var4);
-@@ -1062,7 +1074,7 @@
+@@ -1062,7 +1085,7 @@
              var16 = this.overrideBlockTexture;
          }
  
@@ -134,7 +145,7 @@
          double var18 = var16.getMinU();
          double var20 = var16.getMinV();
          double var22 = var16.getInterpolatedU(var14);
-@@ -1080,7 +1092,7 @@
+@@ -1080,7 +1103,7 @@
              var16 = this.overrideBlockTexture;
          }
  
@@ -143,7 +154,7 @@
          double var18 = var16.getMinU();
          double var20 = var16.getMinV();
          double var22 = var16.getInterpolatedU(var14);
-@@ -1098,7 +1110,7 @@
+@@ -1098,7 +1121,7 @@
              var16 = this.overrideBlockTexture;
          }
  
@@ -152,7 +163,7 @@
          double var18 = var16.getMinU();
          double var20 = var16.getMinV();
          double var22 = var16.getInterpolatedU(var14);
-@@ -1231,7 +1243,7 @@
+@@ -1231,7 +1254,7 @@
          int var5 = this.blockAccess.getBlockMetadata(var2, var3, var4);
          int var6 = var5 & 7;
          boolean var7 = (var5 & 8) > 0;
@@ -161,7 +172,7 @@
          boolean var9 = this.hasOverrideBlockTexture();
          if (!var9) {
              this.setOverrideBlockTexture(this.getBlockIcon(Block.cobblestone));
-@@ -1402,7 +1414,7 @@
+@@ -1402,7 +1425,7 @@
      }
  
      public boolean renderBlockTripWireSource(Block var1, int var2, int var3, int var4) {
@@ -170,7 +181,7 @@
          int var6 = this.blockAccess.getBlockMetadata(var2, var3, var4);
          int var7 = var6 & 3;
          boolean var8 = (var6 & 4) == 4;
-@@ -1708,7 +1720,7 @@
+@@ -1708,7 +1731,7 @@
      }
  
      public boolean renderBlockTripWire(Block var1, int var2, int var3, int var4) {
@@ -179,7 +190,7 @@
          Icon var6 = this.getBlockIconFromSide(var1, 0);
          int var7 = this.blockAccess.getBlockMetadata(var2, var3, var4);
          boolean var8 = (var7 & 4) == 4;
-@@ -1829,7 +1841,7 @@
+@@ -1829,7 +1852,7 @@
      }
  
      public boolean renderBlockFire(BlockFire var1, int var2, int var3, int var4) {
@@ -188,7 +199,7 @@
          Icon var6 = var1.getFireIcon(0);
          Icon var7 = var1.getFireIcon(1);
          Icon var8 = var6;
-@@ -2016,7 +2028,7 @@
+@@ -2016,7 +2039,7 @@
      }
  
      public boolean renderBlockRedstoneWire(Block var1, int var2, int var3, int var4) {
@@ -197,7 +208,7 @@
          int var6 = this.blockAccess.getBlockMetadata(var2, var3, var4);
          Icon var7 = BlockRedstoneWire.getRedstoneWireIcon("cross");
          Icon var8 = BlockRedstoneWire.getRedstoneWireIcon("line");
-@@ -2226,7 +2238,7 @@
+@@ -2226,7 +2249,7 @@
      }
  
      public boolean renderBlockMinecartTrack(BlockRailBase var1, int var2, int var3, int var4) {
@@ -206,7 +217,7 @@
          int var6 = this.blockAccess.getBlockMetadata(var2, var3, var4);
          Icon var7 = this.getBlockIconFromSideAndMetadata(var1, 0, var6);
          if (this.hasOverrideBlockTexture()) {
-@@ -2293,7 +2305,7 @@
+@@ -2293,7 +2316,7 @@
      }
  
      public boolean renderBlockLadder(Block var1, int var2, int var3, int var4) {
@@ -215,7 +226,7 @@
          Icon var6 = this.getBlockIconFromSide(var1, 0);
          if (this.hasOverrideBlockTexture()) {
              var6 = this.overrideBlockTexture;
-@@ -2341,7 +2353,7 @@
+@@ -2341,7 +2364,7 @@
      }
  
      public boolean renderBlockVine(Block var1, int var2, int var3, int var4) {
@@ -224,7 +235,7 @@
          Icon var6 = this.getBlockIconFromSide(var1, 0);
          if (this.hasOverrideBlockTexture()) {
              var6 = this.overrideBlockTexture;
-@@ -2416,7 +2428,7 @@
+@@ -2416,7 +2439,7 @@
  
      public boolean renderBlockPane(BlockPane var1, int var2, int var3, int var4) {
          int var5 = this.blockAccess.getHeight();
@@ -233,7 +244,7 @@
          var6.setBrightness(var1.getMixedBrightnessForBlock(this.blockAccess, var2, var3, var4));
          float var7 = 1.0F;
          int var8 = var1.colorMultiplier(this.blockAccess, var2, var3, var4);
-@@ -2796,7 +2808,7 @@
+@@ -2796,7 +2819,7 @@
      }
  
      public boolean renderCrossedSquares(Block var1, int var2, int var3, int var4) {
@@ -242,7 +253,7 @@
          var5.setBrightness(var1.getMixedBrightnessForBlock(this.blockAccess, var2, var3, var4));
          float var6 = 1.0F;
          int var7 = var1.colorMultiplier(this.blockAccess, var2, var3, var4);
-@@ -2830,7 +2842,7 @@
+@@ -2830,7 +2853,7 @@
  
      public boolean renderBlockStem(Block var1, int var2, int var3, int var4) {
          BlockStem var5 = (BlockStem)var1;
@@ -251,7 +262,7 @@
          var6.setBrightness(var5.getMixedBrightnessForBlock(this.blockAccess, var2, var3, var4));
          float var7 = 1.0F;
          int var8 = var5.colorMultiplier(this.blockAccess, var2, var3, var4);
-@@ -2860,7 +2872,7 @@
+@@ -2860,7 +2883,7 @@
      }
  
      public boolean renderBlockCrops(Block var1, int var2, int var3, int var4) {
@@ -260,7 +271,7 @@
          var5.setBrightness(var1.getMixedBrightnessForBlock(this.blockAccess, var2, var3, var4));
          var5.setColorOpaque_F(1.0F, 1.0F, 1.0F);
          this.renderBlockCropsImpl(var1, this.blockAccess.getBlockMetadata(var2, var3, var4), var2, var3 - 0.0625F, var4);
-@@ -2868,7 +2880,7 @@
+@@ -2868,7 +2891,7 @@
      }
  
      public void renderTorchAtAngle(Block var1, double var2, double var4, double var6, double var8, double var10, int var12) {
@@ -269,7 +280,7 @@
          Icon var14 = this.getBlockIconFromSideAndMetadata(var1, 0, var12);
          if (this.hasOverrideBlockTexture()) {
              var14 = this.overrideBlockTexture;
-@@ -2921,7 +2933,7 @@
+@@ -2921,7 +2944,7 @@
      }
  
      public void drawCrossedSquares(Block var1, int var2, double var3, double var5, double var7, float var9) {
@@ -278,7 +289,7 @@
          Icon var11 = this.getBlockIconFromSideAndMetadata(var1, 0, var2);
          if (this.hasOverrideBlockTexture()) {
              var11 = this.overrideBlockTexture;
-@@ -2955,7 +2967,7 @@
+@@ -2955,7 +2978,7 @@
      }
  
      public void renderBlockStemSmall(Block var1, int var2, double var3, double var5, double var7, double var9) {
@@ -287,7 +298,7 @@
          Icon var12 = this.getBlockIconFromSideAndMetadata(var1, 0, var2);
          if (this.hasOverrideBlockTexture()) {
              var12 = this.overrideBlockTexture;
-@@ -2988,7 +3000,7 @@
+@@ -2988,7 +3011,7 @@
      }
  
      public boolean renderBlockLilyPad(Block var1, int var2, int var3, int var4) {
@@ -296,7 +307,7 @@
          Icon var6 = this.getBlockIconFromSide(var1, 1);
          if (this.hasOverrideBlockTexture()) {
              var6 = this.overrideBlockTexture;
-@@ -3021,7 +3033,7 @@
+@@ -3021,7 +3044,7 @@
      }
  
      public void renderBlockStemBig(BlockStem var1, int var2, int var3, double var4, double var6, double var8, double var10) {
@@ -305,7 +316,7 @@
          Icon var13 = var1.getStemIcon();
          if (this.hasOverrideBlockTexture()) {
              var13 = this.overrideBlockTexture;
-@@ -3065,7 +3077,7 @@
+@@ -3065,7 +3088,7 @@
      }
  
      public void renderBlockCropsImpl(Block var1, int var2, double var3, double var5, double var7) {
@@ -314,7 +325,7 @@
          Icon var10 = this.getBlockIconFromSideAndMetadata(var1, 0, var2);
          if (this.hasOverrideBlockTexture()) {
              var10 = this.overrideBlockTexture;
-@@ -3118,7 +3130,7 @@
+@@ -3118,7 +3141,7 @@
      }
  
      public boolean renderBlockFluids(Block var1, int var2, int var3, int var4) {
@@ -323,13 +334,14 @@
          int var6 = var1.colorMultiplier(this.blockAccess, var2, var3, var4);
          float var7 = (var6 >> 16 & 0xFF) / 255.0F;
          float var8 = (var6 >> 8 & 0xFF) / 255.0F;
-@@ -3192,12 +3204,18 @@
+@@ -3192,12 +3215,19 @@
                  var50 = var34.getInterpolatedV(8.0F + (-var53 - var52) * 16.0F);
              }
  
 -            var5.setBrightness(var1.getMixedBrightnessForBlock(this.blockAccess, var2, var3, var4));
 +            int mcplusCenter = var1.getMixedBrightnessForBlock(this.blockAccess, var2, var3, var4);
-+            boolean mcplusSmooth = Minecraft.isAmbientOcclusionEnabled(); // mcplus: smooth lighting on the water surface
++            // mcplus: smooth lighting on the water surface (not lava: it glows, its corners stay at full light)
++            boolean mcplusSmooth = Minecraft.isAmbientOcclusionEnabled() && Block.lightValue[var1.blockID] == 0;
 +            var5.setBrightness(mcplusCenter);
              float var62 = 1.0F;
              var5.setColorOpaque_F(var15 * var62 * var7, var15 * var62 * var8, var15 * var62 * var9);
@@ -343,7 +355,7 @@
              var5.addVertexWithUV(var2 + 1, var3 + var30, var4 + 0, var42, var50);
          }
  
-@@ -3294,6 +3312,23 @@
+@@ -3294,6 +3324,23 @@
          return var13;
      }
  
@@ -367,7 +379,7 @@
      private float getFluidHeight(int var1, int var2, int var3, Material var4) {
          int var5 = 0;
          float var6 = 0.0F;
-@@ -3330,7 +3365,7 @@
+@@ -3330,7 +3377,7 @@
          float var8 = 1.0F;
          float var9 = 0.8F;
          float var10 = 0.6F;
@@ -376,7 +388,7 @@
          var11.startDrawingQuads();
          var11.setBrightness(var1.getMixedBrightnessForBlock(var2, var3, var4, var5));
          float var12 = 1.0F;
-@@ -3393,12 +3428,23 @@
+@@ -3393,12 +3440,23 @@
              var8 = var11;
          }
  
@@ -406,7 +418,7 @@
          }
      }
  
-@@ -3456,7 +3502,7 @@
+@@ -3456,7 +3514,7 @@
          float var12 = 0.0F;
          boolean var13 = true;
          int var14 = var1.getMixedBrightnessForBlock(this.blockAccess, var2, var3, var4);
@@ -415,7 +427,7 @@
          var15.setBrightness(983055);
          if (this.getBlockIcon(var1).getIconName().equals("grass_top")) {
              var13 = false;
-@@ -3734,7 +3780,7 @@
+@@ -3734,7 +3792,7 @@
              this.colorBlueTopRight *= var12;
              Icon var22 = this.getBlockIcon(var1, this.blockAccess, var2, var3, var4, 2);
              this.renderFaceZNeg(var1, var2, var3, var4, var22);
@@ -424,7 +436,7 @@
                  this.colorRedTopLeft *= var5;
                  this.colorRedBottomLeft *= var5;
                  this.colorRedBottomRight *= var5;
-@@ -3747,7 +3793,7 @@
+@@ -3747,7 +3805,7 @@
                  this.colorBlueBottomLeft *= var7;
                  this.colorBlueBottomRight *= var7;
                  this.colorBlueTopRight *= var7;
@@ -433,7 +445,7 @@
              }
  
              var8 = true;
-@@ -3844,7 +3890,7 @@
+@@ -3844,7 +3902,7 @@
              this.colorBlueTopRight *= var12;
              Icon var77 = this.getBlockIcon(var1, this.blockAccess, var2, var3, var4, 3);
              this.renderFaceZPos(var1, var2, var3, var4, this.getBlockIcon(var1, this.blockAccess, var2, var3, var4, 3));
@@ -442,7 +454,7 @@
                  this.colorRedTopLeft *= var5;
                  this.colorRedBottomLeft *= var5;
                  this.colorRedBottomRight *= var5;
-@@ -3857,7 +3903,7 @@
+@@ -3857,7 +3915,7 @@
                  this.colorBlueBottomLeft *= var7;
                  this.colorBlueBottomRight *= var7;
                  this.colorBlueTopRight *= var7;
@@ -451,7 +463,7 @@
              }
  
              var8 = true;
-@@ -3954,7 +4000,7 @@
+@@ -3954,7 +4012,7 @@
              this.colorBlueTopRight *= var12;
              Icon var78 = this.getBlockIcon(var1, this.blockAccess, var2, var3, var4, 4);
              this.renderFaceXNeg(var1, var2, var3, var4, var78);
@@ -460,7 +472,7 @@
                  this.colorRedTopLeft *= var5;
                  this.colorRedBottomLeft *= var5;
                  this.colorRedBottomRight *= var5;
-@@ -3967,7 +4013,7 @@
+@@ -3967,7 +4025,7 @@
                  this.colorBlueBottomLeft *= var7;
                  this.colorBlueBottomRight *= var7;
                  this.colorBlueTopRight *= var7;
@@ -469,7 +481,7 @@
              }
  
              var8 = true;
-@@ -4064,7 +4110,7 @@
+@@ -4064,7 +4122,7 @@
              this.colorBlueTopRight *= var12;
              Icon var79 = this.getBlockIcon(var1, this.blockAccess, var2, var3, var4, 5);
              this.renderFaceXPos(var1, var2, var3, var4, var79);
@@ -478,7 +490,7 @@
                  this.colorRedTopLeft *= var5;
                  this.colorRedBottomLeft *= var5;
                  this.colorRedBottomRight *= var5;
-@@ -4077,7 +4123,7 @@
+@@ -4077,7 +4135,7 @@
                  this.colorBlueBottomLeft *= var7;
                  this.colorBlueBottomRight *= var7;
                  this.colorBlueTopRight *= var7;
@@ -487,7 +499,7 @@
              }
  
              var8 = true;
-@@ -4096,7 +4142,7 @@
+@@ -4096,7 +4154,7 @@
          float var12 = 0.0F;
          boolean var13 = true;
          int var14 = var1.getMixedBrightnessForBlock(this.blockAccess, var2, var3, var4);
@@ -496,7 +508,7 @@
          var15.setBrightness(983055);
          if (this.getBlockIcon(var1).getIconName().equals("grass_top")) {
              var13 = false;
-@@ -4438,7 +4484,7 @@
+@@ -4438,7 +4496,7 @@
              this.colorBlueTopRight *= var12;
              Icon var84 = this.getBlockIcon(var1, this.blockAccess, var2, var3, var4, 2);
              this.renderFaceZNeg(var1, var2, var3, var4, var84);
@@ -505,7 +517,7 @@
                  this.colorRedTopLeft *= var5;
                  this.colorRedBottomLeft *= var5;
                  this.colorRedBottomRight *= var5;
-@@ -4451,7 +4497,7 @@
+@@ -4451,7 +4509,7 @@
                  this.colorBlueBottomLeft *= var7;
                  this.colorBlueBottomRight *= var7;
                  this.colorBlueTopRight *= var7;
@@ -514,7 +526,7 @@
              }
  
              var8 = true;
-@@ -4612,7 +4658,7 @@
+@@ -4612,7 +4670,7 @@
              this.colorBlueTopRight *= var12;
              Icon var86 = this.getBlockIcon(var1, this.blockAccess, var2, var3, var4, 3);
              this.renderFaceZPos(var1, var2, var3, var4, this.getBlockIcon(var1, this.blockAccess, var2, var3, var4, 3));
@@ -523,7 +535,7 @@
                  this.colorRedTopLeft *= var5;
                  this.colorRedBottomLeft *= var5;
                  this.colorRedBottomRight *= var5;
-@@ -4625,7 +4671,7 @@
+@@ -4625,7 +4683,7 @@
                  this.colorBlueBottomLeft *= var7;
                  this.colorBlueBottomRight *= var7;
                  this.colorBlueTopRight *= var7;
@@ -532,7 +544,7 @@
              }
  
              var8 = true;
-@@ -4786,7 +4832,7 @@
+@@ -4786,7 +4844,7 @@
              this.colorBlueTopRight *= var12;
              Icon var88 = this.getBlockIcon(var1, this.blockAccess, var2, var3, var4, 4);
              this.renderFaceXNeg(var1, var2, var3, var4, var88);
@@ -541,7 +553,7 @@
                  this.colorRedTopLeft *= var5;
                  this.colorRedBottomLeft *= var5;
                  this.colorRedBottomRight *= var5;
-@@ -4799,7 +4845,7 @@
+@@ -4799,7 +4857,7 @@
                  this.colorBlueBottomLeft *= var7;
                  this.colorBlueBottomRight *= var7;
                  this.colorBlueTopRight *= var7;
@@ -550,7 +562,7 @@
              }
  
              var8 = true;
-@@ -4960,7 +5006,7 @@
+@@ -4960,7 +5018,7 @@
              this.colorBlueTopRight *= var12;
              Icon var90 = this.getBlockIcon(var1, this.blockAccess, var2, var3, var4, 5);
              this.renderFaceXPos(var1, var2, var3, var4, var90);
@@ -559,7 +571,7 @@
                  this.colorRedTopLeft *= var5;
                  this.colorRedBottomLeft *= var5;
                  this.colorRedBottomRight *= var5;
-@@ -4973,7 +5019,7 @@
+@@ -4973,7 +5031,7 @@
                  this.colorBlueBottomLeft *= var7;
                  this.colorBlueBottomRight *= var7;
                  this.colorBlueTopRight *= var7;
@@ -568,7 +580,7 @@
              }
  
              var8 = true;
-@@ -5007,7 +5053,7 @@
+@@ -5007,7 +5065,7 @@
  
      public boolean renderStandardBlockWithColorMultiplier(Block var1, int var2, int var3, int var4, float var5, float var6, float var7) {
          this.enableAO = false;
@@ -577,7 +589,7 @@
          boolean var9 = false;
          float var10 = 0.5F;
          float var11 = 1.0F;
-@@ -5057,9 +5103,9 @@
+@@ -5057,9 +5115,9 @@
              var8.setColorOpaque_F(var18, var21, var24);
              Icon var28 = this.getBlockIcon(var1, this.blockAccess, var2, var3, var4, 2);
              this.renderFaceZNeg(var1, var2, var3, var4, var28);
@@ -589,7 +601,7 @@
              }
  
              var9 = true;
-@@ -5070,9 +5116,9 @@
+@@ -5070,9 +5128,9 @@
              var8.setColorOpaque_F(var18, var21, var24);
              Icon var29 = this.getBlockIcon(var1, this.blockAccess, var2, var3, var4, 3);
              this.renderFaceZPos(var1, var2, var3, var4, var29);
@@ -601,7 +613,7 @@
              }
  
              var9 = true;
-@@ -5083,9 +5129,9 @@
+@@ -5083,9 +5141,9 @@
              var8.setColorOpaque_F(var19, var22, var25);
              Icon var30 = this.getBlockIcon(var1, this.blockAccess, var2, var3, var4, 4);
              this.renderFaceXNeg(var1, var2, var3, var4, var30);
@@ -613,7 +625,7 @@
              }
  
              var9 = true;
-@@ -5096,9 +5142,9 @@
+@@ -5096,9 +5154,9 @@
              var8.setColorOpaque_F(var19, var22, var25);
              Icon var31 = this.getBlockIcon(var1, this.blockAccess, var2, var3, var4, 5);
              this.renderFaceXPos(var1, var2, var3, var4, var31);
@@ -625,7 +637,7 @@
              }
  
              var9 = true;
-@@ -5108,7 +5154,7 @@
+@@ -5108,7 +5166,7 @@
      }
  
      private boolean renderBlockCocoa(BlockCocoa var1, int var2, int var3, int var4) {
@@ -634,7 +646,7 @@
          var5.setBrightness(var1.getMixedBrightnessForBlock(this.blockAccess, var2, var3, var4));
          var5.setColorOpaque_F(1.0F, 1.0F, 1.0F);
          int var6 = this.blockAccess.getBlockMetadata(var2, var3, var4);
-@@ -5278,7 +5324,7 @@
+@@ -5278,7 +5336,7 @@
      }
  
      public boolean renderBlockCactusImpl(Block var1, int var2, int var3, int var4, float var5, float var6, float var7) {
@@ -643,7 +655,7 @@
          boolean var9 = false;
          float var10 = 0.5F;
          float var11 = 1.0F;
-@@ -5387,7 +5433,9 @@
+@@ -5387,7 +5445,9 @@
              var5 = true;
          }
  
@@ -654,7 +666,7 @@
          return var5;
      }
  
-@@ -5685,7 +5733,7 @@
+@@ -5685,7 +5745,7 @@
      }
  
      private boolean renderBlockHopper(BlockHopper var1, int var2, int var3, int var4) {
@@ -663,7 +675,7 @@
          var5.setBrightness(var1.getMixedBrightnessForBlock(this.blockAccess, var2, var3, var4));
          float var6 = 1.0F;
          int var7 = var1.colorMultiplier(this.blockAccess, var2, var3, var4);
-@@ -5706,7 +5754,7 @@
+@@ -5706,7 +5766,7 @@
      }
  
      private boolean renderBlockHopperMetadata(BlockHopper var1, int var2, int var3, int var4, int var5, boolean var6) {
@@ -672,7 +684,7 @@
          int var8 = BlockHopper.getDirectionFromMetadata(var5);
          double var9 = 0.625;
          this.setRenderBounds(0.0, var9, 0.0, 1.0, 1.0, 1.0);
-@@ -5874,7 +5922,7 @@
+@@ -5874,7 +5934,7 @@
      }
  
      public boolean renderBlockDoor(Block var1, int var2, int var3, int var4) {
@@ -681,7 +693,7 @@
          int var6 = this.blockAccess.getBlockMetadata(var2, var3, var4);
          if ((var6 & 8) != 0) {
              if (this.blockAccess.getBlockId(var2, var3 - 1, var4) != var1.blockID) {
-@@ -5926,7 +5974,7 @@
+@@ -5926,7 +5986,7 @@
      }
  
      public void renderFaceYNeg(Block var1, double var2, double var4, double var6, Icon var8) {
@@ -690,7 +702,7 @@
          if (this.hasOverrideBlockTexture()) {
              var8 = this.overrideBlockTexture;
          }
-@@ -6009,7 +6057,7 @@
+@@ -6009,7 +6069,7 @@
      }
  
      public void renderFaceYPos(Block var1, double var2, double var4, double var6, Icon var8) {
@@ -699,7 +711,7 @@
          if (this.hasOverrideBlockTexture()) {
              var8 = this.overrideBlockTexture;
          }
-@@ -6092,7 +6140,7 @@
+@@ -6092,7 +6152,7 @@
      }
  
      public void renderFaceZNeg(Block var1, double var2, double var4, double var6, Icon var8) {
@@ -708,7 +720,7 @@
          if (this.hasOverrideBlockTexture()) {
              var8 = this.overrideBlockTexture;
          }
-@@ -6181,7 +6229,7 @@
+@@ -6181,7 +6241,7 @@
      }
  
      public void renderFaceZPos(Block var1, double var2, double var4, double var6, Icon var8) {
@@ -717,7 +729,7 @@
          if (this.hasOverrideBlockTexture()) {
              var8 = this.overrideBlockTexture;
          }
-@@ -6270,7 +6318,7 @@
+@@ -6270,7 +6330,7 @@
      }
  
      public void renderFaceXNeg(Block var1, double var2, double var4, double var6, Icon var8) {
@@ -726,7 +738,7 @@
          if (this.hasOverrideBlockTexture()) {
              var8 = this.overrideBlockTexture;
          }
-@@ -6359,7 +6407,7 @@
+@@ -6359,7 +6419,7 @@
      }
  
      public void renderFaceXPos(Block var1, double var2, double var4, double var6, Icon var8) {
@@ -735,7 +747,7 @@
          if (this.hasOverrideBlockTexture()) {
              var8 = this.overrideBlockTexture;
          }
-@@ -6448,7 +6496,7 @@
+@@ -6448,7 +6508,7 @@
      }
  
      public void renderBlockAsItem(Block var1, int var2, float var3) {
@@ -744,7 +756,7 @@
          boolean var5 = var1.blockID == Block.grass.blockID;
          if (var1 == Block.dispenser || var1 == Block.dropper || var1 == Block.furnaceIdle) {
              var2 = 3;
-@@ -6868,6 +6916,30 @@
+@@ -6868,6 +6928,30 @@
              var4.setNormal(1.0F, 0.0F, 0.0F);
              this.renderFaceXPos(var1, 0.0, 0.0, 0.0, this.getBlockIconFromSideAndMetadata(var1, 5, var2));
              var4.draw();

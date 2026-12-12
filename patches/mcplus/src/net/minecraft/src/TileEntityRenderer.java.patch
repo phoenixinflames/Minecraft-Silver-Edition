@@ -1,0 +1,12 @@
+--- a/src/net/minecraft/src/TileEntityRenderer.java
++++ b/src/net/minecraft/src/TileEntityRenderer.java
+@@ -76,7 +76,9 @@
+             int var5 = var3 / 65536;
+             OpenGlHelper.setLightmapTextureCoords(OpenGlHelper.lightmapTexUnit, var4 / 1.0F, var5 / 1.0F);
+             GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
++            McplusColorLight.tintAt(this.worldObj, var1.xCoord + 0.5, var1.yCoord + 0.5, var1.zCoord + 0.5, var3); // mcplus: coloured light on chests, signs...
+             this.renderTileEntityAt(var1, var1.xCoord - staticPlayerX, var1.yCoord - staticPlayerY, var1.zCoord - staticPlayerZ, var2);
++            McplusColorLight.tintOff();
+         }
+     }
+ 

@@ -1,0 +1,23 @@
+--- a/src/net/minecraft/src/RenderManager.java
++++ b/src/net/minecraft/src/RenderManager.java
+@@ -142,7 +142,7 @@
+         double var5 = var1.lastTickPosY + (var1.posY - var1.lastTickPosY) * var2;
+         double var7 = var1.lastTickPosZ + (var1.posZ - var1.lastTickPosZ) * var2;
+         float var9 = var1.prevRotationYaw + (var1.rotationYaw - var1.prevRotationYaw) * var2;
+-        int var10 = var1.getBrightnessForRender(var2);
++        int var10 = McplusDynamicLight.brighten(var1.getBrightnessForRender(var2), var3, var5 + var1.height * 0.5, var7); // mcplus: dynamic lights
+         if (var1.isBurning()) {
+             var10 = 15728880;
+         }
+@@ -151,7 +151,11 @@
+         int var12 = var10 / 65536;
+         OpenGlHelper.setLightmapTextureCoords(OpenGlHelper.lightmapTexUnit, var11 / 1.0F, var12 / 1.0F);
+         GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
++        if (!var1.isBurning() && !(var1 instanceof EntityItem && McplusDynamicLight.itemLight(((EntityItem) var1).getEntityItem()) > 0)) {
++            McplusColorLight.tintAt(this.worldObj, var3, var5 + var1.height * 0.5, var7, var10); // mcplus: coloured light on mobs (not on glowing things)
++        }
+         this.renderEntityWithPosYaw(var1, var3 - renderPosX, var5 - renderPosY, var7 - renderPosZ, var9, var2);
++        McplusColorLight.tintOff();
+     }
+ 
+     public void renderEntityWithPosYaw(Entity var1, double var2, double var4, double var6, float var8, float var9) {

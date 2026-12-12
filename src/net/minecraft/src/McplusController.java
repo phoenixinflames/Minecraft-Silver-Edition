@@ -763,8 +763,7 @@ public final class McplusController {
         }
         if (pressedM(bound("padCrafting"))) {
             releaseAll();
-            mc.displayGuiScreen(creative ? McplusConsoleUi.on() ? new GuiMcplusCreative(p) : new GuiContainerCreative(p)
-                : new GuiMcplusCrafting(p, false, 0, 0, 0));
+            GuiMcplusCrafting.openFor(mc, false);
             return;
         }
         if (pressedM(bound("padHotbarLeft"))) {
