@@ -1,6 +1,19 @@
 --- a/src/net/minecraft/src/Packet51MapChunk.java
 +++ b/src/net/minecraft/src/Packet51MapChunk.java
-@@ -28,16 +28,35 @@
+@@ -17,6 +17,12 @@
+     public boolean includeInitialize;
+     private int tempLength;
+     private static byte[] temp = new byte[196864];
++    private static final ThreadLocal<byte[]> MCPLUS_BUILD = new ThreadLocal<byte[]>() {
++        @Override
++        protected byte[] initialValue() {
++            return new byte[196864];
++        }
++    };
+ 
+     public Packet51MapChunk() {
+         this.isChunkDataPacket = true;
+@@ -28,16 +34,35 @@
          this.zCh = var1.zPosition;
          this.includeInitialize = var2;
          Packet51MapChunkData var4 = getMapChunkData(var1, var2, var3);
@@ -42,7 +55,7 @@
          } finally {
              var5.end();
          }
-@@ -87,6 +106,7 @@
+@@ -87,6 +112,7 @@
          var1.writeBoolean(this.includeInitialize);
          var1.writeShort((short)(this.yChMin & 65535));
          var1.writeShort((short)(this.yChMax & 65535));
@@ -50,7 +63,7 @@
          var1.writeInt(this.tempLength);
          var1.write(this.chunkData, 0, this.tempLength);
      }
-@@ -98,7 +118,7 @@
+@@ -98,7 +124,7 @@
  
      @Override
      public int getPacketSize() {
@@ -59,3 +72,12 @@
      }
  
      public byte[] getCompressedChunkData() {
+@@ -110,7 +136,7 @@
+         ExtendedBlockStorage[] var4 = var0.getBlockStorageArray();
+         int var5 = 0;
+         Packet51MapChunkData var6 = new Packet51MapChunkData();
+-        byte[] var7 = temp;
++        byte[] var7 = MCPLUS_BUILD.get(); // mcplus: own buffer per thread (temp is also the network read buffer)
+         if (var1) {
+             var0.sendUpdates = true;
+         }

@@ -1,0 +1,13 @@
+--- a/src/net/minecraft/src/TileEntity.java
++++ b/src/net/minecraft/src/TileEntity.java
+@@ -9,6 +9,10 @@
+     private static Map classToNameMap = new HashMap();
+     protected World worldObj;
+     public int xCoord;
++    /** mcplus: when McplusOcclusion last checked this, and whether solid blocks hid it then (client). */
++    long mcplusOccAt;
++    boolean mcplusOccHidden;
++    int mcplusOccEpoch;
+     public int yCoord;
+     public int zCoord;
+     protected boolean tileEntityInvalid;

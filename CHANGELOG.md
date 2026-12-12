@@ -1,5 +1,51 @@
 # Changelog
 
+## 1.3
+
+FPS figures below were measured on one PC (Ryzen 5 7600X, Radeon RX 7800 XT, 32 GB RAM, 2560x1440). Your numbers will
+be different; the comparisons between versions are what matter.
+
+### New
+- **FXAA and SMAA antialiasing** (Video Settings > Graphics > Antialiasing): two new, much faster kinds of
+  antialiasing next to the old ones, which are now called MSAA Low, Medium and High. FXAA and SMAA cost about a tenth of
+  your FPS, where MSAA High halves it, and they also smooth the edges of leaves, grass and flowers, which MSAA can't.
+  The Normal preset now uses FXAA and the Fancy preset SMAA.
+- **Mob Distance** (Video Settings > Graphics): see mobs from up to 4 times further away (2x by default).
+- **Entity Culling** (Video Settings > Performance, on): mobs, chests, signs and other block entities hidden behind
+  solid blocks aren't drawn. Faster near caves and in bases.
+- **Nearest Chunks First** (Video Settings > Performance, on): when a world opens, the land around you loads first, in
+  a circle, instead of starting at the world spawn.
+- **Patch notes in the update screen:** when an update is available, the game shows what's new before you download
+  it. Outside Prism it offers to open the release page instead.
+- **Sound resource packs from newer versions:** packs made for 1.7 and later can now replace and add sounds.
+
+### Changes
+- **Much faster at high render distances:** chunks are now stored in a few large buffers on the graphics card and
+  drawn with one call per buffer instead of one per chunk. Standing still at render distance 32 went from about 150-200
+  FPS to about 450 in our test; in play, flying around at render distance 32 with antialiasing off runs at about
+  400-700 FPS. Render distance 12 is unchanged.
+- **Fewer stutters while flying over new land** at high render distances: the game no longer gets far ahead of the
+  graphics card, which used to cause occasional freezes of 100-280 ms.
+- Chunks are built in a smarter order, and the land loads faster after a teleport.
+- Hosting: chunks are sent at the speed each player's connection can take, so friends on slow connections are no
+  longer disconnected, and players on fast connections get the world faster.
+- Smooth fog now fades out where the land has actually loaded, so far water no longer shows a purple-blue band while
+  chunks are still arriving.
+- Chunks no longer all fade in at once when a world opens or after a teleport (it made the land look washed out).
+
+### Fixes
+- The game could crash when you changed the render distance while chunks were loading.
+- Quitting the game from inside a world could crash the built-in server and cut the world's save short.
+- The game could crash with a controller-related error (DINPUT8.dll) after running for a while without a controller
+  plugged in.
+- Blocks you mine on a slow server no longer pop back and need mining again.
+- Name tags no longer flicker or disappear against the sky with Smooth fog. New option: Misc Settings > Name Tags
+  (Console or Vanilla).
+- Alt-tabbing back into the game in borderless mode sometimes didn't capture the mouse.
+- Patch notes scroll smoothly.
+- Chat no longer says "Unknown command" for `/benchmark` while you type it.
+- Your login token is no longer written to the game log (vanilla 1.6.4 wrote it there every time the game started).
+
 ## 1.2
 
 ### New

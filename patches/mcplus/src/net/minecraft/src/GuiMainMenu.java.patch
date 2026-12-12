@@ -136,7 +136,7 @@
          this.minecraftRealmsButton.drawButton = false;
      }
  
-@@ -184,8 +264,47 @@
+@@ -184,8 +264,45 @@
          }
      }
  
@@ -174,8 +174,6 @@
 +        if (var1.id == 40) {
 +            if (McplusUpdater.state == McplusUpdater.State.FAILED) {
 +                McplusUpdater.check();
-+            } else if (McplusUpdater.instance(this.mc) == null) {
-+                org.lwjgl.Sys.openURL(McplusUpdater.PAGE);
 +            } else {
 +                this.mc.displayGuiScreen(new GuiMcplusUpdate(this));
 +            }
@@ -184,7 +182,7 @@
          if (var1.id == 0) {
              this.mc.displayGuiScreen(new GuiOptions(this, this.mc.gameSettings));
          }
-@@ -377,7 +496,7 @@
+@@ -377,7 +494,7 @@
          this.rotateAndBlurSkybox(var3);
          this.rotateAndBlurSkybox(var3);
          this.rotateAndBlurSkybox(var3);
@@ -193,7 +191,7 @@
          Tessellator var4 = Tessellator.instance;
          var4.startDrawingQuads();
          float var5 = this.width > this.height ? 120.0F / this.width : 120.0F / this.height;
-@@ -397,36 +516,46 @@
+@@ -397,36 +514,46 @@
  
      @Override
      public void drawScreen(int var1, int var2, float var3) {
@@ -256,7 +254,7 @@
          if (this.mc.isDemo()) {
              var9 = var9 + " Demo";
          }
-@@ -443,6 +572,17 @@
+@@ -443,6 +570,17 @@
          }
  
          super.drawScreen(var1, var2, var3);

@@ -5,6 +5,7 @@ import java.nio.IntBuffer;
 import java.util.List;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL13;
+import org.lwjgl.opengl.GL14;
 import org.lwjgl.opengl.GL15;
 import org.lwjgl.opengl.GL30;
 import org.lwjgl.opengl.GLContext;
@@ -36,6 +37,143 @@ public final class McplusChunkVbo {
         int vao; // holds the buffer's vertex pointers, so a draw is a bind and the draws
         int[] ranges = new int[3]; // mode, first, count, ...
         int rangeCount;
+        /** In a shared buffer: which one, where (vertices) and how much room it holds there. */
+        Arena arena;
+        int base;
+        int room;
+    }
+
+    /**
+     * Shared buffers (idea from Sodium's regions): many chunk passes live in one big vertex buffer, so a frame
+     * binds each shared buffer once and draws all its visible chunks with one glMultiDrawArrays, instead of a bind
+     * and a draw per chunk pass (those were three quarters of the main thread's driver time at render distance
+     * 32). Space is handed out first-fit in steps of 128 vertices; a chunk that grows moves to a new place.
+     * -Dmcplus.noshared=true keeps a buffer per chunk pass.
+     */
+    private static final class Arena {
+        static final int SIZE = Integer.getInteger("mcplus.arenaverts", 1 << 20); // vertices (24 MB)
+        int buffer;
+        int vao;
+        /** Free runs: offset -> length (vertices). */
+        final java.util.TreeMap<Integer, Integer> free = new java.util.TreeMap<Integer, Integer>();
+        int used;
+        // this frame's draws: firsts and counts of GL_QUADS runs, then other modes one by one
+        IntBuffer firsts = GLAllocation.createDirectIntBuffer(1024);
+        IntBuffer counts = GLAllocation.createDirectIntBuffer(1024);
+        int[] other = new int[48];
+        int otherCount;
+        int stamp = -1;
+
+        Arena() {
+            this.buffer = GL15.glGenBuffers();
+            GL15.glBindBuffer(GL15.GL_ARRAY_BUFFER, this.buffer);
+            GL15.glBufferData(GL15.GL_ARRAY_BUFFER, (long) SIZE * STRIDE, GL15.GL_STATIC_DRAW);
+            if (vaos) {
+                this.vao = makeVao();
+            }
+            GL15.glBindBuffer(GL15.GL_ARRAY_BUFFER, 0);
+            this.free.put(0, SIZE);
+        }
+
+        /** First-fit: the offset of n free vertices, or -1. */
+        int alloc(int n) {
+            for (java.util.Map.Entry<Integer, Integer> e : this.free.entrySet()) {
+                int len = e.getValue();
+                if (len >= n) {
+                    int at = e.getKey();
+                    this.free.remove(at);
+                    if (len > n) {
+                        this.free.put(at + n, len - n);
+                    }
+                    this.used += n;
+                    return at;
+                }
+            }
+            return -1;
+        }
+
+        void release(int at, int n) {
+            this.used -= n;
+            java.util.Map.Entry<Integer, Integer> before = this.free.lowerEntry(at);
+            if (before != null && before.getKey() + before.getValue() == at) {
+                at = before.getKey();
+                n += before.getValue();
+                this.free.remove(at);
+            }
+            Integer after = this.free.get(at + n);
+            if (after != null) {
+                this.free.remove(at + n);
+                n += after;
+            }
+            this.free.put(at, n);
+        }
+
+        void bind() {
+            if (vaos) {
+                GL30.glBindVertexArray(this.vao);
+            } else {
+                GL15.glBindBuffer(GL15.GL_ARRAY_BUFFER, this.buffer);
+                pointers();
+            }
+        }
+
+        void delete() {
+            GL15.glDeleteBuffers(this.buffer);
+            if (this.vao != 0) {
+                GL30.glDeleteVertexArrays(this.vao);
+            }
+        }
+    }
+
+    private static final boolean NO_SHARED = Boolean.getBoolean("mcplus.noshared");
+    private static final List<Arena> arenas = new java.util.ArrayList<Arena>();
+    private static int drawStamp;
+
+    /** Self-test: shared buffers in use and the vertices they hold. */
+    static String sharedStats() {
+        long used = 0;
+        for (Arena a : arenas) {
+            used += a.used;
+        }
+        return arenas.size() + " shared buffers, " + used * STRIDE / 1048576 + " MB of chunk meshes";
+    }
+
+    /** Room for n vertices in a shared buffer (a new one when all are full). */
+    private static boolean place(Mesh m, int n) {
+        int room = (n + 127) & ~127;
+        if (m.arena != null && m.room >= room && m.room - room < 4096) {
+            return true; // still fits where it is
+        }
+        freePlace(m);
+        for (Arena a : arenas) {
+            if (Arena.SIZE - a.used >= room) {
+                int at = a.alloc(room);
+                if (at >= 0) {
+                    m.arena = a;
+                    m.base = at;
+                    m.room = room;
+                    return true;
+                }
+            }
+        }
+        if (room > Arena.SIZE) {
+            return false;
+        }
+        Arena a = new Arena();
+        arenas.add(a);
+        dbgArenas++;
+        m.arena = a;
+        m.base = a.alloc(room);
+        m.room = room;
+        return true;
+    }
+
+    private static void freePlace(Mesh m) {
+        if (m.arena != null) {
+            m.arena.release(m.base, m.room);
+            m.arena = null;
+            m.room = 0;
+        }
     }
 
     private static Mesh[] meshes = new Mesh[4096];
@@ -192,6 +330,16 @@ public final class McplusChunkVbo {
 
     /** Stores a chunk pass under its display list id (main thread). Returns the bytes uploaded. */
     static int upload(int id, Packed pk) {
+        long t0 = DEBUG_FRAMES ? System.nanoTime() : 0L;
+        int r = upload0(id, pk);
+        if (DEBUG_FRAMES) {
+            dbgUpload += System.nanoTime() - t0;
+            dbgUploads++;
+        }
+        return r;
+    }
+
+    private static int upload0(int id, Packed pk) {
         Mesh m = mesh(id, true);
         if (m.ranges.length < pk.ranges.length) {
             m.ranges = new int[pk.ranges.length];
@@ -206,6 +354,17 @@ public final class McplusChunkVbo {
         IntBuffer ib = staging.asIntBuffer();
         ib.put(pk.data, 0, p);
         staging.limit(p * 4);
+        if (!NO_SHARED && place(m, pk.verts)) {
+            if (m.buffer != 0) { // had a buffer of its own (option switched): drop it
+                GL15.glDeleteBuffers(m.buffer);
+                m.buffer = 0;
+            }
+            GL15.glBindBuffer(GL15.GL_ARRAY_BUFFER, m.arena.buffer);
+            GL15.glBufferSubData(GL15.GL_ARRAY_BUFFER, (long) m.base * STRIDE, staging);
+            GL15.glBindBuffer(GL15.GL_ARRAY_BUFFER, 0);
+            return p * 4;
+        }
+        freePlace(m);
         if (m.buffer == 0) {
             m.buffer = GL15.glGenBuffers();
         }
@@ -213,16 +372,7 @@ public final class McplusChunkVbo {
         GL15.glBufferData(GL15.GL_ARRAY_BUFFER, staging, GL15.GL_STATIC_DRAW);
         if (vaos && m.vao == 0) {
             // the arrays and pointers live in the mesh's vertex array object (the default one is left alone)
-            m.vao = GL30.glGenVertexArrays();
-            GL30.glBindVertexArray(m.vao);
-            GL11.glEnableClientState(GL11.GL_VERTEX_ARRAY);
-            GL11.glEnableClientState(GL11.GL_TEXTURE_COORD_ARRAY);
-            GL11.glEnableClientState(GL11.GL_COLOR_ARRAY);
-            OpenGlHelper.setClientActiveTexture(OpenGlHelper.lightmapTexUnit);
-            GL11.glEnableClientState(GL11.GL_TEXTURE_COORD_ARRAY);
-            OpenGlHelper.setClientActiveTexture(OpenGlHelper.defaultTexUnit);
-            pointers();
-            GL30.glBindVertexArray(0);
+            m.vao = makeVao();
         }
         GL15.glBindBuffer(GL15.GL_ARRAY_BUFFER, 0);
         return p * 4;
@@ -233,6 +383,7 @@ public final class McplusChunkVbo {
         Mesh m = mesh(id, false);
         if (m != null) {
             m.rangeCount = 0;
+            freePlace(m);
         }
     }
 
@@ -289,6 +440,21 @@ public final class McplusChunkVbo {
         GL11.glDisableClientState(GL11.GL_VERTEX_ARRAY);
     }
 
+    /** A vertex array object with the arrays on and pointers into the bound buffer. */
+    private static int makeVao() {
+        int vao = GL30.glGenVertexArrays();
+        GL30.glBindVertexArray(vao);
+        GL11.glEnableClientState(GL11.GL_VERTEX_ARRAY);
+        GL11.glEnableClientState(GL11.GL_TEXTURE_COORD_ARRAY);
+        GL11.glEnableClientState(GL11.GL_COLOR_ARRAY);
+        OpenGlHelper.setClientActiveTexture(OpenGlHelper.lightmapTexUnit);
+        GL11.glEnableClientState(GL11.GL_TEXTURE_COORD_ARRAY);
+        OpenGlHelper.setClientActiveTexture(OpenGlHelper.defaultTexUnit);
+        pointers();
+        GL30.glBindVertexArray(0);
+        return vao;
+    }
+
     /** Vertex pointers into the bound buffer (client texture unit left on the default one). */
     private static void pointers() {
         GL11.glVertexPointer(3, GL11.GL_FLOAT, STRIDE, 0L);
@@ -307,18 +473,143 @@ public final class McplusChunkVbo {
         }
     }
 
+    /** -Dmcplus.debugframes=true: frames over 40 ms printed with the time in our GL calls. */
+    private static final boolean DEBUG_FRAMES = Boolean.getBoolean("mcplus.debugframes");
+    private static long dbgDraw, dbgUpload, dbgFrameStart, dbgVerts;
+    private static int dbgMeshes;
+    private static int dbgUploads, dbgArenas;
+
+    static void debugFrame(long swapNs) {
+        if (!DEBUG_FRAMES) {
+            return;
+        }
+        long now = System.nanoTime();
+        long frame = dbgFrameStart == 0L ? 0L : now - dbgFrameStart;
+        if (frame > 40000000L) {
+            System.out.println(String.format(java.util.Locale.ROOT, "[mcplus] slow frame %.1f ms: swap+frame limit %.1f (limit %.1f), chunk draws %.1f (%d meshes, %d k vertices), uploads %.1f (%d), new shared buffers %d (%d in all)",
+                frame / 1e6, swapNs / 1e6, McplusFrameLimit.waitedNs / 1e6, dbgDraw / 1e6, dbgMeshes, dbgVerts / 1000, dbgUpload / 1e6, dbgUploads, dbgArenas, arenas.size()));
+        }
+        dbgFrameStart = now;
+        dbgDraw = dbgUpload = dbgVerts = 0L;
+        dbgMeshes = 0;
+        dbgUploads = dbgArenas = 0;
+    }
+
     /** Draws the chunk passes ids[from, to) of one render list. */
     static void drawAll(IntBuffer ids, int from, int to) {
-        for (int i = from; i < to; i++) {
-            drawOne(ids.get(i));
+        long t0 = DEBUG_FRAMES ? System.nanoTime() : 0L;
+        drawAll0(ids, from, to);
+        if (DEBUG_FRAMES) {
+            dbgDraw += System.nanoTime() - t0;
+            int n = 0;
+            long v = 0;
+            for (int i = from; i < to; i++) {
+                Mesh m = mesh(ids.get(i), false);
+                if (m != null) {
+                    n++;
+                    v += m.room;
+                }
+            }
+            dbgMeshes += n;
+            dbgVerts += v;
         }
-        if (drawing && vaos) {
+    }
+
+    private static void drawAll0(IntBuffer ids, int from, int to) {
+        if (!drawing || NO_SHARED) {
+            for (int i = from; i < to; i++) {
+                drawOne(ids.get(i));
+            }
+            if (drawing && vaos) {
+                GL30.glBindVertexArray(0);
+            }
+            return;
+        }
+        // gather every shared-buffer chunk by buffer (keeping near-to-far order inside each), draw the rest now
+        int stamp = ++drawStamp;
+        List<Arena> touched = DRAW_LIST;
+        touched.clear();
+        boolean bound = false;
+        for (int i = from; i < to; i++) {
+            int id = ids.get(i);
+            Mesh m = mesh(id, false);
+            if (m == null || m.arena == null) {
+                if (m != null && m.rangeCount == 0 && m.buffer == 0) {
+                    continue;
+                }
+                drawOne(id);
+                bound = true;
+                continue;
+            }
+            Arena a = m.arena;
+            if (a.stamp != stamp) {
+                a.stamp = stamp;
+                a.firsts.clear();
+                a.counts.clear();
+                a.otherCount = 0;
+                touched.add(a);
+            }
+            for (int r = 0; r < m.rangeCount; r++) {
+                int mode = m.ranges[r * 3];
+                int first = m.base + m.ranges[r * 3 + 1];
+                int count = m.ranges[r * 3 + 2];
+                if (mode == GL11.GL_QUADS) {
+                    if (!a.firsts.hasRemaining()) {
+                        a.firsts = grow(a.firsts);
+                        a.counts = grow(a.counts);
+                    }
+                    a.firsts.put(first);
+                    a.counts.put(count);
+                } else {
+                    if (a.other.length < (a.otherCount + 1) * 3) {
+                        a.other = java.util.Arrays.copyOf(a.other, a.other.length * 2);
+                    }
+                    a.other[a.otherCount * 3] = mode;
+                    a.other[a.otherCount * 3 + 1] = first;
+                    a.other[a.otherCount * 3 + 2] = count;
+                    a.otherCount++;
+                }
+            }
+        }
+        for (int k = 0; k < touched.size(); k++) {
+            Arena a = touched.get(k);
+            a.bind();
+            bound = true;
+            a.firsts.flip();
+            a.counts.flip();
+            if (a.firsts.hasRemaining()) {
+                GL14.glMultiDrawArrays(GL11.GL_QUADS, a.firsts, a.counts);
+            }
+            for (int r = 0; r < a.otherCount; r++) {
+                GL11.glDrawArrays(a.other[r * 3], a.other[r * 3 + 1], a.other[r * 3 + 2]);
+            }
+        }
+        if (bound && vaos) {
             GL30.glBindVertexArray(0);
         }
     }
 
+    private static final List<Arena> DRAW_LIST = new java.util.ArrayList<Arena>();
+
+    private static IntBuffer grow(IntBuffer b) {
+        IntBuffer n = GLAllocation.createDirectIntBuffer(b.capacity() * 2);
+        b.flip();
+        n.put(b);
+        return n;
+    }
+
     private static void drawOne(int id) {
         Mesh m = drawing ? mesh(id, false) : null;
+        if (m != null && m.arena != null) {
+            if (m.rangeCount == 0) {
+                return;
+            }
+            m.arena.bind();
+            for (int r = 0; r < m.rangeCount; r++) {
+                GL11.glDrawArrays(m.ranges[r * 3], m.base + m.ranges[r * 3 + 1], m.ranges[r * 3 + 2]);
+            }
+            return;
+        }
         if (m == null || m.buffer == 0) {
             if (vaos && drawing) {
                 GL30.glBindVertexArray(0);
@@ -352,5 +643,9 @@ public final class McplusChunkVbo {
             }
             meshes[i] = null;
         }
+        for (Arena a : arenas) {
+            a.delete();
+        }
+        arenas.clear();
     }
 }

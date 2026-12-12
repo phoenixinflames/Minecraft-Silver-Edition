@@ -43,6 +43,8 @@ public final class McplusSkyFog {
     private static boolean haveSky;
     private static boolean haveSkyColor;
     private static int skyTex;
+    private static float shownEdge;
+    private static long lastEdgeNanos;
     private static int uUseSky;
     private static final FloatBuffer MATRIX = BufferUtils.createFloatBuffer(16);
 
@@ -117,23 +119,8 @@ public final class McplusSkyFog {
         copyColor(sceneTex);
         copyDepth(1);
 
-        GL11.glPushAttrib(GL11.GL_ALL_ATTRIB_BITS);
-        GL11.glMatrixMode(GL11.GL_PROJECTION);
-        GL11.glPushMatrix();
-        GL11.glLoadIdentity();
-        GL11.glOrtho(0, 1, 0, 1, -1, 1);
-        GL11.glMatrixMode(GL11.GL_MODELVIEW);
-        GL11.glPushMatrix();
-        GL11.glLoadIdentity();
-        GL11.glDisable(GL11.GL_DEPTH_TEST);
-        GL11.glDepthMask(false);
-        GL11.glDisable(GL11.GL_BLEND);
-        GL11.glDisable(GL11.GL_ALPHA_TEST);
-        GL11.glDisable(GL11.GL_FOG);
-        GL11.glDisable(GL11.GL_LIGHTING);
-        GL11.glDisable(GL11.GL_CULL_FACE);
+        McplusShaders.begin();
         GL11.glColorMask(true, true, true, true);
-        GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
         boolean ms = McplusMsaa.activeFbo() != 0;
         bind(3, ms ? depthMsTex[0] : depthTex[0]);
         bind(2, ms ? depthMsTex[1] : depthTex[1]);
@@ -149,6 +136,20 @@ public final class McplusSkyFog {
         GL20.glUniformMatrix4(uProj, false, MATRIX);
         // fully faded by the edge of the loaded land (the far plane reaches further, for the clouds)
         float edge = Math.min(end, mc.gameSettings.mcplusRenderChunks * 16.0F - 8.0F);
+        // and by the land actually there: while far chunks are still arriving the fog pulls in to them, then
+        // glides back out, so the last loaded water or land never stops half faded against the sky
+        EntityLivingBase cam = mc.renderViewEntity;
+        float found = cam == null ? edge : Math.max(48.0F, mc.renderGlobal.mcplusLoadedEdge(cam.posX, cam.posZ));
+        long now = System.nanoTime();
+        float dt = lastEdgeNanos == 0L ? 1.0F : Math.min(1.0F, (now - lastEdgeNanos) / 1.0E9F);
+        lastEdgeNanos = now;
+        float want = Math.min(edge, found);
+        if (shownEdge <= 0.0F || want < shownEdge) {
+            shownEdge = want; // closer at once (no half-faded edge ever shows)
+        } else {
+            shownEdge = Math.min(want, shownEdge + Math.max(8.0F, (want - shownEdge) * 2.0F) * dt);
+        }
+        edge = shownEdge;
         GL20.glUniform2f(uRange2, start * edge / end, edge);
         float reach = McplusOptions.cloudDistance * 16.0F; // the clouds' own fog (EntityRenderer.renderCloudsCheck)
         if (reach > farPlane) {
@@ -171,27 +172,14 @@ public final class McplusSkyFog {
         } else {
             GL20.glUniform4f(uGlow, 0.0F, 0.0F, 0.0F, 0.0F);
         }
-        GL11.glBegin(GL11.GL_QUADS);
-        GL11.glTexCoord2f(0, 0);
-        GL11.glVertex2f(0, 0);
-        GL11.glTexCoord2f(1, 0);
-        GL11.glVertex2f(1, 0);
-        GL11.glTexCoord2f(1, 1);
-        GL11.glVertex2f(1, 1);
-        GL11.glTexCoord2f(0, 1);
-        GL11.glVertex2f(0, 1);
-        GL11.glEnd();
+        McplusShaders.quad();
         GL20.glUseProgram(0);
 
         bind(3, 0);
         bind(2, 0);
         bind(1, 0);
         bind(0, 0);
-        GL11.glMatrixMode(GL11.GL_PROJECTION);
-        GL11.glPopMatrix();
-        GL11.glMatrixMode(GL11.GL_MODELVIEW);
-        GL11.glPopMatrix();
-        GL11.glPopAttrib();
+        McplusShaders.end();
     }
 
     private static final boolean DEBUG = Boolean.getBoolean("mcplus.debugskyfog");
@@ -283,12 +271,7 @@ public final class McplusSkyFog {
     }
 
     private static int texture(boolean depth) {
-        int t = GL11.glGenTextures();
-        GL11.glBindTexture(GL11.GL_TEXTURE_2D, t);
-        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_NEAREST);
-        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_NEAREST);
-        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_S, GL12_CLAMP);
-        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_T, GL12_CLAMP);
+        int t = McplusShaders.texture();
         if (depth) {
             GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL14.GL_TEXTURE_COMPARE_MODE, GL11.GL_NONE);
         }
@@ -296,15 +279,11 @@ public final class McplusSkyFog {
         return t;
     }
 
-    private static final int GL12_CLAMP = 0x812F; // GL_CLAMP_TO_EDGE
-
     private static boolean create() {
         if (!GLContext.getCapabilities().OpenGL30) {
             return fail("needs OpenGL 3.0");
         }
-        int vs = shader(GL20.GL_VERTEX_SHADER,
-            "void main() { gl_TexCoord[0] = gl_MultiTexCoord0; gl_Position = gl_ModelViewProjectionMatrix * gl_Vertex; }");
-        int fs = shader(GL20.GL_FRAGMENT_SHADER,
+        program = McplusShaders.program(McplusShaders.FULLSCREEN_VS,
             "uniform sampler2D scene; uniform sampler2D depth; uniform sampler2D skyDepth; uniform sampler2D skyCol;\n"
             + "uniform float useSky;\n"
             + "uniform mat4 invProj; uniform mat4 proj; uniform vec3 fogCol; uniform vec2 range; uniform vec2 range2; uniform vec2 cloudRange;\n"
@@ -356,18 +335,9 @@ public final class McplusSkyFog {
             + "  float k = fp < 0.999 ? (1.0 - fr) / (1.0 - fp) : 0.0;\n"
             + "  vec3 o = (c - fp * fogCol) * k + skyAt(dir, uv) * fr;\n"
             + "  gl_FragColor = vec4(clamp(o, 0.0, 1.0), 1.0);\n"
-            + "}");
-        if (vs == 0 || fs == 0) {
+            + "}", "Smooth fog");
+        if (program == 0) {
             return fail("shader did not compile");
-        }
-        program = GL20.glCreateProgram();
-        GL20.glAttachShader(program, vs);
-        GL20.glAttachShader(program, fs);
-        GL20.glLinkProgram(program);
-        if (GL20.glGetProgrami(program, GL20.GL_LINK_STATUS) == GL11.GL_FALSE) {
-            GL20.glDeleteProgram(program);
-            program = 0;
-            return fail("shader did not link");
         }
         GL20.glUseProgram(program);
         GL20.glUniform1i(GL20.glGetUniformLocation(program, "scene"), 0);
@@ -395,18 +365,6 @@ public final class McplusSkyFog {
         }
         texW = texH = 0;
         return true;
-    }
-
-    private static int shader(int type, String src) {
-        int s = GL20.glCreateShader(type);
-        GL20.glShaderSource(s, src);
-        GL20.glCompileShader(s);
-        if (GL20.glGetShaderi(s, GL20.GL_COMPILE_STATUS) == GL11.GL_FALSE) {
-            Minecraft.getMinecraft().getLogAgent().logWarning("Smooth fog shader: " + GL20.glGetShaderInfoLog(s, 1000));
-            GL20.glDeleteShader(s);
-            return 0;
-        }
-        return s;
     }
 
     private static boolean fail(String why) {

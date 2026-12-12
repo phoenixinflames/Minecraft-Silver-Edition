@@ -184,6 +184,10 @@ public class McplusPackWrap implements ResourcePack, Closeable {
         if (this.raw.hasResourceName(direct)) {
             return this.checked(path, direct);
         }
+        String newer = newerSound(path);
+        if (newer != null && this.raw.hasResourceName(newer)) {
+            return new Src(newer, 0, 0); // 1.7+ packs: sounds/ instead of sound/, records and music moved in
+        }
         if (this.kind == MODERN) {
             List<String> l = mapNew.get(path);
             if (l != null) {
@@ -246,6 +250,96 @@ public class McplusPackWrap implements ResourcePack, Closeable {
                     return new Src(null, 5, 0);
                 }
             }
+        }
+        return null;
+    }
+
+    // ---- sounds ----
+
+    /** Where a 1.7+ pack keeps a 1.6.4 sound file, or null when it isn't one. */
+    static String newerSound(String path) {
+        if (path.startsWith("sound/")) {
+            return "assets/minecraft/sounds/" + path.substring(6);
+        }
+        if (path.startsWith("records/")) {
+            return "assets/minecraft/sounds/" + path;
+        }
+        if (path.startsWith("music/")) {
+            return "assets/minecraft/sounds/music/game/" + path.substring(6);
+        }
+        return null;
+    }
+
+    /**
+     * The sound files in this pack as 1.6.4 asks for them ("sound/step/grass5.ogg", "records/13.ogg",
+     * "music/calm1.ogg", "sounds/music/game/nether/nether1.ogg"), so sounds a pack adds can be played too.
+     */
+    List<String> soundFiles() {
+        List<String> out = new ArrayList<String>();
+        List<String> names = new ArrayList<String>();
+        try {
+            java.io.File f = this.raw.resourcePackFile;
+            if (f.isDirectory()) {
+                listFolder(new java.io.File(f, "assets/minecraft/sound"), "assets/minecraft/sound/", names);
+                listFolder(new java.io.File(f, "assets/minecraft/sounds"), "assets/minecraft/sounds/", names);
+            } else {
+                java.util.zip.ZipFile z = new java.util.zip.ZipFile(f);
+                try {
+                    java.util.Enumeration<? extends java.util.zip.ZipEntry> en = z.entries();
+                    while (en.hasMoreElements()) {
+                        names.add(en.nextElement().getName());
+                    }
+                } finally {
+                    z.close();
+                }
+            }
+        } catch (IOException e) {
+            return out;
+        }
+        for (String n : names) {
+            if (!n.endsWith(".ogg") && !n.endsWith(".wav")) {
+                continue;
+            }
+            if (n.startsWith("assets/minecraft/sound/")) {
+                out.add(n.substring("assets/minecraft/".length()));
+            } else if (n.startsWith("assets/minecraft/sounds/")) {
+                String r = n.substring("assets/minecraft/sounds/".length());
+                if (r.startsWith("records/")) {
+                    out.add(r);
+                } else if (r.startsWith("music/game/nether/") || r.startsWith("music/game/end/")) {
+                    out.add("sounds/" + r);
+                } else if (r.startsWith("music/game/") && r.indexOf('/', 11) < 0) {
+                    out.add("music/" + r.substring(11));
+                } else if (!r.startsWith("music/")) {
+                    out.add("sound/" + r);
+                }
+            }
+        }
+        return out;
+    }
+
+    private static void listFolder(java.io.File dir, String prefix, List<String> out) {
+        java.io.File[] fs = dir.listFiles();
+        if (fs == null) {
+            return;
+        }
+        for (java.io.File f : fs) {
+            if (f.isDirectory()) {
+                listFolder(f, prefix + f.getName() + "/", out);
+            } else {
+                out.add(prefix + f.getName());
+            }
+        }
+    }
+
+    /** The pack's sounds.json (1.7+), or null. */
+    JsonObject soundsJson() {
+        try {
+            if (this.raw.hasResourceName("assets/minecraft/sounds.json")) {
+                return readJson(this.raw.getInputStreamByName("assets/minecraft/sounds.json"));
+            }
+        } catch (Exception e) {
+            // a broken file: ignore it
         }
         return null;
     }

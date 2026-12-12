@@ -96,11 +96,39 @@ public final class McplusAutoTest {
     private static final boolean DEATH = flag("mcplus.autotest.death");
     /** Hosting test: LAN open, far view, flying through new terrain; server tick spikes. */
     private static final boolean HOST = flag("mcplus.autotest.host");
+    private static final boolean SLOWLINK = flag("mcplus.autotest.slowlink");
+    private static final boolean OCCL = flag("mcplus.autotest.occl");
+    private static final boolean FARMOBS = flag("mcplus.autotest.farmobs");
+    private static final boolean RDCHANGE = flag("mcplus.autotest.rdchange");
+    private static final boolean AA = flag("mcplus.autotest.aa");
+    private static final int[] AA_MODES = {0, -1, -2, 8, 0, -1, -2, 8, 2, 4};
+    private static int aaStep;
+    private static int aaFrames;
+    private static long aaPassNs;
+    private static long aaFps;
+    private static boolean aaShot;
+    private static int rdStep;
+    private static int occX, occZ, occSum, occN, occSec;
+    private static int occHidEnt, occHidTile; // hidden with culling on, closed room
+    private static McplusTestBot bot;
+    private static long botLast;
+    private static int botMaxQueue;
     /** Gamepad test with fake input. */
     private static final boolean PAD = flag("mcplus.autotest.pad");
     /** Screenshot of a grass block held in the hand. */
     private static final boolean HELD = flag("mcplus.autotest.held");
     private static final boolean PAINT = flag("mcplus.autotest.paint");
+    private static final boolean TAG = flag("mcplus.autotest.tag");
+    private static final boolean ORDER = flag("mcplus.autotest.order");
+    /** .order=1: when each chunk column near the player first showed (ms after the world was entered), by column. */
+    private static final java.util.Map<Long, Long> orderShown = new java.util.HashMap<Long, Long>();
+    private static long orderStart;
+    private static int orderCx, orderCz;
+    private static int orderShots;
+    private static boolean updateAsked;
+    private static boolean orderInWorld;
+    private static final java.util.Set<Long> orderSeen = new java.util.HashSet<Long>();
+    private static long orderGot = -1, orderBuilt = -1, orderScreenGone = -1;
     private static final int PRESET = Integer.getInteger("mcplus.autotest.preset", -1);
     private static long presetLast;
     private static long presetWorst;
@@ -348,6 +376,19 @@ public final class McplusAutoTest {
         return Math.sqrt(ex * ex + ey * ey + ez * ez);
     }
 
+    /** Pigs on the .farmobs platform (100-140 blocks east of the player). */
+    private static List<Entity> platformPigs(List<?> entities, Entity player) {
+        List<Entity> out = new ArrayList<Entity>();
+        for (Object o : entities) {
+            Entity e = (Entity) o;
+            double dx = e.posX - player.posX;
+            if (e instanceof EntityPig && dx > 100.0 && dx < 140.0 && Math.abs(e.posZ - player.posZ) < 10.0) {
+                out.add(e);
+            }
+        }
+        return out;
+    }
+
     private static void next(int p) {
         phase = p;
         phaseStart = System.currentTimeMillis();
@@ -355,6 +396,92 @@ public final class McplusAutoTest {
 
     private static long elapsed() {
         return System.currentTimeMillis() - phaseStart;
+    }
+
+    /** .order=1: notes which chunk columns around the player are on screen now (received and their meshes built). */
+    private static void orderSample(Minecraft mc) {
+        int rd = mc.gameSettings.mcplusRenderChunks;
+        long now = System.currentTimeMillis() - orderStart;
+        if (orderScreenGone < 0 && mc.currentScreen == null) {
+            orderScreenGone = now;
+        }
+        Chunk c0 = mc.theWorld.getChunkFromChunkCoords(orderCx, orderCz);
+        if (orderGot < 0 && c0 != null && !c0.isEmpty()) {
+            orderGot = now;
+        }
+        WorldRenderer w0 = mc.renderGlobal.mcplusRendererAt(orderCx * 16, MathHelper.floor_double(mc.thePlayer.posY), orderCz * 16);
+        if (orderBuilt < 0 && orderGot >= 0 && w0 != null && !w0.needsUpdate) {
+            orderBuilt = now;
+        }
+        for (int dx = -rd; dx <= rd; dx++) {
+            for (int dz = -rd; dz <= rd; dz++) {
+                if (dx * dx + dz * dz > rd * rd) {
+                    continue;
+                }
+                long key = ChunkCoordIntPair.chunkXZ2Int(dx, dz);
+                if (orderShown.containsKey(key)) {
+                    continue;
+                }
+                int cx = orderCx + dx, cz = orderCz + dz;
+                Chunk c = mc.theWorld.getChunkFromChunkCoords(cx, cz);
+                if (c == null || c.isEmpty()) {
+                    continue;
+                }
+                int top = c.getTopFilledSegment() + 16;
+                boolean ok = true;
+                int seen = 0;
+                for (int y = 0; y < Math.max(16, top) && ok; y += 16) {
+                    WorldRenderer w = mc.renderGlobal.mcplusRendererAt(cx * 16, y, cz * 16);
+                    if (w != null && !w.isInFrustum) {
+                        continue; // only what is on screen
+                    }
+                    seen++;
+                    ok = w != null && !w.needsUpdate && w.mcplusFade() >= 0.999F;
+                }
+                if (seen > 0) {
+                    orderSeen.add(key);
+                }
+                if (ok && seen > 0) {
+                    orderShown.put(key, now);
+                }
+            }
+        }
+    }
+
+    /** .order=1: prints by ring (chunks away) when the columns showed: earliest, median, latest, missing. */
+    private static void orderReport(Minecraft mc) {
+        int rd = mc.gameSettings.mcplusRenderChunks;
+        StringBuilder sb = new StringBuilder("player's chunk: received " + orderGot + " ms, built " + orderBuilt + " ms, loading screen gone " + orderScreenGone + " ms" + nl()
+            + "chunks on screen after entering the world, by distance (ms: first/median/last, missing):");
+        for (int ring = 0; ring <= rd; ring++) {
+            java.util.List<Long> t = new java.util.ArrayList<Long>();
+            int missing = 0;
+            for (int dx = -rd; dx <= rd; dx++) {
+                for (int dz = -rd; dz <= rd; dz++) {
+                    double d = Math.sqrt(dx * dx + dz * dz);
+                    if ((int) Math.round(d) != ring || d > rd) {
+                        continue;
+                    }
+                    Long v = orderShown.get(ChunkCoordIntPair.chunkXZ2Int(dx, dz));
+                    if (v == null && !orderSeen.contains(ChunkCoordIntPair.chunkXZ2Int(dx, dz))) {
+                        continue; // never on screen
+                    }
+                    if (v == null) {
+                        missing++;
+                    } else {
+                        t.add(v);
+                    }
+                }
+            }
+            java.util.Collections.sort(t);
+            sb.append(nl()).append("  ").append(ring).append(": ");
+            sb.append(t.isEmpty() ? "-" : t.get(0) + "/" + t.get(t.size() / 2) + "/" + t.get(t.size() - 1)).append(missing > 0 ? ", " + missing + " missing" : "");
+        }
+        line(sb.toString());
+    }
+
+    private static String nl() {
+        return System.lineSeparator();
     }
 
     /** Client thread, once per client tick. */
@@ -394,6 +521,9 @@ public final class McplusAutoTest {
                 case 1:
                     if (mc.thePlayer != null && mc.theWorld != null && mc.getIntegratedServer() != null) {
                         line("world loaded in " + elapsed() + " ms");
+                        orderStart = System.currentTimeMillis();
+                        orderCx = MathHelper.floor_double(mc.thePlayer.posX) >> 4;
+                        orderCz = MathHelper.floor_double(mc.thePlayer.posZ) >> 4;
                         next(2);
                     } else if (elapsed() > 120000) {
                         fail("world did not load");
@@ -403,6 +533,23 @@ public final class McplusAutoTest {
                     if (SPLASH && !splashMusicChecked && elapsed() > 1000) {
                         splashMusicChecked = true;
                         line("menu music stopped on entering the world: " + (mc.sndManager.mcplusMusicPlaying() ? "FAIL" : "PASS"));
+                    }
+                    if (ORDER) {
+                        orderSample(mc);
+                        long[] shotAt = {500, 1000, 2000, 3500, 6000};
+                        for (int i = 0; i < shotAt.length; i++) {
+                            if ((orderShots & 1 << i) == 0 && elapsed() >= shotAt[i]) {
+                                orderShots |= 1 << i;
+                                wantShot = true;
+                                line("load order shot at " + elapsed() + " ms");
+                            }
+                        }
+                        if (elapsed() > 20000) {
+                            orderReport(mc);
+                            mc.thePlayer.sendChatMessage("/tp " + (MathHelper.floor_double(mc.thePlayer.posX) + 3000) + " 120 " + MathHelper.floor_double(mc.thePlayer.posZ));
+                            next(375);
+                        }
+                        break;
                     }
                     if (elapsed() > 3000 && PADMAP) {
                         mc.displayGuiScreen(new GuiMcplusPadMapping(null));
@@ -415,6 +562,8 @@ public final class McplusAutoTest {
                         next(152);
                     } else if (elapsed() > 3000 && PAINT) {
                         next(360);
+                    } else if (elapsed() > 3000 && TAG) {
+                        next(370);
                     } else if (elapsed() > 3000 && HELD) {
                         mc.thePlayer.inventory.mainInventory[mc.thePlayer.inventory.currentItem] = new ItemStack(Integer.getInteger("mcplus.autotest.helditem", Block.grass.blockID), 1, 0);
                         mc.thePlayer.rotationPitch = 50.0F;
@@ -422,6 +571,85 @@ public final class McplusAutoTest {
                     } else if (elapsed() > 3000 && PAD) {
                         McplusController.fake = true;
                         next(140);
+                    } else if (elapsed() > 3000 && AA) {
+                        aaStep = -1;
+                        next(398);
+                    } else if (elapsed() > 1500 && RDCHANGE) {
+                        rdStep = 0;
+                        next(397);
+                    } else if (elapsed() > 3000 && FARMOBS) {
+                        // Mob Distance: 10 pigs on a platform 120 blocks away in the sky
+                        occX = MathHelper.floor_double(mc.thePlayer.posX);
+                        occZ = MathHelper.floor_double(mc.thePlayer.posZ);
+                        final WorldServer w = MinecraftServer.getServer().worldServers[0];
+                        final int bx = occX, bz = occZ;
+                        w.mcplusTasks.add(() -> {
+                            for (int x = 115; x <= 125; x++) {
+                                for (int z = -3; z <= 3; z++) {
+                                    w.setBlock(bx + x, 119, bz + z, Block.stone.blockID, 0, 3);
+                                }
+                            }
+                            for (int i = 0; i < 10; i++) {
+                                EntityPig pig = new EntityPig(w);
+                                pig.setLocationAndAngles(bx + 116.5 + i, 120, bz + 0.5, 0.0F, 0.0F);
+                                w.spawnEntityInWorld(pig);
+                            }
+                        });
+                        next(395);
+                    } else if (elapsed() > 3000 && OCCL) {
+                        // a closed stone room 16-26 blocks ahead in the sky: 30 pigs, 40 chests, 20 signs inside
+                        occX = MathHelper.floor_double(mc.thePlayer.posX);
+                        occZ = MathHelper.floor_double(mc.thePlayer.posZ);
+                        mc.thePlayer.capabilities.isFlying = true;
+                        final WorldServer w = MinecraftServer.getServer().worldServers[0];
+                        final int bx = occX, bz = occZ;
+                        final String me = mc.thePlayer.getCommandSenderName();
+                        w.mcplusTasks.add(() -> {
+                            EntityPlayerMP pm = MinecraftServer.getServer().getConfigurationManager().getPlayerForUsername(me);
+                            pm.capabilities.isFlying = true;
+                            pm.playerNetServerHandler.setPlayerLocation(bx + 0.5, 120.0, bz + 0.5, -90.0F, 5.0F);
+                            for (int x = 16; x <= 30; x++) {
+                                for (int y = 114; y <= 124; y++) {
+                                    for (int z = -7; z <= 7; z++) {
+                                        boolean wall = x == 16 || x == 30 || y == 114 || y == 124 || z == -7 || z == 7;
+                                        w.setBlock(bx + x, y, bz + z, wall ? Block.stone.blockID : 0, 0, 2);
+                                    }
+                                }
+                            }
+                            for (int i = 0; i < 40; i++) {
+                                w.setBlock(bx + 18 + i % 5 * 2, 115 + i / 25 * 2, bz - 6 + i % 25 / 5 * 2 + (i / 25), Block.chest.blockID, 0, 3);
+                            }
+                            for (int i = 0; i < 20; i++) {
+                                int sx = bx + 19 + i % 5 * 2, sy = 118, sz = bz - 5 + i / 5 * 3;
+                                w.setBlock(sx, sy, sz, Block.signPost.blockID, 12, 3);
+                                TileEntity t = w.getBlockTileEntity(sx, sy, sz);
+                                if (t instanceof TileEntitySign) {
+                                    ((TileEntitySign) t).signText = new String[] {"Hidden", "sign number", "" + i, "behind a wall"};
+                                    w.markBlockForUpdate(sx, sy, sz);
+                                }
+                            }
+                            for (int i = 0; i < 30; i++) {
+                                EntityPig pig = new EntityPig(w);
+                                pig.setLocationAndAngles(bx + 18.5 + i % 6 * 2, 121, bz - 5.5 + i / 6 * 2, 0.0F, 0.0F);
+                                w.spawnEntityInWorld(pig);
+                            }
+                        });
+                        McplusOptions.entityCulling = true;
+                        occSum = occN = 0;
+                        occSec = -1;
+                        next(390);
+                    } else if (elapsed() > 3000 && SLOWLINK) {
+                        mc.gameSettings.mcplusRenderChunks = 16;
+                        String port = mc.getIntegratedServer().shareToLAN(EnumGameType.CREATIVE, false);
+                        int rate = Integer.getInteger("mcplus.autotest.linkrate", 150000);
+                        try {
+                            bot = new McplusTestBot("SlowFriend", Integer.parseInt(port), rate);
+                            line("slow link test: a second player joins at " + rate / 1000 + " KB/s, view distance 16");
+                            botLast = 0;
+                            next(380);
+                        } catch (Exception e) {
+                            fail("test bot could not connect: " + e);
+                        }
                     } else if (elapsed() > 3000 && HOST) {
                         mc.gameSettings.mcplusRenderChunks = 16;
                         mc.getIntegratedServer().shareToLAN(EnumGameType.CREATIVE, false);
@@ -582,8 +810,15 @@ public final class McplusAutoTest {
                     if (sec != lastSecond && sec > 1) {
                         lastSecond = sec;
                         samples.add(new int[]{Minecraft.mcplusFps(), 0, 0, 0, entityCount});
+                        if (sec == 9) {
+                            RenderGlobal.mcplusBenchWalks = 200; // cave culling walks timed on the next frame
+                        }
                     }
                     if (sec >= 10) {
+                        if (RenderGlobal.mcplusBenchWalkNanos > 0) {
+                            line(String.format(Locale.ROOT, "cave culling walk from one view: %.1f us each, %d sections reached",
+                                RenderGlobal.mcplusBenchWalkNanos / 1000.0 / 200, RenderGlobal.mcplusBenchReached));
+                        }
                         int sum = 0;
                         int min = Integer.MAX_VALUE;
                         for (int[] v : samples) {
@@ -961,6 +1196,240 @@ public final class McplusAutoTest {
                         next(363);
                     } else if (phase == 363 && elapsed() > 1500) {
                         next(8);
+                    }
+                    break;
+                case 370:
+                case 371:
+                case 372:
+                case 373:
+                case 374: {
+                    // a player's name tag against the sky with smooth fog: screenshots in Console then Vanilla style
+                    mc.thePlayer.rotationYaw = 0.0F;
+                    mc.thePlayer.rotationPitch = -12.0F;
+                    if (phase == 370) {
+                        mc.displayGuiScreen(null);
+                        EntityOtherPlayerMP o = new EntityOtherPlayerMP(mc.theWorld, "Chenyas");
+                        o.setLocationAndAngles(mc.thePlayer.posX, mc.thePlayer.posY - 1.62, mc.thePlayer.posZ + 4.0, 180.0F, 0.0F);
+                        o.rotationYawHead = 180.0F;
+                        mc.theWorld.addEntityToWorld(-4242, o);
+                        McplusOptions.consoleNameTags = true;
+                        next(371);
+                    } else if (elapsed() > 1500) {
+                        if (phase == 371 || phase == 373) {
+                            wantShot = true;
+                            line("name tag screenshot, " + (McplusOptions.consoleNameTags ? "console" : "vanilla"));
+                            next(phase + 1);
+                        } else if (phase == 372) {
+                            McplusOptions.consoleNameTags = false;
+                            next(373);
+                        } else {
+                            McplusOptions.consoleNameTags = true;
+                            next(8);
+                        }
+                    }
+                    break;
+                }
+                case 375:
+                    // .order=1, part 2: log out 3000 blocks from spawn and open the world again
+                    if (elapsed() > 12000) {
+                        mc.theWorld.sendQuittingDisconnectingPacket();
+                        mc.loadWorld(null);
+                        mc.displayGuiScreen(new GuiMainMenu());
+                        next(376);
+                    }
+                    break;
+                case 376:
+                    if (elapsed() > 2000) {
+                        orderShown.clear();
+                        orderSeen.clear();
+                        orderGot = orderBuilt = orderScreenGone = -1;
+                        orderStart = System.currentTimeMillis();
+                        mc.launchIntegratedServer("mcplus-autotest", "mcplus-autotest", null);
+                        line("reopening the world 3000 blocks from spawn (nearest chunks first " + McplusOptions.nearestChunksFirst + "), times from the click:");
+                        next(377);
+                    }
+                    break;
+                case 398: {
+                    // antialiasing kinds: FPS and a screenshot of each (first 12 s: let the terrain build)
+                    mc.thePlayer.capabilities.isFlying = true;
+                    mc.thePlayer.motionX = mc.thePlayer.motionY = mc.thePlayer.motionZ = 0.0;
+                    mc.thePlayer.rotationPitch = 12.0F;
+                    mc.thePlayer.rotationYaw = 30.0F;
+                    if (aaStep < 0) {
+                        if (elapsed() > 12000L) {
+                            aaStep = 0;
+                            McplusOptions.antialiasing = AA_MODES[0];
+                            next(398);
+                        }
+                        break;
+                    }
+                    // runs every tick: FPS is sampled from the per-second counter between 2 and 6 s
+                    if (elapsed() > 2000L && elapsed() <= 6000L) {
+                        aaFrames++;
+                        aaFps += Minecraft.mcplusFps();
+                        aaPassNs += McplusPostAA.lastNanos;
+                    } else if (elapsed() <= 2000L) {
+                        aaFrames = 0;
+                        aaFps = 0L;
+                        aaPassNs = 0L;
+                        aaShot = false;
+                    }
+                    if (elapsed() > 6000L && aaStep < 4 && !aaShot) {
+                        aaShot = true; // screenshot of this mode first; the switch waits until it is taken
+                        wantShot = true;
+                    } else if (elapsed() > 6000L && !wantShot) {
+                        int m = AA_MODES[aaStep];
+                        String name = m == 0 ? "OFF" : m == -1 ? "FXAA" : m == -2 ? "SMAA" : m + "x";
+                        line("antialiasing " + name + ": " + aaFps / Math.max(1, aaFrames) + " FPS" + (m < 0 ? ", pass CPU " + aaPassNs / Math.max(1, aaFrames) / 1000L + " us" : "")
+                            + " (window " + mc.displayWidth + "x" + mc.displayHeight + ")");
+                        aaStep++;
+                        if (aaStep >= AA_MODES.length) {
+                            McplusOptions.antialiasing = 0;
+                            next(8);
+                        } else {
+                            McplusOptions.antialiasing = AA_MODES[aaStep];
+                            next(398);
+                        }
+                    }
+                    break;
+                }
+                case 397: {
+                    // render distance changed while chunks are still being built, like dragging the slider; every
+                    // other frame a block next to the player changes first (that chunk is rebuilt at once)
+                    int[] steps = {32, 8, 24, 2, 32, 16, 12, 28, 6, 20};
+                    if (elapsed() < 6000L) {
+                        int x = MathHelper.floor_double(mc.thePlayer.posX) + 2, y = MathHelper.floor_double(mc.thePlayer.posY), z = MathHelper.floor_double(mc.thePlayer.posZ);
+                        if (rdStep % 2 == 0) {
+                            mc.theWorld.setBlock(x, y, z, mc.theWorld.getBlockId(x, y, z) == 0 ? Block.stone.blockID : 0, 0, 3);
+                        } else {
+                            mc.gameSettings.mcplusRenderChunks = steps[rdStep / 2 % steps.length];
+                        }
+                        rdStep++;
+                    } else if (elapsed() > 8000L) {
+                        mc.gameSettings.mcplusRenderChunks = 12;
+                        line("render distance changed " + rdStep / 2 + " times while building, no crash  PASS");
+                        next(8);
+                    }
+                    break;
+                }
+                case 395: {
+                    mc.thePlayer.capabilities.isFlying = true;
+                    mc.thePlayer.setPosition(occX + 0.5, 121.0, occZ + 0.5);
+                    mc.thePlayer.motionX = mc.thePlayer.motionY = mc.thePlayer.motionZ = 0.0;
+                    if (elapsed() > 8000) {
+                        List<Entity> onClient = platformPigs(mc.theWorld.loadedEntityList, mc.thePlayer);
+                        int known = onClient.size(), drawn = 0;
+                        for (Entity pig : onClient) {
+                            if (pig.isInRangeToRenderDist(pig.getDistanceSqToEntity(mc.thePlayer))) {
+                                drawn++;
+                            }
+                        }
+                        boolean far = McplusOptions.mobDistance > 1;
+                        // pigs still on the platform on the server (one may wander off)
+                        int there = platformPigs(MinecraftServer.getServer().worldServers[0].loadedEntityList, mc.thePlayer).size();
+                        line("mob distance " + McplusOptions.mobDistance + "x: of " + there + " pigs 115-125 blocks away, known to the client " + known + ", in drawing range " + drawn
+                            + (far ? (there >= 5 && known == there && drawn == there ? "  PASS" : "  FAIL") : (drawn == 0 ? "  (vanilla: none, as expected)" : "  FAIL")));
+                        next(8);
+                    }
+                    break;
+                }
+                case 390:
+                case 391:
+                case 392: {
+                    mc.thePlayer.rotationYaw = -90.0F;
+                    mc.thePlayer.rotationPitch = 5.0F;
+                    if (phase == 390 && elapsed() < 1500) {
+                        mc.thePlayer.capabilities.isFlying = true;
+                        mc.thePlayer.setPosition(occX + 0.5, 120.0, occZ + 0.5);
+                        mc.thePlayer.motionX = mc.thePlayer.motionY = mc.thePlayer.motionZ = 0.0;
+                    }
+                    int sec = (int) (elapsed() / 1000L);
+                    if (sec >= 4 && sec != occSec) {
+                        occSec = sec;
+                        occSum += Minecraft.mcplusFps();
+                        occN++;
+                    }
+                    if (elapsed() > 9000) {
+                        String what = phase == 390 ? "closed room, Entity Culling ON" : phase == 391 ? "closed room, Entity Culling OFF" : "room with a hole, Entity Culling ON";
+                        String res = String.format(Locale.ROOT, "%s: %d fps, %d entities drawn, hidden: %d entities, %d block entities (%d checks so far)",
+                            what, occSum / Math.max(1, occN), mc.renderGlobal.mcplusEntitiesRendered(), McplusOcclusion.hiddenEntities, McplusOcclusion.hiddenTiles, McplusOcclusion.checks);
+                        line(res);
+                        line(String.format(Locale.ROOT, "  player at %.1f %.1f %.1f, room wall block %d, tile entities loaded %d",
+                            mc.thePlayer.posX, mc.thePlayer.posY, mc.thePlayer.posZ, mc.theWorld.getBlockId(occX + 16, 120, occZ), mc.theWorld.loadedTileEntityList.size()));
+                        occSum = occN = 0;
+                        occSec = -1;
+                        if (phase == 390) {
+                            occHidEnt = McplusOcclusion.hiddenEntities;
+                            occHidTile = McplusOcclusion.hiddenTiles;
+                            McplusOptions.entityCulling = false;
+                            next(391);
+                        } else if (phase == 391) {
+                            McplusOptions.entityCulling = true;
+                            final WorldServer w = MinecraftServer.getServer().worldServers[0];
+                            final int bx = occX, bz = occZ;
+                            w.mcplusTasks.add(() -> {
+                                for (int y = 116; y <= 122; y++) {
+                                    for (int z = -4; z <= 4; z++) {
+                                        w.setBlock(bx + 16, y, bz + z, 0, 0, 3);
+                                    }
+                                }
+                            });
+                            next(392);
+                        } else {
+                            wantShot = true;
+                            boolean ok = occHidEnt >= 25 && occHidTile >= 50
+                                && McplusOcclusion.hiddenEntities < 20 && McplusOcclusion.hiddenTiles < 40;
+                            line("entity culling test (closed room hides most, a hole shows them again): " + (ok ? "PASS" : "FAIL"));
+                            if (!ok) {
+                                fail("entity culling test");
+                            }
+                            next(8);
+                        }
+                    }
+                    break;
+                }
+                case 380: {
+                    bot.tick();
+                    EntityPlayerMP bp = mc.getIntegratedServer().getConfigurationManager().getPlayerForUsername("SlowFriend");
+                    int q = -1;
+                    if (bp != null && bp.playerNetServerHandler.netManager instanceof TcpConnection) {
+                        q = ((TcpConnection) bp.playerNetServerHandler.netManager).mcplusQueuedBytes();
+                        botMaxQueue = Math.max(botMaxQueue, q);
+                    }
+                    long t = elapsed() / 5000L;
+                    if (t != botLast || bot.closed != null) {
+                        botLast = t;
+                        line(String.format(Locale.ROOT, "  %2d s: %s, %d chunks, %d KB read, host queue %d KB, ping %d ms, server tick %.1f ms",
+                            elapsed() / 1000L, bot.closed != null ? "DISCONNECTED (" + bot.closed + ")" : bot.loggedIn ? "connected" : "joining",
+                            bot.chunks, bot.bytesRead / 1024L, q / 1024, bp != null ? bp.ping : -1, mc.getIntegratedServer().tickTimeArray[mc.getIntegratedServer().getTickCounter() % 100] / 1.0E6));
+                    }
+                    if (bot.closed != null || elapsed() > 45000) {
+                        boolean ok = bot.closed == null && bot.chunks > 300;
+                        line("slow link test (" + bot.chunks + " chunks in " + elapsed() / 1000L + " s, largest host queue " + botMaxQueue / 1024 + " KB): " + (ok ? "PASS" : "FAIL"));
+                        if (!ok) {
+                            fail("slow link test");
+                        }
+                        bot.quit();
+                        next(8);
+                    }
+                    break;
+                }
+                case 377:
+                    if (mc.thePlayer != null && mc.theWorld != null && mc.renderGlobal != null && mc.thePlayer.posY > 0) {
+                        if (!orderInWorld) {
+                            orderInWorld = true;
+                            line("player in the world after " + (System.currentTimeMillis() - orderStart) + " ms");
+                            orderCx = MathHelper.floor_double(mc.thePlayer.posX) >> 4;
+                            orderCz = MathHelper.floor_double(mc.thePlayer.posZ) >> 4;
+                            next(377);
+                        }
+                        orderSample(mc);
+                        if (elapsed() > 12000) {
+                            orderReport(mc);
+                            next(8);
+                        }
+                    } else if (elapsed() > 60000) {
+                        fail("world did not reopen");
                     }
                     break;
                 case 150:
@@ -1526,7 +1995,13 @@ public final class McplusAutoTest {
                 case 341:
                     if (elapsed() > 1000 && !(mc.currentScreen instanceof GuiMcplusUpdate)) {
                         mc.displayGuiScreen(new GuiMcplusUpdate(mc.currentScreen));
-                        wantShot = true; // the question
+                        line("update notes: " + (McplusUpdater.notes == null ? "none" : McplusUpdater.notes.length() + " characters"));
+                    }
+                    if (elapsed() > 2500 && mc.currentScreen instanceof GuiMcplusUpdate && McplusUpdater.install == McplusUpdater.Install.NONE && !updateAsked) {
+                        updateAsked = true;
+                        wantShot = true; // the question, with the changelog
+                    } else if (elapsed() > 4000 && updateAsked && McplusUpdater.install == McplusUpdater.Install.NONE) {
+                        mc.currentScreen.mcplusScroll(-3);
                         McplusUpdater.startInstall(mc);
                     }
                     if (McplusUpdater.install == McplusUpdater.Install.READY || McplusUpdater.install == McplusUpdater.Install.FAILED) {
@@ -2247,6 +2722,25 @@ public final class McplusAutoTest {
                     rpCheck(mc, "planks from a 1.6 pack", "textures/blocks/planks_oak.png", 0xFFFF00);
                     a = (AnimationMetadataSection) mc.getResourceManager().getResource(new ResourceLocation("textures/blocks/water_still.png")).getMetadata("animation");
                     rpExpect("strip without .mcmeta animates", a != null);
+                    {
+                        // sound resource packs
+                        java.util.List grass = mc.sndManager.mcplusEntries("step.grass");
+                        boolean extra = false;
+                        for (Object o : grass) {
+                            extra |= ((SoundPoolEntry) o).getSoundName().equals("step/grass9.ogg");
+                        }
+                        rpExpect("sound a pack adds is played (step.grass has " + grass.size() + " files)", extra && grass.size() == 7);
+                        java.util.List click = mc.sndManager.mcplusEntries("random.click");
+                        rpExpect("sounds.json replaces a sound (" + click.size() + " files)", click.size() == 1 && ((SoundPoolEntry) click.get(0)).getSoundName().equals("dig/stone1.ogg"));
+                        String got = "";
+                        if (click.size() == 1) {
+                            java.io.InputStream in = ((SoundPoolEntry) click.get(0)).getSoundUrl().openStream();
+                            got = new String(org.apache.commons.io.IOUtils.toByteArray(in), "UTF-8");
+                            in.close();
+                        }
+                        rpExpect("sound read from the pack's sounds/ folder", got.equals("MCPLUSTEST-STONE"));
+                        line("  pack sounds: " + SoundManager.mcplusPackSounds + " files, " + SoundManager.mcplusPackEvents + " sounds.json events");
+                    }
                     ResourcePackRepositoryEntry m = rpEntry(repo, "0-mcplus-test-modern.zip");
                     String desc = m.getTexturePackDescription();
                     rpExpect("1.13+ JSON description flattened (" + desc + ")", desc.replaceAll("\u00a7.", "").equals("Modern test pack"));
@@ -2430,6 +2924,10 @@ public final class McplusAutoTest {
             rpPut(z, "assets/minecraft/textures/blocks/planks_oak.png", rpImage(16, 16, 0xFFFF00));
             rpPut(z, "assets/minecraft/textures/blocks/water_still.png", rpImage(16, 32, 0x3060FF));
             rpPut(z, "assets/minecraft/textures/blocks/cobblestone.png", rpImage(16, 16, 0x404040));
+            // 1.7-style sounds: sounds/ folder, an extra grass step, and sounds.json pointing the click at a stone sound
+            rpPut(z, "assets/minecraft/sounds/step/grass9.ogg", "MCPLUSTEST-GRASS");
+            rpPut(z, "assets/minecraft/sounds/dig/stone1.ogg", "MCPLUSTEST-STONE");
+            rpPut(z, "assets/minecraft/sounds.json", "{\"random.click\":{\"category\":\"master\",\"replace\":true,\"sounds\":[\"dig/stone1\"]}}");
         }
     }
 
@@ -2824,24 +3322,44 @@ public final class McplusAutoTest {
                 mc.thePlayer.capabilities.isFlying = true;
                 mc.thePlayer.sendChatMessage("/gamerule doDaylightCycle false");
                 // .sunsethigh=true: high above the land at a deeper sunset, for the fog at the edge of the world
-                mc.thePlayer.sendChatMessage("/time set " + (SUNSET_HIGH ? 12700 : 12200));
+                mc.thePlayer.sendChatMessage("/time set " + Integer.getInteger("mcplus.autotest.sunsettime", SUNSET_HIGH ? 12700 : 12200));
                 if (SUNSET_HIGH) {
                     McplusController.fake = true; // the in-game button prompts show in these shots
                     mc.thePlayer.sendChatMessage("/give " + mc.thePlayer.getCommandSenderName() + " 1 64");
                 }
-                mc.thePlayer.sendChatMessage("/tp " + MathHelper.floor_double(mc.thePlayer.posX) + (SUNSET_HIGH ? " " + Integer.getInteger("mcplus.autotest.sunsety", 170) + " " : " 110 ") + MathHelper.floor_double(mc.thePlayer.posZ));
+                int tx = MathHelper.floor_double(mc.thePlayer.posX), tz = MathHelper.floor_double(mc.thePlayer.posZ);
+                if (Boolean.getBoolean("mcplus.autotest.sunsetocean")) {
+                    // the middle of the nearest ocean, for a view across water to far land
+                    ChunkPosition o = MinecraftServer.getServer().worldServers[0].getWorldChunkManager().findBiomePosition(tx, tz, 4000,
+                        java.util.Arrays.asList(BiomeGenBase.ocean), new java.util.Random(1L));
+                    line("ocean for the horizon shots: " + (o == null ? "none found" : o.x + " " + o.z));
+                    if (o != null) {
+                        tx = o.x;
+                        tz = o.z;
+                    }
+                }
+                mc.thePlayer.sendChatMessage("/tp " + tx + (SUNSET_HIGH ? " " + Integer.getInteger("mcplus.autotest.sunsety", 170) + " " : " 110 ") + tz);
+                return;
+            }
+            if (i == 0 && elapsed() < Integer.getInteger("mcplus.autotest.sunsetwait", 0)) {
+                shotStep--; // let far terrain load first
+                if (shotWait == 0 && (elapsed() / 1000L) % 5L == 0L) {
+                    line("loaded land reaches " + (int) mc.renderGlobal.mcplusLoadedEdge(mc.thePlayer.posX, mc.thePlayer.posZ) + " blocks");
+                }
+                mc.thePlayer.capabilities.isFlying = true;
+                mc.thePlayer.motionY = 0.0;
                 return;
             }
             if (i >= 8) {
                 mc.displayGuiScreen(null);
-                line("sunset screenshots saved");
+                line("sunset screenshots saved, loaded land reaches " + (int) mc.renderGlobal.mcplusLoadedEdge(mc.thePlayer.posX, mc.thePlayer.posZ) + " blocks");
                 shotStep = 0;
                 next(8);
                 return;
             }
             mc.thePlayer.rotationYaw = (i < 4 ? 90.0F : 270.0F) + Integer.getInteger("mcplus.autotest.sunsetyaw", 0); // yaw offset: the horizon beside the sun
             mc.thePlayer.renderYawOffset = mc.thePlayer.prevRenderYawOffset = mc.thePlayer.rotationYawHead = mc.thePlayer.prevRotationYawHead = mc.thePlayer.rotationYaw; // paperdoll head straight
-            mc.thePlayer.rotationPitch = SUNSET_HIGH ? 12.0F : -8.0F;
+            mc.thePlayer.rotationPitch = Integer.getInteger("mcplus.autotest.sunsetpitch", SUNSET_HIGH ? 12 : -8);
             if (SUNSET_HIGH) {
                 McplusController.markUsed();
             }
@@ -3133,6 +3651,17 @@ public final class McplusAutoTest {
         if (nb > 0) {
             line(String.format(Locale.ROOT, "background chunk builds: %d on %d threads, avg %.0f us each", nb, McplusChunkBuilder.threadCount(),
                 McplusChunkBuilder.buildNanos.get() / 1000.0 / nb));
+        }
+        if (RenderGlobal.mcplusTimedFrames > 0) {
+            line(String.format(Locale.ROOT, "main thread per frame (whole run): cave culling %.1f us, rebuild scheduling %.1f us, uploads %.1f us, %d frames",
+                RenderGlobal.mcplusWalkNanos / 1000.0 / RenderGlobal.mcplusTimedFrames, (RenderGlobal.mcplusSchedNanos - RenderGlobal.mcplusUploadNanos) / 1000.0 / RenderGlobal.mcplusTimedFrames,
+                RenderGlobal.mcplusUploadNanos / 1000.0 / RenderGlobal.mcplusTimedFrames, RenderGlobal.mcplusTimedFrames));
+        }
+        line("chunk vertex buffers: " + McplusChunkVbo.sharedStats());
+        if (RenderGlobal.mcplusTimedFrames > 0) {
+            line(String.format(Locale.ROOT, "  of which: chunks next to the player built on the main thread %.1f us/frame (%d, %.0f us each), ranking %.1f us/frame",
+                RenderGlobal.mcplusNearNanos / 1000.0 / RenderGlobal.mcplusTimedFrames, RenderGlobal.mcplusNearBuilds,
+                RenderGlobal.mcplusNearNanos / 1000.0 / Math.max(1, RenderGlobal.mcplusNearBuilds), RenderGlobal.mcplusRankNanos / 1000.0 / RenderGlobal.mcplusTimedFrames));
         }
         int half = samples.size() / 2;
         line(String.format(Locale.ROOT, "%-20s %8s %10s %12s %8s %9s", "", "avg fps", "min fps", "server tick", "max MB", "entities"));

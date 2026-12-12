@@ -31,6 +31,10 @@ final class McplusCuller {
     private final int[] mark;
     private final int[] queue;
     private final int[] info;
+    /** Per queue entry: its section's six frustum plane values (a neighbour's are these plus step). */
+    private final double[] dist;
+    /** Per direction and plane: how much the plane value changes one section that way. */
+    private final double[] step = new double[36];
     /** This frame's frustum planes as a*x + b*y + c*z + k over section origins (see prepare). */
     private final double[] plane = new double[24];
     private int curFrame;
@@ -38,6 +42,9 @@ final class McplusCuller {
     boolean dirty = true;
     /** Only some sections' "anything to draw" changed: the last walk's draw list just needs filtering again. */
     private boolean geometryDirty;
+    /** A walk put off (see cull), and when the last walk ran. */
+    private boolean dirtyLater;
+    private long lastWalk;
     private final double[] lastIn = new double[6];
     private final float[] lastPlanes = new float[24];
     /** Walks skipped because nothing changed (self-test). */
@@ -62,6 +69,7 @@ final class McplusCuller {
         this.mark = new int[n];
         this.queue = new int[n];
         this.info = new int[n];
+        this.dist = new double[n * 6];
         this.visible = new WorldRenderer[n];
         for (int i = 0; i < n; i++) {
             WorldRenderer wr = renderers[i];
@@ -86,6 +94,12 @@ final class McplusCuller {
         this.vis[s] = wr.mcplusVis;
         this.geometry[s] = g;
         this.pos[s] = p;
+    }
+
+    void forceWalk() {
+        this.dirty = true;
+        this.dirtyLater = false;
+        this.lastWalk = 0L;
     }
 
     private static long key(int x, int z) {
@@ -130,6 +144,9 @@ final class McplusCuller {
             q[i * 4 + 2] = c;
             // section centre = origin + 8, relative to the player
             q[i * 4 + 3] = p[3] + (Math.abs(a) + Math.abs(b) + Math.abs(c)) * HALF + a * (8.0 - fx) + b * (8.0 - fy) + c * (8.0 - fz);
+            for (int dir = 0; dir < 6; dir++) {
+                this.step[dir * 6 + i] = 16.0 * (a * DX[dir] + b * DY[dir] + c * DZ[dir]);
+            }
         }
     }
 
@@ -163,23 +180,25 @@ final class McplusCuller {
         }
     }
 
-    private boolean inFrustum(int x, int y, int z) {
-        double[] q = this.plane;
-        for (int i = 0; i < 24; i += 4) {
-            if (!(q[i] * x + q[i + 1] * y + q[i + 2] * z + q[i + 3] > 0.0)) {
-                return false;
-            }
-        }
-        return true;
-    }
-
     /**
      * Runs the walk for this frame from the camera at cx/cy/cz. The frustum planes are relative to
      * fx/fy/fz (the player's position; in third person the camera sits behind it). Returns false if
      * culling can't run here (the caller then draws the vanilla way).
      */
     boolean cull(double cx, double cy, double cz, double fx, double fy, double fz, float[][] planes) {
-        if (!this.dirty && !this.all && McplusOptions.caveCulling && this.same(cx, cy, cz, fx, fy, fz, planes)) {
+        boolean sameView = !this.all && McplusOptions.caveCulling && this.same(cx, cy, cz, fx, fy, fz, planes);
+        if (sameView && this.dirty && System.nanoTime() - this.lastWalk < 20000000L) {
+            // only built chunks changed (loading): walking again every frame cost up to a millisecond at high
+            // render distances; within 20 ms is soon enough for new terrain to appear
+            this.dirty = false;
+            this.dirtyLater = true;
+        } else if (this.dirtyLater && !sameView) {
+            this.dirtyLater = false;
+        } else if (this.dirtyLater) {
+            this.dirtyLater = false;
+            this.dirty = true;
+        }
+        if (!this.dirty && sameView) {
             // standing still and nothing rebuilt: same walk (vanilla's frustum pass, which changes isInFrustum,
             // only runs while the walk is off and then marks this dirty)
             this.skipped++;
@@ -199,6 +218,8 @@ final class McplusCuller {
             return true;
         }
         this.dirty = false;
+        this.dirtyLater = false;
+        this.lastWalk = System.nanoTime();
         this.geometryDirty = false;
         this.remember(cx, cy, cz, fx, fy, fz, planes);
         this.curFrame++;
@@ -227,8 +248,20 @@ final class McplusCuller {
         q[tail] = start;
         in[tail++] = 7 << 8 | (start % this.w) << 11 | (start / this.w % this.h) << 18 | (start / (this.w * this.h)) << 23;
         this.prepare(planes, fx, fy, fz);
+        double[] ds = this.dist;
+        double[] st = this.step;
+        {
+            double[] pq = this.plane;
+            int x0 = sx << 4;
+            int y0 = sy << 4;
+            int z0 = sz << 4;
+            for (int i = 0; i < 6; i++) {
+                ds[i] = pq[i * 4] * x0 + pq[i * 4 + 1] * y0 + pq[i * 4 + 2] * z0 + pq[i * 4 + 3];
+            }
+        }
         while (head < tail) {
             int s = q[head];
+            int db = head * 6;
             int inf = in[head++];
             if (this.geometry[s]) {
                 WorldRenderer wr = this.slots[s];
@@ -265,11 +298,25 @@ final class McplusCuller {
                 if (mk[n] >= reachedMark || ps[n] != key(nx, nz)) {
                     continue; // already reached or found off screen, or outside the loaded grid
                 }
-                if (!this.inFrustum(nx << 4, ny << 4, nz << 4)) {
+                int sb = dir * 6;
+                double d0 = ds[db] + st[sb];
+                double d1 = ds[db + 1] + st[sb + 1];
+                double d2 = ds[db + 2] + st[sb + 2];
+                double d3 = ds[db + 3] + st[sb + 3];
+                double d4 = ds[db + 4] + st[sb + 4];
+                double d5 = ds[db + 5] + st[sb + 5];
+                if (!(d0 > 0.0 && d1 > 0.0 && d2 > 0.0 && d3 > 0.0 && d4 > 0.0 && d5 > 0.0)) {
                     mk[n] = offMark;
                     continue;
                 }
                 mk[n] = reachedMark;
+                int tb = tail * 6;
+                ds[tb] = d0;
+                ds[tb + 1] = d1;
+                ds[tb + 2] = d2;
+                ds[tb + 3] = d3;
+                ds[tb + 4] = d4;
+                ds[tb + 5] = d5;
                 q[tail] = n;
                 in[tail++] = (dirs | 1 << dir) | (dir ^ 1) << 8 | nix << 11 | ny << 18 | niz << 23;
             }

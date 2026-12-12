@@ -8,7 +8,7 @@
          this.theItemInWorldManager.updateBlockRemoving();
          this.initialInvulnerability--;
          this.openContainer.detectAndSendChanges();
-@@ -122,13 +123,25 @@
+@@ -122,13 +123,32 @@
              this.playerNetServerHandler.sendPacketToPlayer(new Packet29DestroyEntity(var2));
          }
  
@@ -18,7 +18,14 @@
 +        // gets more 5-chunk packets per tick, up to ~6 ms of server time. Network players keep vanilla's rate.
 +        boolean mcplusLocal = this.playerNetServerHandler.netManager instanceof MemoryConnection;
 +        long mcplusUntil = System.nanoTime() + 6000000L;
-+        for (int mcplusBatch = 0; mcplusBatch < (mcplusLocal ? 12 : 1) && !this.loadedChunks.isEmpty()
++        // mcplus: over a network, more chunks only once the connection has sent most of what is queued (a slow
++        // link got 5 chunks a tick regardless, the queue passed 2 MB and the player was disconnected); other
++        // packets no longer wait behind seconds of chunks either
++        TcpConnection mcplusTcp = this.playerNetServerHandler.netManager instanceof TcpConnection && !TcpConnection.MCPLUS_VANILLA_SEND
++            ? (TcpConnection)this.playerNetServerHandler.netManager : null;
++        // a connection that keeps up gets up to 4 packets of 5 chunks a tick (vanilla 1), within the time budget
++        int mcplusBatches = mcplusLocal ? 12 : mcplusTcp != null ? 4 : 1;
++        for (int mcplusBatch = 0; mcplusBatch < mcplusBatches && (mcplusTcp == null || mcplusTcp.mcplusChunkRoom()) && !this.loadedChunks.isEmpty()
 +            && (mcplusBatch == 0 || System.nanoTime() < mcplusUntil); mcplusBatch++) {
              ArrayList var6 = new ArrayList();
              Iterator var7 = this.loadedChunks.iterator();
@@ -35,7 +42,7 @@
                  var7.remove();
                  if (var9 != null && this.worldObj.blockExists(var9.chunkXPos << 4, 0, var9.chunkZPos << 4)) {
                      var6.add(this.worldObj.getChunkFromChunkCoords(var9.chunkXPos, var9.chunkZPos));
-@@ -149,6 +162,8 @@
+@@ -149,6 +169,8 @@
                  for (Chunk var12 : (Iterable<Chunk>)var6) {
                      this.getServerForPlayer().getEntityTracker().func_85172_a(this, var12);
                  }
@@ -44,7 +51,7 @@
              }
          }
  
-@@ -169,6 +184,7 @@
+@@ -169,6 +191,7 @@
                      Packet var8 = ((ItemMapBase)Item.itemsList[var6.itemID]).createMapDataPacket(var6, this.worldObj, this);
                      if (var8 != null) {
                          this.playerNetServerHandler.sendPacketToPlayer(var8);
@@ -52,7 +59,7 @@
                      }
                  }
              }
-@@ -660,6 +676,9 @@
+@@ -660,6 +683,9 @@
      public boolean canCommandSenderUseCommand(int var1, String var2) {
          if ("seed".equals(var2) && !this.mcServer.isDedicatedServer()) {
              return true;

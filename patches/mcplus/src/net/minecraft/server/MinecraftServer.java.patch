@@ -17,7 +17,28 @@
      private int tickCounter;
      protected Proxy serverProxy = Proxy.NO_PROXY;
      public String currentTask;
-@@ -248,6 +249,21 @@
+@@ -192,6 +193,20 @@
+         WorldServer var7 = this.worldServers[var6];
+         ChunkCoordinates var8 = var7.getSpawnPoint();
+         long var9 = getSystemTimeMillis();
++        // mcplus: Nearest Chunks First: around the player, nearest first (the rest of the spawn square later)
++        int[][] mcplusArea = net.minecraft.src.McplusChunkOrder.startArea(this, var7);
++        if (mcplusArea != null) {
++            for (int i = 0; i < mcplusArea.length && this.isServerRunning(); i++) {
++                long t = getSystemTimeMillis();
++                if (t - var9 > 1000L) {
++                    this.outputPercentRemaining("Preparing spawn area", i * 100 / mcplusArea.length);
++                    var9 = t;
++                }
++                var7.theChunkProviderServer.loadChunk(mcplusArea[i][0], mcplusArea[i][1]);
++            }
++            this.clearCurrentTask();
++            return;
++        }
+ 
+         for (short var11 = -192; var11 <= 192 && this.isServerRunning(); var11 += 16) {
+             for (short var12 = -192; var12 <= 192 && this.isServerRunning(); var12 += 16) {
+@@ -248,6 +263,21 @@
          }
      }
  
@@ -39,7 +60,7 @@
      public void stopServer() {
          if (!this.worldIsBeingDeleted) {
              this.getLogAgent().logInfo("Stopping server");
-@@ -299,6 +315,14 @@
+@@ -299,6 +329,14 @@
                  long var51 = 0L;
  
                  while (this.serverRunning) {
@@ -54,11 +75,12 @@
                      long var5 = getSystemTimeMillis();
                      long var7 = var5 - var1;
                      if (var7 > 2000L && var1 - this.timeOfLastWarning >= 15000L) {
-@@ -383,12 +407,22 @@
+@@ -383,12 +421,23 @@
          }
  
          this.theProfiler.startSection("root");
 +        net.minecraft.src.McplusAutoTest.serverTick(this);
++        net.minecraft.src.McplusChunkOrder.tick(this);
          this.updateTimeLightAndEntities();
 -        if (this.tickCounter % 900 == 0) {
 +        if (this.tickCounter % net.minecraft.src.McplusOptions.AUTOSAVE_TICKS[Math.max(0, Math.min(3, net.minecraft.src.McplusOptions.autosave))] == 0) { // mcplus: Autosave
@@ -79,7 +101,7 @@
          }
  
          this.theProfiler.startSection("tallying");
-@@ -416,6 +450,12 @@
+@@ -416,6 +465,12 @@
      }
  
      public void updateTimeLightAndEntities() {
@@ -92,7 +114,7 @@
          this.theProfiler.startSection("levels");
  
          for (int var1 = 0; var1 < this.worldServers.length; var1++) {
-@@ -465,7 +505,9 @@
+@@ -465,7 +520,9 @@
          }
  
          this.theProfiler.endStartSection("connection");

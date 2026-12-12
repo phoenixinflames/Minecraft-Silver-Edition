@@ -26,3 +26,15 @@
              int var5 = this.theWorld.getBlockId(var1, var2, var3);
              if (var5 != 0) {
                  Block var6 = Block.blocksList[var5];
+@@ -150,6 +155,11 @@
+         }
+     }
+ 
++    /** mcplus: this block will break in a moment by itself (the player finished mining it just before the server's count did). */
++    boolean mcplusFinishing(int x, int y, int z) {
++        return this.receivedFinishDiggingPacket && this.posX == x && this.posY == y && this.posZ == z;
++    }
++
+     public void cancelDestroyingBlock(int var1, int var2, int var3) {
+         this.isDestroyingBlock = false;
+         this.theWorld

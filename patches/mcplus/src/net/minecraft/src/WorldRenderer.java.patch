@@ -1,6 +1,14 @@
 --- a/src/net/minecraft/src/WorldRenderer.java
 +++ b/src/net/minecraft/src/WorldRenderer.java
-@@ -35,6 +35,17 @@
+@@ -32,9 +32,25 @@
+     public int glOcclusionQuery;
+     public boolean isChunkLit;
+     private boolean isInitialized;
++
++    /** mcplus: built at least once since it was given this place. */
++    boolean mcplusBuilt() {
++        return this.isInitialized;
++    }
      public List tileEntityRenderers = new ArrayList();
      private List tileEntities;
      private int bytesDrawn;
@@ -18,7 +26,7 @@
  
      public WorldRenderer(World var1, List var2, int var3, int var4, int var5, int var6) {
          this.worldObj = var1;
-@@ -47,6 +58,11 @@
+@@ -47,6 +63,11 @@
  
      public void setPosition(int var1, int var2, int var3) {
          if (var1 != this.posX || var2 != this.posY || var3 != this.posZ) {
@@ -30,7 +38,7 @@
              this.setDontDraw();
              this.posX = var1;
              this.posY = var2;
-@@ -62,19 +78,8 @@
+@@ -62,19 +83,8 @@
              this.posZMinus = var3 - this.posZClip;
              float var4 = 6.0F;
              this.rendererBoundingBox = AxisAlignedBB.getBoundingBox(var1 - var4, var2 - var4, var3 - var4, var1 + 16 + var4, var2 + 16 + var4, var3 + 16 + var4);
@@ -52,7 +60,7 @@
              this.markDirty();
          }
      }
-@@ -83,9 +88,167 @@
+@@ -83,9 +93,170 @@
          GL11.glTranslatef(this.posXClip, this.posYClip, this.posZClip);
      }
  
@@ -102,6 +110,9 @@
 +    int mcplusBuildVersion() {
 +        return this.mcplusVersion;
 +    }
++
++    /** mcplus: RenderGlobal.mcplusRank's pass that last saw this one in the queue (drops duplicates). */
++    int mcplusRankStamp;
 +
 +    /** mcplus: the build whose mesh is on screen. */
 +    private int mcplusShownBuild;
@@ -208,7 +219,7 @@
 +        this.mcplusNotify();
 +        if (!this.mcplusShown && !(this.skipRenderPass[0] && this.skipRenderPass[1])) {
 +            this.mcplusShown = true;
-+            this.mcplusFadeStart = McplusChunkFade.durationMs() > 0L ? Minecraft.getSystemTime() : 0L;
++            this.mcplusFadeStart = McplusChunkFade.startFor(this);
 +        }
 +    }
 +
@@ -220,7 +231,7 @@
              int var1 = this.posX;
              int var2 = this.posY;
              int var3 = this.posZ;
-@@ -103,11 +266,15 @@
+@@ -103,11 +274,15 @@
              this.tileEntityRenderers.clear();
              byte var8 = 1;
              ChunkCache var9 = new ChunkCache(this.worldObj, var1 - var8, var2 - var8, var3 - var8, var4 + var8, var5 + var8, var6 + var8, var8);
@@ -236,7 +247,7 @@
                  for (int var11 = 0; var11 < 2; var11++) {
                      boolean var12 = false;
                      boolean var13 = false;
-@@ -120,13 +287,17 @@
+@@ -120,13 +295,17 @@
                                  if (var18 > 0) {
                                      if (!var14) {
                                          var14 = true;
@@ -261,7 +272,7 @@
                                          tessellator.startDrawingQuads();
                                          tessellator.setTranslation(-this.posX, -this.posY, -this.posZ);
                                      }
-@@ -152,7 +323,12 @@
+@@ -152,7 +331,12 @@
                          }
                      }
  
@@ -275,19 +286,19 @@
                          this.bytesDrawn = this.bytesDrawn + tessellator.draw();
                          GL11.glPopMatrix();
                          GL11.glEndList();
-@@ -179,6 +355,11 @@
+@@ -179,6 +363,11 @@
              this.tileEntities.removeAll(var21);
              this.isChunkLit = Chunk.isLit;
              this.isInitialized = true;
 +            this.mcplusNotify();
 +            if (!this.mcplusShown && !(this.skipRenderPass[0] && this.skipRenderPass[1])) {
 +                this.mcplusShown = true; // first time this chunk has anything to draw: fade it in
-+                this.mcplusFadeStart = McplusChunkFade.durationMs() > 0L ? Minecraft.getSystemTime() : 0L;
++                this.mcplusFadeStart = McplusChunkFade.startFor(this);
 +            }
          }
      }
  
-@@ -196,6 +377,10 @@
+@@ -196,6 +385,10 @@
  
          this.isInFrustum = false;
          this.isInitialized = false;

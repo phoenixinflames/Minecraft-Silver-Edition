@@ -19,10 +19,11 @@
          RenderManager.instance.set(var1);
          this.theWorld = var1;
          this.globalRenderBlocks = new RenderBlocks(var1);
-@@ -191,26 +192,28 @@
+@@ -191,26 +192,29 @@
      }
  
      public void loadRenderers() {
++        McplusChunkFade.holdFades(); // mcplus: the first view appears at once
 +        McplusChunkBuilder.cancelAll(); // mcplus: results for the old renderers are dropped
 +        McplusChunkFade.reset(); // mcplus: the new renderers get the original display lists back
 +        if (!McplusChunkVbo.on()) {
@@ -54,7 +55,25 @@
              int var3 = 0;
              this.minBlockX = 0;
              this.minBlockY = 0;
-@@ -253,6 +256,7 @@
+@@ -220,10 +224,16 @@
+             this.maxBlockZ = this.renderChunksDeep;
+ 
+             for (int var4 = 0; var4 < this.worldRenderersToUpdate.size(); var4++) {
+-                ((WorldRenderer)this.worldRenderersToUpdate.get(var4)).needsUpdate = false;
++                WorldRenderer old = (WorldRenderer)this.worldRenderersToUpdate.get(var4);
++                if (old != null) { // mcplus: the scheduler leaves gaps where it took chunks out (crashed on a render distance change)
++                    old.needsUpdate = false;
++                }
+             }
+ 
+             this.worldRenderersToUpdate.clear();
++            java.util.Arrays.fill(this.mcplusRanked, null); // mcplus: nothing of the old renderers is handed out
++            this.mcplusRankedCount = this.mcplusRankedPos = 0;
++            this.mcplusScanned = 0;
+             this.tileEntities.clear();
+ 
+             for (int var8 = 0; var8 < this.renderChunksWide; var8++) {
+@@ -253,6 +263,7 @@
                  }
              }
  
@@ -62,16 +81,26 @@
              if (this.theWorld != null) {
                  EntityLivingBase var9 = this.mc.renderViewEntity;
                  if (var9 != null) {
-@@ -309,7 +313,7 @@
+@@ -295,6 +306,8 @@
+             this.theWorld.theProfiler.endStartSection("global");
+             List var5 = this.theWorld.getLoadedEntityList();
+             this.countEntitiesTotal = var5.size();
++            McplusOcclusion.begin(this.theWorld, RenderManager.renderPosX + ActiveRenderInfo.objectX, RenderManager.renderPosY + ActiveRenderInfo.objectY,
++                RenderManager.renderPosZ + ActiveRenderInfo.objectZ);
+ 
+             for (int var6 = 0; var6 < this.theWorld.weatherEffects.size(); var6++) {
+                 Entity var7 = (Entity)this.theWorld.weatherEffects.get(var6);
+@@ -309,7 +322,8 @@
              for (int var11 = 0; var11 < var5.size(); var11++) {
                  Entity var13 = (Entity)var5.get(var11);
                  boolean var8 = var13.isInRangeToRenderVec3D(var1)
 -                    && (var13.ignoreFrustumCheck || var2.isBoundingBoxInFrustum(var13.boundingBox) || var13.riddenByEntity == this.mc.thePlayer);
-+                    && (var13.ignoreFrustumCheck || var2.isBoundingBoxInFrustum(this.mcplusCullBox(var13)) && this.mcplusEntitySeen(var13) || var13.riddenByEntity == this.mc.thePlayer);
++                    && (var13.ignoreFrustumCheck || var2.isBoundingBoxInFrustum(this.mcplusCullBox(var13)) && this.mcplusEntitySeen(var13) && McplusOcclusion.visible(var13)
++                        || var13.riddenByEntity == this.mc.thePlayer);
                  if (!var8 && var13 instanceof EntityLiving) {
                      EntityLiving var9 = (EntityLiving)var13;
                      if (var9.getLeashed() && var9.getLeashedToEntity() != null) {
-@@ -325,12 +329,16 @@
+@@ -325,12 +339,16 @@
                      RenderManager.instance.renderEntity(var13, var3);
                  }
              }
@@ -89,7 +118,64 @@
              }
  
              this.mc.entityRenderer.disableLightmap(var3);
-@@ -441,7 +449,7 @@
+@@ -430,8 +448,56 @@
+         }
+     }
+ 
++    private double mcplusJumpX = Double.NaN, mcplusJumpZ;
++    private long mcplusEdgeAt;
++    private float mcplusEdgeFound = Float.MAX_VALUE;
++
++    /**
++     * mcplus: how far (flat distance from x, z) the land reaches in every direction: the nearest column whose chunk
++     * hasn't arrived or isn't built yet. Looked up every quarter second.
++     */
++    float mcplusLoadedEdge(double x, double z) {
++        long now = Minecraft.getSystemTime();
++        if (now - this.mcplusEdgeAt < 250L || this.worldRenderers == null || this.theWorld == null) {
++            return this.mcplusEdgeFound;
++        }
++        this.mcplusEdgeAt = now;
++        double best = Double.MAX_VALUE;
++        int tall = this.renderChunksTall, wide = this.renderChunksWide;
++        int columns = this.renderChunksDeep * wide;
++        for (int c = 0; c < columns; c++) {
++            int i = c / wide * tall * wide + c % wide; // index (z * tall + y) * wide + x at y 0
++            WorldRenderer first = this.worldRenderers[i];
++            double dx = first.posX + 8 - x;
++            double dz = first.posZ + 8 - z;
++            double d2 = dx * dx + dz * dz;
++            if (d2 >= best) {
++                continue;
++            }
++            boolean ready = !this.theWorld.getChunkFromChunkCoords(first.posX >> 4, first.posZ >> 4).isEmpty();
++            for (int j = 0; ready && j < tall; j++) {
++                ready = this.worldRenderers[i + j * wide].mcplusBuilt();
++            }
++            if (!ready) {
++                best = d2;
++            }
++        }
++        this.mcplusEdgeFound = best == Double.MAX_VALUE ? Float.MAX_VALUE : (float) Math.max(0.0, Math.sqrt(best) - 12.0);
++        return this.mcplusEdgeFound;
++    }
++
+     public int sortAndRender(EntityLivingBase var1, int var2, double var3) {
+         this.theWorld.theProfiler.startSection("sortchunks");
++        if (var2 == 0) {
++            // mcplus: a teleport (or a jump far away): the new view appears at once, not all fading in together
++            double jx = var1.posX - this.mcplusJumpX;
++            double jz = var1.posZ - this.mcplusJumpZ;
++            if (!(jx * jx + jz * jz < 64.0 * 64.0)) {
++                McplusChunkFade.holdFades();
++            }
++            this.mcplusJumpX = var1.posX;
++            this.mcplusJumpZ = var1.posZ;
++        }
+ 
+         for (int var5 = 0; var5 < 10; var5++) {
+             this.worldRenderersCheckIndex = (this.worldRenderersCheckIndex + 1) % this.worldRenderers.length;
+@@ -441,7 +507,7 @@
              }
          }
  
@@ -98,7 +184,7 @@
              this.loadRenderers();
          }
  
-@@ -469,6 +477,14 @@
+@@ -469,6 +535,14 @@
          }
  
          RenderHelper.disableStandardItemLighting();
@@ -113,7 +199,7 @@
          int var17 = 0;
          if (this.occlusionEnabled && this.mc.gameSettings.advancedOpengl && !this.mc.gameSettings.anaglyph && var2 == 0) {
              int var18 = 0;
-@@ -583,30 +599,137 @@
+@@ -583,30 +657,164 @@
          }
      }
  
@@ -195,13 +281,40 @@
 +        if (!cam.isBoundingBoxInFrustum(this.mcplusTeBox)) {
 +            return false;
 +        }
-+        return !this.mcplusCulling() || this.mcplusCuller.seenAt(te.xCoord >> 4, te.yCoord >> 4, te.zCoord >> 4);
++        return (!this.mcplusCulling() || this.mcplusCuller.seenAt(te.xCoord >> 4, te.yCoord >> 4, te.zCoord >> 4)) && McplusOcclusion.visible(te);
 +    }
++
++    /** mcplus: self-test timing of the per-frame culling walk and rebuild scheduling. */
++    static long mcplusWalkNanos, mcplusSchedNanos, mcplusUploadNanos, mcplusTimedFrames, mcplusNearNanos, mcplusNearBuilds, mcplusRankNanos;
 +
 +    private void mcplusCull(double cx, double cy, double cz) {
 +        if (this.mcplusCuller != null) {
-+            this.mcplusCuller.cull(cx + ActiveRenderInfo.objectX, cy + ActiveRenderInfo.objectY, cz + ActiveRenderInfo.objectZ, cx, cy, cz, ClippingHelperImpl.mcplusPlanes());
++            mcplusTimedFrames++;
++            long t0 = System.nanoTime();
++            this.mcplusCullTimed(cx, cy, cz);
++            mcplusWalkNanos += System.nanoTime() - t0;
 +        }
++    }
++
++    /** mcplus self-test: walks to time from the next frame's view, and the result. */
++    static int mcplusBenchWalks;
++    static long mcplusBenchWalkNanos;
++    static int mcplusBenchReached;
++
++    private void mcplusCullTimed(double cx, double cy, double cz) {
++        if (mcplusBenchWalks > 0) {
++            int n = mcplusBenchWalks;
++            mcplusBenchWalks = 0;
++            float[][] pl = ClippingHelperImpl.mcplusPlanes();
++            long t0 = System.nanoTime();
++            for (int i = 0; i < n; i++) {
++                this.mcplusCuller.forceWalk();
++                this.mcplusCuller.cull(cx + ActiveRenderInfo.objectX, cy + ActiveRenderInfo.objectY, cz + ActiveRenderInfo.objectZ, cx, cy, cz, pl);
++            }
++            mcplusBenchWalkNanos = System.nanoTime() - t0;
++            mcplusBenchReached = this.mcplusCuller.reached;
++        }
++        this.mcplusCuller.cull(cx + ActiveRenderInfo.objectX, cy + ActiveRenderInfo.objectY, cz + ActiveRenderInfo.objectZ, cx, cy, cz, ClippingHelperImpl.mcplusPlanes());
 +    }
 +
 +    /** mcplus: for the self-test. */
@@ -259,7 +372,7 @@
                      var6++;
                  }
              }
-@@ -641,17 +764,64 @@
+@@ -641,17 +849,64 @@
          }
  
          this.renderAllRenderLists(var3, var4);
@@ -326,7 +439,7 @@
      }
  
      public void updateClouds() {
-@@ -735,7 +905,9 @@
+@@ -735,7 +990,9 @@
              GL11.glDepthMask(false);
              GL11.glEnable(2912);
              GL11.glColor3f(var3, var4, var5);
@@ -337,7 +450,7 @@
              GL11.glDisable(2912);
              GL11.glDisable(3008);
              GL11.glEnable(3042);
-@@ -775,10 +947,24 @@
+@@ -775,10 +1032,24 @@
                  }
  
                  var23.draw();
@@ -362,7 +475,7 @@
              GL11.glEnable(3553);
              GL11.glBlendFunc(770, 1);
              GL11.glPushMatrix();
-@@ -790,7 +976,7 @@
+@@ -790,7 +1061,7 @@
              GL11.glTranslatef(var28, var29, var32);
              GL11.glRotatef(-90.0F, 0.0F, 1.0F, 0.0F);
              GL11.glRotatef(this.theWorld.getCelestialAngle(var1) * 360.0F, 1.0F, 0.0F, 0.0F);
@@ -371,7 +484,7 @@
              this.renderEngine.bindTexture(locationSunPng);
              var23.startDrawingQuads();
              var23.addVertexWithUV(-var35, 100.0, -var35, 0.0, 0.0);
-@@ -798,7 +984,7 @@
+@@ -798,7 +1069,7 @@
              var23.addVertexWithUV(var35, 100.0, var35, 1.0, 1.0);
              var23.addVertexWithUV(-var35, 100.0, var35, 0.0, 1.0);
              var23.draw();
@@ -380,7 +493,7 @@
              this.renderEngine.bindTexture(locationMoonPhasesPng);
              int var39 = this.theWorld.getMoonPhase();
              int var41 = var39 % 4;
-@@ -815,7 +1001,7 @@
+@@ -815,7 +1086,7 @@
              var23.draw();
              GL11.glDisable(3553);
              float var20 = this.theWorld.getStarBrightness(var1) * var26;
@@ -389,7 +502,7 @@
                  GL11.glColor4f(var20, var20, var20, var20);
                  GL11.glCallList(this.starGLCallList);
              }
-@@ -868,24 +1054,94 @@
+@@ -868,24 +1139,94 @@
                  GL11.glColor3f(var3, var4, var5);
              }
  
@@ -490,7 +603,7 @@
                  Tessellator var5 = Tessellator.instance;
                  this.renderEngine.bindTexture(locationCloudsPng);
                  GL11.glEnable(3042);
-@@ -915,14 +1171,16 @@
+@@ -915,14 +1256,16 @@
                  float var20 = (float)(var13 * var24);
                  float var21 = (float)(var15 * var24);
                  var5.startDrawingQuads();
@@ -512,7 +625,7 @@
                      }
                  }
  
-@@ -976,10 +1234,198 @@
+@@ -976,10 +1319,198 @@
          float var22 = (float)(var8 - MathHelper.floor_double(var8));
          float var23 = (float)(var10 - MathHelper.floor_double(var10));
          byte var24 = 8;
@@ -713,7 +826,7 @@
          for (int var27 = 0; var27 < 2; var27++) {
              if (var27 == 0) {
                  GL11.glColorMask(false, false, false, false);
-@@ -992,152 +1438,185 @@
+@@ -992,152 +1523,257 @@
              } else {
                  GL11.glColorMask(true, true, true, true);
              }
@@ -889,22 +1002,18 @@
 +    private double[] mcplusKey = new double[0];
 +    private int[] mcplusHeap = new int[0];
 +
-+    /** Heap of indices into key: smallest key on top, or largest when max is set. */
-+    private static void mcplusSiftDown(int[] heap, double[] key, int i, int size, boolean max) {
++    /** Heap of indices into key, smallest key on top. */
++    private static void mcplusSiftDown(int[] heap, double[] key, int i, int size) {
 +        int v = heap[i];
-+        double kv = max ? -key[v] : key[v];
++        double kv = key[v];
 +        while (true) {
 +            int c = i * 2 + 1;
 +            if (c >= size) {
 +                break;
 +            }
-+            double kc = max ? -key[heap[c]] : key[heap[c]];
-+            if (c + 1 < size) {
-+                double kc1 = max ? -key[heap[c + 1]] : key[heap[c + 1]];
-+                if (kc1 < kc) {
-+                    c++;
-+                    kc = kc1;
-+                }
++            double kc = key[heap[c]];
++            if (c + 1 < size && key[heap[c + 1]] < kc) {
++                kc = key[heap[++c]];
 +            }
 +            if (kc >= kv) {
 +                break;
@@ -915,37 +1024,52 @@
 +        heap[i] = v;
 +    }
 +
-+    private static void mcplusSiftUpMax(int[] heap, double[] key, int i) {
-+        int v = heap[i];
-+        while (i > 0) {
-+            int p = (i - 1) / 2;
-+            if (key[heap[p]] >= key[v]) {
-+                break;
-+            }
-+            heap[i] = heap[p];
-+            i = p;
++    /** Scratch arrays for ranking a queue of n. */
++    private void mcplusEnsureScratch(int n) {
++        if (this.mcplusFar.length < n) {
++            this.mcplusFar = new WorldRenderer[n + n / 2];
++            this.mcplusKey = new double[this.mcplusFar.length];
++            this.mcplusHeap = new int[this.mcplusFar.length];
 +        }
-+        heap[i] = v;
++    }
++
++    /** A chunk next to the player: built at once on this thread. */
++    private static void mcplusBuildNow(WorldRenderer r) {
++        long t0 = System.nanoTime();
++        r.updateRenderer();
++        mcplusNearNanos += System.nanoTime() - t0;
++        mcplusNearBuilds++;
++        r.needsUpdate = false;
 +    }
 +
 +    public void mcplusUpdateRenderers(EntityLivingBase e, long deadline) {
++        long t0 = System.nanoTime();
++        this.mcplusUpdateRenderersTimed(e, deadline);
++        mcplusSchedNanos += System.nanoTime() - t0;
++    }
++
++    private void mcplusUpdateRenderersTimed(EntityLivingBase e, long deadline) {
 +        boolean threaded = McplusChunkBuilder.enabled();
 +        if (threaded || McplusChunkBuilder.inFlight() > 0) { // results still arrive after switching it off
 +            this.theWorld.theProfiler.startSection("mcplusChunkUploads");
++            long tu = System.nanoTime();
 +            McplusChunkBuilder.uploadFinished(this, deadline);
++            mcplusUploadNanos += System.nanoTime() - tu;
 +            this.theWorld.theProfiler.endSection();
 +        }
 +        List queue = this.worldRenderersToUpdate;
 +        if (queue.isEmpty()) {
++            this.mcplusScanned = 0;
 +            return;
 +        }
 +        this.theWorld.theProfiler.startSection("mcplusChunkUpdates");
-+        WorldRenderer[] far = this.mcplusFar;
-+        if (far.length < queue.size()) {
-+            far = this.mcplusFar = new WorldRenderer[queue.size() + queue.size() / 2];
-+            this.mcplusKey = new double[far.length];
-+            this.mcplusHeap = new int[far.length];
++        if (threaded) {
++            this.mcplusThreadedUpdates(e, deadline, queue);
++            this.theWorld.theProfiler.endSection();
++            return;
 +        }
++        this.mcplusEnsureScratch(queue.size());
++        WorldRenderer[] far = this.mcplusFar;
 +        int n = 0;
 +        int built = 0;
 +        double[] key = this.mcplusKey;
@@ -956,8 +1080,7 @@
 +            }
 +            float d = r.distanceToEntitySquared(e);
 +            if (d <= 256.0F) {
-+                r.updateRenderer();
-+                r.needsUpdate = false;
++                mcplusBuildNow(r);
 +                built++;
 +            } else {
 +                key[n] = d;
@@ -965,68 +1088,28 @@
 +            }
 +        }
 +        queue.clear();
-+        int free = threaded ? McplusChunkBuilder.freeSlots() : n;
-+        if (n > 0 && free > 0) { // builders busy: nothing to pick this frame
++        if (n > 0) {
 +            // Priority: visible chunks first, then nearest.
++            long tr = System.nanoTime();
 +            int[] heap = this.mcplusHeap;
 +            for (int k = 0; k < n; k++) {
-+                WorldRenderer r = far[k];
-+                if (!r.isInFrustum || !this.mcplusSeen(r)) {
++                if (!far[k].isInFrustum || !this.mcplusSeen(far[k])) {
 +                    key[k] += 1.0E12;
 +                }
++                heap[k] = k;
 +            }
-+            int size;
-+            if (threaded) {
-+                // the builders take only a few per frame: keep just that many best (a small heap with the worst
-+                // of them on top) instead of ordering the whole queue, which is thousands long while loading
-+                int keep = Math.min(n, free + 4); // + a few for empty chunks, which submit() builds at once
-+                size = 0;
-+                for (int k = 0; k < n; k++) {
-+                    if (size < keep) {
-+                        heap[size] = k;
-+                        mcplusSiftUpMax(heap, key, size++);
-+                    } else if (key[k] < key[heap[0]]) {
-+                        heap[0] = k;
-+                        mcplusSiftDown(heap, key, 0, size, true);
-+                    }
-+                }
-+                // best first (few elements)
-+                for (int a = 1; a < size; a++) {
-+                    int v = heap[a];
-+                    int b = a - 1;
-+                    while (b >= 0 && key[heap[b]] > key[v]) {
-+                        heap[b + 1] = heap[b];
-+                        b--;
-+                    }
-+                    heap[b + 1] = v;
-+                }
-+            } else {
-+                for (int k = 0; k < n; k++) {
-+                    heap[k] = k;
-+                }
-+                size = n;
-+                for (int k = size / 2 - 1; k >= 0; k--) {
-+                    mcplusSiftDown(heap, key, k, size, false);
-+                }
++            int size = n;
++            for (int k = size / 2 - 1; k >= 0; k--) {
++                mcplusSiftDown(heap, key, k, size);
 +            }
-+            int next = 0;
-+            while (size > 0 && (built == 0 || System.nanoTime() < deadline) && (!threaded || McplusChunkBuilder.canSubmit())) {
-+                int best;
-+                if (threaded) {
-+                    best = heap[next++];
-+                    size--;
-+                } else {
-+                    best = heap[0];
-+                    heap[0] = heap[--size];
-+                    mcplusSiftDown(heap, key, 0, size, false);
-+                }
++            mcplusRankNanos += System.nanoTime() - tr;
++            while (size > 0 && (built == 0 || System.nanoTime() < deadline)) {
++                int best = heap[0];
++                heap[0] = heap[--size];
++                mcplusSiftDown(heap, key, 0, size);
 +                WorldRenderer r = far[best];
-+                if (threaded) {
-+                    McplusChunkBuilder.submit(r); // built on a background thread, uploaded in a later frame
-+                } else {
-+                    r.updateRenderer();
-+                    r.needsUpdate = false;
-+                }
++                r.updateRenderer();
++                r.needsUpdate = false;
 +                far[best] = null;
 +                built++;
 +            }
@@ -1037,11 +1120,113 @@
 +                far[k] = null;
 +            }
 +        }
++        this.mcplusScanned = queue.size();
 +        this.theWorld.theProfiler.endSection();
++    }
++
++    /** mcplus: how much of worldRenderersToUpdate the scheduler has looked at (newer entries come after). */
++    private int mcplusScanned;
++    /** mcplus: the queue ranked best first (visible, then near), handed out over the next frames. */
++    private WorldRenderer[] mcplusRanked = new WorldRenderer[0];
++    private int mcplusRankedCount, mcplusRankedPos, mcplusRankStamp;
++    private long mcplusRankTime;
++    private double mcplusRankX, mcplusRankY, mcplusRankZ;
++    private float mcplusRankYaw, mcplusRankPitch;
++    private int[] mcplusBucketCount = new int[129];
++
++    /**
++     * mcplus: background chunk building. Ranking the whole queue every frame cost ~0.75 ms at render distance 32
++     * (tens of thousands of sections after a teleport), so it is ranked at most every 100 ms (sooner after a turn
++     * or a move, or when the ranking runs out) into distance buckets, visible ones first, and handed out from that
++     * ranking in between. Chunks queued meanwhile are only checked for being next to the player (built at once).
++     */
++    private void mcplusThreadedUpdates(EntityLivingBase e, long deadline, List queue) {
++        int built = 0;
++        for (int i = Math.min(this.mcplusScanned, queue.size()); i < queue.size(); i++) {
++            WorldRenderer r = (WorldRenderer)queue.get(i);
++            if (r != null && r.needsUpdate && r.distanceToEntitySquared(e) <= 256.0F) {
++                mcplusBuildNow(r);
++                queue.set(i, null);
++                built++;
++            }
++        }
++        this.mcplusScanned = queue.size();
++        if (!McplusChunkBuilder.canSubmit() || McplusChunkBuilder.freeSlots() <= 0) {
++            return;
++        }
++        long now = System.nanoTime();
++        double mx = e.posX - this.mcplusRankX, my = e.posY - this.mcplusRankY, mz = e.posZ - this.mcplusRankZ;
++        boolean stale = this.mcplusRankedPos >= this.mcplusRankedCount || now - this.mcplusRankTime > 100000000L
++            || mx * mx + my * my + mz * mz > 64.0 || Math.abs(MathHelper.wrapAngleTo180_float(e.rotationYaw - this.mcplusRankYaw)) > 20.0F
++            || Math.abs(e.rotationPitch - this.mcplusRankPitch) > 20.0F;
++        if (stale) {
++            this.mcplusRank(e, queue);
++            mcplusRankNanos += System.nanoTime() - now;
++            this.mcplusRankTime = now;
++            this.mcplusRankX = e.posX;
++            this.mcplusRankY = e.posY;
++            this.mcplusRankZ = e.posZ;
++            this.mcplusRankYaw = e.rotationYaw;
++            this.mcplusRankPitch = e.rotationPitch;
++        }
++        WorldRenderer[] ranked = this.mcplusRanked;
++        while (this.mcplusRankedPos < this.mcplusRankedCount && (built == 0 || System.nanoTime() < deadline) && McplusChunkBuilder.canSubmit()) {
++            WorldRenderer r = ranked[this.mcplusRankedPos];
++            ranked[this.mcplusRankedPos++] = null;
++            if (r.needsUpdate) {
++                McplusChunkBuilder.submit(r); // empty ones are finished at once
++                built++;
++            }
++        }
++    }
++
++    /** Drops handled entries and duplicates from the queue and ranks the rest into mcplusRanked. */
++    private void mcplusRank(EntityLivingBase e, List queue) {
++        int stamp = ++this.mcplusRankStamp;
++        int n = queue.size();
++        this.mcplusEnsureScratch(n);
++        WorldRenderer[] far = this.mcplusFar;
++        int[] bucketOf = this.mcplusHeap;
++        int[] count = this.mcplusBucketCount;
++        java.util.Arrays.fill(count, 0);
++        int m = 0;
++        for (int i = 0; i < n; i++) {
++            WorldRenderer r = (WorldRenderer)queue.get(i);
++            if (r == null || !r.needsUpdate || r.mcplusRankStamp == stamp) {
++                continue;
++            }
++            r.mcplusRankStamp = stamp;
++            float d = r.distanceToEntitySquared(e);
++            if (d <= 256.0F) {
++                mcplusBuildNow(r);
++                continue;
++            }
++            int b = Math.min(63, (int)(MathHelper.sqrt_float(d) / 16.0F)) + (r.isInFrustum && this.mcplusSeen(r) ? 0 : 64);
++            far[m] = r;
++            bucketOf[m++] = b;
++            count[b + 1]++;
++        }
++        queue.clear();
++        for (int b = 0; b < 128; b++) {
++            count[b + 1] += count[b];
++        }
++        if (this.mcplusRanked.length < m) {
++            this.mcplusRanked = new WorldRenderer[m + m / 2];
++        }
++        WorldRenderer[] ranked = this.mcplusRanked;
++        java.util.Arrays.fill(ranked, m, Math.min(ranked.length, Math.max(m, this.mcplusRankedCount)), null);
++        for (int k = 0; k < m; k++) {
++            ranked[count[bucketOf[k]]++] = far[k];
++            queue.add(far[k]);
++            far[k] = null;
++        }
++        this.mcplusRankedCount = m;
++        this.mcplusRankedPos = 0;
++        this.mcplusScanned = queue.size();
      }
  
      public boolean updateRenderers(EntityLivingBase var1, boolean var2) {
-@@ -1368,7 +1847,29 @@
+@@ -1368,7 +2004,29 @@
          var2.draw();
      }
  
@@ -1071,7 +1256,7 @@
          int var7 = MathHelper.bucketInt(var1, 16);
          int var8 = MathHelper.bucketInt(var2, 16);
          int var9 = MathHelper.bucketInt(var3, 16);
-@@ -1421,10 +1922,16 @@
+@@ -1421,10 +2079,16 @@
      }
  
      public void clipRenderersByFrustum(ICamera var1, float var2) {
@@ -1088,7 +1273,7 @@
          }
  
          this.frustumCheckOffset++;
-@@ -1462,6 +1969,9 @@
+@@ -1462,6 +2126,9 @@
      }
  
      public EntityFX doSpawnParticle(String var1, double var2, double var4, double var6, double var8, double var10, double var12) {
@@ -1098,7 +1283,7 @@
          if (this.mc != null && this.mc.renderViewEntity != null && this.mc.effectRenderer != null) {
              int var14 = this.mc.gameSettings.particleSetting;
              if (var14 == 1 && this.theWorld.rand.nextInt(3) == 0) {
-@@ -1606,6 +2116,7 @@
+@@ -1606,6 +2273,7 @@
  
      public void deleteAllDisplayLists() {
          GLAllocation.deleteDisplayLists(this.glRenderListBase);

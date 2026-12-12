@@ -1,0 +1,52 @@
+--- a/src/net/minecraft/src/SoundPool.java
++++ b/src/net/minecraft/src/SoundPool.java
+@@ -22,7 +22,49 @@
+         this.isGetRandomSound = var3;
+     }
+ 
++    /** mcplus: files added so far (packs add only what isn't there yet). */
++    private final java.util.Set<String> mcplusFiles = new java.util.HashSet<String>();
++
++    /** mcplus: forget every sound (rebuilt when resource packs change). */
++    void mcplusClear() {
++        this.nameToSoundPoolEntriesMapping.clear();
++        this.mcplusFiles.clear();
++    }
++
++    /** mcplus self-test: the files behind a sound name. */
++    List mcplusEntries(String name) {
++        List l = (List)this.nameToSoundPoolEntriesMapping.get(name);
++        return l == null ? new ArrayList() : l;
++    }
++
++    boolean mcplusHas(String file) {
++        return this.mcplusFiles.contains(file);
++    }
++
++    boolean mcplusHasEvent(String name) {
++        return this.nameToSoundPoolEntriesMapping.containsKey(name);
++    }
++
++    /** mcplus: a sounds.json event from a pack: its files (without .ogg), replacing the old list or added to it. */
++    void mcplusSetEvent(String name, List<String> files, boolean replace) {
++        List var3 = (List)this.nameToSoundPoolEntriesMapping.get(name);
++        if (var3 == null || replace) {
++            var3 = Lists.newArrayList();
++        }
++        for (String f : files) {
++            try {
++                var3.add(new SoundPoolEntry(f + ".ogg", this.func_110654_c(f + ".ogg")));
++            } catch (MalformedURLException e) {
++                // skip it
++            }
++        }
++        if (!var3.isEmpty()) {
++            this.nameToSoundPoolEntriesMapping.put(name, var3);
++        }
++    }
++
+     public void addSound(String var1) {
++        this.mcplusFiles.add(var1);
+         try {
+             String var2 = var1;
+             var1 = var1.substring(0, var1.indexOf("."));

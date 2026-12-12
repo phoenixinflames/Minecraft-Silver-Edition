@@ -1,0 +1,62 @@
+--- a/src/net/minecraft/src/TcpConnection.java
++++ b/src/net/minecraft/src/TcpConnection.java
+@@ -151,6 +151,7 @@
+             while (!var3.isEmpty() && var2 == null) {
+                 var2 = (Packet)var3.remove(0);
+                 this.sendQueueByteLength = this.sendQueueByteLength - (var2.getPacketSize() + 1);
++                this.mcplusTaken += var2.getPacketSize() + 1;
+                 if (this.func_74454_a(var2, var1)) {
+                     var2 = null;
+                 }
+@@ -261,7 +262,9 @@
+ 
+     @Override
+     public void processReadPackets() {
+-        if (this.sendQueueByteLength > 2097152) {
++        // mcplus: chunks wait for the queue to drain now (EntityPlayerMP), so the queue only gets this big for a
++        // client that has stopped reading; vanilla's 2 MB kicked friends on slower connections ("overflow")
++        if (this.sendQueueByteLength > (MCPLUS_VANILLA_SEND ? 2097152 : 33554432)) {
+             this.networkShutdown("disconnect.overflow");
+         }
+ 
+@@ -286,6 +289,40 @@
+         if (this.isTerminating && this.readPackets.isEmpty()) {
+             this.theNetHandler.handleErrorMessage(this.terminationReason, this.shutdownDescription);
+         }
++    }
++
++    static final boolean MCPLUS_VANILLA_SEND = Boolean.getBoolean("mcplus.vanillasend");
++
++    private volatile long mcplusTaken; // bytes handed to the socket so far (same estimate)
++    private long mcplusRateAt;
++    private long mcplusRateTaken;
++    private int mcplusRate = 1048576; // what the link takes, bytes a second (measured while it is busy)
++
++    /**
++     * mcplus: whether more chunks may be queued: the queue is kept to about a quarter second of what this
++     * connection really sends, so a slow link gets chunks as fast as it can take them while chat, block changes
++     * and movement still get through quickly.
++     */
++    public boolean mcplusChunkRoom() {
++        long now = System.nanoTime();
++        long dt = now - this.mcplusRateAt;
++        if (dt > 500000000L) {
++            long taken = this.mcplusTaken;
++            if (this.mcplusRateAt != 0 && this.sendQueueByteLength > 0) {
++                int r = (int)Math.min(1L << 30, (taken - this.mcplusRateTaken) * 1000000000L / dt);
++                this.mcplusRate = (this.mcplusRate + r) / 2; // busy all along: that is the link's speed
++            } else if (this.mcplusRateAt != 0) {
++                this.mcplusRate = Math.min(1 << 26, this.mcplusRate * 3 / 2); // it kept up: try more
++            }
++            this.mcplusRateAt = now;
++            this.mcplusRateTaken = taken;
++        }
++        return this.sendQueueByteLength < Math.max(32768, Math.min(524288, this.mcplusRate / 4));
++    }
++
++    /** mcplus: bytes waiting to be written (estimated for chunk packets, which compress on writing). */
++    public int mcplusQueuedBytes() {
++        return this.sendQueueByteLength;
+     }
+ 
+     @Override

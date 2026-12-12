@@ -27,17 +27,21 @@ memory at launch.
   the rest open chat with the command typed in.
 - **Controller support:** Xbox and PlayStation layouts, remappable buttons, D-pad navigation in every menu, an
   on-screen keyboard for typing, and optional in-game button prompts.
-- **Automatic updates:** the title screen tells you when a new version is out and installs it into your Prism instance
-  for you, keeping your worlds and settings.
+- **Automatic updates:** the title screen tells you when a new version is out, shows what's new, and installs it into
+  your Prism instance for you, keeping your worlds and settings.
 - **Performance:**
-  - Background chunk building on several threads, with chunks drawn from VBOs.
-  - Cave culling.
+  - Background chunk building on several threads, with chunks stored in a few large buffers on the graphics card and
+    drawn with one call per buffer (fast even at render distance 32).
+  - Cave culling, and Entity Culling (mobs and chests hidden behind walls aren't drawn).
+  - Nearest chunks first: the land around you loads first.
   - Faster terrain generation and lighting.
   - Chunk loading spread across ticks.
   - Simulation distance.
 - **Graphics:**
   - Render distance up to 32 chunks, and borderless fullscreen.
-  - Mipmaps with anisotropic filtering, live-switchable antialiasing, and gamma.
+  - Mipmaps with anisotropic filtering, gamma, and antialiasing that switches live: fast FXAA and SMAA (which also
+    smooth leaves and grass) or MSAA Low/Medium/High.
+  - Mob Distance: see mobs up to 4 times further away.
   - Biome blend, Better Grass, chunk fade-in, and fancy clouds with a cloud distance setting.
   - Sky and fog options, including Smooth fog that fades distant land into the sunset or sunrise behind it.
 - **Online LAN:** host your world over the internet from Host World. It uses e4mc or a Cloudflare tunnel, and comes with
@@ -47,7 +51,7 @@ memory at launch.
   - Inventory sorting, plus Mouse Tweaks-style dragging and scrolling.
   - A searchable Controls screen and new key bindings.
   - Chat command suggestions.
-  - Stackable resource packs that read pre-1.5, 1.5 and 1.13+ packs.
+  - Stackable resource packs that read pre-1.5, 1.5 and 1.13+ packs, including sounds from 1.7+ packs.
   - World types: Beta 1.7.3 terrain and Legacy Console island sizes.
 - **Smooth single player:** the game and its built-in server tick in step, as single player did before 1.3. Every
   tick you see shows exactly one server tick, so mobs, items and projectiles move evenly and are one tick behind
@@ -135,18 +139,23 @@ memory at launch.
 
 ## What was optimised
 
-Measured on the same PC, render distance 12 unless noted.
+Measured on one PC (Ryzen 5 7600X, Radeon RX 7800 XT, 32 GB RAM, 2560x1440), render distance 12 unless noted. Your
+numbers will be different; compare the before and after.
 
 | Area | Change | Result |
 | --- | --- | --- |
 | Chunk building | Chunks are meshed on up to 4 background threads and drawn from vertex buffers (VBOs), nearest first, within a time budget per frame | ~400 → ~1,100 FPS standing still; ~480 → ~1,450 FPS while loading |
+| Chunk drawing | Chunks live in a few large shared buffers, drawn with one call per buffer instead of one per chunk | Render distance 32, standing still: ~150-200 → ~450 FPS |
 | Cave culling | Only sections the camera can actually see through open space are drawn | Underground ~900 → ~2,400 FPS |
+| Entity culling | Mobs and block entities behind solid blocks are skipped | Fewer draws near caves and in bases |
+| Antialiasing | FXAA and SMAA work on the finished picture instead of drawing every pixel several times | ~10% FPS cost instead of ~50% for MSAA High |
 | Rebuilds | No rebuilds when lava/water only switches between flowing and still, or light is set to the value it already has | Chunk rebuilds while standing still: 3,100 → ~250 per 10 s |
 | Terrain generation | Noise only computed where it is used, branch-free gradients (identical worlds, checked by checksum) | 1.5 → 0.6 ms per chunk |
 | Chunk loading | Chunk caches, faster lighting reads, smarter ore generation | Full chunk load 1.9 → 1.0 ms per chunk |
 | Single player | Chunk packets are no longer compressed for the built-in server; up to 12 packets of chunks per tick | Server tick while loading 24 → 14 ms; all chunks after a teleport in ~1 s instead of 3+ s |
 | Server | Per-chunk scheduled-tick index, chunk lookup cache, faster pathfinding (no chunk loading) | Chunk-load tick 57.6 → ~19 ms; with 300 mobs 10.2 → ~6 ms |
 | Hosting | Autosave and chunks entering view spread over several ticks | Worst server tick while hosting 1,407 → 70 ms |
+| Hosting | Chunks sent at the speed of each player's connection | A friend on a 150 KB/s link gets the whole world in ~25 s instead of being disconnected after 3 s |
 | Simulation distance | Entities and machines far from every player can be frozen, like modern Minecraft (default: vanilla) | Optional |
 | Memory and GC | Runs on Java 21 with ZGC | Garbage collection pauses under 1 ms (up to 12 ms before) |
 | Menus | Title and menus capped at 120 FPS instead of 35 | Smooth scrolling |

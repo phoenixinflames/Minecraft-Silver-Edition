@@ -154,7 +154,23 @@
              if (var1 == EnumOptions.DIFFICULTY) {
                  return var2 + getTranslation(DIFFICULTIES, this.difficulty);
              }
-@@ -489,6 +565,18 @@
+@@ -436,6 +512,15 @@
+     }
+ 
+     public void loadOptions() {
++        this.mcplusLoadOptions();
++        if (System.getProperty("mcplus.autotest") != null) {
++            // mcplus: self-tests run silently (bench.ps1 restores options.txt afterwards)
++            this.musicVolume = 0.0F;
++            this.soundVolume = 0.0F;
++        }
++    }
++
++    private void mcplusLoadOptions() {
+         try {
+             if (!this.optionsFile.exists()) {
+                 return;
+@@ -489,6 +574,18 @@
  
                      if (var3[0].equals("anaglyph3d")) {
                          this.anaglyph = var3[1].equals("true");
@@ -173,7 +189,7 @@
                      }
  
                      if (var3[0].equals("advancedOpengl")) {
-@@ -614,6 +702,11 @@
+@@ -614,6 +711,11 @@
                      }
  
                      if (var3[0].equals("chatWidth")) {
@@ -185,7 +201,7 @@
                          this.chatWidth = this.parseFloat(var3[1]);
                      }
  
-@@ -644,6 +737,7 @@
+@@ -644,6 +746,7 @@
      }
  
      public void saveOptions() {
@@ -193,7 +209,7 @@
          try {
              PrintWriter var1 = new PrintWriter(new FileWriter(this.optionsFile));
              var1.println("music:" + this.musicVolume);
-@@ -658,6 +752,8 @@
+@@ -658,6 +761,8 @@
              var1.println("bobView:" + this.viewBobbing);
              var1.println("anaglyph3d:" + this.anaglyph);
              var1.println("advancedOpengl:" + this.advancedOpengl);
@@ -202,7 +218,7 @@
              var1.println("fpsLimit:" + this.limitFramerate);
              var1.println("difficulty:" + this.difficulty);
              var1.println("fancyGraphics:" + this.fancyGraphics);
-@@ -686,7 +782,8 @@
+@@ -686,7 +791,8 @@
              var1.println("chatHeightFocused:" + this.chatHeightFocused);
              var1.println("chatHeightUnfocused:" + this.chatHeightUnfocused);
              var1.println("chatScale:" + this.chatScale);
@@ -212,7 +228,7 @@
  
              for (int var2 = 0; var2 < this.keyBindings.length; var2++) {
                  var1.println("key_" + this.keyBindings[var2].keyDescription + ":" + this.keyBindings[var2].keyCode);
-@@ -713,6 +810,6 @@
+@@ -713,6 +819,6 @@
      }
  
      public boolean shouldRenderClouds() {

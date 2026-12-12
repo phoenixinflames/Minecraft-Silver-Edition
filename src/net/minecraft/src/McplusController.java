@@ -189,7 +189,7 @@ public final class McplusController {
         Thread t = new Thread(() -> {
             while (true) {
                 try {
-                    if (McplusOptions.controller && pad == null && !fake) {
+                    if (McplusOptions.controller && pad == null && !fake && shouldScan()) {
                         scan();
                     }
                     Thread.sleep(pad == null ? 3000L : 1000L);
@@ -207,6 +207,65 @@ public final class McplusController {
         }, "Controller scan");
         t.setDaemon(true);
         t.start();
+    }
+
+    /** Raw input's list of game controllers when last looked (null: not looked yet). */
+    private static String lastHid;
+    /** Full scans still to try after that list changed (a pad can show there a moment before DirectInput has it). */
+    private static int scansLeft;
+
+    /**
+     * Whether to do a full DirectInput scan now. A scan sets DirectInput up from scratch, which also takes and lets
+     * go of the keyboard and mouse; doing that every 3 s raced DirectInput's own keyboard hook and crashed the game
+     * inside DINPUT8.dll while typing. So scan at startup and when Windows' list of HID devices changes (a pad
+     * switched on or plugged in, also through a wireless adapter), checked through raw input, which touches no device.
+     */
+    private static boolean shouldScan() {
+        if (McplusLinuxPad.LINUX) {
+            return true; // reading /dev/input is harmless
+        }
+        String hid = hidDevices();
+        if (hid == null) {
+            return true; // raw input unavailable: the old way
+        }
+        if (lastHid == null || !hid.equals(lastHid)) {
+            scansLeft = lastHid == null ? 1 : 3;
+            lastHid = hid;
+        }
+        if (scansLeft > 0) {
+            scansLeft--;
+            return true;
+        }
+        return false;
+    }
+
+    /** Handles of every HID device Windows lists (not keyboards or mice), or null if that fails. */
+    static String hidDevices() {
+        try {
+            Class<?> plugin = Class.forName("net.java.games.input.RawInputEnvironmentPlugin");
+            Class<?> queueClass = Class.forName("net.java.games.input.RawInputEventQueue");
+            Class<?> deviceClass = Class.forName("net.java.games.input.RawDevice");
+            java.lang.reflect.Constructor<?> qc = queueClass.getDeclaredConstructor();
+            qc.setAccessible(true);
+            Method enumerate = plugin.getDeclaredMethod("enumerateDevices", queueClass, List.class);
+            enumerate.setAccessible(true);
+            Method getType = deviceClass.getDeclaredMethod("getType");
+            Method getHandle = deviceClass.getDeclaredMethod("getHandle");
+            getType.setAccessible(true);
+            getHandle.setAccessible(true);
+            List<Object> devices = new ArrayList<Object>();
+            enumerate.invoke(null, qc.newInstance(), devices);
+            List<Long> found = new ArrayList<Long>();
+            for (Object d : devices) {
+                if ((Integer) getType.invoke(d) == 2) { // RIM_TYPEHID
+                    found.add((Long) getHandle.invoke(d));
+                }
+            }
+            java.util.Collections.sort(found);
+            return found.toString();
+        } catch (Throwable e) {
+            return null;
+        }
     }
 
     private static void scan() {

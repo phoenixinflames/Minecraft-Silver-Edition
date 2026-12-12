@@ -80,6 +80,8 @@ public final class McplusOptionPages {
                 "A small model of you in the top left, like the console editions.", "Auto: while you sprint, sneak, fly, jump, ride, eat or get hurt."),
             McplusOption.cycle("Hotbar Height", new String[] {"Bottom", "Raised", "Console"}, () -> McplusOptions.hotbarHeight, v -> McplusOptions.hotbarHeight = Math.max(0, Math.min(2, v)), null,
                 "Lifts the hotbar, health and chat off the bottom edge.", "Bottom: at the edge like vanilla. Raised: a little.", "Console: high up like the console editions."),
+            McplusOption.cycle("Name Tags", new String[] {"Vanilla", "Console"}, () -> McplusOptions.consoleNameTags ? 1 : 0, v -> McplusOptions.consoleNameTags = v == 1, null,
+                "How the names above other players look.", "Console: framed in each player's colour, the same colour", "as their arrow on maps. Vanilla: the plain dark box."),
             McplusOption.toggle("Riding Hand Fix", () -> McplusOptions.ridingHandFix, v -> McplusOptions.ridingHandFix = v, null,
                 "While riding a boat, minecart, horse or pig your arm", "in first person stays in its normal place (vanilla", "showed it raised up in front of you)."),
             McplusOption.toggle("Check for Updates", () -> McplusOptions.checkUpdates, v -> McplusOptions.checkUpdates = v, null,
@@ -165,10 +167,15 @@ public final class McplusOptionPages {
                 "Randomly turns grass, dirt, sand and stone tops to hide the tiling grid."),
             McplusOption.cycle("Mipmaps", new String[] {"OFF", "Low", "High", "Max"}, () -> McplusOptions.mipmaps, v -> McplusOptions.mipmaps = v, McplusMipmaps::apply,
                 "Smooths distant textures and stops them shimmering.", "Max also sharpens textures seen at shallow angles."),
-            McplusOption.cycle("Antialiasing", new String[] {"OFF", "2x", "4x", "8x"}, () -> McplusOptions.antialiasing == 0 ? 0 : Integer.numberOfTrailingZeros(McplusOptions.antialiasing),
-                v -> McplusOptions.antialiasing = v == 0 ? 0 : 1 << v, null, "Smooths jagged edges. Changes apply instantly."),
+            McplusOption.cycle("Antialiasing", new String[] {"OFF", "FXAA", "SMAA", "MSAA Low", "MSAA Medium", "MSAA High"},
+                () -> McplusOptions.antialiasing <= 0 ? -McplusOptions.antialiasing : 2 + Integer.numberOfTrailingZeros(McplusOptions.antialiasing),
+                v -> McplusOptions.antialiasing = v <= 2 ? -v : 1 << (v - 2), null, "Smooths jagged edges. Changes apply instantly.",
+                "FXAA and SMAA are fast and also smooth leaves and grass;", "MSAA is sharpest but much slower (High halves FPS)."),
             McplusOption.toggle("Animated Textures", () -> McplusOptions.animatedTextures, v -> McplusOptions.animatedTextures = v, null,
-                "Moving water, lava, fire and portals."));
+                "Moving water, lava, fire and portals."),
+            McplusOption.cycle("Mob Distance", new String[] {"Vanilla", "2x", "3x", "4x"}, () -> McplusOptions.mobDistance - 1, v -> McplusOptions.mobDistance = v + 1, null,
+                "How far away mobs are still drawn, so they don't pop in", "close by. In your own worlds they are also sent from further;",
+                "on servers only up to what the server sends (about 80 blocks)."));
     }
 
     public static GuiScreen effects(GuiScreen parent) {
@@ -203,6 +210,10 @@ public final class McplusOptionPages {
                 "Builds terrain on spare CPU cores instead of between frames:", "much smoother loading. Turn off only if terrain looks wrong."),
             McplusOption.cycle("Chunk Loading", new String[] {"Smooth", "Balanced", "Fast"}, () -> McplusOptions.chunkLoading, v -> McplusOptions.chunkLoading = v, null,
                 "How much time each frame goes to building terrain.", "Smooth: steadiest FPS. Fast: terrain appears quickest.", "Balanced and Fast build extra while you stand still."),
+            McplusOption.toggle("Entity Culling", () -> McplusOptions.entityCulling, v -> McplusOptions.entityCulling = v, null,
+                "Mobs, items, chests, signs and heads hidden behind", "solid blocks aren't drawn. Faster near caves and bases."),
+            McplusOption.toggle("Nearest Chunks First", () -> McplusOptions.nearestChunksFirst, v -> McplusOptions.nearestChunksFirst = v, null,
+                "Terrain loads and generates in a circle outward from you,", "starting where you are when a world opens (vanilla first", "prepared the area around the world spawn, then a square)."),
             McplusOption.toggle("Vertex Buffers", () -> McplusOptions.vertexBuffers, v -> McplusOptions.vertexBuffers = v, () -> mc().renderGlobal.loadRenderers(),
                 "Keeps terrain in compact video memory buffers instead of display", "lists: chunks appear faster and draw a bit quicker. Off = vanilla way."),
             McplusOption.toggle("Cave Culling", () -> McplusOptions.caveCulling, v -> McplusOptions.caveCulling = v, null,
@@ -217,8 +228,8 @@ public final class McplusOptionPages {
     //                                 fancy  ao  blend grass natural mip  aa  anim  sky clouds fog weather particles ambient fade render
     private static final int[][] PRESET_VALUES = {
         {0, 0, 0, 0, 0, 0, 0, 0, 1, 2, 1, 1, 2, 0, 0, 6},
-        {1, 2, 5, 0, 0, 1, 0, 1, 0, 0, 1, 0, 0, 1, 2, 12},
-        {1, 2, 7, 0, 1, 3, 8, 1, 0, 0, 2, 0, 0, 1, 2, 16}}; // Better Grass off in every preset
+        {1, 2, 5, 0, 0, 1, -1, 1, 0, 0, 1, 0, 0, 1, 2, 12},
+        {1, 2, 7, 0, 1, 3, -2, 1, 0, 0, 2, 0, 0, 1, 2, 16}}; // Better Grass off in every preset; aa -1 FXAA, -2 SMAA
 
     private static int[] presetNow() {
         GameSettings g = mc().gameSettings;

@@ -22,7 +22,101 @@
  
          try {
              SoundSystemConfig.addLibrary(LibraryLWJGLOpenAL.class);
-@@ -62,6 +70,7 @@
+@@ -53,8 +61,93 @@
+     public void onResourceManagerReload(ResourceManager var1) {
+         this.stopAllSounds();
+         this.cleanup();
++        this.mcplusReloadSounds();
+         this.tryToSetLibraryAndCodecs();
+     }
++
++    /** mcplus: sound resource packs: sounds they add and their sounds.json, on top of the game's own list. */
++    private void mcplusReloadSounds() {
++        this.soundPoolSounds.mcplusClear();
++        this.soundPoolStreaming.mcplusClear();
++        this.soundPoolMusic.mcplusClear();
++        this.mcplusNetherMusic.mcplusClear();
++        this.mcplusEndMusic.mcplusClear();
++        this.loadSounds();
++        int added = 0;
++        int events = 0;
++        Minecraft mc = Minecraft.getMinecraft();
++        if (mc == null || mc.getResourcePackRepository() == null) {
++            return;
++        }
++        for (Object o : mc.getResourcePackRepository().getRepositoryEntries()) { // bottom of the stack first
++            ResourcePack rp = ((ResourcePackRepositoryEntry)o).getResourcePack();
++            if (!(rp instanceof McplusPackWrap)) {
++                continue;
++            }
++            McplusPackWrap w = (McplusPackWrap)rp;
++            for (String f : w.soundFiles()) {
++                int slash = f.indexOf('/');
++                String rest = f.substring(slash + 1);
++                SoundPool pool;
++                if (f.startsWith("sound/")) {
++                    pool = this.soundPoolSounds;
++                } else if (f.startsWith("records/")) {
++                    pool = this.soundPoolStreaming;
++                } else if (f.startsWith("music/")) {
++                    pool = this.soundPoolMusic;
++                } else if (f.startsWith("sounds/music/game/nether/")) {
++                    pool = this.mcplusNetherMusic;
++                    rest = f.substring("sounds/music/game/nether/".length());
++                } else if (f.startsWith("sounds/music/game/end/")) {
++                    pool = this.mcplusEndMusic;
++                    rest = f.substring("sounds/music/game/end/".length());
++                } else {
++                    continue;
++                }
++                if (!pool.mcplusHas(rest) && rest.indexOf('.') > 0) {
++                    pool.addSound(rest);
++                    added++;
++                }
++            }
++            com.google.gson.JsonObject js = w.soundsJson();
++            if (js != null) {
++                for (java.util.Map.Entry<String, com.google.gson.JsonElement> e : js.entrySet()) {
++                    // 1.7/1.8 event names are 1.6.4's ("step.grass"); later versions renamed them, so only known ones
++                    if (!this.soundPoolSounds.mcplusHasEvent(e.getKey()) || !e.getValue().isJsonObject()) {
++                        continue;
++                    }
++                    com.google.gson.JsonObject ev = e.getValue().getAsJsonObject();
++                    java.util.List<String> files = new java.util.ArrayList<String>();
++                    if (ev.has("sounds") && ev.get("sounds").isJsonArray()) {
++                        for (com.google.gson.JsonElement s : ev.getAsJsonArray("sounds")) {
++                            if (s.isJsonPrimitive()) {
++                                files.add(s.getAsString());
++                            } else if (s.isJsonObject() && s.getAsJsonObject().has("name")
++                                && !"event".equals(s.getAsJsonObject().has("type") ? s.getAsJsonObject().get("type").getAsString() : "")) {
++                                files.add(s.getAsJsonObject().get("name").getAsString());
++                            }
++                        }
++                    }
++                    boolean replace = ev.has("replace") && ev.get("replace").getAsBoolean();
++                    if (!files.isEmpty()) {
++                        this.soundPoolSounds.mcplusSetEvent(e.getKey(), files, replace);
++                        events++;
++                    }
++                }
++            }
++        }
++        mcplusPackSounds = added;
++        mcplusPackEvents = events;
++    }
++
++    /** mcplus self-test: the files a sound name picks from. */
++    java.util.List mcplusEntries(String event) {
++        return this.soundPoolSounds.mcplusEntries(event);
++    }
++
++    /** mcplus self-test: sound files and sounds.json events the packs added at the last reload. */
++    static int mcplusPackSounds;
++    static int mcplusPackEvents;
+ 
+     private void loadSounds() {
+         if (this.fileAssets.isDirectory()) {
+@@ -62,6 +155,7 @@
                  this.loadSoundFile(var3);
              }
          }
@@ -30,7 +124,7 @@
      }
  
      private void loadSoundFile(File var1) {
-@@ -76,6 +85,10 @@
+@@ -76,6 +170,10 @@
                  this.addStreaming(var2);
              } else if ("music".equalsIgnoreCase(var4)) {
                  this.addMusic(var2);
@@ -41,7 +135,7 @@
              }
          }
      }
-@@ -105,13 +118,12 @@
+@@ -105,13 +203,12 @@
  
      public void onSoundOptionsChanged() {
          if (this.loaded) {
@@ -61,7 +155,7 @@
          }
      }
  
-@@ -134,15 +146,93 @@
+@@ -134,15 +231,93 @@
          this.soundPoolMusic.addSound(var1);
      }
  
@@ -158,7 +252,7 @@
                          this.sndSystem.backgroundMusic("BgMusic", var1.getSoundUrl(), var1.getSoundName(), false);
                          this.sndSystem.setVolume("BgMusic", this.options.musicVolume);
                          this.sndSystem.play("BgMusic");
-@@ -321,8 +411,14 @@
+@@ -321,8 +496,14 @@
          }
      }
  
@@ -173,7 +267,7 @@
              SoundPoolEntry var4 = this.soundPoolSounds.getRandomSoundFromSoundPool(var1);
              if (var4 != null && var2 > 0.0F) {
                  this.latestSoundID = (this.latestSoundID + 1) % 256;
-@@ -332,7 +428,7 @@
+@@ -332,7 +513,7 @@
                      var2 = 1.0F;
                  }
  
@@ -182,3 +276,13 @@
                  this.sndSystem.setPitch(var5, var3);
                  this.sndSystem.setVolume(var5, var2 * this.options.soundVolume);
                  this.sndSystem.play(var5);
+@@ -373,6 +554,9 @@
+ 
+     // $VF: synthetic method
+     static SoundSystem func_130080_a(SoundManager var0, SoundSystem var1) {
++        if (System.getProperty("mcplus.autotest") != null) {
++            var1.setMasterVolume(0.0F); // mcplus: self-tests are silent whatever their volume sliders do
++        }
+         return var0.sndSystem = var1;
+     }
+ 

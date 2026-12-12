@@ -58,7 +58,7 @@
                  this.sendPacketToAllTrackingPlayers(new Packet35EntityHeadRotation(this.myEntity.entityId, (byte)var24));
                  this.lastHeadMotion = var24;
              }
-@@ -231,12 +247,19 @@
+@@ -231,12 +247,24 @@
  
      public void tryStartWachingThis(EntityPlayerMP var1) {
          if (var1 != this.myEntity) {
@@ -77,6 +77,11 @@
 +            // Riders' positions aren't sent (they follow their mount), so when the boat went out of range the
 +            // rider stayed where it was last seen: a player sailing away seemed to jump back to the others.
 +            int range = this.myEntity.riddenByEntity instanceof EntityPlayerMP ? Math.max(this.blocksDistanceThreshold, 512) : this.blocksDistanceThreshold;
++            if (this.myEntity instanceof EntityLiving && McplusOptions.mobDistance > 1) {
++                // mcplus: Mob Distance: mobs sent from further away (never past what the players can see)
++                int view = net.minecraft.server.MinecraftServer.getServer().getConfigurationManager().getEntityViewDistance();
++                range = Math.max(range, Math.min(this.blocksDistanceThreshold * Math.min(4, McplusOptions.mobDistance), view));
++            }
 +            if (var2 >= -range
 +                && var2 <= range
 +                && var4 >= -range
@@ -84,7 +89,7 @@
                  if (!this.trackingPlayers.contains(var1) && (this.isPlayerWatchingThisChunk(var1) || this.myEntity.forceSpawn)) {
                      this.trackingPlayers.add(var1);
                      Packet var6 = this.getPacketForThisEntity();
-@@ -314,7 +337,7 @@
+@@ -314,7 +342,7 @@
      }
  
      private boolean isPlayerWatchingThisChunk(EntityPlayerMP var1) {

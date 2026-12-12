@@ -124,7 +124,18 @@
          }
      }
  
-@@ -148,6 +238,44 @@
+@@ -94,6 +184,10 @@
+     }
+ 
+     public void filterChunkLoadQueue(EntityPlayerMP var1) {
++        if (McplusChunkOrder.on()) {
++            McplusChunkOrder.sort(var1); // mcplus: a circle outward, not a square spiral
++            return;
++        }
+         ArrayList var2 = new ArrayList(var1.loadedChunks);
+         int var3 = 0;
+         int var4 = this.playerViewRadius;
+@@ -148,6 +242,44 @@
          }
  
          this.players.remove(var1);

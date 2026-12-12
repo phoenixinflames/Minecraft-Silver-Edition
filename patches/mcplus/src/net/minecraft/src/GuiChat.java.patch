@@ -16,7 +16,7 @@
  
      public GuiChat() {
      }
-@@ -45,10 +54,121 @@
+@@ -45,10 +54,124 @@
      @Override
      public void updateScreen() {
          this.inputField.updateCursorCounter();
@@ -107,6 +107,9 @@
 +        if (name.isEmpty()) {
 +            return null;
 +        }
++        if (name.equals("benchmark")) { // the game's own command, not the server's (McplusBenchmark)
++            return "\u00a77/benchmark - start, or stop and save, a performance recording";
++        }
 +        net.minecraft.server.MinecraftServer srv = net.minecraft.server.MinecraftServer.getServer();
 +        Object cmd = srv.getCommandManager().getCommands().get(name);
 +        if (cmd == null) {
@@ -138,7 +141,7 @@
          this.field_73905_m = false;
          if (var2 == 15) {
              this.completePlayerName();
-@@ -81,10 +201,9 @@
+@@ -81,10 +204,9 @@
          }
      }
  
@@ -151,7 +154,7 @@
          if (var1 != 0) {
              if (var1 > 1) {
                  var1 = 1;
-@@ -104,8 +223,26 @@
+@@ -104,8 +226,26 @@
  
      @Override
      protected void mouseClicked(int var1, int var2, int var3) {
@@ -179,7 +182,7 @@
              if (var4 != null) {
                  URI var5 = var4.getURI();
                  if (var5 != null) {
-@@ -221,12 +358,116 @@
+@@ -221,12 +361,116 @@
  
      @Override
      public void drawScreen(int var1, int var2, float var3) {

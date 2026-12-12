@@ -35,6 +35,8 @@ final class McplusUpdater {
 
     static volatile State state = State.OFF;
     static volatile String latest;
+    /** The latest release's description on GitHub (its changelog, markdown), or null. */
+    static volatile String notes;
     private static volatile String zipUrl;
     static volatile Install install = Install.NONE;
     static volatile float progress;
@@ -76,6 +78,8 @@ final class McplusUpdater {
                 throw new IOException("the latest release has no instance zip");
             }
             latest = tag.replaceFirst("^[vV]", "");
+            JsonElement body = o.get("body");
+            notes = body == null || body.isJsonNull() ? null : body.getAsString();
             zipUrl = url;
             // self-tests can pretend to be an older version
             state = compare(latest, System.getProperty("mcplus.update.current", mcplus.Tweaks.VERSION)) > 0 ? State.NEWER : State.LATEST;

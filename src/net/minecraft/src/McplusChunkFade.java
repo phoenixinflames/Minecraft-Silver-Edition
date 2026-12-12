@@ -108,6 +108,30 @@ public final class McplusChunkFade {
         return !GHOSTS.isEmpty();
     }
 
+    /** Until when chunks appear at once (everything fading at once washed the land out). */
+    private static long noFadeUntil;
+
+    /** A world just opened or the player jumped far: chunks appear at once for 2.5 s. */
+    static void holdFades() {
+        noFadeUntil = Minecraft.getSystemTime() + 2500L;
+    }
+
+    /** When a chunk showing for the first time starts fading in, or 0 for at once. */
+    static long startFor(WorldRenderer wr) {
+        if (durationMs() <= 0L) {
+            return 0L;
+        }
+        long now = Minecraft.getSystemTime();
+        if (now < noFadeUntil) {
+            return 0L;
+        }
+        EntityLivingBase e = Minecraft.getMinecraft().renderViewEntity;
+        if (e != null && wr.distanceToEntitySquared(e) < 32.0F * 32.0F) {
+            return 0L; // right around the player: no see-through land underfoot
+        }
+        return now;
+    }
+
     /** Fade length in ms for the current setting (0 = off). */
     static long durationMs() {
         return McplusOptions.chunkFade == 0 ? 0L : McplusOptions.chunkFade == 1 ? 300L : 750L;

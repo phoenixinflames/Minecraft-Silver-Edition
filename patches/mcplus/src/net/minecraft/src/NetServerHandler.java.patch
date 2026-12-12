@@ -19,3 +19,14 @@
                      this.setPlayerLocation(this.lastPosX, this.lastPosY, this.lastPosZ, var11, var12);
                      return;
                  }
+@@ -315,7 +317,9 @@
+                 }
+             } else if (var1.status == 2) {
+                 this.playerEntity.theItemInWorldManager.uncheckedTryHarvestBlock(var4, var5, var6);
+-                if (var2.getBlockId(var4, var5, var6) != 0) {
++                // mcplus: don't send the block back when it breaks by itself in a few ticks (lag or a slow
++                // connection: it popped back, the crack was gone and players mined it again, then it vanished)
++                if (var2.getBlockId(var4, var5, var6) != 0 && !this.playerEntity.theItemInWorldManager.mcplusFinishing(var4, var5, var6)) {
+                     this.playerEntity.playerNetServerHandler.sendPacketToPlayer(new Packet53BlockChange(var4, var5, var6, var2));
+                 }
+             } else if (var1.status == 1) {

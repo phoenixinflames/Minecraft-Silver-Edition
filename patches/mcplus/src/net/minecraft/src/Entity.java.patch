@@ -1,6 +1,17 @@
 --- a/src/net/minecraft/src/Entity.java
 +++ b/src/net/minecraft/src/Entity.java
-@@ -225,7 +225,10 @@
+@@ -8,6 +8,10 @@
+ public abstract class Entity {
+     private static int nextEntityID;
+     public int entityId;
++    /** mcplus: when McplusOcclusion last checked this, and whether solid blocks hid it then (client). */
++    long mcplusOccAt;
++    boolean mcplusOccHidden;
++    int mcplusOccEpoch;
+     public double renderDistanceWeight;
+     public boolean preventEntitySpawning;
+     public Entity riddenByEntity;
+@@ -225,7 +229,10 @@
              if (this.inPortal) {
                  if (var1.getAllowNether()) {
                      if (this.ridingEntity == null && this.portalCounter++ >= var2) {
@@ -12,7 +23,7 @@
                          this.timeUntilPortal = this.getPortalCooldown();
                          byte var3;
                          if (this.worldObj.provider.dimensionId == -1) {
-@@ -351,6 +354,8 @@
+@@ -351,6 +358,8 @@
              this.posZ = (this.boundingBox.minZ + this.boundingBox.maxZ) / 2.0;
          } else {
              this.worldObj.theProfiler.startSection("move");
@@ -21,7 +32,18 @@
              this.ySize *= 0.4F;
              double var7 = this.posX;
              double var9 = this.posY;
-@@ -984,6 +989,10 @@
+@@ -945,6 +954,10 @@
+     public boolean isInRangeToRenderDist(double var1) {
+         double var3 = this.boundingBox.getAverageEdgeLength();
+         var3 *= 64.0 * this.renderDistanceWeight;
++        if (this instanceof EntityLiving && McplusOptions.mobDistance > 1) {
++            // mcplus: Mob Distance: any mob at least 64 blocks per step (2x: 128), however small
++            var3 = Math.max(var3, 64.0 * Math.min(4, McplusOptions.mobDistance));
++        }
+         return var1 < var3 * var3;
+     }
+ 
+@@ -984,6 +997,10 @@
              var1.setInteger("PortalCooldown", this.timeUntilPortal);
              var1.setLong("UUIDMost", this.entityUniqueID.getMostSignificantBits());
              var1.setLong("UUIDLeast", this.entityUniqueID.getLeastSignificantBits());
@@ -32,7 +54,7 @@
              this.writeEntityToNBT(var1);
              if (this.ridingEntity != null) {
                  NBTTagCompound var2 = new NBTTagCompound("Riding");
-@@ -996,6 +1005,27 @@
+@@ -996,6 +1013,27 @@
              CrashReportCategory var4 = var3.makeCategory("Entity being saved");
              this.addEntityCrashInfo(var4);
              throw new ReportedException(var3);
@@ -60,7 +82,7 @@
          }
      }
  
-@@ -1041,6 +1071,7 @@
+@@ -1041,6 +1079,7 @@
              if (this.shouldSetPosAfterLoading()) {
                  this.setPosition(this.posX, this.posY, this.posZ);
              }
@@ -68,7 +90,7 @@
          } catch (Throwable var5) {
              CrashReport var3 = CrashReport.makeCrashReport(var5, "Loading entity NBT");
              CrashReportCategory var4 = var3.makeCategory("Entity being loaded");
-@@ -1229,6 +1260,11 @@
+@@ -1229,6 +1268,11 @@
          }
      }
  

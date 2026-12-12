@@ -44,7 +44,7 @@ public final class McplusOptions {
     /** 0 off, 1 low, 2 high, 3 max (adds anisotropic filtering). */
     public static int mipmaps = 1; // the Normal preset's level
     /** 0 = off, 2, 4, 8 (needs restart). */
-    public static int antialiasing = 0;
+    public static int antialiasing = -1; // default = Normal preset (FXAA); 2/4/8 multisampling (McplusMsaa), -1 FXAA, -2 SMAA (McplusPostAA)
     /** 0 off, 1 fast, 2 fancy (also makes snowy grass snowy on the sides). */
     public static int betterGrass = 0;
     public static boolean naturalTextures = false;
@@ -78,6 +78,17 @@ public final class McplusOptions {
     public static boolean vignette = true;
     /** Fog Style: true = Smooth (McplusSkyFog: real distance, dusk-coloured by direction, glow below the horizon), false = Classic. */
     public static boolean skyFog = true;
+    /** Performance: chunks load and are sent nearest first in a circle, starting where the player is (McplusChunkOrder). */
+    public static boolean nearestChunksFirst = true;
+    /** Performance: mobs, chests, signs... hidden behind solid blocks aren't drawn (McplusOcclusion). */
+    public static boolean entityCulling = true;
+    /**
+     * Mobs are sent (when we host) and drawn this many times as far as vanilla (1-4): vanilla sends them within
+     * 80 blocks and draws a pig within about 57, so at high render distances they popped in close by.
+     */
+    public static int mobDistance = 2;
+    /** Player name tags: true = Console (a frame in the player's colour), false = Vanilla. */
+    public static boolean consoleNameTags = true;
     /** In game with a controller: what the main buttons do, bottom left (McplusController.drawGameHints). */
     public static boolean padGamePrompts = false; // (was padGameHints, on: renamed so it starts off)
     /** Hotbar, bars and chat off the bottom edge: 0 at the edge (vanilla), 1 a little, 2 high like the console editions. */
