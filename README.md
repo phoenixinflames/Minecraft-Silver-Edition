@@ -17,18 +17,8 @@ memory at launch.
 3. In Prism: **Add Instance → Import**, pick the zip, then **Play**. Prism downloads Minecraft 1.6.4 and Java 21.
 
 ## Features
-- **Console style:** Legacy Console title screen, panoramas, button prompts, menu sounds, crafting and creative menus, a
-  fading hotbar, and a paperdoll.
-- **Players menu (P, or D-pad left):** everyone in the world with their skin's face, ping, and Host/Admin tags. The host
-  can change a player's game mode, make them an admin (commands for them) or kick and ban them; admins can manage
-  ordinary players.
-- **Commands menu (O):** every command you're allowed to use in console-style lists: time, weather,
-  game mode, game rules, teleport (pick players from a list), give, effects and more. Simple ones run straight away,
-  the rest open chat with the command typed in.
 - **Controller support:** Xbox and PlayStation layouts, remappable buttons, D-pad navigation in every menu, an
   on-screen keyboard for typing, and optional in-game button prompts.
-- **Automatic updates:** the title screen tells you when a new version is out, shows what's new, and installs it into
-  your Prism instance for you, keeping your worlds and settings.
 - **Performance:**
   - Background chunk building on several threads, with chunks stored in a few large buffers on the graphics card and
     drawn with one call per buffer (fast even at render distance 32).
@@ -46,6 +36,16 @@ memory at launch.
   - Sky and fog options, including Smooth fog that fades distant land into the sunset or sunrise behind it.
 - **Online LAN:** host your world over the internet from Host World. It uses e4mc or a Cloudflare tunnel, and comes with
   moderation commands.
+- **Automatic updates:** the title screen tells you when a new version is out, shows what's new, and installs it into
+  your Prism instance for you, keeping your worlds and settings.
+- **Console style:** Legacy Console title screen, panoramas, button prompts, menu sounds, crafting and creative menus, a
+  fading hotbar, and a paperdoll.
+- **Players menu (P, or D-pad left):** everyone in the world with their skin's face, ping, and Host/Admin tags. The host
+  can change a player's game mode, make them an admin (commands for them) or kick and ban them; admins can manage
+  ordinary players.
+- **Commands menu (O):** every command you're allowed to use in console-style lists: time, weather,
+  game mode, game rules, teleport (pick players from a list), give, effects and more. Simple ones run straight away,
+  the rest open chat with the command typed in.
 - **Quality of life:**
   - Simple automatic updates.
   - Inventory sorting, plus Mouse Tweaks-style dragging and scrolling.
