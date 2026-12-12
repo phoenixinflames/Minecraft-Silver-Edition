@@ -690,6 +690,10 @@ public final class McplusAutoTest {
                         mc.thePlayer.sendChatMessage("/time set 18000");
                         mc.thePlayer.sendChatMessage("/gamerule doDaylightCycle false");
                         mc.thePlayer.sendChatMessage("/difficulty 0"); // no monsters in the dark rooms
+                        McplusOptions.colouredLight = true; // off unless the Fancy preset is on
+                        McplusOptions.dynamicLights = true;
+                        McplusColorLight.update();
+                        mc.renderGlobal.loadRenderers();
                         next(400);
                     } else if (elapsed() > 3000 && OCCL) {
                         // a closed stone room 16-26 blocks ahead in the sky: 30 pigs, 40 chests, 20 signs inside

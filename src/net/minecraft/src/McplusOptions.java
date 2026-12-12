@@ -83,10 +83,10 @@ public final class McplusOptions {
     /** Performance: mobs, chests, signs... hidden behind solid blocks aren't drawn (McplusOcclusion). */
     public static boolean entityCulling = true;
     /** Graphics: light sources light their surroundings in their own colour (McplusColorLight). */
-    public static boolean colouredLight = true;
+    public static boolean colouredLight = false; // on in the Fancy preset
     /** How far coloured light is from white: 0 white, 1 normal, 2 twice as much. */
     public static float colourIntensity = 1.0F;
-    public static boolean dynamicLights = true;
+    public static boolean dynamicLights = false;
     /**
      * Mobs are sent (when we host) and drawn this many times as far as vanilla (1-4): vanilla sends them within
      * 80 blocks and draws a pig within about 57, so at high render distances they popped in close by.

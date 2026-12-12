@@ -235,15 +235,16 @@ public final class McplusOptionPages {
     private static int pendingPreset = -1;
     //                                 fancy  ao  blend grass natural mip  aa  anim  sky clouds fog weather particles ambient fade render
     private static final int[][] PRESET_VALUES = {
-        {0, 0, 0, 0, 0, 0, 0, 0, 1, 2, 1, 1, 2, 0, 0, 6},
-        {1, 2, 5, 0, 0, 1, -1, 1, 0, 0, 1, 0, 0, 1, 2, 12},
-        {1, 2, 7, 0, 1, 3, -2, 1, 0, 0, 2, 0, 0, 1, 2, 16}}; // Better Grass off in every preset; aa -1 FXAA, -2 SMAA
+        {0, 0, 0, 0, 0, 0, 0, 0, 1, 2, 1, 1, 2, 0, 0, 6, 0, 0},
+        {1, 2, 5, 0, 0, 1, -1, 1, 0, 0, 1, 0, 0, 1, 2, 12, 0, 0},
+        {1, 2, 7, 0, 1, 3, -2, 1, 0, 0, 2, 0, 0, 1, 2, 16, 1, 1}}; // Better Grass off in every preset; aa -1 FXAA, -2 SMAA; coloured and dynamic light only Fancy
 
     private static int[] presetNow() {
         GameSettings g = mc().gameSettings;
         return new int[] {g.fancyGraphics ? 1 : 0, g.ambientOcclusion, g.mcplusBiomeBlend, McplusOptions.betterGrass, McplusOptions.naturalTextures ? 1 : 0,
             McplusOptions.mipmaps, McplusOptions.antialiasing, McplusOptions.animatedTextures ? 1 : 0, McplusOptions.sky, McplusOptions.clouds,
-            McplusOptions.fog, McplusOptions.weather, g.particleSetting, McplusOptions.ambientParticles ? 1 : 0, McplusOptions.chunkFade, g.mcplusRenderChunks};
+            McplusOptions.fog, McplusOptions.weather, g.particleSetting, McplusOptions.ambientParticles ? 1 : 0, McplusOptions.chunkFade, g.mcplusRenderChunks,
+            McplusOptions.colouredLight ? 1 : 0, McplusOptions.dynamicLights ? 1 : 0};
     }
 
     /** Which preset the settings match, or -1 (Custom). */
@@ -290,6 +291,9 @@ public final class McplusOptionPages {
         McplusOptions.chunkFade = v[14];
         g.mcplusRenderChunks = v[15];
         g.mcplusSyncRenderDistance();
+        McplusOptions.colouredLight = v[16] == 1;
+        McplusOptions.dynamicLights = v[17] == 1;
+        McplusColorLight.update();
         g.saveOptions();
         McplusOptions.save();
         McplusMipmaps.apply();

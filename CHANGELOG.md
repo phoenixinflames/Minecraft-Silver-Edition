@@ -3,14 +3,14 @@
 ## 1.4
 
 ### New
-- **Coloured Lighting** (Video Settings > Graphics, on): light now has colour. Torches, fire and glowstone glow warm,
+- **Coloured Lighting** (Video Settings > Graphics; on with the Fancy preset): light now has colour. Torches, fire and glowstone glow warm,
   lava and jack o'lanterns orange, redstone red, Nether portals purple, beacons and ender chests cyan. The colour
   fades with the light, blends where lights meet, and also falls on mobs, players, dropped items, chests, your hand and
   particles (only where the light is stronger than daylight). The surfaces of glowing blocks keep their own colours.
   Nether portals also light up more of their surroundings.
 - **Colour Intensity** (Video Settings > Graphics): how strong the colours are, from 0% (white light, like vanilla) to
   200%.
-- **Dynamic Lights** (Video Settings > Graphics, on): a torch, glowstone, lava bucket or other glowing item lights up
+- **Dynamic Lights** (Video Settings > Graphics; on with the Fancy preset): a torch, glowstone, lava bucket or other glowing item lights up
   the area around you while you hold it, and around it when dropped. Burning mobs, blazes, magma cubes, fireballs,
   primed TNT and explosions light up their surroundings too. The light takes the item's colour with Coloured Lighting
   on.
