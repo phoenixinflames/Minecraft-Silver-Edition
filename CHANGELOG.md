@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.5
+
+### Changes
+- The console crafting menu looks like the Xbox 360 edition's: rounded panel corners, tabs across the whole top, sunken
+  recipe and inventory boxes, no gaps or shading between slots. The other console menus get the same rounded panels.
+- **Smooth lighting on paintings** (with Smooth Lighting on): light and colour fade evenly across a painting instead of
+  changing square by square.
+
+### Fixes
+- Paintings and item frames right under a ceiling took no colour from Coloured Lighting until a dynamic light came near.
+
 ## 1.4
 
 ### New

@@ -259,7 +259,7 @@ public class GuiMcplusCreative extends GuiContainer {
         int x = this.guiLeft;
         int y = this.guiTop;
         GL11.glDisable(GL11.GL_LIGHTING);
-        McplusConsoleUi.tabs(this.mc, ICONS, tab, x, TAB, x, y, W, H);
+        McplusConsoleUi.tabs(this.mc, ICONS, tab, x, y, W, H);
         String title = NAMES[tab];
         this.fontRenderer.drawString(title, x + (W - this.fontRenderer.getStringWidth(title)) / 2, y + McplusConsoleUi.TAB_H + 6, McplusConsoleUi.TEXT);
         for (int r = 0; r < ROWS; r++) {

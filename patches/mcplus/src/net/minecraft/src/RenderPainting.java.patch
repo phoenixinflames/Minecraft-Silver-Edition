@@ -1,0 +1,124 @@
+--- a/src/net/minecraft/src/RenderPainting.java
++++ b/src/net/minecraft/src/RenderPainting.java
+@@ -39,6 +39,13 @@
+         float var18 = 0.7519531F;
+         float var19 = 0.0F;
+         float var20 = 0.0625F;
++        // mcplus: with Smooth Lighting the picture's corners are lit (and coloured) like smooth-lit blocks, so light
++        // fades across it instead of stepping from square to square
++        boolean smooth = Minecraft.getMinecraft().gameSettings.ambientOcclusion != 0;
++        if (smooth) {
++            this.mcplusLightCorners(var1, var2 / 16, var3 / 16, var6, var7);
++            McplusColorLight.tintOff(); // the colour goes on per corner instead
++        }
+ 
+         for (int var21 = 0; var21 < var2 / 16; var21++) {
+             for (int var22 = 0; var22 < var3 / 16; var22++) {
+@@ -46,7 +53,7 @@
+                 float var24 = var6 + var21 * 16;
+                 float var25 = var7 + (var22 + 1) * 16;
+                 float var26 = var7 + var22 * 16;
+-                this.func_77008_a(var1, (var23 + var24) / 2.0F, (var25 + var26) / 2.0F);
++                int mcplusFlat = this.func_77008_a(var1, (var23 + var24) / 2.0F, (var25 + var26) / 2.0F);
+                 float var27 = (var4 + var2 - var21 * 16) / 256.0F;
+                 float var28 = (var4 + var2 - (var21 + 1) * 16) / 256.0F;
+                 float var29 = (var5 + var3 - var22 * 16) / 256.0F;
+@@ -54,10 +61,20 @@
+                 Tessellator var31 = Tessellator.instance;
+                 var31.startDrawingQuads();
+                 var31.setNormal(0.0F, 0.0F, -1.0F);
++                int mcplusRows = var3 / 16 + 1;
++                this.mcplusCorner(var31, smooth, (var21 + 1) * mcplusRows + var22);
+                 var31.addVertexWithUV(var23, var26, -var8, var28, var29);
++                this.mcplusCorner(var31, smooth, var21 * mcplusRows + var22);
+                 var31.addVertexWithUV(var24, var26, -var8, var27, var29);
++                this.mcplusCorner(var31, smooth, var21 * mcplusRows + var22 + 1);
+                 var31.addVertexWithUV(var24, var25, -var8, var27, var30);
++                this.mcplusCorner(var31, smooth, (var21 + 1) * mcplusRows + var22 + 1);
+                 var31.addVertexWithUV(var23, var25, -var8, var28, var30);
++                if (smooth) {
++                    // back and frame: the square's own light, untinted, as before
++                    var31.setBrightness(mcplusFlat);
++                    var31.setColorOpaque_F(1.0F, 1.0F, 1.0F);
++                }
+                 var31.setNormal(0.0F, 0.0F, 1.0F);
+                 var31.addVertexWithUV(var23, var25, var8, var9, var11);
+                 var31.addVertexWithUV(var24, var25, var8, var10, var11);
+@@ -88,7 +105,68 @@
+         }
+     }
+ 
+-    private void func_77008_a(EntityPainting var1, float var2, float var3) {
++    // ---- mcplus: smooth lighting on the picture
++
++    private int[] mcplusLight = new int[0];
++    private float[] mcplusColour = new float[0];
++    private final float[] mcplusTmp = new float[3];
++
++    /**
++     * Light and colour for every corner of the picture's squares (columns x rows + 1 each way): the average of the
++     * blocks in front of the wall that touch the corner (solid ones left out), plus dynamic lights.
++     */
++    private void mcplusLightCorners(EntityPainting p, int cols, int rows, float left, float bottom) {
++        World w = this.renderManager.worldObj;
++        int n = (cols + 1) * (rows + 1);
++        if (this.mcplusLight.length < n) {
++            this.mcplusLight = new int[n];
++            this.mcplusColour = new float[n * 3];
++        }
++        int dir = p.hangingDirection;
++        for (int i = 0; i <= cols; i++) {
++            float h = (left + i * 16) / 16.0F; // along the wall, as func_77008_a measures it
++            for (int j = 0; j <= rows; j++) {
++                double x = p.posX, z = p.posZ;
++                double y = p.posY + (bottom + j * 16) / 16.0F;
++                if (dir == 2) x += h;
++                if (dir == 1) z -= h;
++                if (dir == 0) x -= h;
++                if (dir == 3) z += h;
++                int bx0 = MathHelper.floor_double(x), bz0 = MathHelper.floor_double(z);
++                int block = 0, sky = 0, m = 0;
++                for (int k = 0; k < 4; k++) {
++                    double a = (k & 1) == 0 ? -0.5 : 0.5;
++                    int by = MathHelper.floor_double(y + ((k & 2) == 0 ? -0.5 : 0.5));
++                    int bx = dir == 0 || dir == 2 ? MathHelper.floor_double(x + a) : bx0;
++                    int bz = dir == 1 || dir == 3 ? MathHelper.floor_double(z + a) : bz0;
++                    if (Block.opaqueCubeLookup[w.getBlockId(bx, by, bz)]) {
++                        continue;
++                    }
++                    int v = w.getLightBrightnessForSkyBlocks(bx, by, bz, 0);
++                    block += v & 0xFFFF;
++                    sky += v >>> 16;
++                    m++;
++                }
++                int v = m == 0 ? w.getLightBrightnessForSkyBlocks(bx0, MathHelper.floor_double(y), bz0, 0) : (sky / m) << 16 | block / m;
++                v = McplusDynamicLight.brighten(v, x, y, z);
++                int c = i * (rows + 1) + j;
++                this.mcplusLight[c] = v;
++                if (!McplusColorLight.tintColour(w, x, y, z, v, this.mcplusTmp)) {
++                    this.mcplusTmp[0] = this.mcplusTmp[1] = this.mcplusTmp[2] = 1.0F;
++                }
++                System.arraycopy(this.mcplusTmp, 0, this.mcplusColour, c * 3, 3);
++            }
++        }
++    }
++
++    private void mcplusCorner(Tessellator t, boolean smooth, int c) {
++        if (smooth) {
++            t.setBrightness(this.mcplusLight[c]);
++            t.setColorOpaque_F(this.mcplusColour[c * 3], this.mcplusColour[c * 3 + 1], this.mcplusColour[c * 3 + 2]);
++        }
++    }
++
++    private int func_77008_a(EntityPainting var1, float var2, float var3) {
+         int var4 = MathHelper.floor_double(var1.posX);
+         int var5 = MathHelper.floor_double(var1.posY + var3 / 16.0F);
+         int var6 = MathHelper.floor_double(var1.posZ);
+@@ -113,6 +191,7 @@
+         int var9 = var7 / 65536;
+         OpenGlHelper.setLightmapTextureCoords(OpenGlHelper.lightmapTexUnit, var8, var9);
+         GL11.glColor3f(1.0F, 1.0F, 1.0F);
++        return var7;
+     }
+ 
+     // $VF: synthetic method

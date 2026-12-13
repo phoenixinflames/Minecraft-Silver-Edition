@@ -1244,7 +1244,7 @@ public final class McplusAutoTest {
                         for (int x = -14; x <= 14; x++) {
                             for (int z = -6; z <= 6; z++) {
                                 for (int y = 0; y < 7; y++) {
-                                    w.setBlock(px + x, py + y, pz + z, y == 0 || z == 6 ? Block.stoneBrick.blockID : 0, 0, 2);
+                                    w.setBlock(px + x, py + y, pz + z, y == 0 || z == 6 || y == 4 ? Block.stoneBrick.blockID : 0, 0, 2);
                                 }
                             }
                         }
@@ -1253,8 +1253,13 @@ public final class McplusAutoTest {
                         for (int i = 0; i < arts.length; i++) {
                             w.spawnEntityInWorld(new EntityPainting(w, px + xs[i], py + 2, pz + 6, 2, arts[i]));
                         }
+                        // a roof right over them and torches: vanilla took the paintings' light from the roof (dark, no colour)
+                        for (int x = -12; x <= 12; x += 4) {
+                            w.setBlock(px + x, py + 1, pz + 4, Block.torchWood.blockID, 5, 3);
+                        }
                     });
                     mc.thePlayer.sendChatMessage("/tp " + px + " " + (py + 1) + " " + (pz - 4));
+                    mc.thePlayer.sendChatMessage("/time set 18000");
                     next(361);
                     break;
                 }
@@ -1284,6 +1289,7 @@ public final class McplusAutoTest {
                                 bad.add(d);
                             }
                             line("  painting " + d);
+                            line("    tint: vanilla light " + McplusColorLight.tintDebug(c, false) + ", ours " + McplusColorLight.tintDebug(c, true));
                         }
                         line("paintings client vs server: " + n + " seen, " + (bad.isEmpty() && n > 0 ? "PASS" : "FAIL " + bad));
                         mc.displayGuiScreen(null); // the minimised window opens the pause menu meanwhile

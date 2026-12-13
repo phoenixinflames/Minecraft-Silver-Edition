@@ -742,6 +742,35 @@ final class McplusColorLight {
     }
 
     /**
+     * The light an entity's tint is weighed by: what it is drawn with, except for paintings and item frames, whose
+     * light vanilla reads from just above their top edge (often the ceiling, which is dark, so they took no colour);
+     * for those the block at their middle.
+     */
+    static int tintLight(Entity e, int drawn, double x, double y, double z) {
+        if (!(e instanceof EntityHanging)) {
+            return drawn;
+        }
+        int v = e.worldObj.getLightBrightnessForSkyBlocks(MathHelper.floor_double(x), MathHelper.floor_double(y), MathHelper.floor_double(z), 0);
+        return McplusDynamicLight.brighten(v, x, y, z);
+    }
+
+    /** The colour coloured light gives a point with light `packed`, into out; false when white. */
+    static boolean tintColour(World w, double x, double y, double z, int packed, float[] out) {
+        return tintFor(w, x, y, z, packed, out);
+    }
+
+    /** Self-test: the tint a hanging entity gets ("white" or r/g/b), with its light read our way or vanilla's. */
+    static String tintDebug(Entity e, boolean ours) {
+        double y = e.posY + e.height * 0.5;
+        int drawn = McplusDynamicLight.brighten(e.getBrightnessForRender(1.0F), e.posX, y, e.posZ);
+        float[] o = new float[3];
+        if (!tintFor(e.worldObj, e.posX, y, e.posZ, ours ? tintLight(e, drawn, e.posX, e.posY, e.posZ) : drawn, o)) {
+            return "white (block light " + ((ours ? tintLight(e, drawn, e.posX, e.posY, e.posZ) : drawn) >> 4 & 15) + ")";
+        }
+        return String.format("%.2f/%.2f/%.2f", o[0], o[1], o[2]);
+    }
+
+    /**
      * Before a mob, player, block entity or the hand is drawn: texture unit 2 multiplies everything drawn after
      * the light map by the light's colour (a 1x1 white texture combined with a constant colour), so it works for
      * every renderer whatever colours it sets itself. tintOff afterwards.

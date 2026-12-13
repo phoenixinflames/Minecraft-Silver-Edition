@@ -45,10 +45,11 @@ public class GuiMcplusCrafting extends GuiContainer {
     private int py;
     private static final int W = 296;
     private static final int H = 218;
-    private static final int TAB = 42;
     private static final int STRIP = 14;
     private static final int STRIP_Y = 66; // the pop-up above the chosen item stays clear of the tabs
     private static final int LOW_Y = 118;
+    /** Over things you can't make yet: faded into the slot, like the console editions. */
+    private static final int GREYED = 0xA08B8B8B;
     private long nextCraft;
 
     /** One craftable thing. */
@@ -628,7 +629,7 @@ public class GuiMcplusCrafting extends GuiContainer {
     protected void mouseClicked(int x, int y, int button) {
         for (int c = 0; c < CATS; c++) {
             int tx = this.tabX(c);
-            if (x >= tx && x < tx + TAB - 1 && y >= this.py && y < this.py + McplusConsoleUi.TAB_H) {
+            if (x >= tx && x < this.tabX(c + 1) && y >= this.py && y < this.py + McplusConsoleUi.TAB_H) {
                 this.setCategory(c);
                 return;
             }
@@ -694,7 +695,7 @@ public class GuiMcplusCrafting extends GuiContainer {
     // ---- drawing ----
 
     private int tabX(int c) {
-        return this.px + (W - CATS * TAB) / 2 + c * TAB;
+        return McplusConsoleUi.tabLeft(this.px, W, CATS, c);
     }
 
     private int firstVisible() {
@@ -728,13 +729,12 @@ public class GuiMcplusCrafting extends GuiContainer {
         this.drawDefaultBackground();
         GL11.glDisable(GL11.GL_DEPTH_TEST);
         Entry cur = this.current();
-        McplusConsoleUi.tabs(this.mc, ICONS, category, this.tabX(0), TAB, this.px, this.py, W, H);
+        McplusConsoleUi.tabs(this.mc, ICONS, category, this.px, this.py, W, H);
         String title = CATEGORY_NAMES[category] + (craftableOnly ? " (craftable)" : "");
         this.fontRenderer.drawString(title, this.px + (W - this.fontRenderer.getStringWidth(title)) / 2, this.py + McplusConsoleUi.TAB_H + 6, 0x404040);
         // the strip: one slot per kind of thing
         int first = this.firstVisible();
         int sy = this.py + STRIP_Y;
-        drawRect(this.stripX(0) - 1, sy - 1, this.stripX(STRIP - 1) + 21, sy + 21, 0xFF373737);
         for (int i = 0; i < STRIP; i++) {
             McplusConsoleUi.slot(this.stripX(i), sy, 20, 0xFF8B8B8B);
         }
@@ -744,7 +744,7 @@ public class GuiMcplusCrafting extends GuiContainer {
             int sx = this.stripX(i);
             this.item(e.out, sx + 2, sy + 2, false);
             if (!this.canMake(e)) {
-                drawRect(sx + 1, sy + 1, sx + 19, sy + 19, 0x90707070);
+                drawRect(sx + 1, sy + 1, sx + 19, sy + 19, GREYED);
             }
         }
         if (first > 0) {
@@ -755,11 +755,11 @@ public class GuiMcplusCrafting extends GuiContainer {
         }
         // lower left: what it takes
         int ly = this.py + LOW_Y;
-        McplusConsoleUi.panel(this.px + 2, ly, 118, H - LOW_Y - 2);
+        McplusConsoleUi.inset(this.px + 4, ly, 116, H - LOW_Y - 4);
         boolean ok = cur != null && this.canMake(cur);
         if (cur != null) {
             String name = this.fontRenderer.trimStringToWidth(cur.out.getDisplayName(), 110);
-            this.fontRenderer.drawString(name, this.px + 61 - this.fontRenderer.getStringWidth(name) / 2, ly + 6, ok ? 0x404040 : 0x8A2020);
+            this.fontRenderer.drawString(name, this.px + 61 - this.fontRenderer.getStringWidth(name) / 2, ly + 6, 0x404040);
         }
         int gw = this.table ? 3 : 2;
         int gx = this.px + 10 + (3 - gw) * 9;
@@ -786,11 +786,11 @@ public class GuiMcplusCrafting extends GuiContainer {
             }
         }
         // arrow
-        int ax = this.px + 68;
+        int ax = this.px + 67;
         int ay = ly + 46;
-        drawRect(ax, ay - 1, ax + 9, ay + 2, 0xFF555555);
-        for (int r = 0; r < 5; r++) {
-            drawRect(ax + 9 + r, ay - 4 + r, ax + 10 + r, ay + 5 - r, 0xFF555555);
+        drawRect(ax, ay - 2, ax + 7, ay + 3, 0xFF8E8E8E);
+        for (int r = 0; r < 7; r++) {
+            drawRect(ax + 7 + r, ay - 6 + r, ax + 8 + r, ay + 7 - r, 0xFF8E8E8E);
         }
         McplusConsoleUi.slot(this.px + 84, ly + 34, 26, ok || cur == null ? 0xFF8B8B8B : McplusConsoleUi.MISSING);
         if (cur != null) {
@@ -800,11 +800,11 @@ public class GuiMcplusCrafting extends GuiContainer {
             }
         }
         // lower right: inventory
-        int ix0 = this.px + 122;
-        McplusConsoleUi.panel(ix0, ly, W - 124, H - LOW_Y - 2);
+        int ix0 = this.px + 123;
+        McplusConsoleUi.inset(ix0, ly, W - 127, H - LOW_Y - 4);
         String invName = I18n.getString("container.inventory");
-        this.fontRenderer.drawString(invName, ix0 + (W - 124 - this.fontRenderer.getStringWidth(invName)) / 2, ly + 6, 0x404040);
-        int ix = ix0 + (W - 124 - 162) / 2;
+        this.fontRenderer.drawString(invName, ix0 + (W - 127 - this.fontRenderer.getStringWidth(invName)) / 2, ly + 6, 0x404040);
+        int ix = ix0 + (W - 127 - 162) / 2;
         int iy = ly + 18;
         ItemStack[] inv = this.player.inventory.mainInventory;
         for (int i = 0; i < 36; i++) {
@@ -833,21 +833,21 @@ public class GuiMcplusCrafting extends GuiContainer {
                 this.item(up.out, sx + 2, sy - 19, false);
                 this.item(down.out, sx + 2, sy + 23, false);
                 if (!this.canMake(up)) {
-                    drawRect(sx + 1, sy - 20, sx + 19, sy - 2, 0x90707070);
+                    drawRect(sx + 1, sy - 20, sx + 19, sy - 2, GREYED);
                 }
                 if (!this.canMake(down)) {
-                    drawRect(sx + 1, sy + 22, sx + 19, sy + 40, 0x90707070);
+                    drawRect(sx + 1, sy + 22, sx + 19, sy + 40, GREYED);
                 }
                 GL11.glClear(GL11.GL_DEPTH_BUFFER_BIT);
             }
-            // chosen: a dark green-grey frame like the console editions
-            drawRect(sx - 2, sy - 2, sx + 22, sy + 22, 0xFF4A5A4A);
-            drawRect(sx - 1, sy - 1, sx + 21, sy + 21, 0xFF6E7E6E);
-            McplusConsoleUi.slot(sx, sy, 20, 0xFF9A9A9A);
+            // chosen: a dark frame with a light line inside, like the console editions
+            drawRect(sx - 1, sy - 1, sx + 21, sy + 21, 0xFF3A3A3A);
+            drawRect(sx, sy, sx + 20, sy + 20, 0xFFBDBDBD);
+            drawRect(sx + 1, sy + 1, sx + 19, sy + 19, 0xFF8B8B8B);
             if (cur != null) {
                 this.item(cur.out, sx + 2, sy + 2, false);
                 if (!ok) {
-                    drawRect(sx + 1, sy + 1, sx + 19, sy + 19, 0x90707070); // greyed like the rest of the row
+                    drawRect(sx + 1, sy + 1, sx + 19, sy + 19, GREYED); // greyed like the rest of the row
                 }
             }
         }

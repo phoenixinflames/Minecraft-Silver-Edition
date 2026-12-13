@@ -26,14 +26,54 @@ final class McplusConsoleUi {
         }
     }
 
-    /** Raised light-grey panel with a black edge. */
+    static final int FILL = 0xFFC6C6C6;
+    /** Inside the crafting menu's two lower boxes: a little darker than the panel. */
+    static final int INSET = 0xFFA8A8A8;
+    private static final int BLACK = 0xFF000000;
+    private static final int WHITE = 0xFFFFFFFF;
+    private static final int SHADE = 0xFF555555;
+
+    /** Raised light-grey panel shaped like vanilla's container backgrounds: black edge with rounded corners, white bevel top left, dark bevel bottom right. */
     static void panel(int x, int y, int w, int h) {
-        Gui.drawRect(x, y, x + w, y + h, 0xFF000000);
-        Gui.drawRect(x + 1, y + 1, x + w - 1, y + h - 1, 0xFFC6C6C6);
-        Gui.drawRect(x + 1, y + 1, x + w - 2, y + 3, 0xFFFFFFFF);
-        Gui.drawRect(x + 1, y + 1, x + 3, y + h - 2, 0xFFFFFFFF);
-        Gui.drawRect(x + 3, y + h - 3, x + w - 1, y + h - 1, 0xFF555555);
-        Gui.drawRect(x + w - 3, y + 3, x + w - 1, y + h - 1, 0xFF555555);
+        shape(x, y, w, h, true, WHITE, FILL, SHADE);
+    }
+
+    /** A sunken box (dark line top left, white bottom right), like a big slot. */
+    static void inset(int x, int y, int w, int h) {
+        slot(x, y, w, h, INSET);
+    }
+
+    /**
+     * Vanilla's panel, pixel for pixel: corners rounded by 2 pixels on the left and 3 on the right at the top (the
+     * other way round at the bottom). Without a bottom the sides run straight down to y + h (tabs).
+     */
+    private static void shape(int x, int y, int w, int h, boolean bottom, int hi, int fill, int lo) {
+        int r = x + w;
+        int b = y + h;
+        int body = bottom ? b - 3 : b;
+        Gui.drawRect(x + 2, y, r - 3, y + 1, BLACK);
+        Gui.drawRect(x + 1, y + 1, x + 2, y + 2, BLACK);
+        Gui.drawRect(x + 2, y + 1, r - 3, y + 2, hi);
+        Gui.drawRect(r - 3, y + 1, r - 2, y + 2, BLACK);
+        Gui.drawRect(x, y + 2, x + 1, body, BLACK);
+        Gui.drawRect(x + 1, y + 2, r - 3, y + 3, hi);
+        Gui.drawRect(r - 3, y + 2, r - 2, y + 3, fill);
+        Gui.drawRect(r - 2, y + 2, r - 1, y + 3, BLACK);
+        Gui.drawRect(x + 1, y + 3, x + 3, body, hi);
+        Gui.drawRect(x + 3, y + 3, r - 3, body, fill);
+        Gui.drawRect(x + 3, y + 3, x + 4, y + 4, hi);
+        Gui.drawRect(r - 3, y + 3, r - 1, body, lo);
+        Gui.drawRect(r - 1, y + 3, r, bottom ? b - 2 : b, BLACK);
+        if (bottom) {
+            Gui.drawRect(r - 4, b - 4, r - 3, b - 3, lo);
+            Gui.drawRect(x + 1, b - 3, x + 2, b - 2, BLACK);
+            Gui.drawRect(x + 2, b - 3, x + 3, b - 2, fill);
+            Gui.drawRect(x + 3, b - 3, r - 1, b - 2, lo);
+            Gui.drawRect(x + 2, b - 2, x + 3, b - 1, BLACK);
+            Gui.drawRect(x + 3, b - 2, r - 2, b - 1, lo);
+            Gui.drawRect(r - 2, b - 2, r - 1, b - 1, BLACK);
+            Gui.drawRect(x + 3, b - 1, r - 2, b, BLACK);
+        }
     }
 
     /** Sunken item slot. */
@@ -41,9 +81,14 @@ final class McplusConsoleUi {
         slot(x, y, size, size, fill);
     }
 
+    /** Vanilla's slot: dark line along the top and left, white along the bottom and right, the two other corners in the fill. */
     static void slot(int x, int y, int w, int h, int fill) {
-        Gui.drawRect(x, y, x + w, y + h, 0xFF373737);
-        Gui.drawRect(x + 1, y + 1, x + w, y + h, 0xFFFFFFFF);
+        Gui.drawRect(x, y, x + w - 1, y + 1, 0xFF373737);
+        Gui.drawRect(x, y + 1, x + 1, y + h - 1, 0xFF373737);
+        Gui.drawRect(x + 1, y + h - 1, x + w, y + h, WHITE);
+        Gui.drawRect(x + w - 1, y + 1, x + w, y + h - 1, WHITE);
+        Gui.drawRect(x + w - 1, y, x + w, y + 1, fill);
+        Gui.drawRect(x, y + h - 1, x + 1, y + h, fill);
         Gui.drawRect(x + 1, y + 1, x + w - 1, y + h - 1, fill);
     }
 
@@ -88,13 +133,12 @@ final class McplusConsoleUi {
 
     /** The console editions' little yellow "!" in the corner of a slot. */
     static void badge(int x, int y) {
-        Gui.drawRect(x, y, x + 7, y + 8, 0xFF000000);
-        Gui.drawRect(x + 1, y + 1, x + 6, y + 7, ARROW);
-        Gui.drawRect(x + 3, y + 2, x + 4, y + 5, 0xFF000000);
-        Gui.drawRect(x + 3, y + 6, x + 4, y + 7, 0xFF000000);
+        Gui.drawRect(x, y, x + 8, y + 9, BLACK);
+        Gui.drawRect(x + 1, y + 1, x + 7, y + 8, ARROW);
+        Gui.drawRect(x + 3, y + 2, x + 5, y + 5, BLACK);
+        Gui.drawRect(x + 3, y + 6, x + 5, y + 7, BLACK);
     }
 
-    /** Tabs along the top of a panel (the panel's top edge at y + 24): the chosen one raised and joined to it. */
     /** Height of the category tabs above a panel. */
     static final int TAB_H = 30;
 
@@ -157,21 +201,44 @@ final class McplusConsoleUi {
         t.draw();
     }
 
-    static void tabs(Minecraft mc, ResourceLocation[] icons, int chosen, int tabX0, int tabW, int panelX, int y, int panelW, int panelH) {
-        for (int c = 0; c < icons.length; c++) {
+    /** Left edge of tab c of n spread over the whole width of a panel (the last one ends at its right edge). */
+    static int tabLeft(int x, int w, int n, int c) {
+        return x + c * w / n;
+    }
+
+    /**
+     * A panel with tabs along its top (the panel's top edge at y + TAB_H), side by side across its whole width
+     * with rounded tops; the chosen one is taller, in the panel's colours, and opens into it.
+     */
+    static void tabs(Minecraft mc, ResourceLocation[] icons, int chosen, int x, int y, int w, int h) {
+        int n = icons.length;
+        for (int c = 0; c < n; c++) {
             if (c != chosen) {
-                panel(tabX0 + c * tabW, y + 3, tabW - 1, TAB_H);
+                int tx = tabLeft(x, w, n, c);
+                shape(tx, y + 2, tabLeft(x, w, n, c + 1) - tx, TAB_H - 2, false, 0xFFD0D0D0, 0xFFA1A1A1, 0xFF5A5A5A);
             }
         }
-        panel(panelX, y + TAB_H, panelW, panelH - TAB_H);
-        int stx = tabX0 + chosen * tabW;
-        panel(stx, y, tabW - 1, TAB_H + 4);
-        Gui.drawRect(stx + 3, y + TAB_H, stx + tabW - 4, y + TAB_H + 4, 0xFFC6C6C6);
+        panel(x, y + TAB_H, w, h - TAB_H);
+        int sx = tabLeft(x, w, n, chosen);
+        int sr = tabLeft(x, w, n, chosen + 1);
+        shape(sx, y, sr - sx, TAB_H, false, WHITE, FILL, SHADE);
+        // where the tab meets the panel: no edge, its bevels run on into the panel's
+        for (int j = 0; j < 3; j++) {
+            int ry = y + TAB_H + j;
+            Gui.drawRect(sx + 1, ry, sr - 1, ry + 1, FILL);
+            Gui.drawRect(sx + 1, ry, sx + 3, ry + 1, WHITE);
+            Gui.drawRect(sx, ry, sx + 1, ry + 1, sx == x || j == 0 ? BLACK : WHITE);
+            if (sr == x + w) {
+                Gui.drawRect(sr - 3, ry, sr - 1, ry + 1, SHADE);
+            }
+            Gui.drawRect(sr - 1, ry, sr, ry + 1, sr == x + w || j == 0 ? BLACK : WHITE);
+        }
         // every icon the same size, centred in the part of its tab that shows
-        int size = Math.min(TAB_H - 10, tabW - 9);
-        for (int c = 0; c < icons.length; c++) {
-            int mid = c == chosen ? y + TAB_H / 2 : y + TAB_H / 2 + 2;
-            icon(mc, icons[c], tabX0 + c * tabW + (tabW - 1) / 2, mid, size);
+        for (int c = 0; c < n; c++) {
+            int tx = tabLeft(x, w, n, c);
+            int tw = tabLeft(x, w, n, c + 1) - tx;
+            int size = Math.min(TAB_H - 10, tw - 10);
+            icon(mc, icons[c], tx + tw / 2, c == chosen ? y + TAB_H / 2 + 1 : y + TAB_H / 2 + 2, size);
         }
     }
 }
