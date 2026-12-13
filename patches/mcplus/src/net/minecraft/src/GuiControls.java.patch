@@ -1,6 +1,6 @@
 --- a/src/net/minecraft/src/GuiControls.java
 +++ b/src/net/minecraft/src/GuiControls.java
-@@ -1,106 +1,352 @@
+@@ -1,106 +1,432 @@
  package net.minecraft.src;
  
 +import java.util.ArrayList;
@@ -55,8 +55,11 @@
 +        return 48;
 +    }
 +
++    /** mcplus: the bottom moves up clear of the controller's button prompts. */
++    private int lift;
++
 +    private int listBottom() {
-+        return this.height - 34;
++        return this.height - (McplusConsoleUi.lce() ? 40 : 34) - this.lift;
      }
  
      @Override
@@ -70,6 +73,7 @@
 -
 -        this.buttonList.add(new GuiButton(200, this.width / 2 - 100, this.height / 6 + 168, I18n.getString("gui.done")));
          this.screenTitle = I18n.getString("controls.title");
++        this.lift = mcplusPadLift();
 +        String old = this.search == null ? "" : this.search.getText();
 +        this.search = new GuiTextField(this.fontRenderer, this.width / 2 - 100, 22, 200, 18);
 +        this.search.mcplusBar = true;
@@ -81,9 +85,10 @@
 +            this.rowButtons.put(k, new GuiButton[]{new GuiButton(0, 0, 0, 95, 20, ""), new GuiButton(0, 0, 0, 50, 20, "Reset")});
 +        }
 +        this.buttonList.clear();
-+        this.resetAll = new GuiButton(201, this.width / 2 - 50, this.height - 28, 100, 20, "Reset Keys");
-+        this.done = new GuiButton(200, this.width / 2 + 55, this.height - 28, 100, 20, I18n.getString("gui.done"));
-+        this.buttonList.add(new GuiButton(202, this.width / 2 - 155, this.height - 28, 100, 20, "Controller...")); // mcplus
++        int by = this.height - 28 - this.lift;
++        this.resetAll = new GuiButton(201, this.width / 2 - 50, by, 100, 20, "Reset Keys");
++        this.done = new GuiButton(200, this.width / 2 + 55, by, 100, 20, I18n.getString("gui.done"));
++        this.buttonList.add(new GuiButton(202, this.width / 2 - 155, by, 100, 20, "Controller...")); // mcplus
 +        this.buttonList.add(this.resetAll); // mcplus: resets go last, just before Done
 +        this.buttonList.add(this.done);
 +        this.rebuildRows();
@@ -198,7 +203,7 @@
 +            return;
 +        }
 +        this.search.mouseClicked(x, y, button);
-+        if (button == 0 && this.maxScroll() > 0 && x >= this.width / 2 + 160 && x <= this.width / 2 + 166
++        if (button == 0 && !McplusConsoleUi.lce() && this.maxScroll() > 0 && x >= this.width / 2 + 160 && x <= this.width / 2 + 166
 +            && y >= this.listTop() && y < this.listBottom()) {
 +            this.draggingBar = true;
 +            return;
@@ -235,6 +240,39 @@
 +            this.draggingBar = false;
 +        }
 +        super.mouseMovedOrUp(x, y, button);
++    }
++
++    /** mcplus: the controller steps through the key rows too (each row and its Reset). */
++    @Override
++    void mcplusNavTargets(List<int[]> targets) {
++        for (int i = 0; i < this.rows.size(); i++) {
++            Object r = this.rows.get(i);
++            int ry = this.rowY(i);
++            // rows in view, plus the next one past each edge so the D-pad can scroll on to it
++            if (r instanceof KeyBinding && ry + 20 + ROW * 2 > this.listTop() && ry - ROW * 2 < this.listBottom()) {
++                for (GuiButton b : this.rowButtons.get(r)) {
++                    if (b.enabled) {
++                        targets.add(new int[] {b.xPosition + b.width / 2, ry + 10, b.xPosition, ry, b.width, 20, 2});
++                    }
++                }
++            }
++        }
++    }
++
++    @Override
++    int mcplusReveal(int y, int h) {
++        float d = mcplusRevealDelta(y, h, this.listTop(), this.listBottom());
++        if (d == 0) {
++            return 0;
++        }
++        int old = (int) this.scroll;
++        this.scroll = this.scrollTarget = Math.max(0.0F, Math.min(this.maxScroll(), this.scroll + d));
++        return (int) this.scroll - old;
++    }
++
++    @Override
++    boolean mcplusLightsItself(int x, int y) {
++        return McplusConsoleUi.lce() && y >= this.listTop() && y < this.listBottom(); // LCE rows turn blue when chosen: no outline
 +    }
 +
 +    @Override
@@ -303,7 +341,21 @@
 -            ((GuiButton)this.buttonList.get(this.buttonId)).displayString = this.options.getOptionDisplayString(this.buttonId);
 -            this.buttonId = -1;
 -            KeyBinding.resetKeyBindingArrayAndHash();
--        } else {
++            long now = System.nanoTime();
++            float dt = this.lastNanos == 0L ? 0.016F : Math.min(0.1F, (now - this.lastNanos) / 1.0E9F);
++            this.lastNanos = now;
++            this.scrollTarget = Math.max(0.0F, Math.min(this.scrollTarget, this.maxScroll()));
++            this.scroll += (this.scrollTarget - this.scroll) * (1.0F - (float) Math.exp(-dt * 16.0F));
++            if (Math.abs(this.scrollTarget - this.scroll) < 0.3F) {
++                this.scroll = this.scrollTarget;
++            }
++        }
++        int left = this.width / 2 - 160;
++        int right = this.width / 2 + 160;
++        boolean lce = McplusConsoleUi.lce();
++        if (lce) {
++            McplusConsoleUi.panel(left - 10, 3, right - left + 20, bottom + 7 - 3);
+         } else {
 -            super.mouseClicked(var1, var2, var3);
 -        }
 -    }
@@ -315,7 +367,97 @@
 -            ((GuiButton)this.buttonList.get(this.buttonId)).displayString = this.options.getOptionDisplayString(this.buttonId);
 -            this.buttonId = -1;
 -            KeyBinding.resetKeyBindingArrayAndHash();
--        } else {
++            drawRect(left, top, right, bottom, 0x90000000);
++            drawRect(left, top, right, top + 1, 0xFF000000);
++            drawRect(left, bottom - 1, right, bottom, 0xFF000000);
++        }
++
++        ScaledResolution sr = new ScaledResolution(this.mc.gameSettings, this.mc.displayWidth, this.mc.displayHeight);
++        double f = sr.mcplusScale();
++        GL11.glEnable(GL11.GL_SCISSOR_TEST);
++        GL11.glScissor(0, McplusGuiSS.px((int) (this.mc.displayHeight - bottom * f)), McplusGuiSS.px(this.mc.displayWidth), McplusGuiSS.px((int) ((bottom - top) * f)));
++        boolean inList = my >= top && my < bottom;
++        for (int i = 0; i < this.rows.size(); i++) {
++            int ry = this.rowY(i);
++            if (ry + ROW < top || ry > bottom) {
++                continue;
++            }
++            Object r = this.rows.get(i);
++            if (r instanceof String) {
++                if (lce) {
++                    this.fontRenderer.drawString((String) r, left + 2, ry + 9, McplusConsoleUi.TEXT); // LCE: a plain dark heading on the left
++                } else {
++                    this.drawCenteredString(this.fontRenderer, "§l" + r, this.width / 2, ry + 8, 0xFFFFFF);
++                }
++                continue;
++            }
++            KeyBinding k = (KeyBinding) r;
++            GuiButton[] b = this.rowButtons.get(k);
++            String name = GameSettings.getKeyDisplayString(k.keyCode);
++            if (lce) {
++                // LCE: the whole row is one button (name left, key right, blue and yellow when chosen), Reset beside it
++                b[0].xPosition = left + 2;
++                b[0].width = right - left - 2 - 54;
++                b[0].yPosition = ry;
++                b[1].xPosition = right - 52;
++                b[1].yPosition = ry;
++                boolean lit = this.waiting == k || inList && b[0].mousePressed(this.mc, mx, my);
++                McplusConsoleUi.buttonRow(this.mc, b[0].xPosition, ry, b[0].width, I18n.getString(k.keyDescription), lit);
++                String shown = this.waiting == k ? "> " + name + " <" : name;
++                int colour = this.waiting == k ? 0xFFFF55 : this.conflicts(k) ? 0xFF5555 : lit ? McplusConsoleUi.NAME_LIT : 0xFFFFFF;
++                this.fontRenderer.drawStringWithShadow(shown, b[0].xPosition + b[0].width - 6 - this.fontRenderer.getStringWidth(shown), ry + 6, colour);
++                b[1].enabled = k.keyCode != k.mcplusDefault;
++                b[1].drawButton(this.mc, inList ? mx : -1, inList ? my : -1);
++                continue;
++            }
++            b[0].width = 95;
++            this.fontRenderer.drawStringWithShadow(I18n.getString(k.keyDescription), left + 8, ry + 6, 0xFFFFFF);
++            b[0].xPosition = this.width / 2 + 2;
++            b[0].yPosition = ry;
++            b[1].xPosition = this.width / 2 + 101;
++            b[1].yPosition = ry;
++            if (this.waiting == k) {
++                b[0].displayString = "§f> §e" + name + "§f <";
++            } else if (this.conflicts(k)) {
++                b[0].displayString = "§c" + name;
++            } else {
++                b[0].displayString = name;
++            }
++            b[1].enabled = k.keyCode != k.mcplusDefault;
++            b[0].drawButton(this.mc, inList ? mx : -1, inList ? my : -1);
++            b[1].drawButton(this.mc, inList ? mx : -1, inList ? my : -1);
++        }
++        if (this.rows.isEmpty()) {
++            if (lce) {
++                McplusConsoleUi.centred(this.fontRenderer, "No keys match", left, right - left, top + 12, McplusConsoleUi.TEXT_DIM);
++            } else {
++                this.drawCenteredString(this.fontRenderer, "§7No keys match", this.width / 2, top + 12, 0xFFFFFF);
++            }
++        }
++        GL11.glDisable(GL11.GL_SCISSOR_TEST);
++
++        int max = this.maxScroll();
++        if (lce) {
++            // the console editions' yellow arrows instead of a scroll bar, beside the list
++            if (this.scroll > 0.5F) {
++                McplusConsoleUi.arrow(right + 5, top + 2, -1, McplusConsoleUi.ARROW);
++            }
++            if (this.scroll < max - 0.5F) {
++                McplusConsoleUi.arrow(right + 5, bottom - 6, 1, McplusConsoleUi.ARROW);
++            }
++        } else if (max > 0) {
++            int barX = this.width / 2 + 160;
++            int h = bottom - top;
++            int thumb = Math.max(16, h * h / (h + max));
++            int ty = top + (int) ((h - thumb) * (this.scroll / max));
++            drawRect(barX, top, barX + 6, bottom, 0xFF000000);
++            drawRect(barX, ty, barX + 6, ty + thumb, 0xFF808080);
++            drawRect(barX, ty, barX + 5, ty + thumb - 1, 0xFFC0C0C0);
++        }
++
++        if (lce) {
++            McplusConsoleUi.centred(this.fontRenderer, this.screenTitle, left, right - left, 9, McplusConsoleUi.TEXT);
+         } else {
 -            super.keyTyped(var1, var2);
 -        }
 -    }
@@ -346,49 +488,7 @@
 -                    + "<";
 -            } else if (var6) {
 -                ((GuiButton)this.buttonList.get(var5)).displayString = EnumChatFormatting.RED + this.options.getOptionDisplayString(var5);
-+            long now = System.nanoTime();
-+            float dt = this.lastNanos == 0L ? 0.016F : Math.min(0.1F, (now - this.lastNanos) / 1.0E9F);
-+            this.lastNanos = now;
-+            this.scrollTarget = Math.max(0.0F, Math.min(this.scrollTarget, this.maxScroll()));
-+            this.scroll += (this.scrollTarget - this.scroll) * (1.0F - (float) Math.exp(-dt * 16.0F));
-+            if (Math.abs(this.scrollTarget - this.scroll) < 0.3F) {
-+                this.scroll = this.scrollTarget;
-+            }
-+        }
-+        int left = this.width / 2 - 160;
-+        int right = this.width / 2 + 160;
-+        drawRect(left, top, right, bottom, 0x90000000);
-+        drawRect(left, top, right, top + 1, 0xFF000000);
-+        drawRect(left, bottom - 1, right, bottom, 0xFF000000);
-+
-+        ScaledResolution sr = new ScaledResolution(this.mc.gameSettings, this.mc.displayWidth, this.mc.displayHeight);
-+        double f = sr.mcplusScale();
-+        GL11.glEnable(GL11.GL_SCISSOR_TEST);
-+        GL11.glScissor(0, McplusGuiSS.px((int) (this.mc.displayHeight - bottom * f)), McplusGuiSS.px(this.mc.displayWidth), McplusGuiSS.px((int) ((bottom - top) * f)));
-+        boolean inList = my >= top && my < bottom;
-+        for (int i = 0; i < this.rows.size(); i++) {
-+            int ry = this.rowY(i);
-+            if (ry + ROW < top || ry > bottom) {
-+                continue;
-+            }
-+            Object r = this.rows.get(i);
-+            if (r instanceof String) {
-+                this.drawCenteredString(this.fontRenderer, "§l" + r, this.width / 2, ry + 8, 0xFFFFFF);
-+                continue;
-+            }
-+            KeyBinding k = (KeyBinding) r;
-+            GuiButton[] b = this.rowButtons.get(k);
-+            this.drawString(this.fontRenderer, I18n.getString(k.keyDescription), left + 8, ry + 6, 0xFFFFFF);
-+            b[0].xPosition = this.width / 2 + 2;
-+            b[0].yPosition = ry;
-+            b[1].xPosition = this.width / 2 + 101;
-+            b[1].yPosition = ry;
-+            String name = GameSettings.getKeyDisplayString(k.keyCode);
-+            if (this.waiting == k) {
-+                b[0].displayString = "§f> §e" + name + "§f <";
-+            } else if (this.conflicts(k)) {
-+                b[0].displayString = "§c" + name;
-             } else {
+-            } else {
 -                ((GuiButton)this.buttonList.get(var5)).displayString = this.options.getOptionDisplayString(var5);
 -            }
 -
@@ -398,29 +498,8 @@
 -        }
 -
 -        super.drawScreen(var1, var2, var3);
-+                b[0].displayString = name;
-+            }
-+            b[1].enabled = k.keyCode != k.mcplusDefault;
-+            b[0].drawButton(this.mc, inList ? mx : -1, inList ? my : -1);
-+            b[1].drawButton(this.mc, inList ? mx : -1, inList ? my : -1);
++            this.drawCenteredString(this.fontRenderer, this.screenTitle, this.width / 2, 8, 0xFFFFFF);
 +        }
-+        if (this.rows.isEmpty()) {
-+            this.drawCenteredString(this.fontRenderer, "§7No keys match", this.width / 2, top + 12, 0xFFFFFF);
-+        }
-+        GL11.glDisable(GL11.GL_SCISSOR_TEST);
-+
-+        int max = this.maxScroll();
-+        if (max > 0) {
-+            int barX = this.width / 2 + 160;
-+            int h = bottom - top;
-+            int thumb = Math.max(16, h * h / (h + max));
-+            int ty = top + (int) ((h - thumb) * (this.scroll / max));
-+            drawRect(barX, top, barX + 6, bottom, 0xFF000000);
-+            drawRect(barX, ty, barX + 6, ty + thumb, 0xFF808080);
-+            drawRect(barX, ty, barX + 5, ty + thumb - 1, 0xFFC0C0C0);
-+        }
-+
-+        this.drawCenteredString(this.fontRenderer, this.screenTitle, this.width / 2, 8, 0xFFFFFF);
 +        this.search.drawTextBox();
 +        if (this.search.getText().isEmpty() && !this.search.isFocused()) {
 +            this.drawString(this.fontRenderer, "§7Search...", this.width / 2 - 94, 27, 0xFFFFFF);

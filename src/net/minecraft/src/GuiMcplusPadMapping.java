@@ -23,12 +23,29 @@ public class GuiMcplusPadMapping extends GuiScreen {
         return 32;
     }
 
+    /** mcplus: the bottom moves up clear of the controller's button prompts. */
+    private int lift;
+
     private int bottom() {
-        return this.height - 44;
+        return this.height - (McplusConsoleUi.lce() ? 54 : 44) - this.lift; // LCE: room for the hint on two lines inside the panel
     }
 
     private int maxScroll() {
         return Math.max(0, McplusController.ACTIONS.length * ROW - (this.bottom() - this.top()) + 4);
+    }
+
+    /** mcplus: the part of a row you click: its button box, or with LCE menus the whole row. */
+    private int rowX0() {
+        return McplusConsoleUi.lce() ? this.width / 2 - 152 : this.width / 2 + 10;
+    }
+
+    private int rowX1() {
+        return McplusConsoleUi.lce() ? this.width / 2 + 152 : this.width / 2 + 140;
+    }
+
+    @Override
+    boolean mcplusLightsItself(int x, int y) {
+        return McplusConsoleUi.lce() && y >= this.top() && y < this.bottom(); // LCE rows turn blue when chosen: no outline
     }
 
     private int rowY(int i) {
@@ -38,8 +55,9 @@ public class GuiMcplusPadMapping extends GuiScreen {
     @Override
     public void initGui() {
         this.buttonList.clear();
-        this.buttonList.add(new GuiButton(1, this.width / 2 - 155, this.height - 26, 150, 20, "Reset Buttons"));
-        this.buttonList.add(new GuiButton(0, this.width / 2 + 5, this.height - 26, 150, 20, I18n.getString("gui.done")));
+        this.lift = mcplusPadLift();
+        this.buttonList.add(new GuiButton(1, this.width / 2 - 155, this.height - 26 - this.lift, 150, 20, "Reset Buttons"));
+        this.buttonList.add(new GuiButton(0, this.width / 2 + 5, this.height - 26 - this.lift, 150, 20, I18n.getString("gui.done")));
     }
 
     @Override
@@ -114,7 +132,7 @@ public class GuiMcplusPadMapping extends GuiScreen {
         }
         for (int i = 0; i < McplusController.ACTIONS.length; i++) {
             int ry = this.rowY(i);
-            if (x >= this.width / 2 + 10 && x < this.width / 2 + 140 && y >= ry && y < ry + 20) {
+            if (x >= this.rowX0() && x < this.rowX1() && y >= ry && y < ry + 20) {
                 this.startWaiting(i);
                 return;
             }
@@ -128,12 +146,21 @@ public class GuiMcplusPadMapping extends GuiScreen {
 
     @Override
     void mcplusNavTargets(List<int[]> targets) {
+        // rows in view, plus the next one past each edge so the D-pad can scroll on to it
         for (int i = 0; i < McplusController.ACTIONS.length; i++) {
             int ry = this.rowY(i);
-            if (ry >= this.top() && ry + 20 <= this.bottom()) {
-                targets.add(new int[] {this.width / 2 + 75, ry + 10, this.width / 2 + 10, ry, 130, 20});
+            if (ry + 20 + ROW > this.top() && ry - ROW < this.bottom()) {
+                targets.add(new int[] {(this.rowX0() + this.rowX1()) / 2, ry + 10, this.rowX0(), ry, this.rowX1() - this.rowX0(), 20, 2});
             }
         }
+    }
+
+    @Override
+    int mcplusReveal(int y, int h) {
+        float d = mcplusRevealDelta(y, h, this.top(), this.bottom());
+        float old = this.scroll;
+        this.scroll = Math.max(0, Math.min(this.maxScroll(), this.scroll + d));
+        return (int) this.scroll - (int) old;
     }
 
     @Override
@@ -148,18 +175,33 @@ public class GuiMcplusPadMapping extends GuiScreen {
     @Override
     public void drawScreen(int mx, int my, float partial) {
         this.drawDefaultBackground();
-        this.drawCenteredString(this.fontRenderer, "Button Mapping", this.width / 2, 12, 0xFFFFFF);
+        boolean lce = McplusConsoleUi.lce(); // mcplus: Menu Style LCE: a console panel with dark text
         String pad = McplusController.padName();
-        this.drawCenteredString(this.fontRenderer, pad == null ? "§7No controller connected" : "§7" + pad, this.width / 2, 22, 0xFFFFFF);
+        String padText = pad == null ? "No controller connected" : pad;
+        if (lce) {
+            McplusConsoleUi.panel(this.width / 2 - 160, 4, 320, this.bottom() + 26 - 4);
+            McplusConsoleUi.centred(this.fontRenderer, "Button Mapping", this.width / 2 - 160, 320, 12, McplusConsoleUi.TEXT);
+            McplusConsoleUi.centred(this.fontRenderer, padText, this.width / 2 - 160, 320, 22, McplusConsoleUi.TEXT_DIM);
+        } else {
+            this.drawCenteredString(this.fontRenderer, "Button Mapping", this.width / 2, 12, 0xFFFFFF);
+            this.drawCenteredString(this.fontRenderer, "§7" + padText, this.width / 2, 22, 0xFFFFFF);
+        }
         for (int i = 0; i < McplusController.ACTIONS.length; i++) {
             int ry = this.rowY(i);
             if (ry < this.top() - 2 || ry + 20 > this.bottom() + 2) {
                 continue;
             }
-            this.fontRenderer.drawStringWithShadow(McplusController.ACTIONS[i][1], this.width / 2 - 150, ry + 6, 0xFFFFFF);
             int bx = this.width / 2 + 10;
-            boolean hover = mx >= bx && mx < bx + 130 && my >= ry && my < ry + 20;
-            drawRect(bx, ry, bx + 130, ry + 20, this.waiting == i ? 0xC0606020 : hover ? 0xA0505050 : 0x80000000);
+            if (lce) {
+                // LCE: each action is one wide button, its name on the left and its buttons on the right
+                boolean lit = this.waiting == i || mx >= this.rowX0() && mx < this.rowX1() && my >= ry && my < ry + 20;
+                McplusConsoleUi.buttonRow(this.mc, this.rowX0(), ry, this.rowX1() - this.rowX0(), McplusController.ACTIONS[i][1], lit);
+                bx = this.rowX1() - 134;
+            } else {
+                this.fontRenderer.drawStringWithShadow(McplusController.ACTIONS[i][1], this.width / 2 - 150, ry + 6, 0xFFFFFF);
+                boolean hover = mx >= bx && mx < bx + 130 && my >= ry && my < ry + 20;
+                drawRect(bx, ry, bx + 130, ry + 20, this.waiting == i ? 0xC0606020 : hover ? 0xA0505050 : 0x80000000);
+            }
             int m = McplusController.mask(i);
             int clash = 0;
             for (int j = 0; j < McplusController.ACTIONS.length; j++) {
@@ -167,7 +209,10 @@ public class GuiMcplusPadMapping extends GuiScreen {
                     clash |= m & McplusController.mask(j);
                 }
             }
-            if (this.waiting == i) {
+            if (this.waiting == i && lce) {
+                String s = "Press a button (again to remove)";
+                this.fontRenderer.drawStringWithShadow(s, this.rowX1() - 6 - this.fontRenderer.getStringWidth(s), ry + 6, 0xFFFF55);
+            } else if (this.waiting == i) {
                 this.drawCenteredString(this.fontRenderer, "Press a button (again to remove)", bx + 65, ry + 6, 0xFFFF80);
             } else if (m == 0) {
                 this.fontRenderer.drawStringWithShadow("§7None", bx + 6, ry + 6, 0xFFFFFF);
@@ -190,7 +235,14 @@ public class GuiMcplusPadMapping extends GuiScreen {
         }
         String hint = this.waiting >= 0 ? "Delete or Backspace: clear all buttons for this action"
             : "Several buttons can do the same thing. In menus: A click, B back, D-pad select, Select: stick jumps";
-        this.drawCenteredString(this.fontRenderer, "§7" + hint, this.width / 2, this.bottom() + 4, 0xFFFFFF);
+        if (lce) {
+            List<String> lines = this.fontRenderer.listFormattedStringToWidth(hint, 300);
+            for (int i = 0; i < lines.size() && i < 2; i++) {
+                McplusConsoleUi.centred(this.fontRenderer, lines.get(i), this.width / 2 - 160, 320, this.bottom() + 4 + i * 10, McplusConsoleUi.TEXT_DIM);
+            }
+        } else {
+            this.drawCenteredString(this.fontRenderer, "§7" + hint, this.width / 2, this.bottom() + 4, 0xFFFFFF);
+        }
         super.drawScreen(mx, my, partial);
     }
 }

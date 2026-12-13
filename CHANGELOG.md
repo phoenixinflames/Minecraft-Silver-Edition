@@ -1,5 +1,39 @@
 # Changelog
 
+## 1.6
+
+### New
+- **World Sync** (Misc Settings, on): copy worlds between your own computers on the same home network. Select World
+  has **Send World** and **Receive World**: open Receive World on one, pick a world and Send World on the other, and
+  accept. While both games are open, a newer copy of a world on the other computer is offered on the title screen. An
+  older copy is backed up first (in `backups`); a different world with the same name gets a new folder.
+- **Menu Style** (Misc Settings, LCE by default): menus outside a world keep the title screen's moving background
+  instead of dirt, like the console editions. World and server lists become rows of buttons in a console border, with a
+  grass block icon and yellow scroll arrows. Controls and Button Mapping get the same look: each key is one wide button
+  with its name on the left and the key on the right. Java brings back the vanilla look.
+- **Host Options** (Players menu, when you host): tick boxes for world rules: keep inventory, fire spread, mob
+  griefing, mob spawning, daylight cycle, natural regeneration, mob loot and block drops.
+- **Default graphics preset:** the preset slider is now Fast, Normal, Default, Fancy. Default is Normal with sharper
+  textures (mipmaps 2), SMAA, Coloured Lighting and Dynamic Lights, and is what new installs and Reset Video Settings
+  use. Updating turns Coloured Lighting and Dynamic Lights on once, and moves untouched Normal settings to Default.
+- **Include Mouse in Controller Inputs** (Controller Settings, off): for trackpads, such as a Steam Deck's. While you use a
+  controller, the mouse moves the controller's cross in menus, so the button prompts no longer flash between mouse and
+  controller.
+
+### Changes
+- Controller on Select World and Multiplayer: A on the chosen world or server plays or joins it, X deletes, Y renames
+  or edits, and the prompts say so. Buttons move up clear of the prompts.
+- Opening Controls with a controller goes to Controller Settings, with a Keyboard Controls button.
+- The Players menu looks more like the console editions: thicker rows, a Host Options button above them, and each
+  player's menu is the same size.
+- The console creative menu is as wide as the crafting menu, so the tabs match, and both use a pixel-art wooden block
+  for building blocks.
+
+### Fixes
+- The crosshair no longer flashes for a moment when a controller button opens or closes a menu.
+- The D-pad can reach the last rows of Controls and Button Mapping (it jumped to the buttons below).
+- Esc no longer moves the mouse pointer to the middle of the screen.
+
 ## 1.5
 
 ### Changes

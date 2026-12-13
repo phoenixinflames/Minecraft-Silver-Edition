@@ -19,7 +19,18 @@
          int var3 = Mouse.getEventButton();
          if (Minecraft.isRunningOnMac && var3 == 0 && (Keyboard.isKeyDown(29) || Keyboard.isKeyDown(157))) {
              var3 = 1;
-@@ -192,6 +193,64 @@
+@@ -165,6 +166,10 @@
+     }
+ 
+     public void drawBackground(int var1) {
++        if (GuiMainMenu.mcplusPanoMenus(this.mc)) {
++            GuiMainMenu.mcplusBackdropFor(this.mc, this.width, this.height); // mcplus: Panorama in Menus
++            return;
++        }
+         GL11.glDisable(2896);
+         GL11.glDisable(2912);
+         Tessellator var2 = Tessellator.instance;
+@@ -192,6 +197,101 @@
      }
  
      public static boolean isShiftKeyDown() {
@@ -49,6 +60,43 @@
 +        } else {
 +            this.mouseMovedOrUp(x, y, button);
 +        }
++    }
++
++    /** mcplus: how far the bottom of a screen moves up, clear of the controller's button prompts (0 without a controller). */
++    static int mcplusPadLift() {
++        return McplusController.inUse() ? 12 : 0;
++    }
++
++    /** mcplus: with a controller in use, buttons along the bottom and the list move up, clear of the button prompts. */
++    void mcplusLiftForPrompts(GuiSlot list, int top, int listBottom) {
++        int up = mcplusPadLift(); // the pad was used lately (its prompts show as soon as it moves the cursor)
++        if (up == 0) {
++            return;
++        }
++        for (Object o : this.buttonList) {
++            ((GuiButton) o).yPosition -= up;
++        }
++        list.func_77207_a(this.width, this.height, top, listBottom - up);
++    }
++
++    /** mcplus: a screen with its own scrolling list scrolls y..y+h into view (targets marked 2); returns how far it moved up. */
++    int mcplusReveal(int y, int h) {
++        return McplusController.slotList != null && McplusController.slotListScreen == this ? McplusController.slotList.mcplusReveal(y, h) : 0;
++    }
++
++    /** mcplus: how far a list showing top..bottom must scroll so y..y+h is inside it (2 px clear); 0 when it is. */
++    static float mcplusRevealDelta(int y, int h, int top, int bottom) {
++        return y < top ? y - top - 2 : y + h > bottom ? y + h - bottom + 2 : 0;
++    }
++
++    /** mcplus: what the pad has chosen at (x, y) shows itself (lights up), so the pad draws no outline round it. */
++    boolean mcplusLightsItself(int x, int y) {
++        return McplusController.slotList != null && McplusController.slotListScreen == this && McplusController.slotList.mcplusRowAt(x, y);
++    }
++
++    /** mcplus: the screen places its own Back/Cancel button (McplusGui.backToBottom leaves it alone). */
++    boolean mcplusOwnsBottom() {
++        return false;
 +    }
 +
 +    /** mcplus: a gamepad button press the screen handles itself (true = done, skip the default). */

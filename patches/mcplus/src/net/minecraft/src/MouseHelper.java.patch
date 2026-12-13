@@ -1,6 +1,11 @@
 --- a/src/net/minecraft/src/MouseHelper.java
 +++ b/src/net/minecraft/src/MouseHelper.java
-@@ -6,20 +6,34 @@
+@@ -1,25 +1,38 @@
+ package net.minecraft.src;
+ 
+ import org.lwjgl.input.Mouse;
+-import org.lwjgl.opengl.Display;
+ 
  public class MouseHelper {
      public int deltaX;
      public int deltaY;
@@ -24,7 +29,7 @@
      public void ungrabMouseCursor() {
 -        Mouse.setCursorPosition(Display.getWidth() / 2, Display.getHeight() / 2);
 -        Mouse.setGrabbed(false);
-+        McplusMouse.setPosition(Display.getWidth() / 2, Display.getHeight() / 2);
++        // mcplus: no jump to the middle of the window; LWJGL puts the pointer back where it was when the game took it
 +        McplusMouse.setGrabbed(false);
      }
  

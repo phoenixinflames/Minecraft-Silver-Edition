@@ -1,14 +1,104 @@
 --- a/src/net/minecraft/src/GuiSlotServer.java
 +++ b/src/net/minecraft/src/GuiSlotServer.java
-@@ -37,6 +37,11 @@
-                 GuiMultiplayer.getInternetServerList(this.parentGui).swapServers(var3, GuiMultiplayer.getSelectedServer(this.parentGui));
-             }
-         }
-+    }
-+
-+    @Override
-+    protected boolean mcplusNavigable(int i) {
-+        return i < this.getSize() - 1; // the last line is "Scanning for games on your local network"
+@@ -40,6 +40,11 @@
      }
  
      @Override
++    protected boolean mcplusNavigable(int i) {
++        return i < this.getSize() - 1; // the last line is "Scanning for games on your local network"
++    }
++
++    @Override
+     protected boolean isSelected(int var1) {
+         return var1 == GuiMultiplayer.getSelectedServer(this.parentGui);
+     }
+@@ -68,6 +73,14 @@
+     private void func_77248_b(int var1, int var2, int var3, int var4, Tessellator var5) {
+         LanServer var6 = (LanServer)GuiMultiplayer.getListOfLanServers(this.parentGui)
+             .get(var1 - GuiMultiplayer.getInternetServerList(this.parentGui).countServers());
++        if (this.mcplusRows()) {
++            // mcplus: LCE rows: grass block icon, the world's name, then "LAN World" and the address
++            GuiSlot.mcplusRowIcon(this.parentGui.mc, var2, var3 + 2, 28);
++            String where = this.parentGui.mc.gameSettings.hideServerAddress ? I18n.getString("selectServer.hiddenAddress") : var6.getServerIpPort();
++            this.parentGui.drawString(this.parentGui.fontRenderer, var6.getServerMotd(), var2 + 36, var3 + 6, this.mcplusName(16777215));
++            this.parentGui.drawString(this.parentGui.fontRenderer, I18n.getString("lanServer.title") + "  " + where, var2 + 36, var3 + 18, 0xD0D0D0);
++            return;
++        }
+         this.parentGui.drawString(this.parentGui.fontRenderer, I18n.getString("lanServer.title"), var2 + 2, var3 + 1, 16777215);
+         this.parentGui.drawString(this.parentGui.fontRenderer, var6.getServerMotd(), var2 + 2, var3 + 12, 8421504);
+         if (this.parentGui.mc.gameSettings.hideServerAddress) {
+@@ -78,7 +91,7 @@
+     }
+ 
+     private void func_77249_c(int var1, int var2, int var3, int var4, Tessellator var5) {
+-        this.parentGui.drawCenteredString(this.parentGui.fontRenderer, I18n.getString("lanServer.scanning"), this.parentGui.width / 2, var3 + 1, 16777215);
++        this.parentGui.drawCenteredString(this.parentGui.fontRenderer, I18n.getString("lanServer.scanning"), this.parentGui.width / 2, var3 + 1, this.mcplusName(16777215));
+         String var6;
+         switch (GuiMultiplayer.getTicksOpened(this.parentGui) / 3 % 4) {
+             case 0:
+@@ -93,7 +106,7 @@
+                 var6 = "o o O";
+         }
+ 
+-        this.parentGui.drawCenteredString(this.parentGui.fontRenderer, var6, this.parentGui.width / 2, var3 + 12, 8421504);
++        this.parentGui.drawCenteredString(this.parentGui.fontRenderer, var6, this.parentGui.width / 2, var3 + 12, this.mcplusGrey(8421504));
+     }
+ 
+     private void func_77247_d(int var1, int var2, int var3, int var4, Tessellator var5) {
+@@ -112,22 +125,34 @@
+         boolean var7 = var6.field_82821_f > 78;
+         boolean var8 = var6.field_82821_f < 78;
+         boolean var9 = var7 || var8;
+-        this.parentGui.drawString(this.parentGui.fontRenderer, var6.serverName, var2 + 2, var3 + 1, 16777215);
+-        this.parentGui.drawString(this.parentGui.fontRenderer, var6.serverMOTD, var2 + 2, var3 + 12, 8421504);
++        // mcplus: LCE rows: grass block icon, name with players and ping on the right, then the message of the day
++        boolean lce = this.mcplusRows();
++        FontRenderer fr = this.parentGui.fontRenderer;
++        int right = this.mcplusRowX1();
++        int tx = lce ? var2 + 36 : var2 + 2;
++        int pingX = lce ? right - 16 : var2 + 205;
++        int pingY = lce ? var3 + 6 : var3;
++        if (lce) {
++            GuiSlot.mcplusRowIcon(this.parentGui.mc, var2, var3 + 2, 28);
++        }
++        this.parentGui.drawString(fr, var6.serverName, tx, lce ? var3 + 6 : var3 + 1, this.mcplusName(16777215));
++        this.parentGui.drawString(fr, var6.serverMOTD, tx, lce ? var3 + 18 : var3 + 12, this.mcplusGrey(8421504));
+         this.parentGui
+             .drawString(
+-                this.parentGui.fontRenderer,
++                fr,
+                 var6.populationInfo,
+-                var2 + 215 - this.parentGui.fontRenderer.getStringWidth(var6.populationInfo),
+-                var3 + 12,
+-                8421504
++                (lce ? pingX - 5 : var2 + 215) - fr.getStringWidth(var6.populationInfo),
++                lce ? var3 + 6 : var3 + 12,
++                this.mcplusGrey(8421504)
+             );
+         if (var9) {
+             String var10 = EnumChatFormatting.DARK_RED + var6.gameVersion;
+-            this.parentGui.drawString(this.parentGui.fontRenderer, var10, var2 + 200 - this.parentGui.fontRenderer.getStringWidth(var10), var3 + 1, 8421504);
+-        }
+-
+-        if (!this.parentGui.mc.gameSettings.hideServerAddress && !var6.isHidingAddress()) {
++            this.parentGui.drawString(fr, var10, (lce ? right - 6 : var2 + 200) - fr.getStringWidth(var10), lce ? var3 + 18 : var3 + 1, this.mcplusGrey(8421504));
++        }
++
++        if (lce) {
++            // no address line on LCE rows (Edit shows it)
++        } else if (!this.parentGui.mc.gameSettings.hideServerAddress && !var6.isHidingAddress()) {
+             this.parentGui.drawString(this.parentGui.fontRenderer, var6.serverIP, var2 + 2, var3 + 12 + 11, 3158064);
+         } else {
+             this.parentGui.drawString(this.parentGui.fontRenderer, I18n.getString("selectServer.hiddenAddress"), var2 + 2, var3 + 12 + 11, 3158064);
+@@ -171,9 +196,9 @@
+             var12 = "Polling..";
+         }
+ 
+-        this.parentGui.drawTexturedModalRect(var2 + 205, var3, 0 + var15 * 10, 176 + var11 * 8, 10, 8);
++        this.parentGui.drawTexturedModalRect(pingX, pingY, 0 + var15 * 10, 176 + var11 * 8, 10, 8);
+         byte var13 = 4;
+-        if (this.mouseX >= var2 + 205 - var13 && this.mouseY >= var3 - var13 && this.mouseX <= var2 + 205 + 10 + var13 && this.mouseY <= var3 + 8 + var13) {
++        if (this.mouseX >= pingX - var13 && this.mouseY >= pingY - var13 && this.mouseX <= pingX + 10 + var13 && this.mouseY <= pingY + 8 + var13) {
+             GuiMultiplayer.getAndSetLagTooltip(this.parentGui, var12);
+         }
+     }

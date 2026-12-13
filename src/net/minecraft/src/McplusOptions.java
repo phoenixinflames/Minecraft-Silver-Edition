@@ -42,9 +42,9 @@ public final class McplusOptions {
 
     // ---- quality ----
     /** 0 off, 1 low, 2 high, 3 max (adds anisotropic filtering). */
-    public static int mipmaps = 1; // the Normal preset's level
+    public static int mipmaps = 2; // the Default preset's level
     /** 0 = off, 2, 4, 8 (needs restart). */
-    public static int antialiasing = -1; // default = Normal preset (FXAA); 2/4/8 multisampling (McplusMsaa), -1 FXAA, -2 SMAA (McplusPostAA)
+    public static int antialiasing = -2; // default = Default preset (SMAA); 2/4/8 multisampling (McplusMsaa), -1 FXAA, -2 SMAA (McplusPostAA)
     /** 0 off, 1 fast, 2 fancy (also makes snowy grass snowy on the sides). */
     public static int betterGrass = 0;
     public static boolean naturalTextures = false;
@@ -83,10 +83,10 @@ public final class McplusOptions {
     /** Performance: mobs, chests, signs... hidden behind solid blocks aren't drawn (McplusOcclusion). */
     public static boolean entityCulling = true;
     /** Graphics: light sources light their surroundings in their own colour (McplusColorLight). */
-    public static boolean colouredLight = false; // on in the Fancy preset
+    public static boolean colouredLight = true; // on in the Default and Fancy presets
     /** How far coloured light is from white: 0 white, 1 normal, 2 twice as much. */
     public static float colourIntensity = 1.0F;
-    public static boolean dynamicLights = false;
+    public static boolean dynamicLights = true;
     /**
      * Mobs are sent (when we host) and drawn this many times as far as vanilla (1-4): vanilla sends them within
      * 80 blocks and draws a pig within about 57, so at high render distances they popped in close by.
@@ -95,6 +95,8 @@ public final class McplusOptions {
     /** Player name tags: true = Console (a frame in the player's colour), false = Vanilla. */
     public static boolean consoleNameTags = true;
     /** In game with a controller: what the main buttons do, bottom left (McplusController.drawGameHints). */
+    /** Include Mouse in Controller Inputs: with a controller in use, the mouse (a trackpad) moves the controller's cross in menus. */
+    public static boolean padMouse = false;
     public static boolean padGamePrompts = false; // (was padGameHints, on: renamed so it starts off)
     /** Hotbar, bars and chat off the bottom edge: 0 at the edge (vanilla), 1 a little, 2 high like the console editions. */
     public static int hotbarHeight = 1;
@@ -102,6 +104,12 @@ public final class McplusOptions {
     public static boolean ridingHandFix = true;
     /** Look for a newer release on GitHub when the game starts (title screen, top left). */
     public static boolean checkUpdates = true;
+    /** World Sync: copy worlds between your own devices on the home network (McplusWorldSync). */
+    public static boolean worldSync = true;
+    /** Menus with no world loaded show the title screen's panorama instead of dirt, and lists get a console border. */
+    public static boolean menuPanorama = true;
+    /** World Sync: this device's name as other devices show it (empty = the computer's name). */
+    public static String deviceName = "";
     /** Resolution for fullscreen (and the window size when windowed); 0 = the screen's own. */
     public static int resolutionW = 0;
     public static int resolutionH = 0;
@@ -207,7 +215,7 @@ public final class McplusOptions {
 
     /** Kept by Reset Video Settings: the window, its size, GUI scale halves, packs and the menu picture rotation. */
     private static final java.util.Set<String> KEEP_ON_RESET = new java.util.HashSet<String>(java.util.Arrays.asList(
-        "windowMode", "lastFullMode", "resolutionW", "resolutionH", "guiScaleHalf", "resourcePacks", "lastPanorama"));
+        "windowMode", "lastFullMode", "resolutionW", "resolutionH", "guiScaleHalf", "resourcePacks", "lastPanorama", "settingsVersion"));
 
     /** Back to defaults (window, resolution and GUI scale are left alone). */
     public static void resetDefaults() {
@@ -228,7 +236,9 @@ public final class McplusOptions {
 
     public static void load(File dir) {
         file = new File(dir, "optionsplus.txt");
+        boolean fresh = !file.exists() || file.length() == 0;
         loadFile();
+        upgrade(fresh);
         if (padLayout < 1) {
             // chat took D-pad up from the player list, which moved to D-pad right (only where they were the defaults)
             if (padPlayerList == 10) {
@@ -299,6 +309,35 @@ public final class McplusOptions {
             loadedFromFile = true;
         } catch (Exception e) {
             e.printStackTrace();
+        }
+    }
+
+    /**
+     * Which settings upgrades this file has had (saved like any option). Settings saved by an older version keep
+     * their old values, so features that became on by default later would stay off after updating: each upgrade
+     * below turns them on once. New files start at SETTINGS_VERSION (the defaults already have them).
+     */
+    public static int settingsVersion = 0;
+    private static final int SETTINGS_VERSION = 1;
+
+    private static void upgrade(boolean fresh) {
+        if (fresh) {
+            settingsVersion = SETTINGS_VERSION;
+            return;
+        }
+        if (settingsVersion < 1) {
+            // 1.6: Coloured Lighting and Dynamic Lights on by default; the Default preset (mipmaps 2, SMAA)
+            // replaces Normal as the defaults, so untouched Normal settings move to it
+            colouredLight = true;
+            dynamicLights = true;
+            if (mipmaps == 1 && antialiasing == -1) {
+                mipmaps = 2;
+                antialiasing = -2;
+            }
+        }
+        if (settingsVersion != SETTINGS_VERSION) {
+            settingsVersion = SETTINGS_VERSION;
+            save();
         }
     }
 

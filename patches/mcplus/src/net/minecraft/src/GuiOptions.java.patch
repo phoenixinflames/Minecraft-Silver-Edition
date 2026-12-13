@@ -1,6 +1,6 @@
 --- a/src/net/minecraft/src/GuiOptions.java
 +++ b/src/net/minecraft/src/GuiOptions.java
-@@ -1,119 +1,81 @@
+@@ -1,119 +1,82 @@
  package net.minecraft.src;
  
 -public class GuiOptions extends GuiScreen {
@@ -48,7 +48,8 @@
 +        o.add(McplusOption.cycle("Music Frequency", MCPLUS_MUSIC, () -> McplusOptions.musicFrequency % 3, v -> McplusOptions.musicFrequency = v, null,
 +            "How often music plays.", "Default: now and then, like vanilla. Frequent: more often.", "Constant: one song after another."));
 +        o.add(McplusOption.vanilla(EnumOptions.INVERT_MOUSE, "Moving the mouse up looks down."));
-+        o.add(McplusOption.screen(I18n.getString("options.controls"), s -> new GuiControls(s, mc().gameSettings), "Key bindings and the controller."));
++        o.add(McplusOption.screen(I18n.getString("options.controls"), s -> McplusController.padInUse() ? McplusOptionPages.controller(s, true) : new GuiControls(s, mc().gameSettings),
++            "Key bindings and the controller (with a controller: its own settings first)."));
 +        o.add(McplusOption.page(I18n.getString("options.video"), s -> new GuiVideoSettings(s, mc().gameSettings),
 +            "Graphics, display, sky and performance settings."));
 +        o.add(McplusOption.screen(I18n.getString("options.language"), s -> new GuiLanguage(s, mc().gameSettings, mc().getLanguageManager()),

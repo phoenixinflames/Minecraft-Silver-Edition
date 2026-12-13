@@ -1,6 +1,7 @@
 package net.minecraft.src;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 
 /**
@@ -36,21 +37,22 @@ public final class McplusOptionPages {
 
     public static List<McplusOption> video() {
         List<McplusOption> o = new ArrayList<McplusOption>();
-        o.add(McplusOption.slider("Graphics Preset", () -> (pendingPreset >= 0 ? pendingPreset : currentPreset() + 1) / 3.0F,
-            v -> pendingPreset = Math.round(v * 3), () -> pendingPreset >= 0 ? PRESET_NAMES[pendingPreset] : PRESET_NAMES[currentPreset() + 1],
+        o.add(McplusOption.slider("Graphics Preset", () -> (pendingPreset >= 0 ? pendingPreset : currentPreset() + 1) / 4.0F,
+            v -> pendingPreset = Math.round(v * 4), () -> pendingPreset >= 0 ? PRESET_NAMES[pendingPreset] : PRESET_NAMES[currentPreset() + 1],
             McplusOptionPages::applyPreset,
-            "Sets all the graphics settings at once (render distance too).", "Fast: lowest, for slow PCs. Normal: medium. Fancy: everything maxed out.",
-            "Changes when you let go of the slider; you can still adjust", "single settings afterwards (then it shows Custom).").steps(3));
+            "Sets all the graphics settings at once (render distance too).", "Fast: lowest, for slow PCs. Normal: medium.",
+            "Default: the standard settings (Normal, sharper, coloured light).", "Fancy: everything maxed out.",
+            "Changes when you let go of the slider; you can still adjust", "single settings afterwards (then it shows Custom).").steps(4));
         o.add(McplusOption.page("Display", McplusOptionPages::display, "Window mode, framerate, GUI scale, brightness, FPS overlay, vignette."));
         o.add(McplusOption.page("Graphics", McplusOptionPages::graphics, "How blocks look: graphics level, lighting, textures, smoothing."));
         o.add(McplusOption.page("Sky & Effects", McplusOptionPages::effects, "Sky, clouds, fog, weather, particles and chunk fade-in."));
         o.add(McplusOption.page("Performance", McplusOptionPages::performance, "Render and simulation distance, chunk loading, culling, autosave."));
         o.add(McplusOption.page("Misc Settings", McplusOptionPages::misc, "Menu background, paperdoll, hotbar and vertical menus."));
-        o.add(action("Reset Video Settings", McplusOptionPages::resetVideo, "Every video setting back to default, graphics on the Normal preset.", "Window mode, resolution and GUI scale are kept."));
+        o.add(action("Reset Video Settings", McplusOptionPages::resetVideo, "Every video setting back to default, graphics on the Default preset.", "Window mode, resolution and GUI scale are kept."));
         return o;
     }
 
-    /** Reset Video Settings: defaults, graphics on the Normal preset; window, resolution and GUI scale kept. */
+    /** Reset Video Settings: defaults, graphics on the Default preset; window, resolution and GUI scale kept. */
     static void resetVideo() {
         McplusOptions.resetDefaults();
         GameSettings g = mc().gameSettings; // vanilla's video options too
@@ -58,14 +60,14 @@ public final class McplusOptionPages {
         g.viewBobbing = true;
         g.showCape = true;
         g.serverTextures = true;
-        applyPreset(1); // graphics: the Normal preset
+        applyPreset(DEFAULT_PRESET);
         g.saveOptions();
         McplusOptions.applyMaxFps(g, true);
         McplusMipmaps.apply();
         reloadChunks();
     }
 
-    /** Self-test: the preset the settings match (Custom, Fast, Normal, Fancy). */
+    /** Self-test: the preset the settings match (Custom, Fast, Normal, Default, Fancy). */
     static String presetName() {
         return PRESET_NAMES[currentPreset() + 1];
     }
@@ -86,14 +88,26 @@ public final class McplusOptionPages {
                 "While riding a boat, minecart, horse or pig your arm", "in first person stays in its normal place (vanilla", "showed it raised up in front of you)."),
             McplusOption.toggle("Check for Updates", () -> McplusOptions.checkUpdates, v -> McplusOptions.checkUpdates = v, null,
                 "When the game starts, ask GitHub whether a newer", "Minecraft SE is out. The title screen shows it top left", "with a button that installs it (worlds and settings kept)."),
+            McplusOption.cycle("Menu Style", new String[] {"Java", "LCE"}, () -> McplusOptions.menuPanorama ? 1 : 0, v -> McplusOptions.menuPanorama = v == 1, null,
+                "LCE: like the console editions, menus outside a world keep", "the title screen's moving background instead of dirt, lists",
+                "of worlds and servers are buttons in a console border, and", "the background picture changes only after you leave a world.",
+                "Java: dirt backgrounds and plain lists, as in vanilla."),
+            McplusOption.toggle("World Sync", () -> McplusOptions.worldSync, v -> McplusOptions.worldSync = v, McplusSyncUi::optionChanged,
+                "Copy worlds between your own devices (PC 1 and PC 2, say)", "on the same home network: Select World > Send",
+                "World or Receive World. While both games are open, a newer copy of a world", "on the other device is offered on the title screen."),
             McplusOption.toggle("Vertical Menus", () -> McplusOptions.verticalMenus, v -> McplusOptions.verticalMenus = v, null,
                 "Every options page as one column of long buttons, like", "the console editions, instead of two columns.",
                 "Long pages scroll with the mouse wheel or right stick."));
     }
 
     public static GuiScreen controller(GuiScreen parent) {
+        return controller(parent, false);
+    }
+
+    /** Controller Settings; `keyboard` adds a way on to the keyboard's controls (Controls opened with a controller). */
+    public static GuiScreen controller(GuiScreen parent, boolean keyboard) {
         String name = McplusController.padName();
-        return new GuiMcplusOptions(parent, "Controller Settings",
+        List<McplusOption> o = new ArrayList<McplusOption>(Arrays.asList(
             McplusOption.toggle("Controller", () -> McplusOptions.controller, v -> McplusOptions.controller = v, null,
                 name == null ? "No controller connected (plugging one in works any time)." : "Connected: " + name,
                 "Left stick move, right stick look. Buttons: see Button Mapping.", "In menus: left stick or D-pad, A click, X right-click,",
@@ -113,9 +127,17 @@ public final class McplusOptionPages {
                 "Push the right stick up to look down."),
             McplusOption.cycle("Button Icons", new String[] {"Auto", "Xbox", "PlayStation"}, () -> McplusOptions.controllerLayout,
                 v -> McplusOptions.controllerLayout = v, null, "Which button pictures the prompts show. Auto picks PlayStation", "for Sony pads, Xbox for the rest. Only changes the pictures."),
+            McplusOption.toggle("Include Mouse in Controller Inputs", () -> McplusOptions.padMouse, v -> McplusOptions.padMouse = v, null,
+                "For trackpads (Steam Input, laptops): while you use a controller,", "the mouse moves the controller's cross in menus instead of",
+                "switching back to the mouse pointer, so prompts and menus", "stay in controller mode.").wide(),
             McplusOption.toggle("In-Game Button Prompts", () -> McplusOptions.padGamePrompts, v -> McplusOptions.padGamePrompts = v, null,
                 "While playing with a controller, shows what the main buttons do", "at the bottom left (Crafting, Inventory, Place, Mine...)."),
-            McplusOption.page("Button Mapping", GuiMcplusPadMapping::new, "Choose which buttons do what in game.").wide());
+            McplusOption.page("Button Mapping", GuiMcplusPadMapping::new, "Choose which buttons do what in game.").wide()));
+        if (keyboard) {
+            o.add(McplusOption.page("Keyboard Controls", s -> new GuiControls(s, mc().gameSettings),
+                "The keys for playing with a keyboard and mouse.").wide());
+        }
+        return new GuiMcplusOptions(parent, "Controller Settings", o);
     }
 
     public static GuiScreen display(GuiScreen parent) {
@@ -231,13 +253,16 @@ public final class McplusOptionPages {
     }
 
     /** Slider positions: Custom keeps your own settings. */
-    private static final String[] PRESET_NAMES = {"Custom", "Fast", "Normal", "Fancy"};
+    private static final String[] PRESET_NAMES = {"Custom", "Fast", "Normal", "Default", "Fancy"};
+    /** The preset the defaults match (index into PRESET_VALUES). */
+    static final int DEFAULT_PRESET = 2;
     private static int pendingPreset = -1;
     //                                 fancy  ao  blend grass natural mip  aa  anim  sky clouds fog weather particles ambient fade render
     private static final int[][] PRESET_VALUES = {
         {0, 0, 0, 0, 0, 0, 0, 0, 1, 2, 1, 1, 2, 0, 0, 6, 0, 0},
         {1, 2, 5, 0, 0, 1, -1, 1, 0, 0, 1, 0, 0, 1, 2, 12, 0, 0},
-        {1, 2, 7, 0, 1, 3, -2, 1, 0, 0, 2, 0, 0, 1, 2, 16, 1, 1}}; // Better Grass off in every preset; aa -1 FXAA, -2 SMAA; coloured and dynamic light only Fancy
+        {1, 2, 5, 0, 0, 2, -2, 1, 0, 0, 1, 0, 0, 1, 2, 12, 1, 1}, // Default: Normal with mipmaps 2, SMAA, coloured and dynamic light
+        {1, 2, 7, 0, 1, 3, -2, 1, 0, 0, 2, 0, 0, 1, 2, 16, 1, 1}}; // Better Grass off in every preset; aa -1 FXAA, -2 SMAA; coloured and dynamic light in Default and Fancy
 
     private static int[] presetNow() {
         GameSettings g = mc().gameSettings;
@@ -266,9 +291,9 @@ public final class McplusOptionPages {
         }
     }
 
-    /** 0 Fast, 1 Normal, 2 Fancy. */
+    /** 0 Fast, 1 Normal, 2 Default, 3 Fancy. */
     static void applyPreset(int p) {
-        int[] v = PRESET_VALUES[Math.max(0, Math.min(2, p))];
+        int[] v = PRESET_VALUES[Math.max(0, Math.min(PRESET_VALUES.length - 1, p))];
         if (java.util.Arrays.equals(v, presetNow())) {
             return;
         }

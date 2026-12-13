@@ -11,7 +11,8 @@ import net.minecraft.server.MinecraftServer;
  */
 public class GuiMcplusPlayerActions extends GuiScreen {
     private static final String[] MODES = {"Survival", "Creative", "Adventure"};
-    private static final int W = 220;
+    private static final int W = GuiMcplusPlayers.W; // the same size as the Players menu
+    private int panelH;
     private final GuiScreen parent;
     private final String name;
     /** Game mode and admin as last set here (used when the server can't be asked: not hosting). */
@@ -98,32 +99,35 @@ public class GuiMcplusPlayerActions extends GuiScreen {
         this.buttonList.clear();
         this.shown = this.allowed();
         int rows = Integer.bitCount(this.shown & 15);
-        int h = 52 + Math.max(1, rows) * 24 + 32;
-        this.py = Math.max(4, (this.height - h - 14) / 2);
-        int x = this.width / 2 - 100;
+        int content = 52 + Math.max(1, rows) * 24 + 32;
+        boolean hostButton = GuiMcplusPlayers.hostRules(this.mc) != null; // sit where the Players panel sits
+        this.panelH = GuiMcplusPlayers.panelHeight(this.height, content, hostButton);
+        this.py = GuiMcplusPlayers.panelTop(this.height, this.panelH, hostButton);
+        int x = this.width / 2 - 110;
         int y = this.py + 50;
         if ((this.shown & 8) != 0) {
-            this.buttonList.add(new GuiButton(4, x, y, 98, 20, "Teleport to"));
-            this.buttonList.add(new GuiButton(5, x + 102, y, 98, 20, "Bring here"));
+            this.buttonList.add(new GuiButton(4, x, y, 108, 20, "Teleport to"));
+            this.buttonList.add(new GuiButton(5, x + 112, y, 108, 20, "Bring here"));
             y += 24;
         }
         if ((this.shown & 1) != 0) {
-            this.buttonList.add(new GuiButton(0, x, y, ""));
+            this.buttonList.add(new GuiButton(0, x, y, 220, 20, ""));
             y += 24;
         }
         if ((this.shown & 2) != 0) {
-            this.buttonList.add(new GuiButton(1, x, y, ""));
+            this.buttonList.add(new GuiButton(1, x, y, 220, 20, ""));
             y += 24;
         }
         if ((this.shown & 4) != 0) {
-            this.buttonList.add(new GuiButton(2, x, y, 98, 20, "Kick"));
-            this.buttonList.add(new GuiButton(3, x + 102, y, 98, 20, "Ban"));
+            this.buttonList.add(new GuiButton(2, x, y, 108, 20, "Kick"));
+            this.buttonList.add(new GuiButton(3, x + 112, y, 108, 20, "Ban"));
             y += 24;
         }
         if (rows == 0) {
             y += 24; // room for the note drawn instead
         }
-        this.buttonList.add(new GuiButton(200, x, y + 8, I18n.getString("gui.back"))); // last, a little apart like Save and Quit
+        // Back last, at the panel's bottom like Save and Quit
+        this.buttonList.add(new GuiButton(200, x, Math.max(y + 8, this.py + this.panelH - 32), 220, 20, I18n.getString("gui.back")));
         this.labels();
     }
 
@@ -214,12 +218,15 @@ public class GuiMcplusPlayerActions extends GuiScreen {
     }
 
     @Override
+    boolean mcplusOwnsBottom() {
+        return true; // Back sits at the bottom of the panel
+    }
+
+    @Override
     public void drawScreen(int mx, int my, float partial) {
         this.drawDefaultBackground();
         int px = (this.width - W) / 2;
-        GuiButton back = (GuiButton) this.buttonList.get(this.buttonList.size() - 1);
-        int h = back.yPosition + 20 + 12 - this.py;
-        McplusConsoleUi.panel(px, this.py, W, h);
+        McplusConsoleUi.panel(px, this.py, W, this.panelH);
         if (this.buttonList.size() == 1) {
             String note = "Only the host or an admin can do this.";
             this.fontRenderer.drawString(note, (this.width - this.fontRenderer.getStringWidth(note)) / 2, this.py + 56, McplusConsoleUi.TEXT);
@@ -229,7 +236,7 @@ public class GuiMcplusPlayerActions extends GuiScreen {
         this.fontRenderer.drawString(title, (this.width - this.fontRenderer.getStringWidth(title)) / 2, this.py + 36, McplusConsoleUi.TEXT);
         super.drawScreen(mx, my, partial);
         if (McplusController.inUse()) {
-            McplusController.drawPromptsFit(this.mc, this.width / 2, this.py + h + 5, this.width, this.height,
+            McplusController.drawPromptsFit(this.mc, this.width / 2, this.py + this.panelH + 5, this.width, this.height,
                 McplusController.A, "Select", McplusController.B, "Back");
         }
     }

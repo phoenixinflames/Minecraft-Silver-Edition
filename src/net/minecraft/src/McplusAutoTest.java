@@ -35,6 +35,7 @@ public final class McplusAutoTest {
     private static boolean hostE4mc;
     private static final boolean VERTICAL = flag("mcplus.autotest.vertical"); // screens test with Misc > Vertical Menus on
     private static boolean menusFade;
+    private static int menusHostStage;
     private static boolean menusMode;
     private static long menusAt;
     private static final boolean SUNSET = flag("mcplus.autotest.sunset");
@@ -120,6 +121,22 @@ public final class McplusAutoTest {
     /** Screenshot of a grass block held in the hand. */
     private static final boolean HELD = flag("mcplus.autotest.held");
     private static final boolean PAINT = flag("mcplus.autotest.paint");
+    private static final boolean SYNC = flag("mcplus.autotest.sync");
+    /** `.menupano=1`: screenshots of menus at the title screen (no world) with Panorama in Menus on and off. */
+    private static final boolean MENUPANO = flag("mcplus.autotest.menupano");
+    private static int menuStep;
+    private static long menuAt;
+    private static GuiScreen menuTitle;
+    private static final java.util.concurrent.ConcurrentLinkedQueue<String> syncLines = new java.util.concurrent.ConcurrentLinkedQueue<String>();
+    private static volatile boolean syncDone;
+    private static volatile int syncFails;
+    private static McplusWorldSync.Node syncDeck;
+    private static McplusSyncTest.FakeHost syncDeckHost;
+    private static McplusWorldSync.Transfer syncT;
+    private static GuiMcplusSync syncScreen;
+    private static long syncSeen;
+    private static long syncShotAt;
+    private static final String SYNC_WORLD = "SE Sync Test";
     private static final boolean TAG = flag("mcplus.autotest.tag");
     private static final boolean ORDER = flag("mcplus.autotest.order");
     /** .order=1: when each chunk column near the player first showed (ms after the world was entered), by column. */
@@ -499,6 +516,10 @@ public final class McplusAutoTest {
                     if (SPLASH && splashTest(mc)) {
                         break;
                     }
+                    if (MENUPANO && menuStep < 99 && mc.currentScreen != null && !(mc.currentScreen instanceof GuiMcplusSplash)) {
+                        menuPanoTest(mc);
+                        break;
+                    }
                     if (mc.currentScreen instanceof GuiMainMenu) {
                         if (flag("mcplus.autotest.reset")) {
                             line("settings at start: preset " + McplusOptionPages.presetName() + ", GUI scale " + mc.gameSettings.guiScale + ", window " + McplusOptions.windowMode + ", mipmaps " + McplusOptions.mipmaps + ", particles " + mc.gameSettings.particleSetting);
@@ -762,6 +783,8 @@ public final class McplusAutoTest {
                         next(100);
                     } else if (elapsed() > 3000 && SMOOTH) {
                         next(290);
+                    } else if (elapsed() > 3000 && SYNC) {
+                        next(420);
                     } else if (elapsed() > 3000 && LOCATOR) {
                         next(320);
                     } else if (elapsed() > 3000 && KEYBOARD) {
@@ -1574,6 +1597,255 @@ public final class McplusAutoTest {
                     }
                     break;
                 }
+                case 420: {
+                    line("World Sync self-test (pretend devices in run/synctest):");
+                    syncDone = false;
+                    Thread th = new Thread(() -> {
+                        syncFails = McplusSyncTest.run(new File(mc.mcDataDir, "synctest"), syncLines::add);
+                        syncDone = true;
+                    }, "World Sync test");
+                    th.setDaemon(true);
+                    th.start();
+                    next(421);
+                    break;
+                }
+                case 421: {
+                    String l;
+                    while ((l = syncLines.poll()) != null) {
+                        line(l);
+                    }
+                    if (syncDone) {
+                        line("World Sync engine: " + (syncFails == 0 ? "PASS" : "FAIL (" + syncFails + ")"));
+                        try {
+                            syncDeckHost = new McplusSyncTest.FakeHost(new File(mc.mcDataDir, "synctest/ui-deck"));
+                            McplusSyncTest.makeWorld(new File(syncDeckHost.saves(), SYNC_WORLD), SYNC_WORLD, 77L, System.currentTimeMillis() - 7200000L, 11, 2000, 300);
+                            syncDeck = new McplusWorldSync.Node("Test Deck", syncDeckHost);
+                            syncDeck.start();
+                        } catch (Exception e) {
+                            fail("World Sync test device: " + e);
+                            break;
+                        }
+                        next(422);
+                    } else if (elapsed() > 120000) {
+                        fail("World Sync engine test took over 2 minutes");
+                    }
+                    break;
+                }
+                case 422: {
+                    McplusWorldSync.Node real = McplusSyncUi.node();
+                    if (real == null) {
+                        line("World Sync in the game: FAIL (not running; option " + McplusOptions.worldSync + ")");
+                        next(429);
+                        break;
+                    }
+                    if (real.peers.containsKey(syncDeck.id) && syncDeck.peers.containsKey(real.id)) {
+                        line("the game and a test device find each other: PASS (" + elapsed() + " ms; this device is called \"" + real.name + "\")");
+                        mc.displayGuiScreen(new GuiSelectWorld(null));
+                        syncSeen = 0;
+                        next(432);
+                    } else if (elapsed() > 12000) {
+                        line("the game and a test device find each other: FAIL");
+                        next(429);
+                    }
+                    break;
+                }
+                case 423:
+                    if (elapsed() > 2500 && elapsed() < 2600) {
+                        wantShot = true; // Get from a Device: the device list
+                    }
+                    if (elapsed() > 3500) {
+                        syncSeen = 0;
+                        syncScreen.open(McplusSyncUi.node().peers.get(syncDeck.id));
+                        next(424);
+                    }
+                    break;
+                case 424: {
+                    if (elapsed() > 3000 && elapsed() < 3100) {
+                        wantShot = true; // the test device's worlds
+                    }
+                    McplusWorldSync.Peer me = syncDeck.peers.get(McplusSyncUi.node().id);
+                    if (elapsed() > 3500 && syncSeen == 0) {
+                        // sending while this game isn't receiving: refused without asking
+                        syncSeen = 1;
+                        syncT = new McplusWorldSync.Transfer(SYNC_WORLD, me.name, false);
+                        syncDeck.push(me, SYNC_WORLD, syncT);
+                        boolean ok = !syncT.ok && syncT.message.contains("isn't ready") && !(mc.currentScreen instanceof GuiMcplusSyncAsk);
+                        line("sending to a game that isn't receiving: " + (ok ? "PASS (\"" + syncT.message + "\")" : "FAIL " + syncT.message));
+                        mc.displayGuiScreen(new GuiMcplusSyncReceive(null));
+                        syncShotAt = System.currentTimeMillis();
+                    }
+                    if (syncSeen == 1 && me.receiving) {
+                        syncSeen = 2;
+                        line("Receive World tells the other device: PASS (" + (System.currentTimeMillis() - syncShotAt) + " ms)");
+                    }
+                    if (syncSeen == 2 && System.currentTimeMillis() - syncShotAt > 1500) {
+                        wantShot = true; // Receive World
+                        syncSeen = 3;
+                        syncShotAt = System.currentTimeMillis();
+                    }
+                    if (syncSeen == 3 && System.currentTimeMillis() - syncShotAt > 800) {
+                        syncT = new McplusWorldSync.Transfer(SYNC_WORLD, me.name, false);
+                        final McplusWorldSync.Transfer t = syncT;
+                        new Thread(() -> syncDeck.push(me, SYNC_WORLD, t), "World Sync test push").start();
+                        syncSeen = 0;
+                        next(425);
+                    }
+                    if (elapsed() > 12000) {
+                        line("Receive World tells the other device: FAIL");
+                        next(429);
+                    }
+                    break;
+                }
+                case 425:
+                case 427:
+                    // the question shows in the game: picture, then No (first time) or Accept (second)
+                    if (mc.currentScreen instanceof GuiMcplusSyncAsk) {
+                        if (syncSeen == 0) {
+                            syncSeen = System.currentTimeMillis();
+                            if (phase == 425) {
+                                wantShot = true;
+                            }
+                        } else if (System.currentTimeMillis() - syncSeen > 1500) {
+                            int id = phase == 425 ? 200 : 0;
+                            GuiMcplusSyncAsk ask = (GuiMcplusSyncAsk) mc.currentScreen;
+                            for (Object o : ask.buttonList) {
+                                if (((GuiButton) o).id == id) {
+                                    ask.actionPerformed((GuiButton) o);
+                                    break;
+                                }
+                            }
+                            syncShotAt = 0;
+                            next(phase + 1);
+                        }
+                    } else if (elapsed() > 10000) {
+                        line("World Sync question shown in the game: FAIL (screen " + mc.currentScreen + ")");
+                        next(429);
+                    }
+                    break;
+                case 426:
+                    if (syncT.finished) {
+                        boolean ok = !syncT.ok && syncT.message.contains("said no") && !new File(mc.mcDataDir, "saves/" + SYNC_WORLD).exists();
+                        line("saying no in the game: " + (ok ? "PASS (sender told \"" + syncT.message + "\")" : "FAIL " + syncT.message));
+                        McplusWorldSync.Peer me = syncDeck.peers.get(McplusSyncUi.node().id);
+                        syncT = new McplusWorldSync.Transfer(SYNC_WORLD, me.name, false);
+                        final McplusWorldSync.Transfer t = syncT;
+                        new Thread(() -> syncDeck.push(me, SYNC_WORLD, t), "World Sync test push").start();
+                        syncSeen = 0;
+                        next(427);
+                    } else if (elapsed() > 10000) {
+                        line("saying no in the game: FAIL (sender still waiting)");
+                        next(429);
+                    }
+                    break;
+                case 428: {
+                    // accepted: the progress screen says Done, then the world is here
+                    long now = System.currentTimeMillis();
+                    if (syncT.finished && mc.currentScreen instanceof GuiMcplusSyncProgress) {
+                        if (syncShotAt == 0) {
+                            syncShotAt = now;
+                        } else if (now - syncShotAt > 800 && now - syncShotAt < 900) {
+                            wantShot = true; // Done
+                        } else if (now - syncShotAt > 2000) {
+                            String diff;
+                            try {
+                                diff = McplusSyncTest.compare(new File(syncDeckHost.saves(), SYNC_WORLD), new File(mc.mcDataDir, "saves/" + SYNC_WORLD));
+                            } catch (Exception e) {
+                                diff = e.toString();
+                            }
+                            line("accepting in the game: " + (syncT.ok && diff == null ? "PASS (\"" + syncT.message + "\")" : "FAIL " + syncT.message + " " + diff));
+                            // the test device now plays it: the game's background check should notice and ask
+                            try {
+                                McplusSyncTest.makeWorld(new File(syncDeckHost.saves(), SYNC_WORLD), SYNC_WORLD, 77L, System.currentTimeMillis() - 60000L, 12, 2000, 300);
+                            } catch (Exception e) {
+                                line("FAIL " + e);
+                            }
+                            mc.displayGuiScreen(null);
+                            next(430);
+                        }
+                    } else if (elapsed() > 20000) {
+                        line("accepting in the game: FAIL (" + syncT.finished + " " + syncT.message + " " + mc.currentScreen + ")");
+                        next(429);
+                    }
+                    break;
+                }
+                case 430: {
+                    McplusSyncUi.Newer n = McplusSyncUi.get().takeNewerForTest();
+                    if (n != null) {
+                        line("newer copy on the other device noticed by itself: " + (n.theirs.folder.equals(SYNC_WORLD) ? "PASS (" + elapsed() + " ms)" : "FAIL " + n.theirs));
+                        McplusSyncUi.get().askNewerForTest(n);
+                        syncSeen = System.currentTimeMillis();
+                        next(431);
+                    } else if (elapsed() > 25000) {
+                        line("newer copy on the other device noticed by itself: FAIL");
+                        next(429);
+                    }
+                    break;
+                }
+                case 431:
+                    if (System.currentTimeMillis() - syncSeen > 1500 && System.currentTimeMillis() - syncSeen < 1600) {
+                        wantShot = true; // "has a newer copy"
+                    }
+                    if (System.currentTimeMillis() - syncSeen > 2500) {
+                        line("newer copy question shown: " + (mc.currentScreen instanceof GuiMcplusSyncAsk ? "PASS" : "FAIL " + mc.currentScreen));
+                        mc.displayGuiScreen(new GuiMcplusSyncRename(null));
+                        next(433);
+                    }
+                    break;
+                case 432: {
+                    GuiScreen sel = mc.currentScreen;
+                    if (elapsed() > 800 && syncSeen == 0 && sel instanceof GuiSelectWorld) {
+                        syncSeen = 1;
+                        GuiSelectWorld.onElementSelected((GuiSelectWorld) sel, 0); // a world chosen: Send World lights up
+                    }
+                    if (elapsed() > 1500 && elapsed() < 1600) {
+                        wantShot = true; // Select World with Send World / Receive World
+                    }
+                    if (elapsed() > 2000 && syncSeen == 1) {
+                        syncSeen = 2;
+                        boolean lit = false;
+                        for (Object o : sel.buttonList) {
+                            if (((GuiButton) o).id == 8) {
+                                lit = ((GuiButton) o).enabled;
+                            }
+                        }
+                        line("Send World lit with a world chosen: " + (lit ? "PASS" : "FAIL"));
+                        syncDeck.setReceiving(true);
+                        mc.displayGuiScreen(new GuiMcplusSync(sel, "x", "Some World"));
+                    }
+                    if (elapsed() > 4500 && elapsed() < 4600) {
+                        wantShot = true; // Send World: the test device is ready
+                    }
+                    if (elapsed() > 5000) {
+                        McplusWorldSync.Peer deck = McplusSyncUi.node().peers.get(syncDeck.id);
+                        line("the other device shows as ready to receive: " + (deck != null && deck.receiving ? "PASS" : "FAIL"));
+                        syncDeck.setReceiving(false);
+                        syncScreen = new GuiMcplusSync(null, null, null);
+                        mc.displayGuiScreen(syncScreen);
+                        syncSeen = 0;
+                        next(423);
+                    }
+                    break;
+                }
+                case 433:
+                    if (elapsed() > 1000 && elapsed() < 1100) {
+                        wantShot = true; // naming this device
+                    }
+                    if (elapsed() > 1800) {
+                        line("this device's name: \"" + McplusSyncUi.myName() + "\" (option \"" + McplusOptions.deviceName + "\")");
+                        next(429);
+                    }
+                    break;
+                case 429:
+                    // tidy up: the test device, its folders and the world it sent into saves
+                    if (syncDeck != null) {
+                        syncDeck.stop();
+                        syncDeck = null;
+                    }
+                    McplusWorldSync.Node.deleteTree(new File(mc.mcDataDir, "saves/" + SYNC_WORLD));
+                    McplusWorldSync.Node.deleteTree(new File(mc.mcDataDir, "synctest"));
+                    mc.displayGuiScreen(null);
+                    next(8);
+                    break;
                 case 395: {
                     mc.thePlayer.capabilities.isFlying = true;
                     mc.thePlayer.setPosition(occX + 0.5, 121.0, occZ + 0.5);
@@ -3511,6 +3783,7 @@ public final class McplusAutoTest {
                 return;
             }
             if (i == 6) {
+                menusHostStage = 0;
                 mc.displayGuiScreen(new GuiMcplusPlayers());
                 return;
             }
@@ -3518,8 +3791,18 @@ public final class McplusAutoTest {
                 wantShot = true;
                 return;
             }
+            if (i == 8 && menusHostStage < 2) {
+                // Host Options first: open it, then a screenshot, then on to the player's own menu
+                if (menusHostStage++ == 0) {
+                    mc.displayGuiScreen(new GuiMcplusHostOptions(mc.currentScreen));
+                } else {
+                    wantShot = true;
+                }
+                shotStep--;
+                return;
+            }
             if (i == 8) {
-                mc.displayGuiScreen(new GuiMcplusPlayerActions(mc.currentScreen, mc.thePlayer.getCommandSenderName()));
+                mc.displayGuiScreen(new GuiMcplusPlayerActions(new GuiMcplusPlayers(), mc.thePlayer.getCommandSenderName()));
                 return;
             }
             if (i == 10) {
@@ -4035,6 +4318,71 @@ public final class McplusAutoTest {
         }
     }
 
+    /** One menu every 2.5 s with a screenshot, then back to the title screen and on with the normal test. */
+    private static void menuPanoTest(Minecraft mc) {
+        if (menuTitle == null) {
+            menuTitle = mc.currentScreen;
+            menuAt = System.currentTimeMillis();
+            // -Dmcplus.autotest.menuscale=0: the biggest GUI scale (426x240 at 1440p, about a Steam Deck's 426x266)
+            mc.gameSettings.guiScale = Integer.getInteger("mcplus.autotest.menuscale", mc.gameSettings.guiScale);
+        }
+        long t = System.currentTimeMillis() - menuAt;
+        if (t < 2500L) {
+            if (t > 1800L && t < 1900L) {
+                wantShot = true;
+            }
+            return;
+        }
+        menuAt = System.currentTimeMillis();
+        int step = menuStep++;
+        GuiScreen next;
+        switch (step) {
+            case 0: next = new GuiOptions(menuTitle, mc.gameSettings); break;
+            case 1: next = new GuiSelectWorld(menuTitle); break;
+            case 2: next = new GuiMultiplayer(menuTitle); break;
+            case 3: next = new GuiCreateWorld(menuTitle); break;
+            case 4: next = new GuiLanguage(menuTitle, mc.gameSettings, mc.getLanguageManager()); break;
+            case 5:
+                McplusOptions.panorama = 1 - McplusOptions.panorama; // the other kind of panorama
+                next = new GuiSelectWorld(menuTitle);
+                break;
+            case 6:
+                McplusOptions.panorama = 1 - McplusOptions.panorama;
+                next = new GuiControls(menuTitle, mc.gameSettings);
+                break;
+            case 7:
+                next = new GuiMcplusPadMapping(menuTitle);
+                break;
+            case 8:
+                McplusController.fake = true; // a pretend controller: its prompts show
+                McplusController.touch();
+                next = new GuiSelectWorld(menuTitle);
+                break;
+            case 9:
+                McplusController.touch();
+                next = McplusOptionPages.controller(menuTitle, true); // Controls opened with a controller
+                break;
+            case 10:
+                McplusController.fake = false;
+                McplusOptions.menuPanorama = false; // the option off: dirt as before
+                next = new GuiSelectWorld(menuTitle);
+                break;
+            case 11:
+                next = new GuiControls(menuTitle, mc.gameSettings);
+                break;
+            default:
+                McplusOptions.menuPanorama = true;
+                line("menu panorama screenshots: title, Options, Select World, Multiplayer, Create World, Language, Select World (other panorama), Controls, Button Mapping, Select World with controller prompts, Controller Settings, Select World and Controls with the option off");
+                menuStep = 99;
+                mc.displayGuiScreen(menuTitle);
+                return;
+        }
+        mc.displayGuiScreen(next);
+        if (next instanceof GuiSelectWorld) {
+            GuiSelectWorld.onElementSelected((GuiSelectWorld) next, 1); // a chosen world shows highlighted
+        }
+    }
+
     private static void fail(String why) {
         line("FAILED: " + why);
         write(Minecraft.getMinecraft());
@@ -4051,12 +4399,6 @@ public final class McplusAutoTest {
     }
 
     private static void deleteDir(File f) {
-        File[] kids = f.listFiles();
-        if (kids != null) {
-            for (File k : kids) {
-                deleteDir(k);
-            }
-        }
-        f.delete();
+        McplusWorldSync.Node.deleteTree(f);
     }
 }

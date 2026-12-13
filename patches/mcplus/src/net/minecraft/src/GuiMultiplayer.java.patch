@@ -1,6 +1,60 @@
 --- a/src/net/minecraft/src/GuiMultiplayer.java
 +++ b/src/net/minecraft/src/GuiMultiplayer.java
-@@ -97,6 +97,9 @@
+@@ -54,11 +54,13 @@
+             }
+ 
+             this.serverSlotContainer = new GuiSlotServer(this);
++            this.serverSlotContainer.mcplusTitle = I18n.getString("multiplayer.title"); // mcplus: LCE menus: the title inside the border
+         } else {
+             this.serverSlotContainer.func_77207_a(this.width, this.height, 32, this.height - 64);
+         }
+ 
+         this.initGuiControls();
++        this.mcplusLiftForPrompts(this.serverSlotContainer, 32, this.height - 64);
+     }
+ 
+     public void initGuiControls() {
+@@ -75,6 +77,39 @@
+         this.buttonDelete.enabled = var1;
+     }
+ 
++    /** mcplus: controller: A on the chosen server joins it (no double press), X deletes, Y edits; the prompts say so. */
++    private boolean mcplusChosen() {
++        return this.selectedServer >= 0 && this.selectedServer < this.internetServerList.countServers();
++    }
++
++    private boolean mcplusOnChosen() {
++        return this.selectedServer >= 0
++            && this.serverSlotContainer.func_77210_c((int) McplusController.cursorX(), (int) McplusController.cursorY()) == this.selectedServer;
++    }
++
++    @Override
++    boolean mcplusPadButton(int b) {
++        if (b == McplusController.A && this.mcplusOnChosen() && this.buttonSelect.enabled) {
++            McplusUiSound.press(this.mc);
++            this.joinServer(this.selectedServer);
++            return true;
++        }
++        GuiButton to = b == McplusController.X ? this.buttonDelete : b == McplusController.Y ? this.field_96289_p : null;
++        if (to != null && to.enabled && this.mcplusChosen()) {
++            McplusUiSound.press(this.mc);
++            this.actionPerformed(to);
++            return true;
++        }
++        return false;
++    }
++
++    @Override
++    Object[] mcplusPrompts() {
++        return this.mcplusChosen()
++            ? new Object[] {McplusController.A, this.mcplusOnChosen() ? "Join" : "Select", McplusController.B, "Back", McplusController.X, "Delete", McplusController.Y, "Edit"}
++            : new Object[] {McplusController.A, "Select", McplusController.B, "Back"};
++    }
++
+     @Override
+     public void updateScreen() {
+         super.updateScreen();
+@@ -97,6 +132,9 @@
      @Override
      protected void actionPerformed(GuiButton var1) {
          if (var1.enabled) {
@@ -10,3 +64,18 @@
              if (var1.id == 2) {
                  String var2 = this.internetServerList.getServerData(this.selectedServer).serverName;
                  if (var2 != null) {
+@@ -206,10 +244,11 @@
+ 
+     @Override
+     public void drawScreen(int var1, int var2, float var3) {
+-        this.lagTooltip = null;
+-        this.drawDefaultBackground();
++        this.lagTooltip = null; // mcplus: the list draws the background (vanilla drew it twice)
+         this.serverSlotContainer.drawScreen(var1, var2, var3);
+-        this.drawCenteredString(this.fontRenderer, I18n.getString("multiplayer.title"), this.width / 2, 20, 16777215);
++        if (this.serverSlotContainer.mcplusOwnTitle()) {
++            this.drawCenteredString(this.fontRenderer, I18n.getString("multiplayer.title"), this.width / 2, 20, 16777215);
++        }
+         super.drawScreen(var1, var2, var3);
+         if (this.lagTooltip != null) {
+             this.func_74007_a(this.lagTooltip, var1, var2);

@@ -1,0 +1,41 @@
+--- a/src/net/minecraft/src/GuiWorldSlot.java
++++ b/src/net/minecraft/src/GuiWorldSlot.java
+@@ -7,7 +7,7 @@
+     final GuiSelectWorld parentWorldGui;
+ 
+     public GuiWorldSlot(GuiSelectWorld var1) {
+-        super(var1.mc, var1.width, var1.height, 32, var1.height - 64, 36);
++        super(var1.mc, var1.width, var1.height, 32, var1.height - 88, 36); // mcplus: room for the World Sync row (was - 64)
+         this.parentWorldGui = var1;
+     }
+ 
+@@ -52,9 +52,7 @@
+             var7 = GuiSelectWorld.func_82313_g(this.parentWorldGui) + " " + (var1 + 1);
+         }
+ 
+-        String var8 = var6.getFileName();
+-        var8 = var8 + " (" + GuiSelectWorld.func_82315_h(this.parentWorldGui).format(new Date(var6.getLastTimePlayed()));
+-        var8 = var8 + ")";
++        String date = GuiSelectWorld.func_82315_h(this.parentWorldGui).format(new Date(var6.getLastTimePlayed()));
+         String var9 = "";
+         if (var6.requiresConversion()) {
+             var9 = GuiSelectWorld.func_82311_i(this.parentWorldGui) + " " + var9;
+@@ -69,6 +67,18 @@
+             }
+         }
+ 
++        if (this.mcplusRows()) {
++            // mcplus: LCE rows: the world icon (the user's grass block picture), the name, then the game mode with the date
++            // on the right; no folder name
++            GuiSlot.mcplusRowIcon(this.parentWorldGui.mc, var2, var3 + 2, 28);
++            FontRenderer fr = this.parentWorldGui.fontRenderer;
++            this.parentWorldGui.drawString(fr, var7, var2 + 36, var3 + 6, this.mcplusName(16777215));
++            this.parentWorldGui.drawString(fr, var9, var2 + 36, var3 + 18, 0xD0D0D0);
++            this.parentWorldGui.drawString(fr, date, this.mcplusRowX1() - 6 - fr.getStringWidth(date), var3 + 18, 0xD0D0D0);
++            return;
++        }
++
++        String var8 = var6.getFileName() + " (" + date + ")";
+         this.parentWorldGui.drawString(this.parentWorldGui.fontRenderer, var7, var2 + 2, var3 + 1, 16777215);
+         this.parentWorldGui.drawString(this.parentWorldGui.fontRenderer, var8, var2 + 2, var3 + 12, 8421504);
+         this.parentWorldGui.drawString(this.parentWorldGui.fontRenderer, var9, var2 + 2, var3 + 12 + 10, 8421504);

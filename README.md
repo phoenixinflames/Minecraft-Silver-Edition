@@ -18,7 +18,8 @@ memory at launch.
 
 ## Features
 - **Controller support:** Xbox and PlayStation layouts, remappable buttons, D-pad navigation in every menu, an
-  on-screen keyboard for typing, and optional in-game button prompts.
+  on-screen keyboard for typing, optional in-game button prompts, and trackpads (such as a Steam Deck's) that work
+  alongside the controller.
 - **Performance:**
   - Background chunk building on several threads, with chunks stored in a few large buffers on the graphics card and
     drawn with one call per buffer (fast even at render distance 32).
@@ -43,10 +44,13 @@ memory at launch.
 - **Automatic updates:** the title screen tells you when a new version is out, shows what's new, and installs it into
   your Prism instance for you, keeping your worlds and settings.
 - **Console style:** Legacy Console title screen, panoramas, button prompts, menu sounds, crafting and creative menus, a
-  fading hotbar, and a paperdoll.
+  fading hotbar, and a paperdoll. Menus outside a world keep the moving panorama, with console-style world, server and
+  controls lists (Menu Style: LCE or Java).
+- **World Sync:** copy worlds between your own computers on your home network (Send World / Receive World), and get
+  offered the newer copy when you played on the other one.
 - **Players menu (P, or D-pad left):** everyone in the world with their skin's face, ping, and Host/Admin tags. The host
   can change a player's game mode, make them an admin (commands for them) or kick and ban them; admins can manage
-  ordinary players.
+  ordinary players. Host Options has tick boxes for world rules such as keep inventory and fire spread.
 - **Commands menu (O):** every command you're allowed to use in console-style lists: time, weather,
   game mode, game rules, teleport (pick players from a list), give, effects and more. Simple ones run straight away,
   the rest open chat with the command typed in.

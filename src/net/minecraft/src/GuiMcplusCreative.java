@@ -26,9 +26,8 @@ public class GuiMcplusCreative extends GuiContainer {
     static final int ROWS = 5;
     /** Slot pitch: roomier than the normal 18, like the console editions. */
     private static final int P = 20;
-    private static final int TAB = 30;
-    private static final int W = TAB * 8;
-    private static final int GRID_X = 10;
+    private static final int W = GuiMcplusCrafting.W; // as wide as the crafting menu, so the tabs look the same
+    private static final int GRID_X = (W - COLS * P - 18) / 2;
     private static final int GRID_Y = 50; // under the tabs (McplusConsoleUi.TAB_H) and the title
     private static final int BAR_X = GRID_X + COLS * P + 6;
     private static final int HOTBAR_X = GRID_X + (COLS - 9) * P / 2;
@@ -126,7 +125,7 @@ public class GuiMcplusCreative extends GuiContainer {
         int gy = this.guiTop;
         if (button == 0 && y >= gy && y < gy + McplusConsoleUi.TAB_H) {
             for (int c = 0; c < NAMES.length; c++) {
-                if (x >= gx + c * TAB && x < gx + c * TAB + TAB - 1) {
+                if (x >= McplusConsoleUi.tabLeft(gx, W, NAMES.length, c) && x < McplusConsoleUi.tabLeft(gx, W, NAMES.length, c + 1)) {
                     if (c != tab) {
                         this.setTab(c);
                         McplusUiSound.tab(this.mc);

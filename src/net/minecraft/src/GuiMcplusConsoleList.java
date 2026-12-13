@@ -132,7 +132,7 @@ public class GuiMcplusConsoleList extends GuiScreen {
             if (over) {
                 GuiMcplusConsoleList.this.hovered = this.opt;
             }
-            mc.fontRenderer.drawStringWithShadow(this.opt.text(mc), this.xPosition + 8, this.yPosition + 6, 0xFFFFFF);
+            mc.fontRenderer.drawStringWithShadow(this.opt.text(mc), this.xPosition + 8, this.yPosition + 6, over ? McplusConsoleUi.NAME_LIT : 0xFFFFFF);
             if (this.opt.pageOpen != null) {
                 mc.fontRenderer.drawStringWithShadow(">", this.xPosition + this.width - 12, this.yPosition + 6, 0xFFE0B020);
             }

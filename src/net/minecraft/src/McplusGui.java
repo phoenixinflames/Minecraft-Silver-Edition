@@ -38,7 +38,8 @@ public final class McplusGui {
      */
     static void backToBottom(GuiScreen s) {
         if (s instanceof GuiYesNo || s instanceof GuiScreenBook || s instanceof GuiEditSign || s instanceof GuiContainer
-            || s instanceof GuiMainMenu || s instanceof GuiIngameMenu || s instanceof GuiMcplusOptions) {
+            || s instanceof GuiMainMenu || s instanceof GuiIngameMenu || s instanceof GuiMcplusOptions
+            || s.mcplusOwnsBottom()) {
             return;
         }
         java.util.List<String> names = java.util.Arrays.asList(I18n.getString("gui.cancel"), I18n.getString("gui.back"), "Back", "Cancel");

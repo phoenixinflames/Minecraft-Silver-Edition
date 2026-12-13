@@ -10,10 +10,44 @@
      private int selectedElement = -1;
      private long lastClicked;
      private boolean showSelectionBox = true;
-@@ -86,6 +89,45 @@
+@@ -29,8 +32,8 @@
+         this.mc = var1;
+         this.width = var2;
+         this.height = var3;
+-        this.top = var4;
+-        this.bottom = var5;
++        this.top = var4 + this.mcplusInset(8); // mcplus: Panorama in Menus: room for the console border
++        this.bottom = var5 - this.mcplusInset(5);
+         this.slotHeight = var6;
+         this.left = 0;
+         this.right = var2;
+@@ -39,8 +42,8 @@
+     public void func_77207_a(int var1, int var2, int var3, int var4) {
+         this.width = var1;
+         this.height = var2;
+-        this.top = var3;
+-        this.bottom = var4;
++        this.top = var3 + this.mcplusInset(8);
++        this.bottom = var4 - this.mcplusInset(5);
+         this.left = 0;
+         this.right = var1;
+     }
+@@ -81,13 +84,53 @@
+     }
+ 
+     public int func_77210_c(int var1, int var2) {
+-        int var3 = this.width / 2 - 110;
+-        int var4 = this.width / 2 + 110;
++        int var3 = this.mcplusRowX0();
++        int var4 = this.mcplusRowX1();
          int var5 = var2 - this.top - this.field_77242_t + (int)this.amountScrolled - 4;
          int var6 = var5 / this.slotHeight;
          return var1 >= var3 && var1 <= var4 && var6 >= 0 && var5 >= 0 && var6 < this.getSize() ? var6 : -1;
+     }
+ 
++    /** mcplus: (x, y) is on an LCE row (it shows the choice itself, so the pad draws no outline round it). */
++    boolean mcplusRowAt(int x, int y) {
++        return this.mcplusRows() && x >= this.mcplusRowX0() && x <= this.mcplusRowX1() && y >= this.top && y <= this.mcplusListBottom();
 +    }
 +
 +    /** mcplus: whether the pad can select entry i (not e.g. the "Scanning for games" line). */
@@ -25,40 +59,59 @@
 +    void mcplusNavTargets(java.util.List<int[]> targets) {
 +        int y0 = this.top + 4 - (int) this.amountScrolled + this.field_77242_t;
 +        int h = this.slotHeight - 4;
-+        int x = this.width / 2 - 110;
++        int x = this.mcplusRowX0();
++        int rw = this.mcplusRowX1() - x;
 +        boolean before = false;
 +        for (int i = 0; i < this.getSize(); i++) {
 +            int y = y0 + i * this.slotHeight;
-+            boolean inside = y >= this.top && y + h <= this.bottom;
++            boolean inside = y >= this.top && y + h <= this.mcplusListBottom();
 +            if (!this.mcplusNavigable(i)) {
 +                continue;
 +            }
-+            if (inside || (!before && y + h > this.bottom) || (y < this.top && y + this.slotHeight >= this.top)) {
-+                targets.add(new int[] {x + 110, y + h / 2, x, y, 220, h, 1});
-+                before |= y + h > this.bottom;
++            if (inside || (!before && y + h > this.mcplusListBottom()) || (y < this.top && y + this.slotHeight >= this.top)) {
++                targets.add(new int[] {x + rw / 2, y + h / 2, x, y, rw, h, 1});
++                before |= y + h > this.mcplusListBottom();
 +            }
 +        }
 +    }
 +
 +    /** mcplus: scrolls so that y..y+h is inside the list; returns how far the entries moved up. */
 +    int mcplusReveal(int y, int h) {
-+        float d = 0.0F;
-+        if (y < this.top) {
-+            d = y - this.top - 2;
-+        } else if (y + h > this.bottom) {
-+            d = y + h - this.bottom + 2;
-+        }
++        float d = GuiScreen.mcplusRevealDelta(y, h, this.top, this.mcplusListBottom());
 +        float old = this.amountScrolled;
 +        this.amountScrolled += d;
 +        this.mcplusTarget = Float.NaN;
 +        this.bindAmountScrolled();
 +        return Math.round(this.amountScrolled - old);
++    }
++
+     public void registerScrollButtons(int var1, int var2) {
+         this.scrollUpButtonID = var1;
+         this.scrollDownButtonID = var2;
+@@ -96,7 +139,7 @@
+     private void bindAmountScrolled() {
+         int var1 = this.func_77209_d();
+         if (var1 < 0) {
+-            var1 /= 2;
++            var1 = this.mcplusRows() ? 0 : var1 / 2; // mcplus: LCE rows start at the top (vanilla centres a short list)
+         }
+ 
+         if (this.amountScrolled < 0.0F) {
+@@ -109,7 +152,7 @@
      }
  
-     public void registerScrollButtons(int var1, int var2) {
-@@ -139,7 +181,9 @@
+     public int func_77209_d() {
+-        return this.getContentHeight() - (this.bottom - this.top - 4);
++        return this.getContentHeight() - (this.mcplusListBottom() - this.top - 4);
+     }
+ 
+     public void func_77208_b(int var1) {
+@@ -137,14 +180,19 @@
+         this.mouseY = var2;
+         this.drawBackground();
          int var4 = this.getSize();
-         int var5 = this.getScrollBarX();
+-        int var5 = this.getScrollBarX();
++        int var5 = this.mcplusRows() ? -1000 : this.getScrollBarX(); // mcplus: LCE rows have arrows instead of a scroll bar
          int var6 = var5 + 6;
 -        if (Mouse.isButtonDown(0)) {
 +        McplusController.slotList = this; // mcplus: D-pad can pick entries
@@ -66,8 +119,19 @@
 +        if (Mouse.isButtonDown(0) || McplusController.clickHeld(this.mc.currentScreen)) {
              if (this.initialClickY == -1.0F) {
                  boolean var16 = true;
-                 if (var2 >= this.top && var2 <= this.bottom) {
-@@ -187,6 +231,7 @@
+-                if (var2 >= this.top && var2 <= this.bottom) {
+-                    int var8 = this.width / 2 - 110;
+-                    int var9 = this.width / 2 + 110;
++                if (this.mcplusRows() && var2 > this.mcplusListBottom() && var2 <= this.bottom) {
++                    this.mcplusArrowClick(var1); // mcplus: the yellow arrows under the rows
++                    this.initialClickY = -2.0F;
++                } else if (var2 >= this.top && var2 <= this.mcplusListBottom()) {
++                    int var8 = this.mcplusRowX0(); // mcplus: LCE rows are wider (was width / 2 -+ 110)
++                    int var9 = this.mcplusRowX1();
+                     int var10 = var2 - this.top - this.field_77242_t + (int)this.amountScrolled - 4;
+                     int var11 = var10 / this.slotHeight;
+                     if (var1 >= var8 && var1 <= var9 && var11 >= 0 && var10 >= 0 && var11 < var4) {
+@@ -187,6 +235,7 @@
                      this.initialClickY = -2.0F;
                  }
              } else if (this.initialClickY >= 0.0F) {
@@ -75,7 +139,7 @@
                  this.amountScrolled = this.amountScrolled - (var2 - this.initialClickY) * this.scrollMultiplier;
                  this.initialClickY = var2;
              }
-@@ -200,11 +245,31 @@
+@@ -200,17 +249,43 @@
                          var7 = 1;
                      }
  
@@ -108,3 +172,255 @@
          }
  
          this.bindAmountScrolled();
+         GL11.glDisable(2896);
+         GL11.glDisable(2912);
+         Tessellator var17 = Tessellator.instance;
++        boolean mcplusPano = this.mcplusPanoLook();
++        if (mcplusPano) {
++            this.mcplusBorder(); // mcplus: Panorama in Menus: a console panel around the list instead of dirt
++            GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
++            this.mcplusClip(true);
++        } else {
+         this.mc.getTextureManager().bindTexture(Gui.optionsBackground);
+         GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
+         float var18 = 32.0F;
+@@ -221,7 +296,9 @@
+         var17.addVertexWithUV(this.right, this.top, 0.0, this.right / var18, (this.top + (int)this.amountScrolled) / var18);
+         var17.addVertexWithUV(this.left, this.top, 0.0, this.left / var18, (this.top + (int)this.amountScrolled) / var18);
+         var17.draw();
+-        int var19 = this.width / 2 - 92 - 16;
++        }
++        boolean mcplusRows = this.mcplusRows();
++        int var19 = mcplusRows ? this.mcplusRowX0() + 6 : this.width / 2 - 92 - 16; // mcplus: text starts inside the LCE row
+         int var20 = this.top + 4 - (int)this.amountScrolled;
+         if (this.field_77243_s) {
+             this.func_77222_a(var19, var20, var17);
+@@ -230,8 +307,16 @@
+         for (int var21 = 0; var21 < var4; var21++) {
+             int var24 = var20 + var21 * this.slotHeight + this.field_77242_t;
+             int var26 = this.slotHeight - 4;
+-            if (var24 <= this.bottom && var24 + var26 >= this.top) {
+-                if (this.showSelectionBox && this.isSelected(var21)) {
++            if (var24 <= this.mcplusListBottom() && var24 + var26 >= this.top) {
++                if (mcplusRows && !this.mcplusNavigable(var21)) {
++                    // mcplus: lines that aren't choices ("Scanning for games...") stay plain text
++                } else if (mcplusRows) {
++                    // mcplus: LCE rows: every entry is a button; the chosen or pointed-at one is the blue highlighted one
++                    int bx0 = this.mcplusRowX0(), bx1 = this.mcplusRowX1();
++                    boolean over = var1 >= bx0 && var1 < bx1 && var2 >= Math.max(this.top, var24 - 2) && var2 < Math.min(this.mcplusListBottom(), var24 + var26 + 1);
++                    this.mcplusLit = this.isSelected(var21) || over;
++                    mcplusButton(this.mc, bx0, var24 - 2, bx1 - bx0, var26 + 3, this.mcplusLit);
++                } else if (this.showSelectionBox && this.isSelected(var21)) {
+                     int var14 = this.width / 2 - 110;
+                     int var15 = this.width / 2 + 110;
+                     GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
+@@ -252,18 +337,27 @@
+                 }
+ 
+                 this.drawSlot(var21, var19, var24, var26, var17);
++                this.mcplusLit = false;
+             }
+         }
+ 
+         GL11.glDisable(2929);
+         byte var22 = 4;
++        if (mcplusPano) {
++            this.mcplusClip(false); // the entries were clipped to the list instead of covered with dirt
++            if (mcplusRows) {
++                this.mcplusArrows();
++            }
++        } else {
+         this.overlayBackground(0, this.top, 255, 255);
+         this.overlayBackground(this.bottom, this.height, 255, 255);
++        }
+         GL11.glEnable(3042);
+         GL11.glBlendFunc(770, 771);
+         GL11.glDisable(3008);
+         GL11.glShadeModel(7425);
+         GL11.glDisable(3553);
++        if (!mcplusPano) { // mcplus: the border's sunken edge does this
+         var17.startDrawingQuads();
+         var17.setColorRGBA_I(0, 0);
+         var17.addVertexWithUV(this.left, this.top + var22, 0.0, 0.0, 1.0);
+@@ -280,8 +374,9 @@
+         var17.addVertexWithUV(this.right, this.bottom - var22, 0.0, 1.0, 0.0);
+         var17.addVertexWithUV(this.left, this.bottom - var22, 0.0, 0.0, 0.0);
+         var17.draw();
++        }
+         int var25 = this.func_77209_d();
+-        if (var25 > 0) {
++        if (var25 > 0 && !mcplusRows) { // mcplus: LCE rows show arrows instead
+             int var27 = (this.bottom - this.top) * (this.bottom - this.top) / this.getContentHeight();
+             if (var27 < 32) {
+                 var27 = 32;
+@@ -326,6 +421,170 @@
+         GL11.glDisable(3042);
+     }
+ 
++    /** mcplus: how far the list's edges move in for the console border (0 without it). */
++    private int mcplusInset(int n) {
++        return this.mcplusPanoLook() ? n : 0;
++    }
++
++    /** mcplus: Panorama in Menus is on and no world is loaded. */
++    private boolean mcplusPanoLook() {
++        return GuiMainMenu.mcplusPanoMenus(this.mc);
++    }
++
++    /** mcplus: half the width of the bordered area: the entries (220 wide) and the scroll bar. */
++    private int mcplusHalf() {
++        if (this.mcplusRows()) {
++            return Math.max(122, Math.min(this.width / 2 - 14, 160)); // LCE rows: a wider panel
++        }
++        int cx = (this.left + this.right) / 2;
++        return Math.max(122, this.getScrollBarX() + 6 + 4 - cx);
++    }
++
++    /** mcplus: the console panel round the list, with a dark sunken area for the entries. */
++    private void mcplusBorder() {
++        int cx = (this.left + this.right) / 2;
++        int half = this.mcplusHalf();
++        int head = this.mcplusTitle != null ? 12 : 0;
++        McplusConsoleUi.panel(cx - half - 9, this.top - 9 - head, half * 2 + 18, this.bottom - this.top + 18 + head);
++        // LCE rows sit on a mid grey like the console's; other lists keep a dark inside for their light text
++        McplusConsoleUi.slot(cx - half - 1, this.top - 1, half * 2 + 2, this.bottom - this.top + 2, this.mcplusRows() ? McplusConsoleUi.SLOT : 0xFF2C2C2C);
++        if (head > 0) {
++            this.mc.fontRenderer.drawString(this.mcplusTitle, cx - this.mc.fontRenderer.getStringWidth(this.mcplusTitle) / 2, this.top - 9 - head + 7, McplusConsoleUi.TEXT);
++        }
++    }
++
++    /** mcplus: a title drawn inside the border (LCE look); the screen then leaves out its own. Null = none. */
++    String mcplusTitle;
++
++    /** mcplus: whether the screen should draw its own title (not when it is inside the border). */
++    boolean mcplusOwnTitle() {
++        return this.mcplusTitle == null || !this.mcplusPanoLook();
++    }
++
++    /** mcplus: entries drawn as buttons (LCE look, lists you pick from); rows then use their own layout. */
++    boolean mcplusRows() {
++        return this.showSelectionBox && this.mcplusPanoLook();
++    }
++
++    /** mcplus: left and right edge of the entries (and their click area). */
++    private int mcplusRowX0() {
++        return this.mcplusRows() ? (this.left + this.right) / 2 - this.mcplusHalf() + 4 : this.width / 2 - 110;
++    }
++
++    int mcplusRowX1() {
++        return this.mcplusRows() ? (this.left + this.right) / 2 + this.mcplusHalf() - 4 : this.width / 2 + 110;
++    }
++
++    /** mcplus: LCE rows leave a strip this high under them for the yellow scroll arrows. */
++    private static final int MCPLUS_ARROWS = 12;
++
++    /** mcplus: where the rows end (above the arrow strip with LCE rows, else the list's bottom). */
++    int mcplusListBottom() {
++        return this.mcplusRows() ? this.bottom - MCPLUS_ARROWS : this.bottom;
++    }
++
++    /** mcplus: there is more list above / below. */
++    private boolean mcplusCanUp() {
++        return this.amountScrolled > 0.5F;
++    }
++
++    private boolean mcplusCanDown() {
++        return this.amountScrolled < this.func_77209_d() - 0.5F;
++    }
++
++    /** mcplus: x of the up and down arrows (the one shown alone sits in the corner). */
++    private int mcplusArrowX(boolean up) {
++        int corner = this.mcplusRowX1() - 8;
++        return up && this.mcplusCanDown() ? corner - 14 : corner;
++    }
++
++    /** mcplus: LCE's yellow arrows, bottom right, while there is more list that way. */
++    private void mcplusArrows() {
++        int y = this.bottom - MCPLUS_ARROWS / 2 - 2;
++        if (this.mcplusCanUp()) {
++            McplusConsoleUi.arrow(this.mcplusArrowX(true), y, -1, McplusConsoleUi.ARROW);
++        }
++        if (this.mcplusCanDown()) {
++            McplusConsoleUi.arrow(this.mcplusArrowX(false), y, 1, McplusConsoleUi.ARROW);
++        }
++    }
++
++    /** mcplus: a click in the arrow strip scrolls one entry that way. */
++    private void mcplusArrowClick(int x) {
++        int dir = 0;
++        if (this.mcplusCanUp() && Math.abs(x - this.mcplusArrowX(true)) <= 6) {
++            dir = -1;
++        } else if (this.mcplusCanDown() && Math.abs(x - this.mcplusArrowX(false)) <= 6) {
++            dir = 1;
++        }
++        if (dir != 0) {
++            float base = Float.isNaN(this.mcplusTarget) ? this.amountScrolled : this.mcplusTarget;
++            this.mcplusTarget = base + dir * this.slotHeight;
++        }
++    }
++
++    /** mcplus: the icon on LCE world and server rows (the user's grass block picture). */
++    private static final ResourceLocation MCPLUS_ROW_ICON = new ResourceLocation("textures/mcplus/world_icon.png");
++
++    /** mcplus: the row icon, `size` pixels square at (x, y). */
++    static void mcplusRowIcon(Minecraft mc, int x, int y, int size) {
++        McplusConsoleUi.picture(mc, MCPLUS_ROW_ICON, x, y, size, true);
++    }
++
++    /** mcplus: the entry being drawn is the highlighted (blue) one. */
++    private boolean mcplusLit;
++
++    /** mcplus: an entry's grey detail text, lightened on an LCE row's stone button. */
++    int mcplusGrey(int c) {
++        return c == 0x808080 && this.mcplusRows() ? 0xD0D0D0 : c;
++    }
++
++    /** mcplus: an entry's name: yellow on the highlighted LCE row, like a highlighted button. */
++    int mcplusName(int c) {
++        return this.mcplusLit && this.mcplusRows() ? McplusConsoleUi.NAME_LIT : c;
++    }
++
++    /** mcplus: vanilla's button picture stretched to any size (corners kept, 4 pieces), plain or highlighted. */
++    private static final ResourceLocation MCPLUS_WIDGETS = new ResourceLocation("textures/gui/widgets.png");
++
++    static void mcplusButton(Minecraft mc, int x, int y, int w, int h, boolean lit) {
++        mc.getTextureManager().bindTexture(MCPLUS_WIDGETS);
++        GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
++        GL11.glEnable(GL11.GL_TEXTURE_2D);
++        int v = 46 + (lit ? 2 : 1) * 20;
++        int lw = Math.min(w / 2, 200), rw = Math.min(w - lw, 200);
++        int th = Math.min(h / 2, 20), bh = Math.min(h - th, 20);
++        Tessellator t = Tessellator.instance;
++        t.startDrawingQuads();
++        mcplusQuad(t, x, y, lw, th, 0, v);
++        mcplusQuad(t, x + w - rw, y, rw, th, 200 - rw, v);
++        mcplusQuad(t, x, y + h - bh, lw, bh, 0, v + 20 - bh);
++        mcplusQuad(t, x + w - rw, y + h - bh, rw, bh, 200 - rw, v + 20 - bh);
++        t.draw();
++    }
++
++    private static void mcplusQuad(Tessellator t, int x, int y, int w, int h, int u, int v) {
++        float f = 1.0F / 256.0F;
++        t.addVertexWithUV(x, y + h, 0.0, u * f, (v + h) * f);
++        t.addVertexWithUV(x + w, y + h, 0.0, (u + w) * f, (v + h) * f);
++        t.addVertexWithUV(x + w, y, 0.0, (u + w) * f, v * f);
++        t.addVertexWithUV(x, y, 0.0, u * f, v * f);
++    }
++
++    /** mcplus: clip drawing to the list area (on), or stop clipping (off). */
++    private void mcplusClip(boolean on) {
++        if (!on) {
++            GL11.glDisable(GL11.GL_SCISSOR_TEST);
++            return;
++        }
++        ScaledResolution sr = new ScaledResolution(this.mc.gameSettings, this.mc.displayWidth, this.mc.displayHeight);
++        double f = sr.mcplusScale();
++        GL11.glEnable(GL11.GL_SCISSOR_TEST);
++        int b = this.mcplusListBottom();
++        GL11.glScissor(0, McplusGuiSS.px((int) (this.mc.displayHeight - b * f)), McplusGuiSS.px(this.mc.displayWidth),
++            McplusGuiSS.px((int) ((b - this.top) * f)));
++    }
++
+     protected int getScrollBarX() {
+         return this.width / 2 + 124;
+     }

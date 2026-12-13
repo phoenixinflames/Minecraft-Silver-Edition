@@ -1,7 +1,6 @@
 package net.minecraft.src;
 
 import org.lwjgl.opengl.GL11;
-import org.lwjgl.opengl.GL12;
 
 /** mcplus: drawing pieces shared by the console-style screens (crafting, creative). */
 final class McplusConsoleUi {
@@ -94,8 +93,21 @@ final class McplusConsoleUi {
 
     /** A whole picture scaled into a square. */
     static void picture(Minecraft mc, ResourceLocation r, int x, int y, int size) {
+        picture(mc, r, x, y, size, false);
+    }
+
+    /** Text centred in the width w starting at x, without a shadow (dark text on a console panel). */
+    static void centred(FontRenderer fr, String s, int x, int w, int y, int colour) {
+        fr.drawString(s, x + (w - fr.getStringWidth(s)) / 2, y, colour);
+    }
+
+    /** A picture fitted into a size x size square; `smoothUp` also smooths it when drawn larger than the file. */
+    static void picture(Minecraft mc, ResourceLocation r, int x, int y, int size, boolean smoothUp) {
         mc.getTextureManager().bindTexture(r);
         GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_LINEAR); // smooth when drawn smaller than the file
+        if (smoothUp) {
+            GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_LINEAR);
+        }
         GL11.glEnable(GL11.GL_BLEND);
         GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
         GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
@@ -115,13 +127,26 @@ final class McplusConsoleUi {
     static boolean row(GuiButton b, int mx, int my) {
         boolean over = mx >= b.xPosition && my >= b.yPosition && mx < b.xPosition + b.width && my < b.yPosition + b.height;
         b.field_82253_i = over;
-        // dark rows so the white names stand out against the light panel; the chosen one lighter and green-tinted
-        slot(b.xPosition, b.yPosition, b.width, b.height, over ? 0xFF4C664C : 0xFF3E3E3E);
-        if (over) {
-            Gui.drawRect(b.xPosition - 1, b.yPosition - 1, b.xPosition + b.width + 1, b.yPosition, 0xFF2A3A2A);
-            Gui.drawRect(b.xPosition - 1, b.yPosition + b.height, b.xPosition + b.width + 1, b.yPosition + b.height + 1, 0xFF2A3A2A);
-        }
+        // like the console editions: each row a stone button, the chosen one blue (its text then yellow: NAME_LIT)
+        GuiSlot.mcplusButton(Minecraft.getMinecraft(), b.xPosition, b.yPosition, b.width, b.height, over && b.enabled);
         return over;
+    }
+
+    /** Text on a chosen (blue) row, and on one not chosen. */
+    static final int NAME_LIT = 0xFFFFA0;
+    static final int NAME = 0xE0E0E0;
+    /** Lesser dark text on a light panel (notes, hints). */
+    static final int TEXT_DIM = 0x606060;
+
+    /** Menu Style LCE (Misc): menus without a world, Controls and Button Mapping in the console look. */
+    static boolean lce() {
+        return McplusOptions.menuPanorama;
+    }
+
+    /** An LCE row: one wide stone button with its name on the left (blue and yellow when lit). */
+    static void buttonRow(Minecraft mc, int x, int y, int w, String name, boolean lit) {
+        GuiSlot.mcplusButton(mc, x, y, w, 20, lit);
+        mc.fontRenderer.drawStringWithShadow(name, x + 6, y + 6, lit ? NAME_LIT : NAME);
     }
 
     static void arrow(int x, int y, int dir, int color) {
@@ -157,22 +182,13 @@ final class McplusConsoleUi {
         }
     }
 
-    private static final ItemStack PLANKS = new ItemStack(Block.planks);
-    private static final RenderItem ITEMS = new RenderItem();
+    /** The console editions' pixel-art wooden block (the user's picture), for building blocks. */
+    private static final ResourceLocation WOOD_BLOCK = new ResourceLocation("textures/mcplus/structures_block.png");
 
     /** A category icon fitted into a size x size square centred on (cx, cy). Building blocks show a wooden block. */
     static void icon(Minecraft mc, ResourceLocation r, int cx, int cy, int size) {
         if (r.getResourcePath().endsWith("structures.png")) {
-            float sc = size / 16.0F;
-            GL11.glPushMatrix();
-            GL11.glTranslatef(cx - size / 2.0F, cy - size / 2.0F, 0.0F);
-            GL11.glScalef(sc, sc, 1.0F);
-            RenderHelper.enableGUIStandardItemLighting();
-            GL11.glEnable(GL12.GL_RESCALE_NORMAL);
-            ITEMS.renderItemAndEffectIntoGUI(mc.fontRenderer, mc.getTextureManager(), PLANKS, 0, 0);
-            RenderHelper.disableStandardItemLighting();
-            GL11.glDisable(GL11.GL_LIGHTING);
-            GL11.glPopMatrix();
+            picture(mc, WOOD_BLOCK, cx - size / 2, cy - size / 2, size);
             return;
         }
         int[] b = ICON_BOX.get(r.getResourcePath());

@@ -1,7 +1,8 @@
 """Builds the Prism Launcher release: dist/Minecraft-Silver-Edition.zip (no version in the name: the
 GitHub release it is attached to says which; Prism names the imported instance after the zip)
 
-Usage (after build.bat): python tools/make_prism.py [version] [--test "<extra JVM args>"] [--out <folder>]
+Usage (after build.bat): python tools/make_prism.py [version] [--test "<extra JVM args>"] [--out <folder>] [--name "<instance name>"]
+(--name: a test build as its own Prism instance, e.g. "Minecraft Silver Edition 1.6 test"; the zip is named after it)
 
 The zip holds no Mojang code or assets, so it can be shared publicly:
   * Our compiled game is renamed back to Mojang's (obfuscated) names (tools/reobf, MCP 8.11 mappings
@@ -27,16 +28,19 @@ VANILLA_URL = "https://launcher.mojang.com/v1/objects/%s/client.jar" % VANILLA_S
 PATCHES = "mcplus-patches/"
 
 args = sys.argv[1:]
-test_args = ""
-out_dir = os.path.join(root, "dist")
-if "--test" in args:
-    i = args.index("--test")
-    test_args = args[i + 1]
+
+def opt(flag, default):
+    """The value after `flag` (taken out of args), or default."""
+    if flag not in args:
+        return default
+    i = args.index(flag)
+    value = args[i + 1]
     del args[i:i + 2]
-if "--out" in args:
-    i = args.index("--out")
-    out_dir = args[i + 1]
-    del args[i:i + 2]
+    return value
+
+test_args = opt("--test", "")
+name = opt("--name", "Minecraft Silver Edition")
+out_dir = opt("--out", os.path.join(root, "dist"))
 
 def source_version():
     import re
@@ -44,7 +48,6 @@ def source_version():
         return re.search(r'VERSION = "([^"]+)"', f.read()).group(1)
 
 version = args[0] if args else source_version()
-name = "Minecraft Silver Edition"
 
 # Every zip entry gets the same date and plain permissions: no local file times, owner or system details.
 FIXED_DATE = (2013, 9, 19, 0, 0, 0)  # Minecraft 1.6.4's release
@@ -346,7 +349,7 @@ cfg = "\n".join([
 ])
 
 os.makedirs(out_dir, exist_ok=True)
-zpath = os.path.join(out_dir, "Minecraft-Silver-Edition.zip")
+zpath = os.path.join(out_dir, name.replace(" ", "-") + ".zip")
 with zipfile.ZipFile(zpath, "w", zipfile.ZIP_DEFLATED) as z:
     put(z, "instance.cfg", cfg)
     put(z, "mmc-pack.json", json.dumps(pack, indent=4))

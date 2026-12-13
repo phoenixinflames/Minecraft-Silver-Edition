@@ -42,7 +42,7 @@ public final class McplusController {
         "D-pad Up", "D-pad Down", "D-pad Left", "D-pad Right", "L2", "R2"};
     /** Actions that can be mapped: option field, shown name. */
     static final String[][] ACTIONS = {
-        {"padJump", "Jump"}, {"padSneak", "Sneak (stick click toggles)"}, {"padSprint", "Sprint"},
+        {"padJump", "Jump"}, {"padSneak", "Sneak"}, {"padSprint", "Sprint"},
         {"padAttack", "Attack / Mine"}, {"padUse", "Use / Place"}, {"padPickBlock", "Pick Block"},
         {"padDrop", "Drop Item"}, {"padInventory", "Inventory"}, {"padCrafting", "Crafting"},
         {"padHotbarLeft", "Hotbar Left"}, {"padHotbarRight", "Hotbar Right"},
@@ -403,6 +403,11 @@ public final class McplusController {
         lastUse = System.currentTimeMillis();
     }
 
+    /** Include Mouse in Controller Inputs is on and a controller is in use: the mouse moves the pad's cross. */
+    static boolean trackpad() {
+        return McplusOptions.padMouse && inUse();
+    }
+
     static boolean inUse() {
         return (pad != null || fake) && McplusOptions.controller && System.currentTimeMillis() - lastUse < 30000L;
     }
@@ -637,7 +642,7 @@ public final class McplusController {
             navRect = null;
             grabbed = null;
             selectFirstIn = 0;
-            if (screen != null && System.currentTimeMillis() - lastUse < 3000L) {
+            if (screen != null && (System.currentTimeMillis() - lastUse < 3000L || trackpad())) {
                 hidePointer(); // opened with the pad: no mouse pointer popping up in the middle
                 if (!(screen instanceof GuiContainer) && screen.mcplusPadCursor()) {
                     selectFirstIn = 2; // menus start with their first option selected, no cursor
@@ -662,7 +667,15 @@ public final class McplusController {
                 if (settled && baseX == Integer.MIN_VALUE) {
                     baseX = McplusMouse.x();
                     baseY = McplusMouse.y();
-                } else if (settled && !any && System.currentTimeMillis() - lastUse > 500L
+                } else if (settled && trackpad() && (McplusMouse.x() != baseX || McplusMouse.y() != baseY)) {
+                    // the mouse (a trackpad) is part of the controller: it moves the pad's cross, prompts stay
+                    baseX = setX = McplusMouse.x();
+                    baseY = setY = McplusMouse.y();
+                    cx = baseX * screen.width / (float) Math.max(1, mc.displayWidth);
+                    cy = screen.height - baseY * screen.height / (float) Math.max(1, mc.displayHeight) - 1;
+                    navMode = false;
+                    lastUse = System.currentTimeMillis();
+                } else if (settled && !any && !trackpad() && System.currentTimeMillis() - lastUse > 500L
                     && (Math.abs(McplusMouse.x() - baseX) > 6 || Math.abs(McplusMouse.y() - baseY) > 6)) {
                     cursorToMouse(); // the real mouse moved: give it back its pointer
                     cx = -1.0F;
@@ -1118,7 +1131,7 @@ public final class McplusController {
                 int[] r = rect(t);
                 GuiButton b = buttonAt(s, r[0] + r[2] / 2, r[1] + r[3] / 2);
                 if (b != null && want.equals(b.displayString)) {
-                    choose(t);
+                    choose(s, t);
                     showPadCursor(Minecraft.getMinecraft(), s);
                     return;
                 }
@@ -1140,7 +1153,7 @@ public final class McplusController {
             }
         }
         if (best != null) {
-            choose(best);
+            choose(s, best);
             showPadCursor(Minecraft.getMinecraft(), s);
         }
     }
@@ -1149,9 +1162,9 @@ public final class McplusController {
         return t.length >= 6 ? new int[] {t[2], t[3], t[4], t[5]} : new int[] {t[0] - 9, t[1] - 9, 18, 18};
     }
 
-    private static void choose(int[] best) {
-        if (best.length > 6 && best[6] == 1) {
-            int moved = slotList.mcplusReveal(best[3], best[5]); // a list entry: scroll it into view
+    private static void choose(GuiScreen s, int[] best) {
+        if (best.length > 6 && best[6] != 0) {
+            int moved = s.mcplusReveal(best[3], best[5]); // a list entry: scroll it into view
             best[1] -= moved;
             best[3] -= moved;
         }
@@ -1217,7 +1230,7 @@ public final class McplusController {
             }
         }
         if (best != null) {
-            choose(best);
+            choose(s, best);
         }
     }
 
@@ -1331,7 +1344,7 @@ public final class McplusController {
         if (best == null) {
             return false;
         }
-        choose(best);
+        choose(s, best);
         if (from != null) {
             memFrom = from;
             memTo = navRect;
@@ -1431,13 +1444,15 @@ public final class McplusController {
                     right.add(stickNav ? "Free Cursor" : "Lock Cursor");
                 }
                 GL11.glDisable(GL11.GL_DEPTH_TEST);
-                drawPrompts(mc, 10, s.height - s.mcplusPromptUp(), left.toArray()); // just above the version line
+                int leftEnd = drawPrompts(mc, 10, s.height - s.mcplusPromptUp(), left.toArray()); // just above the version line
                 if (!right.isEmpty()) {
                     int w = 0;
                     for (int i = 0; i < right.size(); i += 2) {
                         w += 16 + mc.fontRenderer.getStringWidth((String) right.get(i + 1)) + 10;
                     }
-                    drawPrompts(mc, s.width - w, s.height - s.mcplusPromptUp(), right.toArray());
+                    // a narrow screen (Steam Deck): the right-hand prompts go a row higher rather than over the left ones
+                    int ry = s.height - s.mcplusPromptUp() - (s.width - w < leftEnd + 6 ? 16 : 0);
+                    drawPrompts(mc, Math.max(10, s.width - w), ry, right.toArray());
                 }
                 long since = System.currentTimeMillis() - cursorNoteAt;
                 if (since < 1500L && s.mcplusPadCursor()) {
@@ -1462,6 +1477,15 @@ public final class McplusController {
         // buttons: no outline either, their own highlight (blue, yellow text) shows the choice, like the console editions
         boolean button = grabbed == null && navMode && navRect != null && buttonAt(s, navRect[0] + navRect[2] / 2, navRect[1] + navRect[3] / 2) != null;
         if (button) {
+            return;
+        }
+        // LCE list rows light up themselves when chosen: no outline round them either
+        if (grabbed == null && navMode && navRect != null && s.mcplusLightsItself(navRect[0] + navRect[2] / 2, navRect[1] + navRect[3] / 2)) {
+            return;
+        }
+        // a menu just opened (its first option is picked a frame later), or the cursor is locked to options:
+        // no crosshair popping up in between
+        if (grabbed == null && !(s instanceof GuiContainer) && (selectFirstIn > 0 || stickNav && !(navMode && navRect != null))) {
             return;
         }
         if (grabbed != null || navMode && navRect != null && !(s instanceof GuiContainer)) {

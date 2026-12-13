@@ -1,0 +1,11 @@
+--- a/src/net/minecraft/src/GuiSlotLanguage.java
++++ b/src/net/minecraft/src/GuiSlotLanguage.java
+@@ -64,7 +64,7 @@
+                 ((Language)this.field_77253_h.get(this.field_77251_g.get(var1))).toString(),
+                 this.languageGui.width / 2,
+                 var3 + 1,
+-                16777215
++                this.mcplusName(16777215)
+             );
+         this.languageGui.fontRenderer.setBidiFlag(GuiLanguage.func_135011_a(this.languageGui).getCurrentLanguage().isBidirectional());
+     }

@@ -43,7 +43,7 @@ public class GuiMcplusCrafting extends GuiContainer {
     private final List<List<Entry>> shown = new ArrayList<List<Entry>>();
     private int px;
     private int py;
-    private static final int W = 296;
+    static final int W = 296;
     private static final int H = 218;
     private static final int STRIP = 14;
     private static final int STRIP_Y = 66; // the pop-up above the chosen item stays clear of the tabs

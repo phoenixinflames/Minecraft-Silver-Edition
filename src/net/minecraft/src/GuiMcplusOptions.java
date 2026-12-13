@@ -55,7 +55,7 @@ public class GuiMcplusOptions extends GuiScreen {
     }
 
     private int bottom() {
-        return this.height - 32;
+        return this.height - 32 - mcplusPadLift();
     }
 
     private int contentHeight() {
@@ -198,11 +198,12 @@ public class GuiMcplusOptions extends GuiScreen {
         this.rows = r;
         // Done goes right under the options, a little apart (like Save and Quit), and the whole block is centred;
         // a page too tall for the screen scrolls between the title and Done at the bottom
-        boolean fits = this.contentHeight() + 32 <= this.height - 4 - areaTop;
-        int y0 = fits ? areaTop + (this.height - 4 - areaTop - this.contentHeight() - 32) / 2
+        int floor = this.height - 4 - mcplusPadLift();
+        boolean fits = this.contentHeight() + 32 <= floor - areaTop;
+        int y0 = fits ? areaTop + (floor - areaTop - this.contentHeight() - 32) / 2
             : areaTop + Math.max(0, (areaBottom - areaTop - this.contentHeight()) / 2);
         if (this.done != null) {
-            this.done.yPosition = fits ? y0 + this.contentHeight() + 12 : this.height - 27;
+            this.done.yPosition = fits ? y0 + this.contentHeight() + 12 : this.height - 27 - mcplusPadLift();
         }
         for (int i = 0; i < n; i++) {
             OptButton b = this.optButtons.get(i);

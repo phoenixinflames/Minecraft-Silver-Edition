@@ -28,6 +28,7 @@
 !/src/net/minecraft/src/GuiMcplusConsoleList.java
 !/src/net/minecraft/src/GuiMcplusCrafting.java
 !/src/net/minecraft/src/GuiMcplusCreative.java
+!/src/net/minecraft/src/GuiMcplusHostOptions.java
 !/src/net/minecraft/src/GuiMcplusKeyboard.java
 !/src/net/minecraft/src/GuiMcplusOptions.java
 !/src/net/minecraft/src/GuiMcplusPadMapping.java
@@ -35,6 +36,11 @@
 !/src/net/minecraft/src/GuiMcplusPlayers.java
 !/src/net/minecraft/src/GuiMcplusResourcePacks.java
 !/src/net/minecraft/src/GuiMcplusSplash.java
+!/src/net/minecraft/src/GuiMcplusSync.java
+!/src/net/minecraft/src/GuiMcplusSyncAsk.java
+!/src/net/minecraft/src/GuiMcplusSyncProgress.java
+!/src/net/minecraft/src/GuiMcplusSyncReceive.java
+!/src/net/minecraft/src/GuiMcplusSyncRename.java
 !/src/net/minecraft/src/GuiMcplusUpdate.java
 !/src/net/minecraft/src/McplusAutoTest.java
 !/src/net/minecraft/src/McplusBenchmark.java
@@ -85,6 +91,8 @@
 !/src/net/minecraft/src/McplusShaders.java
 !/src/net/minecraft/src/McplusSkyFog.java
 !/src/net/minecraft/src/McplusSortTest.java
+!/src/net/minecraft/src/McplusSyncTest.java
+!/src/net/minecraft/src/McplusSyncUi.java
 !/src/net/minecraft/src/McplusTestBot.java
 !/src/net/minecraft/src/McplusTickSync.java
 !/src/net/minecraft/src/McplusTint.java
@@ -92,6 +100,7 @@
 !/src/net/minecraft/src/McplusUiSound.java
 !/src/net/minecraft/src/McplusUpdater.java
 !/src/net/minecraft/src/McplusVisGraph.java
+!/src/net/minecraft/src/McplusWorldSync.java
 !/src/net/minecraft/src/McplusWorldTypes.java
 !/resources/assets/minecraft/textures/blocks/log_birch_top.png
 !/resources/assets/minecraft/textures/blocks/log_jungle_top.png

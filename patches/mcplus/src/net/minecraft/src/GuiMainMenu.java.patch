@@ -1,6 +1,14 @@
 --- a/src/net/minecraft/src/GuiMainMenu.java
 +++ b/src/net/minecraft/src/GuiMainMenu.java
-@@ -26,7 +26,11 @@
+@@ -17,7 +17,6 @@
+     private float updateCounter;
+     private String splashText;
+     private GuiButton buttonResetDemo;
+-    private int panoramaTimer;
+     private DynamicTexture viewportTexture;
+     private boolean field_96141_q = true;
+     private static boolean field_96140_r;
+@@ -26,7 +25,11 @@
      private String field_92025_p;
      private String field_104024_v;
      private static final ResourceLocation splashTexts = new ResourceLocation("texts/splashes.txt");
@@ -13,13 +21,61 @@
      private static final ResourceLocation[] titlePanoramaPaths = new ResourceLocation[]{
          new ResourceLocation("textures/gui/title/background/panorama_0.png"),
          new ResourceLocation("textures/gui/title/background/panorama_1.png"),
-@@ -44,6 +48,72 @@
+@@ -44,6 +47,122 @@
      private int field_92019_w;
      private ResourceLocation field_110351_G;
      private GuiButton minecraftRealmsButton;
 +
-+    /** mcplus: which console panorama this visit shows (picked when the menu is first drawn). */
-+    private int mcplusPano = -1;
++    /** mcplus: which console panorama is showing (picked when first drawn; shared with the menus behind it). */
++    private static int mcplusPano = -1;
++    /** mcplus: the title screen drawn only for its background, behind other menus (Panorama in Menus). */
++    private static GuiMainMenu mcplusShared;
++    /** mcplus: the classic panorama turns by real time, so it carries on unbroken from menu to menu. */
++    private static final long MCPLUS_PANO_START = System.nanoTime();
++
++    /** mcplus: leaving a world: the next menu shows a new console panorama. */
++    static void mcplusLeftWorld() {
++        mcplusPano = -1;
++    }
++
++    /** mcplus: Menu Style LCE and no world loaded: menus show the panorama and console borders. */
++    static boolean mcplusPanoMenus(Minecraft mc) {
++        return McplusOptions.menuPanorama && mc.theWorld == null;
++    }
++
++    private static float mcplusPanoTicks() {
++        return (float) ((System.nanoTime() - MCPLUS_PANO_START) / 5.0E7 % 1.0E6);
++    }
++
++    /**
++     * mcplus: Panorama in Menus: the title screen's panorama behind a menu with no world loaded, instead of dirt.
++     * The same picture keeps turning from the title screen into Options, Singleplayer and the rest.
++     */
++    static void mcplusBackdropFor(Minecraft mc, int w, int h) {
++        if (mcplusShared == null) {
++            mcplusShared = new GuiMainMenu();
++            mcplusShared.mc = mc;
++            mcplusShared.fontRenderer = mc.fontRenderer;
++            mcplusShared.viewportTexture = new DynamicTexture(256, 256);
++            mcplusShared.field_110351_G = mc.getTextureManager().getDynamicTextureLocation("background", mcplusShared.viewportTexture);
++        }
++        mcplusShared.width = w;
++        mcplusShared.height = h;
++        mcplusShared.mcplusBackdrop(0, 0, 0.0F); // no dim: the same brightness as on the title screen
++        GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
++    }
++
++    /** mcplus: the picture behind the title screen (and, shared, behind other menus). */
++    private void mcplusBackdrop(int var1, int var2, float var3) {
++        if (McplusOptions.panorama == 1) {
++            this.mcplusConsolePanorama();
++            this.drawGradientRect(0, this.height / 2, this.width, this.height, 0, 0x60000000); // a little shade so the text stays readable
++        } else {
++            this.renderSkybox(var1, var2, var3);
++            this.drawGradientRect(0, 0, this.width, this.height, -2130706433, 16777215);
++            this.drawGradientRect(0, 0, this.width, this.height, 0, Integer.MIN_VALUE);
++        }
++    }
 +    private static final ResourceLocation[] MCPLUS_PANOS = new ResourceLocation[7]; // 0-3 day, 4-6 night (TU5/TU7/TU12 and Build 0016 backgrounds)
 +    /** Shuffled order still to show: every picture once before any repeats, never the same twice in a row. */
 +    private static final java.util.ArrayList<Integer> MCPLUS_BAG = new java.util.ArrayList<Integer>();
@@ -49,19 +105,21 @@
 +    /** mcplus: seconds per full turn of the console panorama (once round every two and a half minutes). */
 +    private static final double MCPLUS_PANO_SECONDS = 150.0;
 +
-+    /** mcplus: a new panorama each time the title screen is shown again (from Options, Singleplayer...). */
++    /** mcplus: with Menu Style Java, a new panorama each time the title screen is shown again; with LCE, only after leaving a world. */
 +    @Override
 +    public void onGuiClosed() {
 +        super.onGuiClosed();
-+        this.mcplusPano = -1;
++        if (!McplusOptions.menuPanorama) {
++            mcplusPano = -1;
++        }
 +    }
 +
 +    /** mcplus: the console editions' menu background: a wide 360-degree picture slowly scrolling sideways. */
 +    private void mcplusConsolePanorama() {
-+        if (this.mcplusPano < 0) {
-+            this.mcplusPano = mcplusNextPano();
++        if (mcplusPano < 0) {
++            mcplusPano = mcplusNextPano();
 +        }
-+        this.mc.getTextureManager().bindTexture(MCPLUS_PANOS[this.mcplusPano]);
++        this.mc.getTextureManager().bindTexture(MCPLUS_PANOS[mcplusPano]);
 +        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_LINEAR);
 +        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_LINEAR);
 +        // wraps round sideways only: repeating top to bottom blended the bright sky row into the bottom edge
@@ -86,15 +144,16 @@
  
      public GuiMainMenu() {
          this.splashText = "missingno";
-@@ -100,6 +170,7 @@
+@@ -99,7 +218,7 @@
+ 
      @Override
      public void updateScreen() {
-         this.panoramaTimer++;
+-        this.panoramaTimer++;
 +        this.mcplusUpdateTick();
      }
  
      @Override
-@@ -129,8 +200,12 @@
+@@ -129,8 +248,12 @@
              this.splashText = "OOoooOOOoooo! Spooky!";
          }
  
@@ -109,7 +168,7 @@
          if (this.mc.isDemo()) {
              this.addDemoButtons(var3, 24);
          } else {
-@@ -138,9 +213,14 @@
+@@ -138,9 +261,14 @@
          }
  
          this.func_130020_g();
@@ -127,7 +186,7 @@
          synchronized (this.field_104025_t) {
              this.field_92023_s = this.fontRenderer.getStringWidth(this.field_92025_p);
              this.field_92024_r = this.fontRenderer.getStringWidth(field_96138_a);
-@@ -170,7 +250,7 @@
+@@ -170,7 +298,7 @@
      private void addSingleplayerMultiplayerButtons(int var1, int var2) {
          this.buttonList.add(new GuiButton(1, this.width / 2 - 100, var1, I18n.getString("menu.singleplayer")));
          this.buttonList.add(new GuiButton(2, this.width / 2 - 100, var1 + var2 * 1, I18n.getString("menu.multiplayer")));
@@ -136,7 +195,7 @@
          this.minecraftRealmsButton.drawButton = false;
      }
  
-@@ -184,8 +264,45 @@
+@@ -184,8 +312,45 @@
          }
      }
  
@@ -182,7 +241,26 @@
          if (var1.id == 0) {
              this.mc.displayGuiScreen(new GuiOptions(this, this.mc.gameSettings));
          }
-@@ -377,7 +494,7 @@
+@@ -280,14 +445,16 @@
+         GL11.glBlendFunc(770, 771);
+         byte var5 = 8;
+ 
++        float pt = mcplusPanoTicks(); // mcplus: real time (was panoramaTimer + partial ticks), the same for every pass
++
+         for (int var6 = 0; var6 < var5 * var5; var6++) {
+             GL11.glPushMatrix();
+             float var7 = ((float)(var6 % var5) / var5 - 0.5F) / 64.0F;
+             float var8 = ((float)(var6 / var5) / var5 - 0.5F) / 64.0F;
+             float var9 = 0.0F;
+             GL11.glTranslatef(var7, var8, var9);
+-            GL11.glRotatef(MathHelper.sin((this.panoramaTimer + var3) / 400.0F) * 25.0F + 20.0F, 1.0F, 0.0F, 0.0F);
+-            GL11.glRotatef(-(this.panoramaTimer + var3) * 0.1F, 0.0F, 1.0F, 0.0F);
++            GL11.glRotatef(MathHelper.sin(pt / 400.0F) * 25.0F + 20.0F, 1.0F, 0.0F, 0.0F);
++            GL11.glRotatef(-pt * 0.1F, 0.0F, 1.0F, 0.0F);
+ 
+             for (int var10 = 0; var10 < 6; var10++) {
+                 GL11.glPushMatrix();
+@@ -377,7 +544,7 @@
          this.rotateAndBlurSkybox(var3);
          this.rotateAndBlurSkybox(var3);
          this.rotateAndBlurSkybox(var3);
@@ -191,7 +269,7 @@
          Tessellator var4 = Tessellator.instance;
          var4.startDrawingQuads();
          float var5 = this.width > this.height ? 120.0F / this.width : 120.0F / this.height;
-@@ -397,36 +514,46 @@
+@@ -397,36 +564,39 @@
  
      @Override
      public void drawScreen(int var1, int var2, float var3) {
@@ -203,14 +281,7 @@
 -        this.drawGradientRect(0, 0, this.width, this.height, -2130706433, 16777215);
 -        this.drawGradientRect(0, 0, this.width, this.height, 0, Integer.MIN_VALUE);
 -        this.mc.getTextureManager().bindTexture(minecraftTitleTextures);
-+        if (McplusOptions.panorama == 1) {
-+            this.mcplusConsolePanorama();
-+            this.drawGradientRect(0, this.height / 2, this.width, this.height, 0, 0x60000000); // a little shade so the text stays readable
-+        } else {
-+            this.renderSkybox(var1, var2, var3);
-+            this.drawGradientRect(0, 0, this.width, this.height, -2130706433, 16777215);
-+            this.drawGradientRect(0, 0, this.width, this.height, 0, Integer.MIN_VALUE);
-+        }
++        this.mcplusBackdrop(var1, var2, var3);
 +        // mcplus: the Silver Edition logo, one high-resolution picture, centred
 +        this.mc.getTextureManager().bindTexture(MCPLUS_LOGO);
 +        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_LINEAR);
@@ -254,7 +325,7 @@
          if (this.mc.isDemo()) {
              var9 = var9 + " Demo";
          }
-@@ -443,6 +570,17 @@
+@@ -443,6 +613,17 @@
          }
  
          super.drawScreen(var1, var2, var3);
