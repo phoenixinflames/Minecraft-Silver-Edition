@@ -21,7 +21,7 @@ import org.apache.commons.io.IOUtils;
 
 /**
  * mcplus: "Modern Textures", a plain 1.6.4 resource pack made from a newer Minecraft's own textures. The built pack
- * ships in resources/mcplus/modern_textures.zip and is copied to resourcepacks and switched on at the first start.
+ * ships in resources/mcplus/modern_textures.zip and is copied to resourcepacks at the first start (left off: switch it on in Resource Packs).
  * To remake it: run once with -Dmcplus.modernfrom=<newer client jar or vanilla pack zip>, then copy the result over.
  * <p>
  * Building: every texture 1.6.4 has (the list comes from 1.6.4's own jar) is asked of the newer files through
@@ -172,7 +172,7 @@ final class McplusModernPack {
             try (OutputStream o = new FileOutputStream(out)) {
                 IOUtils.copy(in, o);
             }
-            ready = true;
+            McplusOptions.modernPackBuilt = true; // left off: players switch it on in Resource Packs
         } catch (IOException e) {
             System.out.println("[mcplus] Modern Textures not copied: " + e);
         }

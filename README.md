@@ -39,8 +39,6 @@ memory at launch.
     fireballs, primed TNT and explosions.
   - Biome blend, Better Grass, chunk fade-in, and fancy clouds with a cloud distance setting.
   - Sky and fog options, including Smooth fog that fades distant land into the sunset or sunrise behind it.
-- **Online LAN:** host your world over the internet from Host World. It uses e4mc or a Cloudflare tunnel, and comes with
-  moderation commands.
 - **Automatic updates:** the title screen tells you when a new version is out, shows what's new, and installs it into
   your Prism instance for you, keeping your worlds and settings.
 - **Console style:** Legacy Console title screen, panoramas, button prompts, menu sounds, crafting and creative menus, a
@@ -48,9 +46,6 @@ memory at launch.
   controls lists (Menu Style: LCE or Java).
 - **World Sync:** copy worlds between your own computers on your home network (Send World / Receive World), and get
   offered the newer copy when you played on the other one.
-- **Players menu (P, or D-pad left):** everyone in the world with their skin's face, ping, and Host/Admin tags. The host
-  can change a player's game mode, make them an admin (commands for them) or kick and ban them; admins can manage
-  ordinary players. Host Options has tick boxes for world rules such as keep inventory and fire spread.
 - **Commands menu (O):** every command you're allowed to use in console-style lists: time, weather,
   game mode, game rules, teleport (pick players from a list), give, effects and more. Simple ones run straight away,
   the rest open chat with the command typed in.
@@ -64,8 +59,7 @@ memory at launch.
     Colours for normal worlds.
   - Game Rules when creating a world, with presets (Default, Ultra Easy, Beta) and extra rules: Beta Food, No Sprinting,
     No Experience and No Blocking.
-  - Speech bubbles over players' heads for chat, shared world Notes in the pause menu, and newer commands (/summon,
-    /locate, /item, @e and more).
+  - Newer commands (/summon, /locate, /item, @e and more).
 - **Texture packs:** Modern Textures (newer Minecraft textures) built in, and Downloadable Content on the title screen
   that fetches Golden Days and Golden Days Alpha and converts them for 1.6.4 on your computer.
 - **Smooth single player:** the game and its built-in server tick in step, as single player did before 1.3. Every
@@ -75,12 +69,50 @@ memory at launch.
 - **Benchmark recorder:** type `/benchmark` in chat to start recording, and again (or leave the world) to save
   `benchmarks/benchmark_<date>.txt`: average FPS, 1% and 0.1% lows, frame time percentiles, stutters, server tick
   times, memory, the slowest frames with what they spent their time on, and one line per second.
-- **Player Locator Bar** (Multiplayer Settings, off by default): like newer versions, other players' faces appear on a
-  bar in place of the experience bar, placed by the direction they are in, with an arrow when they are far above or
-  below. The experience bar comes back for a few seconds whenever your experience changes.
 - **Dimension music:** the Nether plays its own music and the End plays its track (the files were already
   downloaded but never used in 1.6.4).
 - **Fixes:** dozens of vanilla bugs, see below.
+
+## Multiplayer
+
+### Hosting your world
+- **Host World** (pause menu) opens your single player world to friends over the internet, not just your home network:
+  no port forwarding or router settings. It uses e4mc's relays or a Cloudflare tunnel (whichever answers first) and
+  gives you an address to share; it works on Windows, Linux (including the Steam Deck) and macOS. Your choices for
+  each world (game mode, cheats) are remembered, and `/e4mc status`, `stop` and `restart` manage the connection.
+- **Allow Cheats** when hosting gives commands to you, the host, only. Make friends admins to give them commands too.
+- Hosting stutters far less when players fly into new land or the world autosaves: chunk loading and saving are
+  spread across ticks, nearest land first.
+
+### Joining
+- Paste the host's address into Multiplayer like any server. Cloudflare addresses (`cloudflared://...`) need Minecraft
+  Silver Edition; normal servers and LAN worlds work as usual, and vanilla 1.6.4 players can join worlds hosted here.
+- Blocks, items and projectiles behave more smoothly online: arrows and fireballs are sent with their speed every
+  tick, dropped items appear where you threw them straight away, and buckets and other items use the direction you're
+  actually looking (placing water no longer does nothing for a few seconds).
+
+### Players and admins
+- **Players menu** (P, or D-pad left): everyone in the world with their skin's face, ping, colour and Host/Admin tag.
+  The host can change a player's game mode, teleport to them or bring them over, make them an admin, or kick and ban
+  them. Admins can manage ordinary players, and nobody but the host can kick the host or an admin.
+- **Host Options** (in the Players menu): tick boxes for world rules such as keep inventory, fire spread, mob griefing
+  and the daylight cycle, changeable while you play.
+- **Player colours**, like the console editions: each player has a colour used for their arrow on maps and the frame
+  around their name tag.
+- **Player Locator Bar** (Multiplayer Settings, off by default): like newer versions, other players' faces appear on a
+  bar in place of the experience bar, placed by the direction they are in, with an arrow when they are far above or
+  below. The experience bar comes back for a few seconds whenever your experience changes.
+- **Notes** (pause menu): a note kept with the world for coordinates and plans. Everyone can read it; the host and
+  admins can edit it.
+
+### Chat
+- **Speech bubbles:** messages appear in a bubble over the sender's head (solid up close, fading with distance), with
+  an optional sound per player (Chat Settings: Chat Sound Volume). Hide Chat in Bubbles leaves a message out of the
+  chat box when you can see its bubble.
+- **Command suggestions** as you type, with usage hints, from this game and from the server.
+- Clicking a link or server address in chat copies it, even when it wrapped onto two lines. Clicking a saved
+  screenshot's name copies the picture, and clicking a /locate answer copies a /tp there.
+- Clearer chat: 90% opacity, wider, and the closed chat only stacks the lines it shows.
 
 ## Vanilla bug fixes
 

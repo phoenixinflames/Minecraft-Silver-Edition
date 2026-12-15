@@ -58,6 +58,7 @@ public final class McplusAutoTest {
     private static final boolean STATS = flag("mcplus.autotest.stats");
     private static final boolean DLC = flag("mcplus.autotest.dlc");
     private static final boolean RULES = flag("mcplus.autotest.rules");
+    private static final boolean SNDRACE = flag("mcplus.autotest.sndrace");
     private static boolean rulesLce;
     private static java.io.File dlcTest;
     private static volatile String dlcResult;
@@ -693,6 +694,19 @@ public final class McplusAutoTest {
             return;
         }
         ticks++;
+        if (SNDRACE) {
+            // two reloads right at the start, while the sound system is still starting (crashed first starts)
+            if (ticks == 1) {
+                mc.refreshResources();
+                mc.refreshResources();
+            } else if (ticks == 200) {
+                boolean ok = mc.sndManager.mcplusLoaded();
+                line("sndrace: " + (ok ? "PASS" : "FAIL") + " sound loaded " + ok);
+                write(mc);
+                mc.shutdown();
+            }
+            return;
+        }
         try {
             switch (phase) {
                 case 0:

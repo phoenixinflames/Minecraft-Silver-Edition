@@ -45,6 +45,7 @@
 - Particles over the sky were fogged with Smooth Fog on.
 - Vines from some texture packs were far brighter than leaves.
 - With a controller, a white box stayed behind after changing page in Create World.
+- Sound could fail and the game crash at start-up when resources reloaded twice in quick succession.
 
 ## 1.6
 
