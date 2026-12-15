@@ -110,6 +110,9 @@ final class McplusWorldSync {
         final String id;
         volatile String name;
         volatile InetAddress addr;
+        /** Every address it has been heard from (a computer with several network adapters can be heard on an
+         *  address that can't be reached, such as an unplugged adapter's 169.254 one): tried in turn. */
+        final Set<InetAddress> addrs = ConcurrentHashMap.newKeySet();
         volatile int port;
         volatile long seen;
         /** Its worlds, as last listed (null until then). */
@@ -606,8 +609,12 @@ final class McplusWorldSync {
                     peer.name = l[4].length() > 40 ? l[4].substring(0, 40) : l[4];
                     peer.port = Integer.parseInt(l[3]);
                     peer.receiving = recv;
-                    // the same device seen on several interfaces: keep the address that answered first unless it is loopback
-                    if (peer.addr == null || peer.addr.isLoopbackAddress() && !p.getAddress().isLoopbackAddress()) {
+                    // the same device seen on several interfaces: prefer a home network address (192.168...) over a
+                    // link-local (169.254...) or loopback one; the others stay as fallbacks
+                    if (peer.addrs.size() < 16) {
+                        peer.addrs.add(p.getAddress());
+                    }
+                    if (peer.addr == null || rank(p.getAddress()) < rank(peer.addr)) {
                         peer.addr = p.getAddress();
                     }
                     peer.seen = System.currentTimeMillis();
@@ -631,11 +638,42 @@ final class McplusWorldSync {
 
         // -- asking others
 
+        /** How good an address is to connect to: lower is better. */
+        static int rank(InetAddress a) {
+            return a.isSiteLocalAddress() ? 0 : a.isLoopbackAddress() ? 1 : 2;
+        }
+
+        /** Connects to the device's best address, then its other addresses; the one that works is kept. */
         private Socket connect(Peer p) throws IOException {
-            Socket s = new Socket();
-            s.connect(new InetSocketAddress(p.addr, p.port), 4000);
-            s.setSoTimeout(30000);
-            return s;
+            List<InetAddress> tries = new ArrayList<InetAddress>();
+            InetAddress best = p.addr;
+            if (best != null) {
+                tries.add(best);
+            }
+            List<InetAddress> rest = new ArrayList<InetAddress>(p.addrs);
+            rest.remove(best);
+            Collections.sort(rest, (a, b) -> rank(a) - rank(b));
+            tries.addAll(rest);
+            IOException first = null;
+            for (InetAddress a : tries) {
+                Socket s = new Socket();
+                try {
+                    s.connect(new InetSocketAddress(a, p.port), a == best ? 4000 : 2500);
+                    s.setSoTimeout(30000);
+                    p.addr = a;
+                    return s;
+                } catch (IOException e) {
+                    try {
+                        s.close();
+                    } catch (IOException ignored) {
+                    }
+                    System.out.println("[mcplus] World Sync: " + p.name + " not reached at " + a.getHostAddress() + ":" + p.port + " (" + e + ")");
+                    if (first == null) {
+                        first = e;
+                    }
+                }
+            }
+            throw first != null ? first : new java.net.ConnectException("no address");
         }
 
         private static DataOutputStream out(Socket s) throws IOException {
@@ -724,9 +762,9 @@ final class McplusWorldSync {
         }
 
         /** Why a connection to a device failed, in plain words. */
-        private static String failText(Peer p, IOException e) {
+        static String failText(Peer p, IOException e) {
             if (e instanceof java.net.ConnectException || e instanceof java.net.SocketTimeoutException && e.getMessage() != null && e.getMessage().contains("connect")) {
-                return "Couldn't reach " + p.name + ". Its firewall may be blocking Java: allow it there, then try again.";
+                return "Couldn't reach " + p.name + ": check the Wi-Fi and its firewall.";
             }
             return "The connection was lost (" + e.getMessage() + ").";
         }

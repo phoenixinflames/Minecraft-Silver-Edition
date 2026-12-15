@@ -148,7 +148,10 @@ public class GuiMcplusSync extends GuiScreen {
                 n.list(p);
                 this.listError = null;
             } catch (Exception e) {
-                this.listError = "Couldn't reach " + p.name + ". (Firewall?)";
+                // the real reason: a firewall only explains a failed connection
+                this.listError = e instanceof java.io.IOException ? McplusWorldSync.Node.failText(p, (java.io.IOException) e)
+                    : "Couldn't list " + p.name + "'s worlds (" + e + ").";
+                System.out.println("[mcplus] World Sync list from " + p.name + " failed: " + e);
             } finally {
                 this.listing = false;
             }

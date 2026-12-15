@@ -46,6 +46,8 @@
 - Vines from some texture packs were far brighter than leaves.
 - With a controller, a white box stayed behind after changing page in Create World.
 - Sound could fail and the game crash at start-up when resources reloaded twice in quick succession.
+- World Sync could say a device couldn't be reached (firewall) when it was trying one of the computer's unused network
+  addresses: every address the device is heard from is now tried, home network first.
 
 ## 1.6
 
