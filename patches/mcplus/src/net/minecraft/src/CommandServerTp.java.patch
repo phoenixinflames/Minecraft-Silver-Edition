@@ -12,3 +12,55 @@
      }
  
      @Override
+@@ -23,6 +28,12 @@
+     public void processCommand(ICommandSender var1, String[] var2) {
+         if (var2.length < 1) {
+             throw new WrongUsageException("commands.tp.usage");
++        }
++        for (String a : var2) {
++            if (a.startsWith("@e")) {
++                this.mcplusEntityTp(var1, var2); // mcplus: teleporting any entity
++                return;
++            }
+         }
+ 
+         EntityPlayerMP var3;
+@@ -62,6 +73,30 @@
+         }
+     }
+ 
++    private void mcplusEntityTp(ICommandSender sender, String[] args) {
++        if (args.length == 3 || args.length > 4) {
++            throw new WrongUsageException("commands.tp.usage");
++        }
++        java.util.List<Entity> targets = args.length == 1 ? java.util.Collections.<Entity>singletonList(getCommandSenderAsPlayer(sender))
++            : McplusCommands.entities(sender, args[0]);
++        Entity to = args.length == 4 ? null : McplusCommands.entity(sender, args[args.length - 1]);
++        for (Entity e : targets) {
++            if (to != null && to.worldObj != e.worldObj) {
++                continue;
++            }
++            double x = to != null ? to.posX : func_110666_a(sender, e.posX, args[1]);
++            double y = to != null ? to.boundingBox.minY : func_110665_a(sender, e.boundingBox.minY, args[2], 0, 0);
++            double z = to != null ? to.posZ : func_110666_a(sender, e.posZ, args[3]);
++            e.mountEntity(null);
++            if (e instanceof EntityLivingBase) {
++                ((EntityLivingBase) e).setPositionAndUpdate(x, y, z);
++            } else {
++                e.setLocationAndAngles(x, y, z, e.rotationYaw, e.rotationPitch);
++            }
++        }
++        notifyAdmins(sender, "Teleported %s", targets.size() == 1 ? targets.get(0).getEntityName() : targets.size() + " entities");
++    }
++
+     @Override
+     public List addTabCompletionOptions(ICommandSender var1, String[] var2) {
+         return var2.length != 1 && var2.length != 2 ? null : getListOfStringsMatchingLastWord(var2, MinecraftServer.getServer().getAllUsernames());
+@@ -69,6 +104,6 @@
+ 
+     @Override
+     public boolean isUsernameIndex(String[] var1, int var2) {
+-        return var2 == 0;
++        return var2 == 0 && !var1[0].startsWith("@e"); // mcplus
+     }
+ }

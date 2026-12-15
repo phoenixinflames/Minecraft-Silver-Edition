@@ -51,6 +51,9 @@ public class GuiMcplusCrafting extends GuiContainer {
     /** Over things you can't make yet: faded into the slot, like the console editions. */
     private static final int GREYED = 0xA08B8B8B;
     private long nextCraft;
+    /** What is holding craft down for repeats: 0 nothing, 1 the pad's A, 2 Enter/Space, 3 the left mouse button. */
+    private int holdBy;
+    private long holdStart;
 
     /** One craftable thing. */
     static final class Entry {
@@ -542,8 +545,7 @@ public class GuiMcplusCrafting extends GuiContainer {
     boolean mcplusPadButton(int b) {
         switch (b) {
             case McplusController.A:
-                this.craft();
-                this.nextCraft = System.currentTimeMillis() + 500L;
+                this.craftAndHold(1);
                 return true;
             case McplusController.B:
             case McplusController.START:
@@ -597,7 +599,9 @@ public class GuiMcplusCrafting extends GuiContainer {
         } else if (key == Keyboard.KEY_E || key == Keyboard.KEY_NEXT || key == Keyboard.KEY_TAB) {
             this.setCategory(category + 1);
         } else if (key == Keyboard.KEY_RETURN || key == Keyboard.KEY_SPACE) {
-            this.craft();
+            if (!Keyboard.isRepeatEvent()) {
+                this.craftAndHold(2);
+            }
         } else if (key == Keyboard.KEY_C) {
             this.toggleCraftable();
         }
@@ -654,7 +658,7 @@ public class GuiMcplusCrafting extends GuiContainer {
             int sx = this.stripX(i);
             if (x >= sx && x < sx + 20 && y >= this.py + STRIP_Y && y < this.py + STRIP_Y + 20) {
                 if (selected[category] == first + i) {
-                    this.craft();
+                    this.craftAndHold(3);
                 } else {
                     selected[category] = first + i;
                 }
@@ -664,7 +668,7 @@ public class GuiMcplusCrafting extends GuiContainer {
         int rx = this.px + 84;
         int ry = this.py + LOW_Y + 34;
         if (x >= rx && x < rx + 26 && y >= ry && y < ry + 26) {
-            this.craft();
+            this.craftAndHold(3);
         }
     }
 
@@ -682,12 +686,35 @@ public class GuiMcplusCrafting extends GuiContainer {
         if (craftableOnly && this.mc.thePlayer.ticksExisted % 10 == 0) {
             this.refresh(); // picked something up
         }
-        // hold A to keep crafting
-        if (McplusController.inUse() && this.nextCraft != 0L && System.currentTimeMillis() > this.nextCraft) {
-            if (McplusController.heldNow(McplusController.A)) {
-                this.nextCraft = this.craft() ? System.currentTimeMillis() + 150L : 0L;
+    }
+
+    /** Makes one, and keeps making more while the same button stays held (see {@link #repeatCraft}). */
+    private void craftAndHold(int by) {
+        long now = System.currentTimeMillis();
+        this.holdBy = this.craft() ? by : 0;
+        this.holdStart = now;
+        this.nextCraft = now + 300L;
+    }
+
+    /**
+     * Held craft: after a 0.3 s pause it repeats, 9 a second at first and faster the longer it's held, up to 40 a
+     * second. Checked every frame, so it isn't held back by the 20 ticks a second.
+     */
+    private void repeatCraft() {
+        if (this.holdBy == 0) {
+            return;
+        }
+        boolean down = this.holdBy == 1 ? McplusController.heldNow(McplusController.A)
+            : this.holdBy == 2 ? Keyboard.isKeyDown(Keyboard.KEY_RETURN) || Keyboard.isKeyDown(Keyboard.KEY_SPACE)
+            : Mouse.isButtonDown(0);
+        long now = System.currentTimeMillis();
+        if (!down) {
+            this.holdBy = 0;
+        } else if (now >= this.nextCraft) {
+            if (this.craft()) {
+                this.nextCraft = now + Math.max(25L, 110L - (now - this.holdStart) / 20L);
             } else {
-                this.nextCraft = 0L;
+                this.holdBy = 0; // ran out
             }
         }
     }
@@ -726,6 +753,7 @@ public class GuiMcplusCrafting extends GuiContainer {
 
     @Override
     public void drawScreen(int mx, int my, float partial) {
+        this.repeatCraft();
         this.drawDefaultBackground();
         GL11.glDisable(GL11.GL_DEPTH_TEST);
         Entry cur = this.current();

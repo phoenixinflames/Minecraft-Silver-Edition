@@ -60,6 +60,11 @@ public abstract class McplusOption {
     /** Called when a slider is released (for settings that are expensive to apply while dragging). */
     public void sliderReleased(Minecraft mc) {}
 
+    /** Letting go of the slider plays its own sound (a preview), so no press sound over it. */
+    public boolean soundOnRelease() {
+        return false;
+    }
+
     // ---------------------------------------------------------------- factories
 
     public static McplusOption cycle(String label, String[] names, IntSupplier get, IntConsumer set, Runnable after, String... help) {
@@ -120,6 +125,11 @@ public abstract class McplusOption {
             }
 
             @Override
+            public boolean soundOnRelease() {
+                return released != null;
+            }
+
+            @Override
             public void sliderReleased(Minecraft mc) {
                 if (released != null) {
                     released.run();
@@ -172,8 +182,8 @@ public abstract class McplusOption {
 
             @Override
             public void click(Minecraft mc, GuiScreen screen, int dir) {
-                // vanilla cycle options only go forward; step (n-1) times for "back" where that is cheap
-                mc.gameSettings.setOptionValue(opt, 1);
+                // vanilla cycles add the step and wrap, so "back" is one step of (choices - 1)
+                mc.gameSettings.setOptionValue(opt, dir >= 0 ? 1 : backStep(opt));
             }
 
             @Override
@@ -186,5 +196,22 @@ public abstract class McplusOption {
                 mc.gameSettings.setOptionFloatValue(opt, v);
             }
         };
+    }
+
+    /** How far forward one step back is, for vanilla options that cycle (2 choices: 1 step, it just flips). */
+    static int backStep(EnumOptions o) {
+        if (o == EnumOptions.RENDER_DISTANCE || o == EnumOptions.GUI_SCALE || o == EnumOptions.DIFFICULTY) {
+            return 3;
+        }
+        if (o == EnumOptions.PARTICLES || o == EnumOptions.AMBIENT_OCCLUSION || o == EnumOptions.CHAT_VISIBILITY) {
+            return 2;
+        }
+        if (o == EnumOptions.FRAMERATE_LIMIT) {
+            return -1;
+        }
+        if (o == EnumOptions.MCPLUS_BIOME_BLEND) {
+            return 7;
+        }
+        return 1;
     }
 }

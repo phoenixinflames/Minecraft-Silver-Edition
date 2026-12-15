@@ -1,0 +1,33 @@
+--- a/src/net/minecraft/src/CommandTime.java
++++ b/src/net/minecraft/src/CommandTime.java
+@@ -21,6 +21,17 @@
+ 
+     @Override
+     public void processCommand(ICommandSender var1, String[] var2) {
++        // mcplus: /time query, as newer versions have
++        if (var2.length == 2 && var2[0].equals("query")) {
++            World w = var1.getEntityWorld();
++            long v = var2[1].equals("daytime") ? w.getWorldTime() % 24000L : var2[1].equals("day") ? w.getWorldTime() / 24000L
++                : var2[1].equals("gametime") ? w.getTotalWorldTime() : -1L;
++            if (v < 0L) {
++                throw new WrongUsageException("/time query daytime|day|gametime");
++            }
++            var1.sendChatToPlayer(ChatMessageComponent.createFromText("The " + var2[1] + " is " + v));
++            return;
++        }
+         if (var2.length > 1) {
+             if (var2[0].equals("set")) {
+                 int var4;
+@@ -51,8 +62,11 @@
+     @Override
+     public List addTabCompletionOptions(ICommandSender var1, String[] var2) {
+         if (var2.length == 1) {
+-            return getListOfStringsMatchingLastWord(var2, "set", "add");
++            return getListOfStringsMatchingLastWord(var2, "set", "add", "query");
+         } else {
++            if (var2.length == 2 && var2[0].equals("query")) {
++                return getListOfStringsMatchingLastWord(var2, "daytime", "day", "gametime");
++            }
+             return var2.length == 2 && var2[0].equals("set") ? getListOfStringsMatchingLastWord(var2, "day", "night") : null;
+         }
+     }

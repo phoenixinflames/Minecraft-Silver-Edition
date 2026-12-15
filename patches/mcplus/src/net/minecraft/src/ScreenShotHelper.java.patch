@@ -1,0 +1,12 @@
+--- a/src/net/minecraft/src/ScreenShotHelper.java
++++ b/src/net/minecraft/src/ScreenShotHelper.java
+@@ -46,7 +46,8 @@
+             }
+ 
+             ImageIO.write(var6, "png", var7);
+-            return "Saved screenshot as " + var7.getName();
++            McplusScreenshotClip.saved(var7, var6);
++            return "Saved screenshot as \u00a7n" + var7.getName(); // mcplus: underlined, click it to copy the picture
+         } catch (Exception var8) {
+             var8.printStackTrace();
+             return "Failed to save: " + var8;

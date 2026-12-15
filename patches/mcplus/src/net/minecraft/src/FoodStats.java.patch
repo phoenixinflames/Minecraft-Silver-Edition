@@ -1,0 +1,16 @@
+--- a/src/net/minecraft/src/FoodStats.java
++++ b/src/net/minecraft/src/FoodStats.java
+@@ -21,6 +21,13 @@
+     }
+ 
+     public void onUpdate(EntityPlayer var1) {
++        if (McplusCheats.betaFood()) {
++            // mcplus Beta Food: no hunger (kept below the level that heals by itself; sprinting still allowed)
++            this.prevFoodLevel = this.foodLevel = 17;
++            this.foodSaturationLevel = 0.0F;
++            this.foodExhaustionLevel = 0.0F;
++            return;
++        }
+         int var2 = var1.worldObj.difficultySetting;
+         this.prevFoodLevel = this.foodLevel;
+         if (this.foodExhaustionLevel > 4.0F) {

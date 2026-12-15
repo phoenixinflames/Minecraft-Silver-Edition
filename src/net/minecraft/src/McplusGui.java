@@ -13,6 +13,17 @@ public final class McplusGui {
     private McplusGui() {}
 
     /** Returns the link/address in a clicked chat word, or null if it is not one. */
+    private static final java.util.regex.Pattern LOCATE = java.util.regex.Pattern.compile("is at x (-?\\d+), z (-?\\d+)");
+
+    /** mcplus: a /locate answer: the /tp command to go there (y kept), or null for other chat. */
+    static String locateTp(String line) {
+        if (line == null || !line.startsWith("The nearest ")) {
+            return null;
+        }
+        java.util.regex.Matcher m = LOCATE.matcher(line);
+        return m.find() ? "/tp " + m.group(1) + " ~ " + m.group(2) : null;
+    }
+
     public static String copyable(String word) {
         if (word == null) {
             return null;

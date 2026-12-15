@@ -154,7 +154,7 @@
          if (var1 != 0) {
              if (var1 > 1) {
                  var1 = 1;
-@@ -104,8 +226,26 @@
+@@ -104,8 +226,42 @@
  
      @Override
      protected void mouseClicked(int var1, int var2, int var3) {
@@ -168,7 +168,23 @@
 +        if (var3 == 0) {
 +            // mcplus: clicking a link or server address copies it (like newer versions)
 +            ChatClickData cd = this.mc.ingameGUI.getChatGUI().func_73766_a(McplusMouse.x(), McplusMouse.y());
-+            String link = cd == null ? null : McplusGui.copyable(this.mc.ingameGUI.getChatGUI().mcplusWholeWord(cd));
++            String mcplusWord = cd == null ? null : this.mc.ingameGUI.getChatGUI().mcplusWholeWord(cd);
++            java.io.File shot = McplusScreenshotClip.fileFor(this.mc, mcplusWord);
++            if (shot != null) {
++                // mcplus: a screenshot's name copies the picture itself
++                this.mc.sndManager.playSoundFX("random.click", 1.0F, 1.0F);
++                McplusScreenshotClip.copy(shot);
++                return;
++            }
++            String tp = cd == null ? null : McplusGui.locateTp(this.mc.ingameGUI.getChatGUI().mcplusWholeLine(cd));
++            if (tp != null) {
++                // mcplus: /locate's place: copies a /tp there
++                setClipboardString(tp);
++                this.mc.sndManager.playSoundFX("random.click", 1.0F, 1.0F);
++                this.mc.ingameGUI.getChatGUI().printChatMessageWithOptionalDeletion("\u00a77Copied to clipboard: \u00a7f" + tp, 0x6d637063);
++                return;
++            }
++            String link = McplusGui.copyable(mcplusWord);
 +            if (link != null) {
 +                setClipboardString(link);
 +                this.mc.sndManager.playSoundFX("random.click", 1.0F, 1.0F);
@@ -182,7 +198,7 @@
              if (var4 != null) {
                  URI var5 = var4.getURI();
                  if (var5 != null) {
-@@ -221,12 +361,116 @@
+@@ -221,12 +377,119 @@
  
      @Override
      public void drawScreen(int var1, int var2, float var3) {
@@ -194,7 +210,10 @@
          super.drawScreen(var1, var2, var3);
 +        this.mcDrawSuggestions(var1, var2);
 +        ChatClickData cd = this.mc.ingameGUI.getChatGUI().func_73766_a(McplusMouse.x(), McplusMouse.y());
-+        if (cd != null && McplusGui.copyable(this.mc.ingameGUI.getChatGUI().mcplusWholeWord(cd)) != null) {
++        String mcplusWord = cd == null ? null : this.mc.ingameGUI.getChatGUI().mcplusWholeWord(cd);
++        if (McplusScreenshotClip.fileFor(this.mc, mcplusWord) != null) {
++            McplusGui.drawTooltip(this, this.fontRenderer, java.util.Arrays.asList("Click to copy the picture"), var1, var2, this.width, this.height);
++        } else if (McplusGui.copyable(mcplusWord) != null) {
 +            McplusGui.drawTooltip(this, this.fontRenderer, java.util.Arrays.asList("Click to copy"), var1, var2, this.width, this.height);
 +        }
 +    }

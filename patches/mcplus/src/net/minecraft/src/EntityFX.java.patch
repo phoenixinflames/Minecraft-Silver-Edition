@@ -1,0 +1,11 @@
+--- a/src/net/minecraft/src/EntityFX.java
++++ b/src/net/minecraft/src/EntityFX.java
+@@ -8,6 +8,8 @@
+     protected int particleAge;
+     protected int particleMaxAge;
+     protected float particleScale;
++    /** mcplus: drawn after the water this frame (same side of the water surface as the camera). */
++    boolean mcplusAfterWater;
+     protected float particleGravity;
+     protected float particleRed;
+     protected float particleGreen;

@@ -26,62 +26,94 @@ import java.util.regex.Pattern;
 public final class Cloudflared {
     public static final String PREFIX = "cloudflared://";
     private static final String VERSION = "2026.3.0";
-    private static final String SHA256_WINDOWS_AMD64 = "59b12880b24af581cf5b1013db601c7d843b9b097e9c78aa5957c7f39f741885";
-    private static final String SHA256_WINDOWS_386 = "e00a9e9fed12f8a8f5703539c4662750dd5472d35c16dcbbdc5869f3fe5e238b";
-
     private static File binary;
     private static final Map<String, Integer> clientPorts = new ConcurrentHashMap<String, Integer>();
     private static final Map<String, Process> clientProcs = new ConcurrentHashMap<String, Process>();
 
     private Cloudflared() {}
 
-    /** Finds or downloads cloudflared.exe. Blocking; call off the main thread. */
+    /** Release file name and its SHA-256 for this system, or null if Cloudflare has none. */
+    static String[] asset(String os, String arch) {
+        os = os.toLowerCase(Locale.ROOT);
+        arch = arch.toLowerCase(Locale.ROOT);
+        boolean arm64 = arch.equals("aarch64") || arch.equals("arm64");
+        boolean x64 = arch.equals("amd64") || arch.equals("x86_64");
+        boolean x86 = arch.equals("x86") || arch.equals("i386") || arch.equals("i686");
+        boolean arm = arch.startsWith("arm") && !arm64;
+        if (os.startsWith("mac") || os.contains("darwin")) {
+            if (arm64) return new String[] {"cloudflared-darwin-arm64.tgz", "2aae4f69b0fc1c671b8353b4f594cbd902cd1e360c8eed2b8cad4602cb1546fb"};
+            if (x64) return new String[] {"cloudflared-darwin-amd64.tgz", "0f30140c4a5e213d22f951ef4c964cac5fb6a5f061ba6eba5ea932999f7c0394"};
+        } else if (os.startsWith("win")) {
+            if (x86) return new String[] {"cloudflared-windows-386.exe", "e00a9e9fed12f8a8f5703539c4662750dd5472d35c16dcbbdc5869f3fe5e238b"};
+            // Windows on ARM runs the 64-bit Intel build.
+            if (x64 || arm64) return new String[] {"cloudflared-windows-amd64.exe", "59b12880b24af581cf5b1013db601c7d843b9b097e9c78aa5957c7f39f741885"};
+        } else if (os.contains("linux")) {
+            if (x64) return new String[] {"cloudflared-linux-amd64", "4a9e50e6d6d798e90fcd01933151a90bf7edd99a0a55c28ad18f2e16263a5c30"};
+            if (arm64) return new String[] {"cloudflared-linux-arm64", "0755ba4cbab59980e6148367fcf53a8f3ec85a97deefd63c2420cf7850769bee"};
+            if (arm) return new String[] {"cloudflared-linux-arm", "ca16ed5253373846f7d366d591669d0e868e0724e35599abad2c8b2bc2340cfa"};
+            if (x86) return new String[] {"cloudflared-linux-386", "7d59f6ef7b4c255edd88187c74d2b4ecd895b6f5c4aca2cae0c4411eacebcbbd"};
+        }
+        return null;
+    }
+
+    /** Finds or downloads the cloudflared program. Blocking; call off the main thread. */
     public static synchronized File binary() throws Exception {
         if (binary != null && binary.isFile()) {
             return binary;
         }
-        String os = System.getProperty("os.name").toLowerCase(Locale.ROOT);
-        if (!os.contains("win")) {
-            throw new IllegalStateException("cloudflared auto-download is only set up for Windows in this build");
-        }
+        String os = System.getProperty("os.name");
+        boolean windows = os.toLowerCase(Locale.ROOT).startsWith("win");
         String path = System.getenv("PATH");
         if (path != null) {
             for (String dir : path.split(File.pathSeparator)) {
-                File f = new File(dir, "cloudflared.exe");
-                if (f.isFile()) {
+                File f = new File(dir, windows ? "cloudflared.exe" : "cloudflared");
+                if (f.isFile() && (windows || f.canExecute())) {
                     return binary = f;
                 }
             }
         }
+        String[] asset = asset(os, System.getProperty("os.arch"));
+        if (asset == null) {
+            throw new IllegalStateException("Cloudflare has no tunnel helper for " + os + " " + System.getProperty("os.arch"));
+        }
         String localAppData = System.getenv("LOCALAPPDATA");
         File dir = new File(localAppData != null ? localAppData : System.getProperty("user.home"), "e4mc-retro");
         dir.mkdirs();
-        boolean x64 = System.getProperty("os.arch").contains("64");
-        String asset = x64 ? "cloudflared-windows-amd64.exe" : "cloudflared-windows-386.exe";
-        String expected = x64 ? SHA256_WINDOWS_AMD64 : SHA256_WINDOWS_386;
-        File target = new File(dir, "cloudflared-" + VERSION + ".exe");
-        if (target.isFile() && expected.equals(sha256(target))) {
-            return binary = target;
-        }
-        E4mc.log("downloading cloudflared " + VERSION + " (one time, ~60 MB)");
-        E4mc.chat("§7Downloading Cloudflare tunnel helper (one time)...");
-        Path tmp = Files.createTempFile(dir.toPath(), "cloudflared-", ".tmp");
-        try {
-            try (InputStream in = new URL("https://github.com/cloudflare/cloudflared/releases/download/" + VERSION + "/" + asset).openStream();
-                 OutputStream out = Files.newOutputStream(tmp)) {
-                byte[] buf = new byte[65536];
-                int n;
-                while ((n = in.read(buf)) != -1) {
-                    out.write(buf, 0, n);
+        boolean tgz = asset[0].endsWith(".tgz");
+        File target = new File(dir, "cloudflared-" + VERSION + (windows ? ".exe" : ""));
+        // macOS comes as an archive: keep it next to the program, and check that.
+        File download = tgz ? new File(dir, "cloudflared-" + VERSION + ".tgz") : target;
+        if (!download.isFile() || !asset[1].equals(sha256(download))) {
+            E4mc.log("downloading cloudflared " + VERSION + " " + asset[0] + " (one time)");
+            E4mc.chat("§7Downloading Cloudflare tunnel helper (one time)...");
+            Path tmp = Files.createTempFile(dir.toPath(), "cloudflared-", ".tmp");
+            try {
+                try (InputStream in = new URL("https://github.com/cloudflare/cloudflared/releases/download/" + VERSION + "/" + asset[0]).openStream();
+                     OutputStream out = Files.newOutputStream(tmp)) {
+                    byte[] buf = new byte[65536];
+                    int n;
+                    while ((n = in.read(buf)) != -1) {
+                        out.write(buf, 0, n);
+                    }
                 }
+                String actual = sha256(tmp.toFile());
+                if (!asset[1].equalsIgnoreCase(actual)) {
+                    throw new SecurityException("cloudflared checksum mismatch: " + actual);
+                }
+                Files.move(tmp, download.toPath(), StandardCopyOption.REPLACE_EXISTING);
+            } finally {
+                Files.deleteIfExists(tmp);
             }
-            String actual = sha256(tmp.toFile());
-            if (!expected.equalsIgnoreCase(actual)) {
-                throw new SecurityException("cloudflared checksum mismatch: " + actual);
+        }
+        if (tgz) {
+            Process tar = new ProcessBuilder("tar", "-xzf", download.getAbsolutePath(), "-C", dir.getAbsolutePath(), "cloudflared").start();
+            if (!tar.waitFor(60, TimeUnit.SECONDS) || tar.exitValue() != 0) {
+                throw new IllegalStateException("could not unpack " + download.getName());
             }
-            Files.move(tmp, target.toPath(), StandardCopyOption.REPLACE_EXISTING);
-        } finally {
-            Files.deleteIfExists(tmp);
+            Files.move(new File(dir, "cloudflared").toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING);
+        }
+        if (!windows && !target.setExecutable(true)) {
+            throw new IllegalStateException("could not mark " + target + " as runnable");
         }
         return binary = target;
     }
@@ -119,6 +151,19 @@ public final class Cloudflared {
         }, name);
         t.setDaemon(true);
         t.start();
+    }
+
+    /** A failure in a few plain words, for chat. */
+    private static String reason(Throwable e) {
+        if (e instanceof java.net.UnknownHostException || e instanceof java.net.ConnectException
+                || e instanceof java.net.SocketTimeoutException) {
+            return "couldn't download the Cloudflare helper, check your internet";
+        }
+        String m = e.getMessage();
+        if (m == null) {
+            return e.getClass().getSimpleName();
+        }
+        return m.length() > 90 ? m.substring(0, 90) + "..." : m;
     }
 
     static void kill(Process p) {
@@ -166,6 +211,7 @@ public final class Cloudflared {
                     }
                 } catch (Throwable e) {
                     E4mc.log("cloudflared host failed: " + e);
+                    E4mc.failReason = reason(e);
                     if (state == State.STARTING) {
                         kill(proc);
                         state = State.UNHEALTHY;

@@ -41,6 +41,22 @@ class GuiMcplusKeyboard extends GuiScreen {
     private boolean symbols;
     private int px, py;
     private int ticks;
+    /** Holding X: when it started, and when the next letter goes (0 when not held). */
+    private long deleteHeld, nextDelete;
+
+    /** Held X deletes like held A crafts: after 0.3 s, 9 a second rising to 40. Checked every frame. */
+    private void repeatDelete() {
+        if (this.deleteHeld == 0L) {
+            return;
+        }
+        long now = System.currentTimeMillis();
+        if (!McplusController.heldNow(McplusController.X)) {
+            this.deleteHeld = 0L;
+        } else if (now >= this.nextDelete) {
+            this.type('\b', Keyboard.KEY_BACK);
+            this.nextDelete = now + Math.max(25L, 110L - (now - this.deleteHeld) / 20L);
+        }
+    }
 
     private GuiMcplusKeyboard(GuiScreen parent) {
         this.parent = parent;
@@ -90,7 +106,8 @@ class GuiMcplusKeyboard extends GuiScreen {
     /** Whether the screen takes typing (the controller's Y opens the keyboard; its prompt shows). */
     static boolean typeable(GuiScreen s) {
         return s != null && !(s instanceof GuiMcplusKeyboard)
-            && (s instanceof GuiChat || s instanceof GuiEditSign || !textBoxes(s).isEmpty());
+            && (s instanceof GuiChat || s instanceof GuiEditSign
+                || s instanceof GuiMcplusNotes && ((GuiMcplusNotes) s).editable() || !textBoxes(s).isEmpty());
     }
 
     /** The box being typed in: the focused one, else the first. */
@@ -112,7 +129,7 @@ class GuiMcplusKeyboard extends GuiScreen {
         if (s == null || s instanceof GuiMcplusKeyboard) {
             return false;
         }
-        if (s instanceof GuiChat || s instanceof GuiEditSign) {
+        if (s instanceof GuiChat || s instanceof GuiEditSign || s instanceof GuiMcplusNotes && ((GuiMcplusNotes) s).editable()) {
             open(s);
             return true;
         }
@@ -263,10 +280,19 @@ class GuiMcplusKeyboard extends GuiScreen {
     }
 
     @Override
+    boolean mcplusWrapNav() {
+        return true;
+    }
+
+    @Override
     boolean mcplusPadButton(int button) {
         switch (button) {
             case McplusController.B: this.close(); return true;
-            case McplusController.X: this.type('\b', Keyboard.KEY_BACK); return true;
+            case McplusController.X:
+                this.type('\b', Keyboard.KEY_BACK);
+                this.deleteHeld = System.currentTimeMillis();
+                this.nextDelete = this.deleteHeld + 300L;
+                return true;
             case McplusController.Y: this.type(' ', 0); return true;
             case McplusController.LB: this.type('\0', Keyboard.KEY_LEFT); return true;
             case McplusController.RB: this.type('\0', Keyboard.KEY_RIGHT); return true;
@@ -297,17 +323,21 @@ class GuiMcplusKeyboard extends GuiScreen {
             GuiEditSign g = (GuiEditSign) this.parent;
             return new Object[] {g.mcplusLine(), -1};
         }
+        if (this.parent instanceof GuiMcplusNotes) {
+            return ((GuiMcplusNotes) this.parent).typing();
+        }
         GuiTextField f = pick(textBoxes(this.parent));
         return f == null ? new Object[] {"", -1} : new Object[] {f.getText(), f.getCursorPosition()};
     }
 
     @Override
     public void drawScreen(int mx, int my, float partial) {
+        this.repeatDelete();
         this.parent.drawScreen(-1, -1, partial);
         // a console-style panel, like the Players and Commands menus
         McplusConsoleUi.panel(this.px, this.py, W, H);
         String title = this.parent instanceof GuiChat ? "Chat"
-            : this.parent instanceof GuiEditSign ? "Edit Sign: Line " + (((GuiEditSign) this.parent).mcplusLineNumber() + 1) + " of 4" : "Keyboard";
+            : this.parent instanceof GuiEditSign ? "Edit Sign: Line " + (((GuiEditSign) this.parent).mcplusLineNumber() + 1) + " of 4" : this.parent instanceof GuiMcplusNotes ? "Notes" : "Keyboard";
         this.fontRenderer.drawString(title, this.px + (W - this.fontRenderer.getStringWidth(title)) / 2, this.py + 8, McplusConsoleUi.TEXT);
         // the text so far in a sunken box, its end kept in view
         int bx = this.px + 10;

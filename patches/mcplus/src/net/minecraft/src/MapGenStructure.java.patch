@@ -1,0 +1,37 @@
+--- a/src/net/minecraft/src/MapGenStructure.java
++++ b/src/net/minecraft/src/MapGenStructure.java
+@@ -136,6 +136,34 @@
+         }
+     }
+ 
++    /**
++     * mcplus: the middle of the nearest chunk (in square rings out to `rings`) where this structure starts, worked
++     * out from the seed as generation does, without building anything; null when there is none that near.
++     */
++    ChunkPosition mcplusNearest(World w, int cx, int cz, int rings) {
++        this.worldObj = w;
++        this.rand.setSeed(w.getSeed());
++        long a = this.rand.nextLong(), b = this.rand.nextLong();
++        ChunkPosition best = null;
++        double bestD = Double.MAX_VALUE;
++        for (int r = 0; r <= rings && (best == null || (double) r * r <= bestD); r++) {
++            for (int i = -r; i <= r; i++) {
++                int[][] at = {{i, -r}, {i, r}, {-r, i}, {r, i}};
++                for (int[] o : at) {
++                    int x = cx + o[0], z = cz + o[1];
++                    this.rand.setSeed(x * a ^ z * b ^ w.getSeed());
++                    this.rand.nextInt();
++                    double d = (double) o[0] * o[0] + (double) o[1] * o[1];
++                    if (d < bestD && this.canSpawnStructureAtCoords(x, z)) {
++                        bestD = d;
++                        best = new ChunkPosition(x * 16 + 8, 64, z * 16 + 8);
++                    }
++                }
++            }
++        }
++        return best;
++    }
++
+     protected List getCoordList() {
+         return null;
+     }

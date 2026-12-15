@@ -39,8 +39,11 @@ public class McplusBetaChunkManager extends WorldChunkManager {
     double[] temperature;
     double[] rainfall;
 
+    final long mcplusSeed;
+
     public McplusBetaChunkManager(long seed) {
         super();
+        this.mcplusSeed = seed;
         this.tempNoise = new McplusBetaNoise.SimplexOctaves(new Random(seed * 9871L), 4);
         this.rainNoise = new McplusBetaNoise.SimplexOctaves(new Random(seed * 39811L), 4);
         this.detailNoise = new McplusBetaNoise.SimplexOctaves(new Random(seed * 543321L), 2);

@@ -182,7 +182,7 @@ final class McplusConsoleUi {
         }
     }
 
-    /** The console editions' pixel-art wooden block (the user's picture), for building blocks. */
+    /** The console editions' pixel-art wooden block (our picture), for building blocks. */
     private static final ResourceLocation WOOD_BLOCK = new ResourceLocation("textures/mcplus/structures_block.png");
 
     /** A category icon fitted into a size x size square centred on (cx, cy). Building blocks show a wooden block. */

@@ -1,0 +1,14 @@
+--- a/src/net/minecraft/src/EntityList.java
++++ b/src/net/minecraft/src/EntityList.java
+@@ -23,6 +23,11 @@
+     private static void addMapping(Class var0, String var1, int var2, int var3, int var4) {
+         addMapping(var0, var1, var2);
+         entityEggs.put(var2, new EntityEggInfo(var2, var3, var4));
++    }
++
++    /** mcplus: every entity's name, for /summon. */
++    static java.util.Set<String> mcplusNames() {
++        return stringToClassMapping.keySet();
+     }
+ 
+     public static Entity createEntityByName(String var0, World var1) {

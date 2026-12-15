@@ -23,10 +23,11 @@
          FontRenderer var8 = this.mc.fontRenderer;
          this.mc.entityRenderer.setupOverlayRendering();
          GL11.glEnable(3042);
-@@ -52,13 +61,19 @@
+@@ -52,13 +61,20 @@
              }
          }
  
++        McplusBubbles.draw(this.mc, var5.getScaledWidth_double(), var5.getScaledHeight_double()); // mcplus: under the HUD
 +        float mcplusA = this.mcplusHudAlpha();
          if (!this.mc.playerController.enableEverythingIsScrewedUpMode()) {
 -            GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
@@ -46,7 +47,7 @@
              this.mc.getTextureManager().bindTexture(icons);
              GL11.glEnable(3042);
              GL11.glBlendFunc(775, 769);
-@@ -67,8 +82,12 @@
+@@ -67,8 +83,13 @@
              this.mc.mcProfiler.startSection("bossHealth");
              this.renderBossHealth();
              this.mc.mcProfiler.endSection();
@@ -56,12 +57,13 @@
 +                GL11.glEnable(3042);
 +                GL11.glBlendFunc(770, 771);
 +                GL11.glColor4f(1.0F, 1.0F, 1.0F, mcplusA);
-+                this.func_110327_a(var6, var7 - hudRaise());
++                // mcplus: No Experience: no bar between, so the hearts and food sit lower
++                this.func_110327_a(var6, var7 - hudRaise() + (McplusCheats.noXp() && !this.mc.thePlayer.isRidingHorse() ? 6 : 0));
 +                GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
              }
  
              GL11.glDisable(3042);
-@@ -76,10 +95,20 @@
+@@ -76,10 +97,20 @@
              GL11.glEnable(32826);
              RenderHelper.enableGUIStandardItemLighting();
  
@@ -84,7 +86,7 @@
              }
  
              RenderHelper.disableStandardItemLighting();
-@@ -113,41 +142,56 @@
+@@ -113,41 +144,56 @@
              float var37 = this.mc.thePlayer.getHorseJumpPower();
              short var46 = 182;
              int var14 = (int)(var37 * (var46 + 1));
@@ -97,7 +99,7 @@
  
              this.mc.mcProfiler.endSection();
 -        } else if (this.mc.playerController.func_78763_f()) {
-+        } else if ((this.mc.playerController.func_78763_f() || McplusLocatorBar.wanted(this.mc)) && mcplusA > 0.02F) {
++        } else if ((this.mc.playerController.func_78763_f() || McplusLocatorBar.wanted(this.mc)) && mcplusA > 0.02F && !McplusCheats.noXp()) { // mcplus: No Experience rule
 +            // mcplus: Player Locator Bar: shown in place of the experience bar, which comes back when experience changes
 +            float mcplusLoc = McplusLocatorBar.mix(this.mc);
 +            if (mcplusLoc > 0.0F) {
@@ -152,7 +154,7 @@
                  this.mc.mcProfiler.endSection();
              }
          }
-@@ -157,7 +201,7 @@
+@@ -157,7 +203,7 @@
              if (this.remainingHighlightTicks > 0 && this.highlightingItemStack != null) {
                  String var39 = this.highlightingItemStack.getDisplayName();
                  int var49 = (var6 - var8.getStringWidth(var39)) / 2;
@@ -161,7 +163,7 @@
                  if (!this.mc.playerController.shouldDrawHUD()) {
                      var55 += 14;
                  }
-@@ -194,10 +238,12 @@
+@@ -194,10 +240,12 @@
              this.mc.mcProfiler.endSection();
          }
  
@@ -175,7 +177,7 @@
              var8.drawStringWithShadow(this.mc.debugInfoRenders(), 2, 12, 16777215);
              var8.drawStringWithShadow(this.mc.getEntityDebug(), 2, 22, 16777215);
              var8.drawStringWithShadow(this.mc.debugInfoEntities(), 2, 32, 16777215);
-@@ -274,7 +320,7 @@
+@@ -274,7 +322,7 @@
  
              if (var51 > 8) {
                  GL11.glPushMatrix();
@@ -184,7 +186,7 @@
                  GL11.glEnable(3042);
                  GL11.glBlendFunc(770, 771);
                  int var57 = 16777215;
-@@ -295,17 +341,20 @@
+@@ -295,17 +343,20 @@
              this.func_96136_a(var44, var7, var6, var8);
          }
  
@@ -206,7 +208,7 @@
              && (!this.mc.isIntegratedServerRunning() || this.mc.thePlayer.sendQueue.playerInfoList.size() > 1 || var44 != null)) {
              this.mc.mcProfiler.startSection("playerList");
              NetClientHandler var52 = this.mc.thePlayer.sendQueue;
-@@ -373,6 +422,7 @@
+@@ -373,6 +424,7 @@
              }
          }
  
@@ -214,7 +216,16 @@
          GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
          GL11.glDisable(2896);
          GL11.glEnable(3008);
-@@ -667,6 +717,10 @@
+@@ -527,7 +579,7 @@
+         }
+ 
+         Entity var35 = this.mc.thePlayer.ridingEntity;
+-        if (var35 == null) {
++        if (var35 == null && !McplusCheats.betaFood()) { // mcplus Beta Food: no hunger bar
+             this.mc.mcProfiler.endStartSection("food");
+ 
+             for (int var37 = 0; var37 < 10; var37++) {
+@@ -667,6 +719,10 @@
      }
  
      private void renderVignette(float var1, int var2, int var3) {
@@ -225,7 +236,7 @@
          var1 = 1.0F - var1;
          if (var1 < 0.0F) {
              var1 = 0.0F;
-@@ -726,6 +780,45 @@
+@@ -726,6 +782,45 @@
          GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
      }
  
@@ -271,7 +282,7 @@
      private void renderInventorySlot(int var1, int var2, int var3, float var4) {
          ItemStack var5 = this.mc.thePlayer.inventory.mainInventory[var1];
          if (var5 != null) {
-@@ -743,6 +836,12 @@
+@@ -743,6 +838,12 @@
                  GL11.glPopMatrix();
              }
  

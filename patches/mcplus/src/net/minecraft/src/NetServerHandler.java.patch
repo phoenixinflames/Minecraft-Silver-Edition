@@ -30,3 +30,48 @@
                      this.playerEntity.playerNetServerHandler.sendPacketToPlayer(new Packet53BlockChange(var4, var5, var6, var2));
                  }
              } else if (var1.status == 1) {
+@@ -342,7 +346,10 @@
+                 return;
+             }
+ 
+-            this.playerEntity.theItemInWorldManager.tryUseItem(this.playerEntity, var2, var3);
++            // mcplus: a bucket that missed here may have worked on the client: give it back its real bucket
++            if (!this.playerEntity.theItemInWorldManager.tryUseItem(this.playerEntity, var2, var3) && var3.getItem() instanceof ItemBucket) {
++                this.playerEntity.sendContainerToPlayer(this.playerEntity.inventoryContainer);
++            }
+         } else if (var1.getYPosition() < this.mcServer.getBuildLimit() - 1 || var1.getDirection() != 1 && var1.getYPosition() < this.mcServer.getBuildLimit()) {
+             if (this.hasMoved
+                 && this.playerEntity.getDistanceSq(var5 + 0.5, var6 + 0.5, var7 + 0.5) < 64.0
+@@ -473,6 +480,9 @@
+         }
+     }
+ 
++    /** mcplus: the sound this player picked for their messages (0: none, or not our game). */
++    private int mcplusChatSound;
++
+     @Override
+     public void handleChat(Packet3Chat var1) {
+         if (this.playerEntity.getChatVisibility() == 2) {
+@@ -502,6 +512,7 @@
+                         return;
+                     }
+ 
++                    McplusBubbles.said(this.playerEntity, var2, this.mcplusChatSound); // mcplus: speech bubbles
+                     ChatMessageComponent var5 = ChatMessageComponent.createFromTranslationWithSubstitutions(
+                         "chat.type.text", this.playerEntity.getTranslatedEntityName(), var2
+                     );
+@@ -783,6 +794,14 @@
+ 
+     @Override
+     public void handleCustomPayload(Packet250CustomPayload var1) {
++        if (McplusBubbles.VOICE.equals(var1.channel) && var1.data != null && var1.data.length == 1) {
++            this.mcplusChatSound = var1.data[0]; // mcplus: the sound that goes with their messages
++            return;
++        }
++        if (McplusNotes.CHANNEL.equals(var1.channel) && var1.data != null) {
++            McplusNotes.fromClient(this.playerEntity, var1.data); // mcplus: the world's notes
++            return;
++        }
+         if ("MC|BEdit".equals(var1.channel)) {
+             try {
+                 DataInputStream var2 = new DataInputStream(new ByteArrayInputStream(var1.data));

@@ -1,0 +1,150 @@
+--- a/src/net/minecraft/src/GuiStats.java
++++ b/src/net/minecraft/src/GuiStats.java
+@@ -27,16 +27,33 @@
+         this.slotBlock = new GuiSlotStatsBlock(this);
+         this.slotBlock.registerScrollButtons(1, 1);
+         this.selectedSlot = this.slotGeneral;
++        // mcplus: LCE look: every list in a console panel (grey inside, like the Players menu), title inside it,
++        // tabs and a long Done under it; Blocks and Items have their column headings as buttons under the title
++        this.mcplusUp = McplusController.inUse() ? 14 : 0; // room for the prompts under the buttons
++        for (GuiSlot s : new GuiSlot[] {this.slotGeneral, this.slotBlock, this.slotItem}) {
++            s.mcplusFramed = true;
++            s.mcplusGrey = true;
++            s.mcplusHeadH = s == this.slotGeneral ? 0 : HEAD;
++            s.top = 46 + s.mcplusHeadH;
++            s.bottom = this.height - 72 - this.mcplusUp;
++        }
++        this.mcplusTitles();
+         this.addHeaderButtons();
+     }
+ 
+     public void addHeaderButtons() {
+-        this.buttonList.add(new GuiButton(0, this.width / 2 + 4, this.height - 28, 150, 20, I18n.getString("gui.done")));
+-        this.buttonList.add(new GuiButton(1, this.width / 2 - 154, this.height - 52, 100, 20, I18n.getString("stat.generalButton")));
++        // mcplus: three tabs side by side, a long Done under them, all centred (was Done beside, right of centre)
++        int up = this.mcplusUp;
++        int l = this.width / 2 - EDGE; // as wide as the panel
++        this.buttonList.add(new GuiButton(0, l, this.height - 28 - up, EDGE * 2, 20, I18n.getString("gui.done")));
++        this.buttonList.add(new GuiButton(1, l, this.height - 52 - up, 110, 20, I18n.getString("stat.generalButton")));
+         GuiButton var1;
+-        this.buttonList.add(var1 = new GuiButton(2, this.width / 2 - 46, this.height - 52, 100, 20, I18n.getString("stat.blocksButton")));
++        this.buttonList.add(var1 = new GuiButton(2, l + 112, this.height - 52 - up, 110, 20, I18n.getString("stat.blocksButton")));
+         GuiButton var2;
+-        this.buttonList.add(var2 = new GuiButton(3, this.width / 2 + 62, this.height - 52, 100, 20, I18n.getString("stat.itemsButton")));
++        this.buttonList.add(var2 = new GuiButton(3, l + 224, this.height - 52 - up, 110, 20, I18n.getString("stat.itemsButton")));
++        for (int i = 0; i < 3; i++) { // mcplus: the column headings (sort by them)
++            this.buttonList.add(new Heading(10 + i, this.width / 2 + GuiSlotStats.COLUMNS[i] - 20, 46 + HEAD - 25, i));
++        }
+         if (this.slotBlock.getSize() == 0) {
+             var1.enabled = false;
+         }
+@@ -57,17 +74,108 @@
+                 this.selectedSlot = this.slotItem;
+             } else if (var1.id == 2) {
+                 this.selectedSlot = this.slotBlock;
++            } else if (var1.id >= 10 && var1.id < 13 && this.selectedSlot instanceof GuiSlotStats) {
++                ((GuiSlotStats) this.selectedSlot).func_77261_e(var1.id - 10); // mcplus: a heading sorts by its column
+             } else {
+                 this.selectedSlot.actionPerformed(var1);
+             }
+         }
+     }
+ 
++    /** mcplus: room under the title for the headings; how far the buttons move up for the controller prompts. */
++    private static final int HEAD = 26;
++    /** mcplus: half the panel's outer width (GuiSlot draws it 9 past the list, which is HALF + 10). */
++    private static final int EDGE = GuiSlotStats.HALF + 19;
++    private int mcplusUp;
++
++    /** mcplus: a column heading: its picture on an LCE button (blue when pointed at); the name shows over it. */
++    private final class Heading extends GuiButton {
++        final int col;
++
++        Heading(int id, int x, int y, int col) {
++            super(id, x, y, 22, 22, "");
++            this.col = col;
++        }
++
++        @Override
++        public void drawButton(Minecraft mc, int mx, int my) {
++            this.drawButton = GuiStats.this.selectedSlot instanceof GuiSlotStats;
++            if (!this.drawButton) {
++                return;
++            }
++            GuiSlotStats s = (GuiSlotStats) GuiStats.this.selectedSlot;
++            this.field_82253_i = mx >= this.xPosition && my >= this.yPosition && mx < this.xPosition + this.width && my < this.yPosition + this.height;
++            GuiSlot.mcplusButton(mc, this.xPosition, this.yPosition, this.width, this.height, this.field_82253_i);
++            int[] ic = s.mcplusIcons();
++            GuiStats.this.drawSprite(this.xPosition + 2, this.yPosition + 2, ic[this.col * 2], ic[this.col * 2 + 1]);
++            if (s.field_77264_j == this.col) { // sorted by this column: a little arrow beside it
++                McplusConsoleUi.arrow(this.xPosition - 6, this.yPosition + 9, s.field_77265_k == 1 ? 1 : -1, McplusConsoleUi.ARROW);
++            }
++        }
++    }
++
++    /** mcplus: an item's picture on its own (vanilla drew it in a slot). */
++    static void mcplusItem(GuiStats g, int x, int y, int id) {
++        GL11.glEnable(32826);
++        RenderHelper.enableGUIStandardItemLighting();
++        renderItem.renderItemIntoGUI(g.fontRenderer, g.mc.getTextureManager(), new ItemStack(id, 1, 0), x, y);
++        RenderHelper.disableStandardItemLighting();
++        GL11.glDisable(32826);
++    }
++
++    /** mcplus: self-test: 0 general, 1 blocks, 2 items. */
++    void mcplusTab(int t) {
++        this.selectedSlot = t == 0 ? this.slotGeneral : t == 1 ? this.slotBlock : this.slotItem;
++    }
++
++    private void mcplusTitles() {
++        this.slotGeneral.mcplusTitle = this.statsTitle + ": " + I18n.getString("stat.generalButton");
++        this.slotBlock.mcplusTitle = this.statsTitle + ": " + I18n.getString("stat.blocksButton");
++        this.slotItem.mcplusTitle = this.statsTitle + ": " + I18n.getString("stat.itemsButton");
++    }
++
++    /** mcplus: LB and RB step through the tabs. */
++    @Override
++    boolean mcplusPadButton(int button) {
++        if (button != McplusController.LB && button != McplusController.RB) {
++            return false;
++        }
++        GuiSlot[] tabs = {this.slotGeneral, this.slotBlock, this.slotItem};
++        int at = this.selectedSlot == this.slotBlock ? 1 : this.selectedSlot == this.slotItem ? 2 : 0;
++        for (int step = 1; step < 3; step++) {
++            int t = (at + (button == McplusController.RB ? step : 3 - step)) % 3;
++            if (tabs[t].getSize() > 0) {
++                this.selectedSlot = tabs[t];
++                McplusUiSound.press(this.mc);
++                break;
++            }
++        }
++        return true;
++    }
++
++    @Override
++    Object[] mcplusPrompts() {
++        return new Object[] {McplusController.LB, "Previous", McplusController.RB, "Next", McplusController.B, "Back"};
++    }
++
+     @Override
+     public void drawScreen(int var1, int var2, float var3) {
+         this.selectedSlot.drawScreen(var1, var2, var3);
+-        this.drawCenteredString(this.fontRenderer, this.statsTitle, this.width / 2, 20, 16777215);
++        if (this.selectedSlot.mcplusOwnTitle()) {
++            this.drawCenteredString(this.fontRenderer, this.statsTitle, this.width / 2, 20, 16777215);
++        }
+         super.drawScreen(var1, var2, var3);
++        // mcplus: the pointed-at heading's name
++        for (Object o : this.buttonList) {
++            if (o instanceof Heading && ((Heading) o).drawButton && ((Heading) o).field_82253_i) {
++                Heading h = (Heading) o;
++                String name = I18n.getString(((GuiSlotStats) this.selectedSlot).func_77258_c(h.col)).trim();
++                int w = this.fontRenderer.getStringWidth(name);
++                int x = h.xPosition + 11 - w / 2, y = h.yPosition - 13;
++                this.drawGradientRect(x - 3, y - 3, x + w + 3, y + 8 + 3, -1073741824, -1073741824);
++                this.fontRenderer.drawStringWithShadow(name, x, y, -1);
++            }
++        }
+     }
+ 
+     private void drawItemSprite(int var1, int var2, int var3) {

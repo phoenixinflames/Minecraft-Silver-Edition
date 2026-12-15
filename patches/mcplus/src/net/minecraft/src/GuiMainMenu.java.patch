@@ -163,20 +163,21 @@
 +        // the language button sits in the top right corner
 +        // (round 22: buttons in the middle of the screen like the console editions, the logo halfway between
 +        // the top of the screen and the top button)
-+        int var3 = Math.max((this.height - 92) / 2 + 8, (int) MCPLUS_LOGO_H + 24);
++        int var3 = Math.max((this.height - 116) / 2 + 8, (int) MCPLUS_LOGO_H + 24); // mcplus: five bars (Downloadable Content added)
 +        this.mcplusLogoY = Math.max(4, (var3 - (int) MCPLUS_LOGO_H) / 2);
          if (this.mc.isDemo()) {
              this.addDemoButtons(var3, 24);
          } else {
-@@ -138,9 +261,14 @@
+@@ -138,9 +261,15 @@
          }
  
          this.func_130020_g();
 -        this.buttonList.add(new GuiButton(0, this.width / 2 - 100, var3 + 72 + 12, 98, 20, I18n.getString("menu.options")));
 -        this.buttonList.add(new GuiButton(4, this.width / 2 + 2, var3 + 72 + 12, 98, 20, I18n.getString("menu.quit")));
 -        this.buttonList.add(new GuiButtonLanguage(5, this.width / 2 - 124, var3 + 72 + 12));
-+        this.buttonList.add(new GuiButton(0, this.width / 2 - 100, var3 + 48, I18n.getString("menu.options")));
-+        this.buttonList.add(new GuiButton(4, this.width / 2 - 100, var3 + 72, I18n.getString("menu.quit")));
++        this.buttonList.add(new GuiButton(41, this.width / 2 - 100, var3 + 48, "Downloadable Content")); // mcplus: like the console editions
++        this.buttonList.add(new GuiButton(0, this.width / 2 - 100, var3 + 72, I18n.getString("menu.options")));
++        this.buttonList.add(new GuiButton(4, this.width / 2 - 100, var3 + 96, I18n.getString("menu.quit")));
 +        this.buttonList.add(new GuiButtonLanguage(5, this.width - 24, 4));
 +        if (McplusUpdater.state == McplusUpdater.State.OFF) {
 +            McplusUpdater.check(); // mcplus: once per launch; Check Again retries a failed one
@@ -186,7 +187,7 @@
          synchronized (this.field_104025_t) {
              this.field_92023_s = this.fontRenderer.getStringWidth(this.field_92025_p);
              this.field_92024_r = this.fontRenderer.getStringWidth(field_96138_a);
-@@ -170,7 +298,7 @@
+@@ -170,7 +299,7 @@
      private void addSingleplayerMultiplayerButtons(int var1, int var2) {
          this.buttonList.add(new GuiButton(1, this.width / 2 - 100, var1, I18n.getString("menu.singleplayer")));
          this.buttonList.add(new GuiButton(2, this.width / 2 - 100, var1 + var2 * 1, I18n.getString("menu.multiplayer")));
@@ -195,7 +196,7 @@
          this.minecraftRealmsButton.drawButton = false;
      }
  
-@@ -184,8 +312,45 @@
+@@ -184,8 +313,49 @@
          }
      }
  
@@ -238,10 +239,14 @@
 +            }
 +            return;
 +        }
++        if (var1.id == 41) {
++            this.mc.displayGuiScreen(new GuiMcplusDlc(this)); // mcplus
++        }
++
          if (var1.id == 0) {
              this.mc.displayGuiScreen(new GuiOptions(this, this.mc.gameSettings));
          }
-@@ -280,14 +445,16 @@
+@@ -280,14 +450,16 @@
          GL11.glBlendFunc(770, 771);
          byte var5 = 8;
  
@@ -260,7 +265,7 @@
  
              for (int var10 = 0; var10 < 6; var10++) {
                  GL11.glPushMatrix();
-@@ -377,7 +544,7 @@
+@@ -377,7 +549,7 @@
          this.rotateAndBlurSkybox(var3);
          this.rotateAndBlurSkybox(var3);
          this.rotateAndBlurSkybox(var3);
@@ -269,7 +274,7 @@
          Tessellator var4 = Tessellator.instance;
          var4.startDrawingQuads();
          float var5 = this.width > this.height ? 120.0F / this.width : 120.0F / this.height;
-@@ -397,36 +564,39 @@
+@@ -397,36 +569,39 @@
  
      @Override
      public void drawScreen(int var1, int var2, float var3) {
@@ -325,7 +330,7 @@
          if (this.mc.isDemo()) {
              var9 = var9 + " Demo";
          }
-@@ -443,6 +613,17 @@
+@@ -443,6 +618,17 @@
          }
  
          super.drawScreen(var1, var2, var3);

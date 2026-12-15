@@ -61,14 +61,15 @@ final class McplusColorLight {
         colour(Block.fire.blockID, 1.0F, 0.75F, 0.45F);
         colour(Block.lavaMoving.blockID, 1.0F, 0.7F, 0.4F);
         colour(Block.lavaStill.blockID, 1.0F, 0.7F, 0.4F);
-        colour(Block.furnaceBurning.blockID, 1.0F, 0.78F, 0.5F);
+        colour(Block.furnaceBurning.blockID, 15, 1.0F, 0.86F, 0.68F); // over vanilla's 13: brighter
         colour(Block.glowStone.blockID, 1.0F, 0.92F, 0.7F);
         colour(Block.pumpkinLantern.blockID, 1.0F, 0.66F, 0.3F);
         colour(Block.redstoneLampActive.blockID, 1.0F, 0.88F, 0.62F);
-        colour(Block.torchRedstoneActive.blockID, 1.0F, 0.35F, 0.3F);
-        colour(Block.oreRedstoneGlowing.blockID, 1.0F, 0.4F, 0.35F);
-        colour(Block.redstoneRepeaterActive.blockID, 1.0F, 0.35F, 0.3F);
-        colour(Block.redstoneComparatorActive.blockID, 1.0F, 0.35F, 0.3F);
+        // redstone: a level or two over vanilla's and a paler red
+        colour(Block.torchRedstoneActive.blockID, 9, 1.0F, 0.5F, 0.45F);
+        colour(Block.oreRedstoneGlowing.blockID, 11, 1.0F, 0.54F, 0.49F);
+        colour(Block.redstoneRepeaterActive.blockID, 11, 1.0F, 0.5F, 0.45F);
+        colour(Block.redstoneComparatorActive.blockID, 11, 1.0F, 0.5F, 0.45F);
         colour(Block.portal.blockID, 15, 0.68F, 0.15F, 1.0F); // vanilla 11: stronger, deeper purple (blue alone looks dark)
         colour(Block.endPortal.blockID, 0.55F, 0.9F, 0.85F);
         colour(Block.beacon.blockID, 0.8F, 1.0F, 1.0F);
@@ -622,6 +623,16 @@ final class McplusColorLight {
      * shader looks vanilla's brightness up once and multiplies its block-light part by the colour: giving each
      * channel its own lower level instead exaggerated every colour, as vanilla's light map darkens fast.
      */
+    /**
+     * Glowing blocks lit like the stone around them: smooth lighting and coloured light on their faces instead of the
+     * flat untinted full light other glowing blocks keep. Lit redstone ore glows only a little and is mostly stone, so
+     * it showed as a flat white-lit square inside its own red light. A lit furnace is stone too: only its flames glow,
+     * and it stood out cold grey among warm lit blocks.
+     */
+    static boolean litLikeStone(int id) {
+        return id == Block.oreRedstoneGlowing.blockID || id == Block.furnaceBurning.blockID;
+    }
+
     /** Marks a glowing block's own faces in the light word (Tessellator.mcplusGlow); taken out before use. */
     static final int GLOW = 0x8000;
     /** White in the light word's colour half (5-6-5 bits). */

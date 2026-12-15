@@ -93,7 +93,7 @@
          int var1 = this.func_77209_d();
          if (var1 < 0) {
 -            var1 /= 2;
-+            var1 = this.mcplusRows() ? 0 : var1 / 2; // mcplus: LCE rows start at the top (vanilla centres a short list)
++            var1 = this.mcplusRows() || this.mcplusFramed ? 0 : var1 / 2; // mcplus: LCE rows start at the top (vanilla centres a short list)
          }
  
          if (this.amountScrolled < 0.0F) {
@@ -253,7 +253,7 @@
              int var27 = (this.bottom - this.top) * (this.bottom - this.top) / this.getContentHeight();
              if (var27 < 32) {
                  var27 = 32;
-@@ -326,6 +421,170 @@
+@@ -326,6 +421,184 @@
          GL11.glDisable(3042);
      }
  
@@ -262,9 +262,12 @@
 +        return this.mcplusPanoLook() ? n : 0;
 +    }
 +
-+    /** mcplus: Panorama in Menus is on and no world is loaded. */
++    /** mcplus: the screen always wants the console panel round the list (LCE look), in game too. */
++    boolean mcplusFramed;
++
++    /** mcplus: Panorama in Menus is on and no world is loaded (or the list is always framed). */
 +    private boolean mcplusPanoLook() {
-+        return GuiMainMenu.mcplusPanoMenus(this.mc);
++        return this.mcplusFramed || GuiMainMenu.mcplusPanoMenus(this.mc);
 +    }
 +
 +    /** mcplus: half the width of the bordered area: the entries (220 wide) and the scroll bar. */
@@ -280,14 +283,19 @@
 +    private void mcplusBorder() {
 +        int cx = (this.left + this.right) / 2;
 +        int half = this.mcplusHalf();
-+        int head = this.mcplusTitle != null ? 12 : 0;
++        int head = this.mcplusTitle != null ? 12 + this.mcplusHeadH : 0;
 +        McplusConsoleUi.panel(cx - half - 9, this.top - 9 - head, half * 2 + 18, this.bottom - this.top + 18 + head);
 +        // LCE rows sit on a mid grey like the console's; other lists keep a dark inside for their light text
-+        McplusConsoleUi.slot(cx - half - 1, this.top - 1, half * 2 + 2, this.bottom - this.top + 2, this.mcplusRows() ? McplusConsoleUi.SLOT : 0xFF2C2C2C);
++        McplusConsoleUi.slot(cx - half - 1, this.top - 1, half * 2 + 2, this.bottom - this.top + 2, this.mcplusRows() || this.mcplusGrey ? McplusConsoleUi.SLOT : 0xFF2C2C2C);
 +        if (head > 0) {
 +            this.mc.fontRenderer.drawString(this.mcplusTitle, cx - this.mc.fontRenderer.getStringWidth(this.mcplusTitle) / 2, this.top - 9 - head + 7, McplusConsoleUi.TEXT);
 +        }
 +    }
++
++    /** mcplus: room under the title for the screen's own buttons (Statistics' column headings). */
++    int mcplusHeadH;
++    /** mcplus: the list's inside in the console's mid grey (like the Players menu) instead of dark. */
++    boolean mcplusGrey;
 +
 +    /** mcplus: a title drawn inside the border (LCE look); the screen then leaves out its own. Null = none. */
 +    String mcplusTitle;
@@ -359,7 +367,7 @@
 +        }
 +    }
 +
-+    /** mcplus: the icon on LCE world and server rows (the user's grass block picture). */
++    /** mcplus: the icon on LCE world and server rows (our grass block picture). */
 +    private static final ResourceLocation MCPLUS_ROW_ICON = new ResourceLocation("textures/mcplus/world_icon.png");
 +
 +    /** mcplus: the row icon, `size` pixels square at (x, y). */
@@ -389,11 +397,17 @@
 +        GL11.glEnable(GL11.GL_TEXTURE_2D);
 +        int v = 46 + (lit ? 2 : 1) * 20;
 +        int lw = Math.min(w / 2, 200), rw = Math.min(w - lw, 200);
-+        int th = Math.min(h / 2, 20), bh = Math.min(h - th, 20);
++        // the button's top 17 rows, its middle (rows 2-16) repeated, then its 3-row bottom edge: no seam when taller than 20
++        int bh = Math.min(3, h), th = Math.min(17, h - bh);
 +        Tessellator t = Tessellator.instance;
 +        t.startDrawingQuads();
 +        mcplusQuad(t, x, y, lw, th, 0, v);
 +        mcplusQuad(t, x + w - rw, y, rw, th, 200 - rw, v);
++        for (int my = y + th; my < y + h - bh; my += 15) {
++            int mh = Math.min(15, y + h - bh - my);
++            mcplusQuad(t, x, my, lw, mh, 0, v + 2);
++            mcplusQuad(t, x + w - rw, my, rw, mh, 200 - rw, v + 2);
++        }
 +        mcplusQuad(t, x, y + h - bh, lw, bh, 0, v + 20 - bh);
 +        mcplusQuad(t, x + w - rw, y + h - bh, rw, bh, 200 - rw, v + 20 - bh);
 +        t.draw();

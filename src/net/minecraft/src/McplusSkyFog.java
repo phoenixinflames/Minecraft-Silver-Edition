@@ -151,7 +151,7 @@ public final class McplusSkyFog {
         }
         edge = shownEdge;
         GL20.glUniform2f(uRange2, start * edge / end, edge);
-        float reach = McplusOptions.cloudDistance * 16.0F; // the clouds' own fog (EntityRenderer.renderCloudsCheck)
+        float reach = McplusOptions.cloudChunks() * 16.0F; // the clouds' own fog (EntityRenderer.renderCloudsCheck)
         if (reach > farPlane) {
             GL20.glUniform2f(uCloudRange, reach * McplusOptions.fogStart(), reach);
         } else {

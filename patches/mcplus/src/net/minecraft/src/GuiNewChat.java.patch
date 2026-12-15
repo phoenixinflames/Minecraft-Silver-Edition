@@ -1,6 +1,47 @@
 --- a/src/net/minecraft/src/GuiNewChat.java
 +++ b/src/net/minecraft/src/GuiNewChat.java
-@@ -182,16 +182,44 @@
+@@ -18,6 +18,7 @@
+     }
+ 
+     public void drawChat(int var1) {
++        McplusScreenshotClip.flush(this); // mcplus
+         if (this.mc.gameSettings.chatVisibility != 2) {
+             int var2 = this.func_96127_i();
+             boolean var3 = false;
+@@ -34,6 +35,8 @@
+                 GL11.glPushMatrix();
+                 GL11.glTranslatef(2.0F, 20.0F, 0.0F);
+                 GL11.glScalef(var7, var7, 1.0F);
++                int mcplusRow = 0; // mcplus: closed chat stacks only the lines it shows (a line left out for its bubble leaves no gap)
++                int mcplusLeft = -MathHelper.ceiling_float_int(2.0F / var7); // mcplus: the background reaches the screen's left edge
+ 
+                 for (int var9 = 0; var9 + this.field_73768_d < this.field_96134_d.size() && var9 < var2; var9++) {
+                     ChatLine var10 = (ChatLine)this.field_96134_d.get(var9 + this.field_73768_d);
+@@ -61,8 +64,8 @@
+                             var4++;
+                             if (var14 > 3) {
+                                 byte var15 = 0;
+-                                int var16 = -var9 * 9;
+-                                drawRect(var15, var16 - 9, var15 + var8 + 4, var16, var14 / 2 << 24);
++                                int var16 = -(var3 ? var9 : mcplusRow++) * 9;
++                                drawRect(mcplusLeft, var16 - 9, var15 + var8 + 4, var16, var14 / 2 << 24);
+                                 GL11.glEnable(3042);
+                                 String var17 = var10.getChatLineString();
+                                 if (!this.mc.gameSettings.chatColours) {
+@@ -105,6 +108,12 @@
+         this.printChatMessageWithOptionalDeletion(var1, 0);
+     }
+ 
++    /** mcplus: a line kept for when chat is open, without showing over the game. */
++    void mcplusPrintQuietly(String line) {
++        this.func_96129_a(line, 0, this.mc.ingameGUI.getUpdateCounter() - 1000, false);
++        this.mc.getLogAgent().logInfo("[CHAT] " + EnumChatFormatting.func_110646_a(line));
++    }
++
+     public void printChatMessageWithOptionalDeletion(String var1, int var2) {
+         this.func_96129_a(var1, var2, this.mc.ingameGUI.getUpdateCounter(), false);
+         this.mc.getLogAgent().logInfo("[CHAT] " + EnumChatFormatting.func_110646_a(var1));
+@@ -182,16 +191,62 @@
          }
      }
  
@@ -8,6 +49,24 @@
 +     * mcplus: a long link wraps onto the next chat line and clicking gave only the clicked piece.
 +     * Finds the whole word in the original (unwrapped) message that the clicked piece belongs to.
 +     */
++    /** mcplus: the whole message (unwrapped, no colour codes) a clicked piece of chat belongs to. */
++    String mcplusWholeLine(ChatClickData cd) {
++        ChatLine shown = cd.mcplusLine();
++        if (shown == null) {
++            return null;
++        }
++        for (Object o : this.chatLines) {
++            ChatLine full = (ChatLine) o;
++            if (full.getUpdatedCounter() == shown.getUpdatedCounter() && full.getChatLineID() == shown.getChatLineID()) {
++                String text = StringUtils.stripControlCodes(full.getChatLineString());
++                if (text.contains(StringUtils.stripControlCodes(shown.getChatLineString()).trim())) {
++                    return text;
++                }
++            }
++        }
++        return StringUtils.stripControlCodes(shown.getChatLineString());
++    }
++
 +    String mcplusWholeWord(ChatClickData cd) {
 +        String piece = cd.getClickedUrl();
 +        ChatLine shown = cd.mcplusLine();
@@ -48,7 +107,7 @@
          var6 = MathHelper.floor_float(var6 / var5);
          var7 = MathHelper.floor_float(var7 / var5);
          if (var6 >= 0 && var7 >= 0) {
-@@ -243,7 +271,9 @@
+@@ -243,7 +298,9 @@
      }
  
      public int func_96126_f() {
@@ -59,7 +118,7 @@
      }
  
      public int func_96133_g() {
-@@ -255,7 +285,7 @@
+@@ -255,7 +312,7 @@
      }
  
      public static final int func_96128_a(float var0) {

@@ -28,12 +28,15 @@
          this.sendQueue.addToSendQueue(new Packet14BlockDig(var2, 0, 0, 0, 0));
          return null;
      }
-@@ -117,6 +131,9 @@
+@@ -117,6 +131,12 @@
      }
  
      public void sendChatMessage(String var1) {
 +        if (McplusBenchmark.command(this.mc, var1)) {
 +            return; // mcplus: /benchmark is the game's own command
++        }
++        if (!var1.startsWith("/")) {
++            McplusBubbles.sending(this.sendQueue); // mcplus: the sound that goes with it
 +        }
          this.sendQueue.addToSendQueue(new Packet3Chat(var1));
      }

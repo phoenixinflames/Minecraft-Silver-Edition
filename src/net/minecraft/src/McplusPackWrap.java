@@ -188,6 +188,17 @@ public class McplusPackWrap implements ResourcePack, Closeable {
         if (newer != null && this.raw.hasResourceName(newer)) {
             return new Src(newer, 0, 0); // 1.7+ packs: sounds/ instead of sound/, records and music moved in
         }
+        if (this.kind == MODERN && (path.equals("textures/blocks/water_still.png") || path.equals("textures/blocks/water_flow.png"))) {
+            // newer packs keep water grey (the game colours it by biome) under block/: coloured blue here (mode 6)
+            String name = "assets/minecraft/textures/block/" + path.substring("textures/blocks/".length());
+            String coloured = name.replace(".png", "_notint.png"); // some packs (Golden Days) include water already coloured
+            if (this.raw.hasResourceName(coloured)) {
+                return new Src(coloured, 0, 0);
+            }
+            if (this.raw.hasResourceName(name)) {
+                return new Src(name, 6, 0);
+            }
+        }
         if (this.kind == MODERN) {
             List<String> l = mapNew.get(path);
             if (l != null) {
@@ -236,7 +247,7 @@ public class McplusPackWrap implements ResourcePack, Closeable {
         if (p == null || p.name == null) {
             return null;
         }
-        if (p.mode == 0) {
+        if (p.mode == 0 || p.mode == 6) {
             if (this.raw.hasResourceName(p.name + ".mcmeta")) {
                 return new Src(p.name + ".mcmeta", 0, 0);
             }
@@ -346,6 +357,17 @@ public class McplusPackWrap implements ResourcePack, Closeable {
 
     // ---- ResourcePack ----
 
+    /** A file at the top of the pack (pack.png); null if it has none. */
+    InputStream mcplusRaw(String name) throws IOException {
+        return this.raw.hasResourceName(name) ? this.raw.getInputStreamByName(name) : null;
+    }
+
+    /** A file of the pack by its own path (no renaming); null if it has none. */
+    InputStream mcplusRaw(ResourceLocation loc) throws IOException {
+        String n = "assets/" + loc.getResourceDomain() + "/" + loc.getResourcePath();
+        return this.raw.hasResourceName(n) ? this.raw.getInputStreamByName(n) : null;
+    }
+
     @Override
     public InputStream getInputStream(ResourceLocation loc) throws IOException {
         if (!"minecraft".equals(loc.getResourceDomain())) {
@@ -367,7 +389,18 @@ public class McplusPackWrap implements ResourcePack, Closeable {
                 return text(animationFromTxt(this.raw.getInputStreamByName(s.name)));
             case 5:
                 return text("{\"animation\":{}}");
+            case 6:
+                return png(water(McplusModernPack.flat(ImageIO.read(this.raw.getInputStreamByName(s.name)))));
             default:
+                if (this.kind == MODERN && s.name.endsWith(".png")) {
+                    // newer packs' greyscale pictures (stone, grass): Java brightens grey as it reads it, so they're
+                    // turned into ordinary colour pictures first (McplusModernPack.flat)
+                    byte[] b = IOUtils.toByteArray(this.raw.getInputStreamByName(s.name));
+                    if (b.length > 25 && (b[25] == 0 || b[25] == 4)) {
+                        return png(McplusModernPack.flat(ImageIO.read(new java.io.ByteArrayInputStream(b))));
+                    }
+                    return new java.io.ByteArrayInputStream(b);
+                }
                 return this.raw.getInputStreamByName(s.name);
         }
     }
@@ -418,6 +451,26 @@ public class McplusPackWrap implements ResourcePack, Closeable {
             o.add("pack", p);
         }
         return ser.parseMetadataSection(section, o);
+    }
+
+    /**
+     * Newer water: grey, coloured by the biome in game (plains: 3F76E4). 1.6.4 colours water only in swamps, so the
+     * blue goes into the picture. A pack whose water is already coloured keeps it.
+     */
+    static BufferedImage water(BufferedImage im) {
+        float[] a = look(im);
+        if (a[1] > 0.15F) {
+            return im;
+        }
+        BufferedImage o = new BufferedImage(im.getWidth(), im.getHeight(), BufferedImage.TYPE_INT_ARGB);
+        for (int y = 0; y < im.getHeight(); y++) {
+            for (int x = 0; x < im.getWidth(); x++) {
+                int c = im.getRGB(x, y);
+                int r = (c >> 16 & 255) * 0x3F / 255, g = (c >> 8 & 255) * 0x76 / 255, b = (c & 255) * 0xE4 / 255;
+                o.setRGB(x, y, c & 0xFF000000 | r << 16 | g << 8 | b);
+            }
+        }
+        return o;
     }
 
     /** A JSON text component as plain text with its colours (§ codes). */

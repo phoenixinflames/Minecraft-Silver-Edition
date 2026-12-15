@@ -1,0 +1,41 @@
+--- a/src/net/minecraft/src/GuiSlotStatsBlock.java
++++ b/src/net/minecraft/src/GuiSlotStatsBlock.java
+@@ -31,35 +31,15 @@
+     }
+ 
+     @Override
+-    protected void func_77222_a(int var1, int var2, Tessellator var3) {
+-        super.func_77222_a(var1, var2, var3);
+-        if (this.field_77262_g == 0) {
+-            GuiStats.drawSprite(this.theStats, var1 + 115 - 18 + 1, var2 + 1 + 1, 18, 18);
+-        } else {
+-            GuiStats.drawSprite(this.theStats, var1 + 115 - 18, var2 + 1, 18, 18);
+-        }
+-
+-        if (this.field_77262_g == 1) {
+-            GuiStats.drawSprite(this.theStats, var1 + 165 - 18 + 1, var2 + 1 + 1, 36, 18);
+-        } else {
+-            GuiStats.drawSprite(this.theStats, var1 + 165 - 18, var2 + 1, 36, 18);
+-        }
+-
+-        if (this.field_77262_g == 2) {
+-            GuiStats.drawSprite(this.theStats, var1 + 215 - 18 + 1, var2 + 1 + 1, 54, 18);
+-        } else {
+-            GuiStats.drawSprite(this.theStats, var1 + 215 - 18, var2 + 1, 54, 18);
+-        }
++    int[] mcplusIcons() {
++        return new int[] {18, 18, 36, 18, 54, 18};
+     }
+ 
+     @Override
+     protected void drawSlot(int var1, int var2, int var3, int var4, Tessellator var5) {
+         StatCrafting var6 = this.func_77257_d(var1);
+         int var7 = var6.getItemID();
+-        GuiStats.drawItemSprite(this.theStats, var2 + 40, var3, var7);
+-        this.func_77260_a((StatCrafting)StatList.objectCraftStats[var7], var2 + 115, var3, var1 % 2 == 0);
+-        this.func_77260_a((StatCrafting)StatList.objectUseStats[var7], var2 + 165, var3, var1 % 2 == 0);
+-        this.func_77260_a(var6, var2 + 215, var3, var1 % 2 == 0);
++        this.mcplusRow(var1, var3, var7, StatList.objectCraftStats[var7], StatList.objectUseStats[var7], var6); // mcplus: LCE row
+     }
+ 
+     @Override

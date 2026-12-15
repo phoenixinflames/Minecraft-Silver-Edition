@@ -17,10 +17,15 @@ public final class McplusBiomeBlend {
     }
 
     static int raw(BiomeGenBase b, int type) {
-        return type == GRASS ? b.getBiomeGrassColor() : type == FOLIAGE ? b.getBiomeFoliageColor() : b.waterColorMultiplier;
+        int c = type == GRASS ? b.getBiomeGrassColor() : type == FOLIAGE ? b.getBiomeFoliageColor() : b.waterColorMultiplier;
+        return McplusOptions.betaColours && type != WATER ? McplusBetaColour.biome(b, type, c) : c; // mcplus: Beta Grass Colours
     }
 
     public static int color(IBlockAccess w, int x, int z, int type) {
+        int beta = McplusBetaColour.at(w, x, z, type); // mcplus: a Beta world: Beta's own colours at each block
+        if (beta != -1) {
+            return beta;
+        }
         int r = radius();
         if (r <= 0) {
             return raw(w.getBiomeGenForCoords(x, z), type);

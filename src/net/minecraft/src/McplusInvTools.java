@@ -156,6 +156,11 @@ public final class McplusInvTools {
         }
     }
 
+    /** The pointer is over one of the side buttons (Sort, Fill...). */
+    static boolean overButton(GuiContainer gui, int mx, int my) {
+        return at(buttons(gui), mx, my) != null;
+    }
+
     private static Btn at(List<Btn> list, int mx, int my) {
         for (Btn b : list) {
             if (mx >= b.x && mx < b.x + SIZE && my >= b.y && my < b.y + SIZE) {
@@ -263,6 +268,34 @@ public final class McplusInvTools {
                 break;
         }
         return true;
+    }
+
+    /**
+     * Quick Loot: shift-clicks every filled slot of the open block or vehicle (chest, furnace, brewing stand, dispenser,
+     * hopper, horse...) into the player's inventory, the same clicks a player would make, so it works on any server and
+     * a furnace's output still gives its experience. Not in crafting grids, anvils or villager trades (a shift-click on
+     * their output would craft, repair or trade), nor on a horse's saddle and armour. False when there was nothing to
+     * take.
+     */
+    static boolean quickLoot(GuiContainer gui) {
+        Container c = gui.inventorySlots;
+        EntityPlayer p = gui.mc.thePlayer;
+        if (!enabledFor(gui) || p.inventory.getItemStack() != null || c instanceof ContainerPlayer || c instanceof ContainerWorkbench
+            || c instanceof ContainerRepair || c instanceof ContainerMerchant) {
+            return false;
+        }
+        boolean any = false;
+        for (Object o : new ArrayList<Object>(c.inventorySlots)) {
+            Slot s = (Slot) o;
+            if (s.inventory != p.inventory && s.getHasStack() && !(c instanceof ContainerHorseInventory && s.slotNumber < 2)) {
+                click(gui, s, 0, 1);
+                any = true;
+            }
+        }
+        if (any) {
+            gui.mc.sndManager.playSoundFX("random.pop", 0.3F, 1.2F);
+        }
+        return any;
     }
 
     private static McplusInventorySorter.Clicker clicker(final GuiContainer gui) {

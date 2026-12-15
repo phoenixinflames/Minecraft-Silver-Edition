@@ -4,7 +4,7 @@ GitHub release it is attached to says which; Prism names the imported instance a
 Usage (after build.bat): python tools/make_prism.py [version] [--test "<extra JVM args>"] [--out <folder>] [--name "<instance name>"]
 (--name: a test build as its own Prism instance, e.g. "Minecraft Silver Edition 1.6 test"; the zip is named after it)
 
-The zip holds no Mojang code or assets, so it can be shared publicly:
+The zip holds no Mojang code, and no Mojang assets except the Modern Textures pack (resources/mcplus):
   * Our compiled game is renamed back to Mojang's (obfuscated) names (tools/reobf, MCP 8.11 mappings
     in tools/mcp), then compared with a build of the untouched decompiled source (commit BASE).
     Classes we never touched are left out: the game uses Mojang's own. Classes we changed ship as

@@ -98,10 +98,26 @@
      }
  
      private boolean isMouseOverSlot(Slot var1, int var2, int var3) {
-@@ -571,6 +599,10 @@
+@@ -564,6 +592,12 @@
+         this.mc.playerController.windowClick(this.inventorySlots.windowId, var2, var3, var4, this.mc.thePlayer);
+     }
+ 
++    /** mcplus: RB on the controller is Quick Loot in chests, furnaces and the like. */
++    @Override
++    boolean mcplusPadButton(int button) {
++        return button == McplusController.RB && McplusInvTools.quickLoot(this) || super.mcplusPadButton(button);
++    }
++
+     @Override
+     protected void keyTyped(char var1, int var2) {
+         if (var2 == 1 || var2 == this.mc.gameSettings.keyBindInventory.keyCode) {
+@@ -571,6 +605,13 @@
          }
  
          this.checkHotbarKeys(var2);
++        if (var2 == this.mc.gameSettings.keyBindQuickLoot.keyCode) {
++            McplusInvTools.quickLoot(this); // mcplus: everything in the chest/furnace into the inventory
++        }
 +        if (var2 == this.mc.gameSettings.keyBindSortInventory.keyCode && this.theSlot != null) {
 +            McplusInventorySorter.sortHovered(this.mc, this.inventorySlots, this.theSlot);
 +        }
@@ -109,7 +125,7 @@
          if (this.theSlot != null && this.theSlot.getHasStack()) {
              if (var2 == this.mc.gameSettings.keyBindPickBlock.keyCode) {
                  this.handleMouseClick(this.theSlot, this.theSlot.slotNumber, 0, 3);
-@@ -583,7 +615,7 @@
+@@ -583,7 +624,7 @@
      protected boolean checkHotbarKeys(int var1) {
          if (this.mc.thePlayer.inventory.getItemStack() == null && this.theSlot != null) {
              for (int var2 = 0; var2 < 9; var2++) {
@@ -118,7 +134,7 @@
                      this.handleMouseClick(this.theSlot, this.theSlot.slotNumber, var2, 2);
                      return true;
                  }
-@@ -612,4 +644,10 @@
+@@ -612,4 +653,10 @@
              this.mc.thePlayer.closeScreen();
          }
      }

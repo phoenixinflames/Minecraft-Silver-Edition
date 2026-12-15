@@ -126,7 +126,21 @@
          this.worldClient.setBlockAndMetadataAndInvalidate(var1.xPosition, var1.yPosition, var1.zPosition, var1.type, var1.metadata);
      }
  
-@@ -569,6 +607,11 @@
+@@ -520,7 +558,12 @@
+ 
+     @Override
+     public void handleChat(Packet3Chat var1) {
+-        this.mc.ingameGUI.getChatGUI().printChatMessage(ChatMessageComponent.createFromJson(var1.message).toStringWithFormatting(true));
++        String mcplusLine = ChatMessageComponent.createFromJson(var1.message).toStringWithFormatting(true);
++        if (McplusBubbles.hides(mcplusLine)) {
++            this.mc.ingameGUI.getChatGUI().mcplusPrintQuietly(mcplusLine); // mcplus: the bubble says it
++            return;
++        }
++        this.mc.ingameGUI.getChatGUI().printChatMessage(mcplusLine);
+     }
+ 
+     @Override
+@@ -569,6 +612,11 @@
          double var2 = var1.xPosition / 32.0;
          double var4 = var1.yPosition / 32.0;
          double var6 = var1.zPosition / 32.0;
@@ -138,7 +152,7 @@
          float var8 = var1.yaw * 360 / 256.0F;
          float var9 = var1.pitch * 360 / 256.0F;
          EntityLivingBase var10 = (EntityLivingBase)EntityList.createEntityByID(var1.type, this.mc.theWorld);
-@@ -697,6 +740,7 @@
+@@ -697,6 +745,7 @@
          Explosion var2 = new Explosion(this.mc.theWorld, null, var1.explosionX, var1.explosionY, var1.explosionZ, var1.explosionSize);
          var2.affectedBlockPositions = var1.chunkPositionRecords;
          var2.doExplosionB(true);
@@ -146,7 +160,7 @@
          this.mc.thePlayer.motionX = this.mc.thePlayer.motionX + var1.getPlayerVelocityX();
          this.mc.thePlayer.motionY = this.mc.thePlayer.motionY + var1.getPlayerVelocityY();
          this.mc.thePlayer.motionZ = this.mc.thePlayer.motionZ + var1.getPlayerVelocityZ();
-@@ -952,8 +996,12 @@
+@@ -952,8 +1001,12 @@
  
              if (var5 != null) {
                  var5.fillChunk(var1.getChunkCompressedData(var2), var1.field_73590_a[var2], var1.field_73588_b[var2], true);
@@ -160,7 +174,7 @@
                      var5.resetRelightChecks();
                  }
              }
-@@ -980,6 +1028,8 @@
+@@ -980,6 +1033,8 @@
          } else if (var3 == 2) {
              this.worldClient.getWorldInfo().setRaining(false);
              this.worldClient.setRainStrength(1.0F);
@@ -169,7 +183,7 @@
          } else if (var3 == 3) {
              this.mc.playerController.setGameType(EnumGameType.getByID(var4));
          } else if (var3 == 4) {
-@@ -1104,8 +1154,32 @@
+@@ -1104,8 +1159,40 @@
          this.mc.theWorld.playSound(var1.getEffectX(), var1.getEffectY(), var1.getEffectZ(), var1.getSoundName(), var1.getVolume(), var1.getPitch(), false);
      }
  
@@ -193,6 +207,14 @@
 +        }
 +        if (McplusPlayerColors.MAP_CHANNEL.equals(var1.channel) && var1.data != null) {
 +            McplusPlayerColors.receiveMap(var1.data); // mcplus: colours of a map's player arrows
++            return;
++        }
++        if (McplusBubbles.SAY.equals(var1.channel) && var1.data != null) {
++            McplusBubbles.receive(this.mc, var1.data); // mcplus: speech bubbles
++            return;
++        }
++        if (McplusNotes.CHANNEL.equals(var1.channel) && var1.data != null) {
++            McplusNotes.receive(this.mc, var1.data); // mcplus: the world's notes
 +            return;
 +        }
 +        if (McplusRoles.CHANNEL.equals(var1.channel) && var1.data != null) {

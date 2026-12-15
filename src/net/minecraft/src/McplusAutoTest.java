@@ -52,6 +52,20 @@ public final class McplusAutoTest {
     /** Knockback: hits a pig and compares when the client and the server copy start moving. */
     private static final boolean KNOCK = flag("mcplus.autotest.knock");
     private static final boolean PROJ = flag("mcplus.autotest.proj");
+    private static final boolean WATER = flag("mcplus.autotest.water");
+    private static final boolean BOXLIGHT = flag("mcplus.autotest.boxlight");
+    private static final boolean NOTES = flag("mcplus.autotest.notes");
+    private static final boolean STATS = flag("mcplus.autotest.stats");
+    private static final boolean DLC = flag("mcplus.autotest.dlc");
+    private static final boolean RULES = flag("mcplus.autotest.rules");
+    private static boolean rulesLce;
+    private static java.io.File dlcTest;
+    private static volatile String dlcResult;
+    private static boolean dlcShot;
+    private static final boolean CMDS = flag("mcplus.autotest.cmds");
+    private static final boolean BUBBLES = flag("mcplus.autotest.bubbles");
+    private static int cmdStep;
+    private static int waterRound, waterX, waterY, waterZ, waterOk;
     private static final boolean SMOOTH = flag("mcplus.autotest.smooth");
     private static final boolean LAND = flag("mcplus.autotest.land");
     private static final boolean TRAVEL = flag("mcplus.autotest.travel");
@@ -409,6 +423,175 @@ public final class McplusAutoTest {
         return out;
     }
 
+    private static final int CMD_STEPS = 24;
+
+    /** What the chat shows, newest last (the commands' answers). */
+    private static List<String> chatText(Minecraft mc) {
+        List<String> out = new ArrayList<String>();
+        try {
+            java.lang.reflect.Field f = GuiNewChat.class.getDeclaredField("chatLines");
+            f.setAccessible(true);
+            for (Object o : (List<?>) f.get(mc.ingameGUI.getChatGUI())) {
+                out.add(0, StringUtils.stripControlCodes(((ChatLine) o).getChatLineString()));
+            }
+        } catch (ReflectiveOperationException e) {
+            out.add(e.toString());
+        }
+        return out;
+    }
+
+    private static int count(WorldServer w, Class<?> type) {
+        int n = 0;
+        for (Object o : w.loadedEntityList) {
+            if (type.isInstance(o) && !((Entity) o).isDead) {
+                n++;
+            }
+        }
+        return n;
+    }
+
+    private static EntityLivingBase first(WorldServer w, Class<?> type) {
+        for (Object o : w.loadedEntityList) {
+            if (type.isInstance(o) && !((Entity) o).isDead) {
+                return (EntityLivingBase) o;
+            }
+        }
+        return null;
+    }
+
+    private static String run(EntityPlayerMP p, String command) {
+        return MinecraftServer.getServer().getCommandManager().executeCommand(p, command) > 0 ? "ran" : "REFUSED";
+    }
+
+    private static void check(String what, String ran, boolean ok) {
+        line("cmds: " + what + " " + (ran.equals("ran") && ok ? "PASS" : "FAIL (" + ran + ")"));
+    }
+
+    private static void commandStep(WorldServer w, EntityPlayerMP p, int step) {
+        String at = MathHelper.floor_double(p.posX) + " " + MathHelper.floor_double(p.boundingBox.minY) + " " + MathHelper.floor_double(p.posZ);
+        if (step == 0) {
+            p.setGameType(EnumGameType.SURVIVAL);
+            MinecraftServer.getServer().getConfigurationManager().getOps().add(p.getCommandSenderName().toLowerCase());
+            run(p, "/kill @e[type=!Player]");
+            p.capabilities.disableDamage = false;
+        } else if (step == 1) {
+            int pigs = count(w, EntityPig.class);
+            String r = run(p, "/summon pig ~2 ~ ~");
+            check("summon", r, count(w, EntityPig.class) == pigs + 1);
+        } else if (step == 2) {
+            String r = run(p, "/ride @s mount @e[type=Pig,c=1]");
+            check("ride mount", r, p.ridingEntity instanceof EntityPig);
+        } else if (step == 3) {
+            String r = run(p, "/ride @s dismount");
+            check("ride dismount", r, p.ridingEntity == null);
+        } else if (step == 4) {
+            String r = run(p, "/damage @e[type=Pig] 3");
+            boolean all = count(w, EntityPig.class) > 0;
+            for (Object o : w.loadedEntityList) {
+                all &= !(o instanceof EntityPig) || ((EntityPig) o).getHealth() <= 7.0F;
+            }
+            check("damage", r, all);
+        } else if (step == 5) {
+            String r = run(p, "/tp @e[type=Pig] @s");
+            EntityLivingBase pig = first(w, EntityPig.class);
+            check("teleport an entity", r, pig != null && pig.getDistanceSqToEntity(p) < 1.0);
+        } else if (step == 6) {
+            run(p, "/kill @e[type=Pig]");
+        } else if (step == 7) {
+            EntityLivingBase pig = first(w, EntityPig.class);
+            check("kill @e", "ran", pig == null || pig.getHealth() <= 0.0F);
+            check("locate village", run(p, "/locate village"), true);
+            check("locate stronghold", run(p, "/locate stronghold"), true);
+            check("locate temple", run(p, "/locate temple"), true);
+            check("locate mineshaft", run(p, "/locate mineshaft"), true);
+        } else if (step == 8) {
+            check("locatebiome plains", run(p, "/locatebiome plains"), true);
+            check("time query", run(p, "/time query day"), true);
+            check("soundboard", run(p, "/soundboard random.orb 0.1"), true);
+        } else if (step == 9) {
+            String r = run(p, "/item replace entity @s hotbar.0 with diamond 5");
+            ItemStack s = p.inventory.mainInventory[0];
+            check("item into my hotbar", r, s != null && s.itemID == Item.diamond.itemID && s.stackSize == 5);
+        } else if (step == 10) {
+            run(p, "/summon Zombie ~3 ~ ~");
+        } else if (step == 11) {
+            String r = run(p, "/item replace entity @e[type=Zombie] armor.head with " + Item.helmetIron.itemID);
+            EntityLivingBase z = first(w, EntityZombie.class);
+            check("item onto a zombie", r, z != null && z.getCurrentItemOrArmor(4) != null);
+        } else if (step == 12) {
+            run(p, "/experience set @s 0 levels");
+            run(p, "/experience set @s 0 points");
+        } else if (step == 13) {
+            String r = run(p, "/experience add @s 5 levels");
+            check("experience add levels", r, p.experienceLevel == 5);
+        } else if (step == 14) {
+            String r = run(p, "/experience set @s 3 points");
+            check("experience set points", r, Math.round(p.experience * p.xpBarCap()) == 3);
+            check("experience query", run(p, "/experience query @s points"), true);
+        } else if (step == 15) {
+            w.setBlock(MathHelper.floor_double(p.posX), MathHelper.floor_double(p.boundingBox.minY) + 3, MathHelper.floor_double(p.posZ), Block.chest.blockID);
+        } else if (step == 16) {
+            int y = MathHelper.floor_double(p.boundingBox.minY) + 3;
+            String r = run(p, "/item replace block " + MathHelper.floor_double(p.posX) + " " + y + " " + MathHelper.floor_double(p.posZ)
+                + " container.4 with appleGold 2");
+            TileEntity t = w.getBlockTileEntity(MathHelper.floor_double(p.posX), y, MathHelper.floor_double(p.posZ));
+            ItemStack s = t instanceof IInventory ? ((IInventory) t).getStackInSlot(4) : null;
+            check("item into a chest", r, s != null && s.stackSize == 2);
+        } else if (step == 17) {
+            check("summon horse", run(p, "/summon EntityHorse"), count(w, EntityHorse.class) == 1);
+            check("summon lightning", run(p, "/summon LightningBolt ~8 ~ ~8"), true);
+        } else if (step == 18) {
+            String r = run(p, "/kill @e[type=!Player]");
+            boolean dead = true;
+            for (Object o : w.loadedEntityList) {
+                dead &= !(o instanceof EntityLiving) || ((EntityLiving) o).getHealth() <= 0.0F;
+            }
+            check("kill all but players", r, dead);
+        } else if (step == 20) {
+            check("wrong names are refused", run(p, "/summon Nothing").equals("REFUSED") ? "ran" : "accepted", true);
+            line("cmds: at " + at);
+        }
+    }
+
+    private static int boxX, boxZ;
+
+    /** A closed stone brick room in the sky with chests and lit furnaces among torches and glowstone. */
+    private static void buildBoxRoom() {
+        Minecraft mc = Minecraft.getMinecraft();
+        boxX = MathHelper.floor_double(mc.thePlayer.posX);
+        boxZ = MathHelper.floor_double(mc.thePlayer.posZ);
+        final WorldServer w = MinecraftServer.getServer().worldServers[0];
+        final int x = boxX, z = boxZ;
+        w.mcplusTasks.add(() -> {
+            for (int ix = -6; ix <= 6; ix++) {
+                for (int iz = -5; iz <= 5; iz++) {
+                    for (int iy = 199; iy <= 205; iy++) {
+                        boolean wall = ix == -6 || ix == 6 || iz == -5 || iz == 5 || iy == 199 || iy == 205;
+                        w.setBlock(x + ix, iy, z + iz, wall ? Block.stoneBrick.blockID : 0, 0, 3);
+                    }
+                }
+            }
+            // left to right on screen (+x to -x): a row against the back wall, torches on the side walls
+            int[] tables = {4, 1};
+            for (int t : tables) {
+                w.setBlock(x + t, 200, z + 4, Block.workbench.blockID, 0, 3);
+            }
+            for (int c : new int[] {3, 2, 0, -1, -3, -4}) {
+                w.setBlock(x + c, 200, z + 4, Block.chest.blockID, 2, 3);
+            }
+            for (int c : new int[] {3, 0, -3}) {
+                w.setBlockMetadataWithNotify(x + c, 200, z + 4, 2, 3);
+                w.setBlockMetadataWithNotify(x + c - 1, 200, z + 4, 2, 3);
+            }
+            w.setBlock(x - 2, 200, z + 4, Block.planks.blockID, 0, 3); // wood like the chests, to compare their light with
+            w.setBlock(x - 5, 201, z + 2, Block.torchWood.blockID, 1, 3);
+            w.setBlock(x + 5, 201, z - 1, Block.torchWood.blockID, 2, 3);
+            w.setBlock(x + 4, 200, z + 1, Block.furnaceBurning.blockID, 2, 3); // for the furnace's light
+            w.setBlockMetadataWithNotify(x + 4, 200, z + 1, 2, 3);
+            w.setBlock(x - 4, 200, z + 1, Block.torchRedstoneActive.blockID, 5, 3);
+        });
+    }
+
     private static void next(int p) {
         phase = p;
         phaseStart = System.currentTimeMillis();
@@ -731,7 +914,7 @@ public final class McplusAutoTest {
                             for (int x = 16; x <= 30; x++) {
                                 for (int y = 114; y <= 124; y++) {
                                     for (int z = -7; z <= 7; z++) {
-                                        boolean wall = x == 16 || x == 30 || y == 114 || y == 124 || z == -7 || z == 7;
+                                        boolean wall = x <= 17 || x == 30 || y == 114 || y == 124 || z == -7 || z == 7; // near wall 2 thick: mobs need 2
                                         w.setBlock(bx + x, y, bz + z, wall ? Block.stone.blockID : 0, 0, 2);
                                     }
                                 }
@@ -797,6 +980,26 @@ public final class McplusAutoTest {
                         next(310);
                     } else if (elapsed() > 3000 && LAND) {
                         next(300);
+                    } else if (elapsed() > 3000 && BUBBLES) {
+                        next(940);
+                    } else if (elapsed() > 3000 && CMDS) {
+                        cmdStep = -1;
+                        next(930);
+                    } else if (elapsed() > 3000 && NOTES) {
+                        next(920);
+                    } else if (elapsed() > 3000 && STATS) {
+                        next(950);
+                    } else if (elapsed() > 3000 && DLC) {
+                        next(960);
+                    } else if (elapsed() > 3000 && RULES) {
+                        next(970);
+                    } else if (elapsed() > 3000 && BOXLIGHT) {
+                        buildBoxRoom();
+                        next(910);
+                    } else if (elapsed() > 3000 && WATER) {
+                        waterRound = 0;
+                        waterOk = 0;
+                        next(900);
                     } else if (elapsed() > 3000 && PROJ) {
                         projRound = 0;
                         next(280);
@@ -1444,6 +1647,535 @@ public final class McplusAutoTest {
                     }
                     break;
                 }
+                case 910:
+                case 911:
+                case 912:
+                case 913: { // chests and a lit furnace next to lights: coloured light on (910) and off (911); lit only by a held torch (912)
+                    mc.thePlayer.capabilities.isFlying = true;
+                    if (phase >= 912) {
+                        mc.thePlayer.inventory.mainInventory[mc.thePlayer.inventory.currentItem] = new ItemStack(Block.torchWood);
+                    }
+                    mc.thePlayer.setPosition(boxX + 0.5 - (phase == 912 ? 2.0 : 0.0), 202.2 - (phase >= 912 ? 1.0 : 0.0), boxZ - 3.3 + (phase >= 912 ? 4.5 : 0.0));
+                    mc.thePlayer.motionX = mc.thePlayer.motionY = mc.thePlayer.motionZ = 0.0;
+                    mc.thePlayer.rotationYaw = 0.0F;
+                    mc.thePlayer.rotationPitch = 22.0F;
+                    mc.gameSettings.hideGUI = true;
+                    if (elapsed() < 6000) {
+                        break;
+                    }
+                    if (!clightShot) {
+                        clightShot = true;
+                        wantShot = true;
+                        line("boxlight screenshot, " + (phase == 910 ? "coloured light on" : phase == 911 ? "coloured light off" : phase == 912 ? "held torch only" : "daylight through the roof"));
+                    }
+                    if (elapsed() < 7500) {
+                        break;
+                    }
+                    clightShot = false;
+                    if (phase == 910) {
+                        McplusOptions.colouredLight = false;
+                        McplusColorLight.update();
+                        mc.renderGlobal.loadRenderers();
+                        next(911);
+                    } else if (phase == 911) {
+                        McplusOptions.colouredLight = true;
+                        McplusColorLight.update();
+                        final WorldServer w = MinecraftServer.getServer().worldServers[0];
+                        final int x = boxX, z = boxZ;
+                        w.mcplusTasks.add(() -> {
+                            for (int dx = -6; dx <= 6; dx++) {
+                                for (int dz = -3; dz <= 6; dz++) {
+                                    for (int y = 199; y <= 203; y++) {
+                                        int id = w.getBlockId(x + dx, y, z + dz);
+                                        if (Block.lightValue[id] > 0) {
+                                            w.setBlock(x + dx, y, z + dz, id == Block.furnaceBurning.blockID ? Block.furnaceIdle.blockID : 0, 2, 3);
+                                        }
+                                    }
+                                }
+                            }
+                        });
+                        mc.renderGlobal.loadRenderers();
+                        next(912);
+                    } else if (phase == 912) {
+                        final WorldServer w = MinecraftServer.getServer().worldServers[0];
+                        final int x = boxX, z = boxZ;
+                        w.mcplusTasks.add(() -> {
+                            w.setWorldTime(6000L);
+                            for (int dx = -3; dx <= 3; dx++) {
+                                for (int dz = 0; dz <= 3; dz++) {
+                                    w.setBlock(x + dx, 205, z + dz, 0, 0, 3);
+                                }
+                            }
+                        });
+                        next(913);
+                    } else {
+                        mc.gameSettings.hideGUI = false;
+                        write(mc);
+                        mc.shutdown();
+                        phase = 9;
+                    }
+                    break;
+                }
+                case 930: { // the new commands, one at a time, each checked a moment later
+                    if (elapsed() < (cmdStep < 0 ? 3000 : 600)) {
+                        break;
+                    }
+                    final WorldServer w = MinecraftServer.getServer().worldServers[0];
+                    final EntityPlayerMP p = (EntityPlayerMP) w.playerEntities.get(0);
+                    cmdStep++;
+                    w.mcplusTasks.add(() -> commandStep(w, p, cmdStep));
+                    if (cmdStep == CMD_STEPS) {
+                        next(931);
+                    } else {
+                        next(930);
+                    }
+                    break;
+                }
+                case 931:
+                    if (elapsed() < 2000) {
+                        break;
+                    }
+                    for (Object o : chatText(mc)) {
+                        line("  chat: " + o);
+                    }
+                    write(mc);
+                    mc.shutdown();
+                    phase = 9;
+                    break;
+                case 940: // speech bubbles: two messages, seen from the front
+                    McplusOptions.hideBubbleChat = true;
+                    mc.thePlayer.rotationPitch = 0.0F;
+                    mc.gameSettings.thirdPersonView = 2;
+                    mc.thePlayer.sendChatMessage("Hello there!");
+                    next(941);
+                    break;
+                case 941:
+                    if (elapsed() < 800) {
+                        break;
+                    }
+                    mc.thePlayer.sendChatMessage("This second message is long enough that the bubble has to wrap it on to more lines.");
+                    next(942);
+                    break;
+                case 942:
+                    if (elapsed() < 1500) {
+                        break;
+                    }
+                    wantShot = true;
+                    next(943);
+                    break;
+                case 943:
+                    if (elapsed() < 1500) {
+                        break;
+                    }
+                    mc.thePlayer.rotationPitch = 50.0F; // from above
+                    next(944);
+                    break;
+                case 944:
+                    if (elapsed() < 700) {
+                        break;
+                    }
+                    wantShot = true;
+                    next(945);
+                    break;
+                case 945: {
+                    if (elapsed() < 500) {
+                        break;
+                    }
+                    mc.thePlayer.rotationPitch = 0.0F;
+                    final WorldServer ws = MinecraftServer.getServer().worldServers[0];
+                    double yaw = Math.toRadians(mc.thePlayer.rotationYaw);
+                    final int bx = MathHelper.floor_double(mc.thePlayer.posX - Math.sin(yaw) * 2.0);
+                    final int bz = MathHelper.floor_double(mc.thePlayer.posZ + Math.cos(yaw) * 2.0);
+                    final int by = MathHelper.floor_double(mc.thePlayer.boundingBox.minY);
+                    ws.mcplusTasks.add(() -> {
+                        for (int x = -2; x <= 2; x++) {
+                            for (int y = 0; y <= 5; y++) {
+                                for (int z = -2; z <= 2; z++) {
+                                    if (Math.abs(x) + Math.abs(z) <= 1) {
+                                        ws.setBlock(bx + x, by + y, bz + z, Block.stone.blockID);
+                                    }
+                                }
+                            }
+                        }
+                    });
+                    mc.thePlayer.sendChatMessage("Through the wall");
+                    next(946);
+                    break;
+                }
+                case 946:
+                    if (elapsed() < 1500) {
+                        break;
+                    }
+                    wantShot = true;
+                    next(947);
+                    break;
+                case 947:
+                    if (elapsed() < 700) {
+                        break;
+                    }
+                    for (Object o : chatText(mc)) {
+                        line("  chat: " + o);
+                    }
+                    McplusBubbles.receive(mc, new byte[0]); // a broken packet is ignored
+                    write(mc);
+                    mc.shutdown();
+                    phase = 9;
+                    break;
+                case 970: { // Game Rules: Beta Food and No Sprinting on this world, checked, then off again
+                    EntityPlayerMP sp = MinecraftServer.getServer().getConfigurationManager().getPlayerForUsername(mc.thePlayer.getCommandSenderName());
+                    GameRules gr = MinecraftServer.getServer().worldServers[0].getGameRules();
+                    gr.setOrCreateGameRule(McplusCheats.BETA_FOOD, "true");
+                    gr.setOrCreateGameRule(McplusCheats.NO_SPRINTING, "true");
+                    line("rules stack: " + (Item.porkCooked.getItemStackLimit() == 4 && Item.diamond.getItemStackLimit() == 64 ? "PASS" : "FAIL")
+                        + " cooked pork " + Item.porkCooked.getItemStackLimit());
+                    sp.setHealth(6.0F);
+                    ItemStack food = new ItemStack(Item.porkCooked, 3);
+                    food = Item.porkCooked.onItemRightClick(food, sp.worldObj, sp);
+                    line("rules eat: " + (sp.getHealth() == 14.0F && food.stackSize == 2 && sp.getItemInUse() == null ? "PASS" : "FAIL")
+                        + " health " + sp.getHealth() + ", left " + food.stackSize);
+                    sp.setSprinting(true);
+                    line("rules sprint: " + (!sp.isSprinting() ? "PASS" : "FAIL"));
+                    gr.setOrCreateGameRule(McplusCheats.NO_XP, "true");
+                    boolean orb = sp.worldObj.spawnEntityInWorld(new EntityXPOrb(sp.worldObj, sp.posX, sp.posY, sp.posZ, 5));
+                    line("rules noxp: " + (!orb && McplusCheats.noXp() ? "PASS" : "FAIL"));
+                    gr.setOrCreateGameRule(McplusCheats.NO_BLOCKING, "true");
+                    ItemStack sword = new ItemStack(Item.swordIron);
+                    Item.swordIron.onItemRightClick(sword, sp.worldObj, sp);
+                    line("rules noblock: " + (sp.getItemInUse() == null ? "PASS" : "FAIL"));
+                    gr.setOrCreateGameRule(McplusCheats.NO_BLOCKING, "false");
+                    String tp = McplusGui.locateTp("The nearest village is at x -120, z 344 (52 blocks away)");
+                    line("rules locate: " + ("/tp -120 ~ 344".equals(tp) && McplusGui.locateTp("hello is at x 1, z 2") == null ? "PASS" : "FAIL") + " " + tp);
+                    StringBuilder bc = new StringBuilder();
+                    int px = (int) Math.floor(sp.posX), pz = (int) Math.floor(sp.posZ);
+                    for (int k = 0; k < 6; k++) {
+                        bc.append(Integer.toHexString(McplusBiomeBlend.color(mc.theWorld, px + k * 400, pz, McplusBiomeBlend.GRASS))).append(' ');
+                    }
+                    line("rules beta world: " + (McplusBetaColour.betaWorld() != null) + " grass " + bc);
+                    bc.setLength(0);
+                    for (BiomeGenBase b : new BiomeGenBase[] {BiomeGenBase.plains, BiomeGenBase.forest, BiomeGenBase.extremeHills, BiomeGenBase.jungle, BiomeGenBase.taiga, BiomeGenBase.desert}) {
+                        bc.append(b.biomeName).append('=').append(Integer.toHexString(McplusBetaColour.biome(b, McplusBiomeBlend.GRASS, b.getBiomeGrassColor()))).append(' ');
+                    }
+                    line("rules beta option: " + bc);
+                    next(971);
+                    break;
+                }
+                case 971:
+                    if (elapsed() > 1500 && !rulesLce) {
+                        rulesLce = true;
+                        wantShot = true; // no hunger bar
+                    }
+                    if (elapsed() > 2500) {
+                        GameRules gr = MinecraftServer.getServer().worldServers[0].getGameRules();
+                        gr.setOrCreateGameRule(McplusCheats.BETA_FOOD, "false");
+                        gr.setOrCreateGameRule(McplusCheats.NO_SPRINTING, "false");
+                        gr.setOrCreateGameRule(McplusCheats.NO_XP, "false");
+                        mc.thePlayer.rotationPitch = 0;
+                        rulesLce = McplusOptions.menuPanorama;
+                        McplusOptions.menuPanorama = true; // LCE look (not saved: put back below)
+                        next(972);
+                    }
+                    break;
+                case 972: // Create World and Game Rules screens (they show the world behind while a world is open: fine for a look)
+                    if (elapsed() < 200 && !(mc.currentScreen instanceof GuiCreateWorld)) {
+                        mc.displayGuiScreen(new GuiCreateWorld(null));
+                    }
+                    if (elapsed() > 1500 && elapsed() < 1700) {
+                        wantShot = true;
+                    }
+                    if (elapsed() > 2000 && elapsed() < 2200) {
+                        mc.displayGuiScreen(new GuiMcplusGameRules(null, McplusCheats.defaults()));
+                    }
+                    if (elapsed() > 3500 && elapsed() < 3700) {
+                        wantShot = true;
+                    }
+                    if (elapsed() > 4000 && elapsed() < 4200 && mc.currentScreen instanceof GuiMcplusGameRules) {
+                        GuiCreateWorld cw = new GuiCreateWorld(null);
+                        mc.displayGuiScreen(cw);
+                        cw.mcplusTestMoreOptions(); // the World Type slider
+                    }
+                    if (elapsed() > 5000 && elapsed() < 5200) {
+                        wantShot = true;
+                    }
+                    if (elapsed() > 6000) {
+                        McplusOptions.menuPanorama = rulesLce;
+                        mc.displayGuiScreen(null);
+                        write(mc);
+                        mc.shutdown();
+                        phase = 9;
+                    }
+                    break;
+                case 960: { // Downloadable Content: Golden Days fetched and translated into the cache (the player's packs untouched)
+                    mc.displayGuiScreen(new GuiMcplusDlc(null));
+                    dlcTest = new java.io.File(mc.mcDataDir, "mcplus-cache/dlc/test.zip");
+                    dlcTest.delete();
+                    dlcResult = null;
+                    Thread th = new Thread(() -> {
+                        try {
+                            McplusDlc.fetch(mc, McplusDlc.ENTRIES.get(0), dlcTest);
+                            dlcResult = "ok";
+                        } catch (Exception ex) {
+                            dlcResult = String.valueOf(ex);
+                        }
+                    });
+                    th.setDaemon(true);
+                    th.start();
+                    next(961);
+                    break;
+                }
+                case 961:
+                    if (elapsed() > 1500 && !wantShot && !dlcShot) {
+                        dlcShot = true;
+                        wantShot = true; // the menu
+                    }
+                    if (dlcResult != null || elapsed() > 180000) {
+                        line("dlc build: " + ("ok".equals(dlcResult) ? "PASS" : "FAIL " + dlcResult));
+                        int oggs = 0;
+                        String sounds = "";
+                        try (java.util.zip.ZipFile z = new java.util.zip.ZipFile(dlcTest)) {
+                            for (java.util.Enumeration<? extends java.util.zip.ZipEntry> en = z.entries(); en.hasMoreElements();) {
+                                oggs += en.nextElement().getName().endsWith(".ogg") ? 1 : 0;
+                            }
+                            java.util.zip.ZipEntry j = z.getEntry("assets/minecraft/sounds.json");
+                            sounds = j == null ? "" : new String(org.apache.commons.io.IOUtils.toByteArray(z.getInputStream(j)), "UTF-8");
+                        } catch (Exception ex) {
+                            sounds = String.valueOf(ex);
+                        }
+                        line("dlc sounds: " + (oggs > 10 && sounds.contains("random.chestopen") && sounds.contains("goldendays/") ? "PASS" : "FAIL")
+                            + " " + oggs + " files, " + (sounds.split("\"replace\"").length - 1) + " sound names: "
+                            + sounds.substring(0, Math.min(300, sounds.length())));
+                        boolean icons = true;
+                        for (McplusDlc.Entry e : McplusDlc.ENTRIES) {
+                            icons &= McplusDlc.iconFile(mc, e).exists();
+                        }
+                        line("dlc icons: " + (icons ? "PASS" : "FAIL"));
+                        // the player's own packs as loaded now: where 1.6.4's sounds come from
+                        for (String ev : new String[] {"step.grass", "dig.grass", "random.chestopen", "damage.hit"}) {
+                            java.util.List<?> l = mc.sndManager.mcplusEntries(ev);
+                            StringBuilder b = new StringBuilder();
+                            for (Object o : l == null ? new ArrayList<Object>() : l) {
+                                b.append(((SoundPoolEntry) o).getSoundName()).append(' ');
+                            }
+                            line("dlc now " + ev + ": " + b);
+                        }
+                        try (java.io.InputStream in = mc.getResourceManager().getResource(new ResourceLocation("sound/step/grass1.ogg")).getInputStream()) {
+                            line("dlc now step/grass1.ogg: " + org.apache.commons.io.IOUtils.toByteArray(in).length + " bytes");
+                        } catch (Exception ex) {
+                            line("dlc now step/grass1.ogg: " + ex);
+                        }
+                        dlcTest.delete();
+                        mc.displayGuiScreen(null);
+                        mc.thePlayer.rotationPitch = 15.0F;
+                        next(962);
+                    }
+                    break;
+                case 962: // the world with the player's packs (Golden Days Alpha: grass not coloured twice), then Beta colours
+                    if (elapsed() > 3000 && dlcShot) {
+                        dlcShot = false;
+                        wantShot = true;
+                    }
+                    if (elapsed() > 3500 && !McplusOptions.betaColours) {
+                        McplusOptions.betaColours = true; // not saved: put back below
+                        mc.renderGlobal.loadRenderers();
+                    }
+                    if (elapsed() > 7500 && !dlcShot) {
+                        dlcShot = true;
+                        wantShot = true;
+                    }
+                    if (elapsed() > 8500) {
+                        StringBuilder bc = new StringBuilder();
+                        for (int i = 0; i < 8; i++) {
+                            int px = (int) mc.thePlayer.posX + i * 60, pz = (int) mc.thePlayer.posZ + i * 37;
+                            bc.append(String.format("%06X/%06X ", McplusBiomeBlend.color(mc.theWorld, px, pz, McplusBiomeBlend.GRASS),
+                                McplusBiomeBlend.color(mc.theWorld, px, pz, McplusBiomeBlend.FOLIAGE)));
+                        }
+                        line("dlc beta grass/leaf colours: " + bc);
+                        McplusOptions.betaColours = false;
+                        line("dlc tint: grass " + McplusPackTint.grass + ", oak leaves " + McplusPackTint.leaves[0] + ", tall grass " + McplusPackTint.tallGrass);
+                        write(mc);
+                        mc.shutdown();
+                        phase = 9;
+                    }
+                    break;
+                case 950: // statistics: each tab's screenshot
+                case 951:
+                case 952: {
+                    if (elapsed() < 300) {
+                        break;
+                    }
+                    if (!(mc.currentScreen instanceof GuiStats)) {
+                        mc.displayGuiScreen(new GuiStats(new GuiIngameMenu(), mc.statFileWriter));
+                        break;
+                    }
+                    if (elapsed() < 1500) {
+                        break;
+                    }
+                    if (!clightShot) {
+                        clightShot = true;
+                        ((GuiStats) mc.currentScreen).mcplusTab(phase - 950);
+                        break;
+                    }
+                    if (elapsed() < 2500) {
+                        break;
+                    }
+                    if (!wantShot && elapsed() < 2600) {
+                        wantShot = true;
+                        break;
+                    }
+                    if (elapsed() < 3500) {
+                        break;
+                    }
+                    clightShot = false;
+                    if (phase < 952) {
+                        next(phase + 1);
+                    } else {
+                        write(mc);
+                        mc.shutdown();
+                        phase = 9;
+                    }
+                    break;
+                }
+                case 920: { // notes: the pause menu's button, typing, Done, and reading it back
+                    mc.displayGuiScreen(new GuiIngameMenu());
+                    wantShot = true;
+                    next(921);
+                    break;
+                }
+                case 921:
+                    if (elapsed() < 1000) {
+                        break;
+                    }
+                    mc.displayGuiScreen(new GuiMcplusNotes(mc.currentScreen));
+                    next(922);
+                    break;
+                case 922: {
+                    if (elapsed() < 1000) {
+                        break;
+                    }
+                    GuiMcplusNotes n = (GuiMcplusNotes) mc.currentScreen;
+                    line("notes: host may edit " + (n.editable() ? "PASS" : "FAIL"));
+                    for (char c : "Base: x 120, z -48".toCharArray()) {
+                        n.keyTyped(c, 0);
+                    }
+                    n.keyTyped('\r', 28);
+                    for (char c : "A long second line that has to wrap round inside the box, because it is much wider than the panel can show.".toCharArray()) {
+                        n.keyTyped(c, 0);
+                    }
+                    n.keyTyped((char) 1, 30); // Ctrl+A: everything selected in the screenshot
+                    wantShot = true;
+                    next(923);
+                    break;
+                }
+                case 923:
+                    if (elapsed() < 1000) {
+                        break;
+                    }
+                    ((GuiMcplusNotes) mc.currentScreen).keyTyped((char) 27, 1); // Escape saves and goes back
+                    line("notes: Escape back to the pause menu " + (mc.currentScreen instanceof GuiIngameMenu ? "PASS" : "FAIL"));
+                    next(924);
+                    break;
+                case 924: {
+                    if (elapsed() < 1000) {
+                        break;
+                    }
+                    String saved = McplusNotes.read(MinecraftServer.getServer());
+                    line("notes: saved in the world " + (saved.startsWith("Base: x 120, z -48\nA long second") && saved.endsWith("can show.") ? "PASS" : "FAIL: " + saved));
+                    mc.displayGuiScreen(new GuiMcplusNotes(mc.currentScreen));
+                    next(925);
+                    break;
+                }
+                case 925: {
+                    if (elapsed() < 1000) {
+                        break;
+                    }
+                    GuiMcplusNotes n = (GuiMcplusNotes) mc.currentScreen;
+                    line("notes: read back " + (String.valueOf(n.typing()[0]).endsWith("can show.") ? "PASS" : "FAIL: " + n.typing()[0]));
+                    n.keyTyped((char) 27, 1);
+                    write(mc);
+                    mc.shutdown();
+                    phase = 9;
+                    break;
+                }
+                case 900: { // water: a flat floor to place on and scoop from, bucket in hand
+                    if (elapsed() < (waterRound == 0 ? 2000 : 800)) {
+                        break;
+                    }
+                    if (waterRound == 12) {
+                        line("water: " + waterOk + "/12 bucket uses seen by the server and the client " + (waterOk == 12 ? "PASS" : "FAIL"));
+                        write(mc);
+                        mc.shutdown();
+                        phase = 9;
+                        break;
+                    }
+                    int px = MathHelper.floor_double(mc.thePlayer.posX), py = MathHelper.floor_double(mc.thePlayer.boundingBox.minY + 0.01);
+                    int pz = MathHelper.floor_double(mc.thePlayer.posZ);
+                    int[][] at = {{3, 0}, {-3, 0}, {0, 3}, {0, -3}, {2, 2}, {-2, -2}};
+                    waterX = px + at[waterRound % 6][0];
+                    waterY = py;
+                    waterZ = pz + at[waterRound % 6][1];
+                    boolean scoop = waterRound % 2 == 1;
+                    WorldServer w = MinecraftServer.getServer().worldServers[0];
+                    int x = waterX, y = waterY, z = waterZ;
+                    w.mcplusTasks.add(() -> {
+                        for (int ix = px - 4; ix <= px + 4; ix++) {
+                            for (int iz = pz - 4; iz <= pz + 4; iz++) {
+                                w.setBlock(ix, py - 1, iz, Block.stone.blockID, 0, 2);
+                                for (int iy = py; iy <= py + 2; iy++) {
+                                    w.setBlock(ix, iy, iz, 0, 0, 2);
+                                }
+                            }
+                        }
+                        if (scoop) {
+                            w.setBlock(x, y, z, Block.waterStill.blockID, 0, 2);
+                        }
+                        EntityPlayerMP sp = (EntityPlayerMP) w.playerEntities.get(0);
+                        sp.setGameType(EnumGameType.SURVIVAL);
+                        sp.inventory.clearInventory(-1, -1);
+                        sp.inventory.setInventorySlotContents(sp.inventory.currentItem, new ItemStack(scoop ? Item.bucketEmpty : Item.bucketWater));
+                        sp.sendContainerToPlayer(sp.inventoryContainer);
+                    });
+                    next(901);
+                    break;
+                }
+                case 901: {
+                    if (elapsed() < 150) { // before the placed source starts flowing
+                        break;
+                    }
+                    ItemStack held = mc.thePlayer.inventory.getCurrentItem();
+                    if (held == null) {
+                        line("water round " + waterRound + ": no bucket in hand");
+                        waterRound++;
+                        next(900);
+                        break;
+                    }
+                    double dx = waterX + 0.5 - mc.thePlayer.posX, dz = waterZ + 0.5 - mc.thePlayer.posZ;
+                    double dy = waterY + (waterRound % 2 == 1 ? 0.5 : 0.0) - mc.thePlayer.posY;
+                    // the look changes and the bucket is used in the same tick, as with a flick of the mouse
+                    mc.thePlayer.rotationYaw = (float) (Math.atan2(dz, dx) * 180.0 / Math.PI) - 90.0F;
+                    mc.thePlayer.rotationPitch = (float) -(Math.atan2(dy, Math.sqrt(dx * dx + dz * dz)) * 180.0 / Math.PI);
+                    mc.playerController.sendUseItem(mc.thePlayer, mc.theWorld, held);
+                    next(902);
+                    break;
+                }
+                case 902: {
+                    if (elapsed() < 600) {
+                        break;
+                    }
+                    boolean scoop = waterRound % 2 == 1;
+                    WorldServer w = MinecraftServer.getServer().worldServers[0];
+                    EntityPlayerMP sp = (EntityPlayerMP) w.playerEntities.get(0);
+                    ItemStack server = sp.inventory.getCurrentItem(), client = mc.thePlayer.inventory.getCurrentItem();
+                    int want = scoop ? Item.bucketWater.itemID : Item.bucketEmpty.itemID;
+                    boolean serverWet = w.getBlockMaterial(waterX, waterY, waterZ) == Material.water;
+                    boolean clientWet = mc.theWorld.getBlockMaterial(waterX, waterY, waterZ) == Material.water;
+                    if (server != null && server.itemID == want && client != null && client.itemID == want && serverWet != scoop && clientWet != scoop) {
+                        waterOk++;
+                    } else {
+                        line("water round " + waterRound + (scoop ? " scoop" : " place") + ": server water " + serverWet + ", client water " + clientWet);
+                    }
+                    waterRound++;
+                    next(900);
+                    break;
+                }
                 case 400:
                 case 401:
                 case 402: {
@@ -1905,6 +2637,7 @@ public final class McplusAutoTest {
                                 for (int y = 116; y <= 122; y++) {
                                     for (int z = -4; z <= 4; z++) {
                                         w.setBlock(bx + 16, y, bz + z, 0, 0, 3);
+                                        w.setBlock(bx + 17, y, bz + z, 0, 0, 3);
                                     }
                                 }
                             });
@@ -2070,7 +2803,9 @@ public final class McplusAutoTest {
                         case 14:
                             break;
                         case 15:
-                            if (count(p, 5) != padSlot + 4 || count(p, 17) != 3) padBad.add("crafting planks: " + count(p, 5) + " planks, " + count(p, 17) + " logs");
+                            // A held 400 ms: one craft, then holding repeats after 0.3 s (so one or two)
+                            int made = (count(p, 5) - padSlot) / 4;
+                            if (made < 1 || made > 2 || count(p, 5) - padSlot != made * 4 || count(p, 17) != 4 - made) padBad.add("crafting planks: " + count(p, 5) + " planks, " + count(p, 17) + " logs");
                             wantShot = true;
                             break;
                         case 16:
@@ -2629,6 +3364,24 @@ public final class McplusAutoTest {
                     }
                     w.setBlock(px + 4, py + 2, pz + 4, Block.torchWood.blockID, 4, 2);
                     w.setBlock(px + 3, py + 1, pz + 3, Block.stairsWoodOak.blockID, 1, 2);
+                    // steps built over a closed hollow with a torch in it (reported: its light shows through the steps)
+                    for (int x = -5; x <= -1; x++) {
+                        w.setBlock(px + x, py + 1, pz + 5, Block.stairsCobblestone.blockID, 2, 2);
+                        w.setBlock(px + x, py + 2, pz + 6, Block.stairsCobblestone.blockID, 2, 2);
+                        w.setBlock(px + x, py + 1, pz + 6, x == -3 ? Block.torchWood.blockID : 0, x == -3 ? 5 : 0, 2);
+                        w.setBlock(px + x, py + 3, pz + 7, Block.stairsCobblestone.blockID, 2, 2);
+                        w.setBlock(px + x, py + 2, pz + 7, 0, 0, 2);
+                        w.setBlock(px + x, py + 1, pz + 7, 0, 0, 2);
+                        for (int y = 1; y <= 4; y++) {
+                            w.setBlock(px + x, py + y, pz + 8, Block.cobblestone.blockID, 0, 2);
+                        }
+                    }
+                    for (int z = 5; z <= 7; z++) {
+                        for (int y = 1; y <= 3; y++) {
+                            w.setBlock(px - 6, py + y, pz + z, Block.stoneBrick.blockID, 0, 2);
+                            w.setBlock(px, py + y, pz + z, Block.stoneBrick.blockID, 0, 2);
+                        }
+                    }
                     mc.thePlayer.sendChatMessage("/tp " + px + " " + (py + 3) + " " + (pz - 6));
                     next(331);
                     break;
@@ -2675,9 +3428,44 @@ public final class McplusAutoTest {
                             w.setBlock(stairsX - 2, stairsY + 4, stairsZ + 3, 0, 0, 3);
                             w.setBlock(stairsX + 4, stairsY + 4, stairsZ + 2, 0, 0, 3);
                             next(333);
+                        } else if (McplusOptions.colouredLight) {
+                            // the steps over the torch, from the wall in front of them
+                            mc.thePlayer.sendChatMessage("/tp " + (stairsX - 3) + " " + (stairsY + 5) + " " + (stairsZ + 3));
+                            next(336);
                         } else {
                             next(8);
                         }
+                    }
+                    break;
+                case 336:
+                    mc.thePlayer.capabilities.isFlying = true;
+                    mc.thePlayer.rotationYaw = 0.0F;
+                    mc.thePlayer.rotationPitch = 50.0F;
+                    if (elapsed() > 3000) {
+                        wantShot = true;
+                        next(337);
+                    }
+                    break;
+                case 337:
+                    if (elapsed() > 1000) {
+                        // the same with coloured light off (put back after its screenshot)
+                        McplusOptions.colouredLight = false;
+                        mc.renderGlobal.loadRenderers();
+                        next(334);
+                    }
+                    break;
+                case 334:
+                    mc.thePlayer.rotationYaw = 0.0F;
+                    mc.thePlayer.rotationPitch = 50.0F;
+                    if (elapsed() > 3000) {
+                        wantShot = true;
+                        next(335);
+                    }
+                    break;
+                case 335:
+                    if (elapsed() > 1000) {
+                        McplusOptions.colouredLight = true;
+                        next(8);
                     }
                     break;
                 case 320: {

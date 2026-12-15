@@ -61,6 +61,9 @@ final class McplusDynamicLight {
             return 0;
         }
         int id = s.itemID;
+        if (id == Block.oreRedstoneGlowing.blockID) {
+            return 6; // it isn't stopped by walls or counted block by block, so its own 9 reached further than the ore's
+        }
         if (id > 0 && id < 256 && Block.blocksList[id] != null) {
             return Block.lightValue[id];
         }

@@ -21,7 +21,7 @@
 +    private static final String[][] CATEGORIES = {
 +        {"Movement", "key.forward", "key.left", "key.back", "key.right", "key.jump", "key.sneak", "key.mcplus.sprint"},
 +        {"Gameplay", "key.attack", "key.use", "key.pickItem", "key.drop"},
-+        {"Inventory", "key.inventory", "key.mcplus.crafting", "key.mcplus.sortInventory", "key.mcplus.hotbar.1", "key.mcplus.hotbar.2", "key.mcplus.hotbar.3",
++        {"Inventory", "key.inventory", "key.mcplus.crafting", "key.mcplus.sortInventory", "key.mcplus.quickLoot", "key.mcplus.hotbar.1", "key.mcplus.hotbar.2", "key.mcplus.hotbar.3",
 +            "key.mcplus.hotbar.4", "key.mcplus.hotbar.5", "key.mcplus.hotbar.6", "key.mcplus.hotbar.7", "key.mcplus.hotbar.8", "key.mcplus.hotbar.9"},
 +        {"Multiplayer", "key.chat", "key.command", "key.playerlist", "key.mcplus.players", "key.mcplus.commands"},
 +        {"Miscellaneous", "key.mcplus.screenshot", "key.mcplus.togglePerspective", "key.mcplus.smoothCamera", "key.mcplus.fullscreen", "key.mcplus.hideGui", "key.mcplus.zoom"},

@@ -80,6 +80,10 @@ public final class McplusController {
     private static GuiScreen lastScreen;
     private static boolean screenSeen;
     private static float cx = -1.0F;
+    /** Inventory slot the cursor is gliding onto (snap), or null. */
+    private static int[] snapTo;
+    /** The stick moved the cursor last frame (a snap starts only when it is let go, so a trackpad isn't pulled). */
+    private static boolean stickWasMoving;
     private static float cy;
     private static int setX = -1;
     private static int setY = -1;
@@ -458,6 +462,9 @@ public final class McplusController {
         return 0;
     }
 
+    /** The drop button is held (Minecraft keeps dropping, faster and faster). */
+    static boolean dropHeld;
+
     private static boolean pressedM(int mask) {
         for (int b = 0; b < COUNT; b++) {
             if ((mask >> b & 1) != 0 && pressed(b)) {
@@ -701,6 +708,7 @@ public final class McplusController {
     }
 
     private static void releaseAll() {
+        dropHeld = false;
         for (KeyBinding kb : heldKeys) {
             kb.pressed = false;
         }
@@ -748,6 +756,7 @@ public final class McplusController {
         if (pressedM(bound("padDrop"))) {
             gs.keyBindDrop.pressTime++;
         }
+        dropHeld = holdingM(bound("padDrop"));
         if (pressedM(bound("padPlayers"))) {
             releaseAll();
             mc.displayGuiScreen(new GuiMcplusPlayers());
@@ -913,6 +922,9 @@ public final class McplusController {
             moved = true;
             navMode = false;
         }
+        if (!stickNav && snapToSlot(s, lx, ly, dt)) {
+            moved = true;
+        }
         if (!taken[UP] && !taken[DOWN] && !taken[LEFT] && !taken[RIGHT]) {
             for (int b = UP; b <= RIGHT; b++) {
                 if (fire[b] && !navigate(s, b)) {
@@ -1003,8 +1015,10 @@ public final class McplusController {
             consumed[A] |= down[A];
             consumed[B] |= down[B];
             grabbed.mcplusSliderDone(mc);
+            if (!grabbed.mcplusSliderSound()) { // (a sound slider plays its sound instead)
+                McplusUiSound.press(mc);
+            }
             grabbed = null;
-            McplusUiSound.press(mc);
             return;
         }
         float v = grabValue;
@@ -1121,6 +1135,14 @@ public final class McplusController {
 
     private static String pickKey(GuiScreen s) {
         return s.getClass().getName() + (s instanceof GuiMcplusOptions ? ((GuiMcplusOptions) s).title : "");
+    }
+
+    /** A menu that swaps its buttons in place (Create World's pages): the outline starts again as if it just opened. */
+    static void relayout() {
+        if (navMode || navRect != null) {
+            navRect = null;
+            selectFirstIn = 2;
+        }
     }
 
     /** The menu's first option (top, then left) gets the outline, or the one you last chose here. */
@@ -1273,6 +1295,83 @@ public final class McplusController {
         return dir == UP ? DOWN : dir == DOWN ? UP : dir == LEFT ? RIGHT : LEFT;
     }
 
+    /**
+     * Nothing further that way: come round to the other end. Left/right: the far end of the same row; up/down: the
+     * far row, the option there nearest the current one's middle.
+     */
+    private static int[] wrapTarget(List<int[]> targets, int[] cur, int dx, int dy) {
+        int[] best = null;
+        float bestEdge = 0.0F;
+        float bestAcross = Float.MAX_VALUE;
+        float mx = cur[0] + cur[2] * 0.5F;
+        for (int[] t : targets) {
+            int[] r = rect(t);
+            if (dx != 0 && (r[1] >= cur[1] + cur[3] || r[1] + r[3] <= cur[1])) {
+                continue; // same row only
+            }
+            // how far toward the far end: smallest x for right, largest for left (rows likewise)
+            float edge = dx > 0 ? -r[0] : dx < 0 ? r[0] + r[2] : dy > 0 ? -r[1] : r[1] + r[3];
+            float across = dy != 0 ? Math.abs(r[0] + r[2] * 0.5F - mx) : 0.0F;
+            if (best == null || edge > bestEdge + 2.0F || edge > bestEdge - 2.0F && across < bestAcross) {
+                best = t;
+                bestEdge = Math.max(edge, bestEdge);
+                bestAcross = across;
+            }
+        }
+        return best == null || java.util.Arrays.equals(rect(best), cur) ? null : best;
+    }
+
+    /**
+     * Inventories: when the stick is let go and the cursor stopped near a slot but on none (easy to do round a
+     * furnace's or brewing stand's lone slots), it glides onto that slot's middle over a few frames. Not while dragging
+     * items (A held) or over a button. True while it moves the cursor.
+     */
+    private static boolean snapToSlot(GuiScreen s, float lx, float ly, float dt) {
+        boolean letGo = stickWasMoving;
+        stickWasMoving = lx != 0.0F || ly != 0.0F;
+        if (!(s instanceof GuiContainer) || !s.mcplusPadCursor() || holding(A) || stickWasMoving) {
+            snapTo = null;
+            return false;
+        }
+        if (snapTo == null) {
+            if (!letGo) {
+                return false;
+            }
+            int x = (int) cx, y = (int) cy;
+            if (buttonAt(s, x, y) != null || McplusInvTools.overButton((GuiContainer) s, x, y)) {
+                return false;
+            }
+            float bestD = 8.0F;
+            for (int[] t : targets(s)) {
+                if (t[4] != 18 || t[5] != 18) {
+                    continue; // slots only
+                }
+                float ox = Math.max(0.0F, Math.max(t[2] - cx, cx - (t[2] + 18)));
+                float oy = Math.max(0.0F, Math.max(t[3] - cy, cy - (t[3] + 18)));
+                if (ox == 0.0F && oy == 0.0F) {
+                    return false; // already on a slot
+                }
+                float d = (float) Math.sqrt(ox * ox + oy * oy);
+                if (d < bestD) {
+                    bestD = d;
+                    snapTo = t;
+                }
+            }
+            if (snapTo == null) {
+                return false;
+            }
+        }
+        float k = Math.min(1.0F, dt * 18.0F);
+        cx += (snapTo[0] - cx) * k;
+        cy += (snapTo[1] - cy) * k;
+        if (Math.abs(snapTo[0] - cx) < 0.5F && Math.abs(snapTo[1] - cy) < 0.5F) {
+            cx = snapTo[0];
+            cy = snapTo[1];
+            snapTo = null;
+        }
+        return true;
+    }
+
     /** D-pad in a menu: move to the nearest button or slot that way. False if there is none. */
     private static boolean navigate(GuiScreen s, int dir) {
         List<int[]> targets = targets(s);
@@ -1321,7 +1420,9 @@ public final class McplusController {
                 }
             }
         }
-        if (best == null) {
+        boolean wrap = navMode && navRect != null && s.mcplusWrapNav();
+        // wrapping screens: left/right never leave the row (the loose search below found keys on the next row)
+        if (best == null && !(wrap && dx != 0)) {
             float bestScore = Float.MAX_VALUE;
             for (int pass = 0; pass < 2 && best == null; pass++) {
                 for (int[] t : targets) {
@@ -1340,6 +1441,9 @@ public final class McplusController {
                     }
                 }
             }
+        }
+        if (best == null && wrap) {
+            best = wrapTarget(targets, navRect, dx, dy);
         }
         if (best == null) {
             return false;
@@ -1435,7 +1539,7 @@ public final class McplusController {
                         to.add(p[i + 1]);
                     }
                 }
-                if (keys) {
+                if (keys && !right.contains("Keyboard")) { // (unless the screen lists it itself)
                     right.add(Y); // Y opens the on-screen keyboard (to the right of Info)
                     right.add("Keyboard");
                 }
@@ -1624,6 +1728,12 @@ public final class McplusController {
 
     static float rightY() {
         return ry;
+    }
+
+    /** A screen moves the pad's choice itself (target {x, y, rect x, y, w, h}). */
+    static void pointAt(GuiScreen s, int[] t) {
+        choose(s, t);
+        showPadCursor(Minecraft.getMinecraft(), s);
     }
 
     /** Self-test helpers. */

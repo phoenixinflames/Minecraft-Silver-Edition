@@ -60,7 +60,14 @@ memory at launch.
   - A searchable Controls screen and new key bindings.
   - Chat command suggestions.
   - Stackable resource packs that read pre-1.5, 1.5 and 1.13+ packs, including sounds from 1.7+ packs.
-  - World types: Beta 1.7.3 terrain and Legacy Console island sizes.
+  - World types: Alpha 1.1.2 (with its monoliths) and Beta 1.7.3 terrain, and Legacy Console island sizes; Beta Grass
+    Colours for normal worlds.
+  - Game Rules when creating a world, with presets (Default, Ultra Easy, Beta) and extra rules: Beta Food, No Sprinting,
+    No Experience and No Blocking.
+  - Speech bubbles over players' heads for chat, shared world Notes in the pause menu, and newer commands (/summon,
+    /locate, /item, @e and more).
+- **Texture packs:** Modern Textures (newer Minecraft textures) built in, and Downloadable Content on the title screen
+  that fetches Golden Days and Golden Days Alpha and converts them for 1.6.4 on your computer.
 - **Smooth single player:** the game and its built-in server tick in step, as single player did before 1.3. Every
   tick you see shows exactly one server tick, so mobs, items and projectiles move evenly and are one tick behind
   instead of three to five. The game never waits for the server, so it never runs in slow motion. Hosted worlds and
@@ -209,7 +216,9 @@ were made by me in Photoshop.
 - MCP 8.11 mappings (Mod Coder Pack), Vineflower and SpecialSource are downloaded by `setup.py` and not included here.
 - Online LAN is ported from [e4mc Retro](https://github.com/xhyrom/e4mc-retro) (Apache 2.0), itself based on e4mc
   by Skye (MIT), and uses e4mc Retro's relays.
-- The Beta 1.7.3 world type follows [Moderner Beta](https://github.com/Nostalgica-Reverie/moderner-beta) by BlueStaggo and B3spectacled (MIT): see `licenses/moderner-beta.txt`.
+- The Alpha 1.1.2 and Beta 1.7.3 world types follow [Moderner Beta](https://github.com/Nostalgica-Reverie/moderner-beta) by BlueStaggo and B3spectacled (MIT): see `licenses/moderner-beta.txt`.
+- Golden Days and Golden Days Alpha are by PoeticRainbow and are not included: the game downloads them from Modrinth
+  when you ask for them in Downloadable Content.
 - Smooth single player follows the ideas of [Smooth Singleplayer](https://github.com/MehVahdJukaar/smooth_singleplayer)
   by MehVahdJukaar (for modern versions; no code taken), and the desync work is inspired by TheMasterCaver's World.
 - Netty (Apache 2.0): see `tools/THIRD-PARTY.txt`.

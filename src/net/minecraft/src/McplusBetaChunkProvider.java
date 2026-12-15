@@ -41,8 +41,16 @@ public class McplusBetaChunkProvider implements IChunkProvider {
     private int[] betaBiomes;
     private double[] temps;
     private double[] rains;
+    /** Alpha 1.1.2_01 instead: no climate (one biome, no ice or snow, no deserts), Alpha's terrain shape with its
+     * monoliths (tall pillars where the scale noise goes negative), Alpha's trees and plants. */
+    private final boolean alpha;
 
     public McplusBetaChunkProvider(World world, long seed, boolean mapFeatures) {
+        this(world, seed, mapFeatures, false);
+    }
+
+    public McplusBetaChunkProvider(World world, long seed, boolean mapFeatures, boolean alpha) {
+        this.alpha = alpha;
         this.world = world;
         this.mapFeatures = mapFeatures;
         this.rand = new Random(seed);
@@ -56,6 +64,18 @@ public class McplusBetaChunkProvider implements IChunkProvider {
         this.forest = new McplusBetaNoise.Octaves(this.rand, 8);
         WorldChunkManager m = world.getWorldChunkManager();
         this.climate = m instanceof McplusBetaChunkManager ? (McplusBetaChunkManager) m : new McplusBetaChunkManager(seed);
+    }
+
+    /** Alpha: the same warm, plain climate everywhere (no ice, no deserts). */
+    private void alphaClimate() {
+        if (this.temps == null) {
+            this.temps = new double[256];
+            this.rains = new double[256];
+            this.betaBiomes = new int[256];
+            java.util.Arrays.fill(this.temps, 1.0); // filled once: nothing else writes them in an Alpha world
+            java.util.Arrays.fill(this.rains, 1.0);
+            java.util.Arrays.fill(this.betaBiomes, McplusBetaChunkManager.PLAINS);
+        }
     }
 
     /** Beta's climate for a chunk (x outermost), copied out of the shared biome source. */
@@ -133,8 +153,8 @@ public class McplusBetaChunkProvider implements IChunkProvider {
         }
         double hs = 684.412;
         double vs = 684.412;
-        this.scaleNoise = this.scale.generate2D(this.scaleNoise, x, z, sx, sz, 1.121, 1.121);
-        this.depthNoise = this.depth.generate2D(this.depthNoise, x, z, sx, sz, 200.0, 200.0);
+        this.scaleNoise = this.scale.generate2D(this.scaleNoise, x, z, sx, sz, this.alpha ? 1.0 : 1.121, this.alpha ? 1.0 : 1.121);
+        this.depthNoise = this.depth.generate2D(this.depthNoise, x, z, sx, sz, this.alpha ? 100.0 : 200.0, this.alpha ? 100.0 : 200.0);
         this.mainNoise = this.main.generate(this.mainNoise, x, y, z, sx, sy, sz, hs / 80.0, vs / 160.0, hs / 80.0);
         this.minNoise = this.minLimit.generate(this.minNoise, x, y, z, sx, sy, sz, hs, vs, hs);
         this.maxNoise = this.maxLimit.generate(this.maxNoise, x, y, z, sx, sy, sz, hs, vs, hs);
@@ -152,15 +172,17 @@ public class McplusBetaChunkProvider implements IChunkProvider {
                 f *= f;
                 f = 1.0 - f;
                 double sc = (this.scaleNoise[n2] + 256.0) / 512.0;
-                sc *= f;
+                if (!this.alpha) {
+                    sc *= f;
+                }
                 if (sc > 1.0) {
                     sc = 1.0;
                 }
                 double dp = this.depthNoise[n2] / 8000.0;
                 if (dp < 0.0) {
-                    dp = -dp * 0.3;
+                    dp = -dp * (this.alpha ? 1.0 : 0.3);
                 }
-                dp = dp * 3.0 - 2.0;
+                dp = dp * 3.0 - (this.alpha ? 3.0 : 2.0);
                 if (dp < 0.0) {
                     dp /= 2.0;
                     if (dp < -1.0) {
@@ -173,10 +195,10 @@ public class McplusBetaChunkProvider implements IChunkProvider {
                     if (dp > 1.0) {
                         dp = 1.0;
                     }
-                    dp /= 8.0;
+                    dp /= this.alpha ? 6.0 : 8.0;
                 }
-                if (sc < 0.0) {
-                    sc = 0.0;
+                if (sc < 0.0 && !this.alpha) {
+                    sc = 0.0; // Alpha didn't do this: a negative scale makes its monoliths
                 }
                 sc += 0.5;
                 dp = dp * sy / 16.0;
@@ -214,6 +236,7 @@ public class McplusBetaChunkProvider implements IChunkProvider {
             for (int x = 0; x < 16; x++) {
                 int b = this.betaBiomes[x * 16 + z];
                 boolean sandy = b == McplusBetaChunkManager.DESERT || b == McplusBetaChunkManager.ICE_DESERT;
+                sandy &= !this.alpha;
                 byte topBiome = (byte) (sandy ? Block.sand.blockID : Block.grass.blockID);
                 byte fillBiome = (byte) (sandy ? Block.sand.blockID : Block.dirt.blockID);
                 boolean sand = this.sandNoise[z + x * 16] + this.rand.nextDouble() * 0.2 > 0.0;
@@ -260,7 +283,7 @@ public class McplusBetaChunkProvider implements IChunkProvider {
                     } else if (run > 0) {
                         run--;
                         blocks[idx] = fill;
-                        if (run == 0 && fill == Block.sand.blockID) {
+                        if (run == 0 && fill == Block.sand.blockID && !this.alpha) { // no sandstone in Alpha
                             run = this.rand.nextInt(4);
                             fill = (byte) Block.sandStone.blockID;
                         }
@@ -274,7 +297,11 @@ public class McplusBetaChunkProvider implements IChunkProvider {
     public Chunk provideChunk(int cx, int cz) {
         this.rand.setSeed(cx * 341873128712L + cz * 132897987541L);
         byte[] blocks = new byte[32768];
-        this.climate(cx, cz);
+        if (this.alpha) {
+            this.alphaClimate();
+        } else {
+            this.climate(cx, cz);
+        }
         this.terrain(cx, cz, blocks);
         this.surface(cx, cz, blocks);
         this.caves.generate(this, this.world, cx, cz, blocks);
@@ -288,7 +315,7 @@ public class McplusBetaChunkProvider implements IChunkProvider {
         byte[] biomes = chunk.getBiomeArray();
         for (int x = 0; x < 16; x++) {
             for (int z = 0; z < 16; z++) {
-                biomes[z << 4 | x] = (byte) McplusBetaChunkManager.vanilla(this.betaBiomes[x * 16 + z]).biomeID;
+                biomes[z << 4 | x] = (byte) (this.alpha ? BiomeGenBase.plains : McplusBetaChunkManager.vanilla(this.betaBiomes[x * 16 + z])).biomeID;
             }
         }
         chunk.generateSkylightMap();
@@ -313,8 +340,12 @@ public class McplusBetaChunkProvider implements IChunkProvider {
         this.chunkX0 = x0;
         this.chunkZ0 = z0;
         int betaHere;
-        synchronized (this.climate) {
-            betaHere = this.climate.climate(null, x0 + 16, z0 + 16, 1, 1)[0];
+        if (this.alpha) {
+            betaHere = -1;
+        } else {
+            synchronized (this.climate) {
+                betaHere = this.climate.climate(null, x0 + 16, z0 + 16, 1, 1)[0];
+            }
         }
         this.rand.setSeed(this.world.getSeed());
         long a = this.rand.nextLong() / 2L * 2L + 1L;
@@ -329,10 +360,10 @@ public class McplusBetaChunkProvider implements IChunkProvider {
         }
         Random r = this.rand;
         World w = this.world;
-        if (!villageHere && r.nextInt(4) == 0) {
+        if (!villageHere && !this.alpha && r.nextInt(4) == 0) { // lakes came in Beta
             new WorldGenLakes(Block.waterStill.blockID).generate(w, r, x0 + r.nextInt(16) + 8, r.nextInt(128), z0 + r.nextInt(16) + 8);
         }
-        if (!villageHere && r.nextInt(8) == 0) {
+        if (!villageHere && !this.alpha && r.nextInt(8) == 0) {
             int x = x0 + r.nextInt(16) + 8;
             int y = r.nextInt(r.nextInt(120) + 8);
             int z = z0 + r.nextInt(16) + 8;
@@ -357,6 +388,9 @@ public class McplusBetaChunkProvider implements IChunkProvider {
 
         int trees = (int) ((this.forest.sample(x0 * 0.5, z0 * 0.5) / 8.0 + r.nextDouble() * 4.0 + 4.0) / 3.0);
         int count = r.nextInt(10) == 0 ? 1 : 0;
+        if (this.alpha) {
+            count += trees; // Alpha: the forest noise alone, everywhere
+        }
         switch (betaHere) {
             case McplusBetaChunkManager.FOREST:
             case McplusBetaChunkManager.RAINFOREST:
@@ -380,7 +414,7 @@ public class McplusBetaChunkProvider implements IChunkProvider {
             WorldGenerator g = this.tree(betaHere, r);
             g.generate(w, r, x, w.getHeightValue(x, z), z);
         }
-        int flowers = betaHere == McplusBetaChunkManager.FOREST ? 2 : betaHere == McplusBetaChunkManager.SEASONAL_FOREST ? 4
+        int flowers = this.alpha ? 2 : betaHere == McplusBetaChunkManager.FOREST ? 2 : betaHere == McplusBetaChunkManager.SEASONAL_FOREST ? 4
             : betaHere == McplusBetaChunkManager.TAIGA ? 2 : betaHere == McplusBetaChunkManager.PLAINS ? 3 : 0;
         for (int i = 0; i < flowers; i++) {
             new WorldGenFlowers(Block.plantYellow.blockID).generate(w, r, x0 + r.nextInt(16) + 8, r.nextInt(128), z0 + r.nextInt(16) + 8);
@@ -411,7 +445,7 @@ public class McplusBetaChunkProvider implements IChunkProvider {
         if (r.nextInt(32) == 0) {
             new WorldGenPumpkin().generate(w, r, x0 + r.nextInt(16) + 8, r.nextInt(128), z0 + r.nextInt(16) + 8);
         }
-        int cactus = betaHere == McplusBetaChunkManager.DESERT ? 10 : 0;
+        int cactus = this.alpha ? 1 : betaHere == McplusBetaChunkManager.DESERT ? 10 : 0;
         for (int i = 0; i < cactus; i++) {
             new WorldGenCactus().generate(w, r, x0 + r.nextInt(16) + 8, r.nextInt(128), z0 + r.nextInt(16) + 8);
         }
@@ -422,6 +456,10 @@ public class McplusBetaChunkProvider implements IChunkProvider {
             new WorldGenLiquids(Block.lavaMoving.blockID).generate(w, r, x0 + r.nextInt(16) + 8, r.nextInt(r.nextInt(r.nextInt(112) + 8) + 8), z0 + r.nextInt(16) + 8);
         }
         SpawnerAnimals.performWorldGenSpawning(w, w.getBiomeGenForCoords(x0 + 16, z0 + 16), x0 + 8, z0 + 8, 16, 16, r);
+        if (this.alpha) {
+            BlockSand.fallInstantly = false;
+            return; // no snow in (non-winter) Alpha
+        }
         // snow by Beta temperature (colder higher up)
         double[] t;
         synchronized (this.climate) {

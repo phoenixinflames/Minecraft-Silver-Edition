@@ -62,7 +62,7 @@ final class McplusOcclusion {
         if (due(e.mcplusOccEpoch, e.mcplusOccAt, e.entityId, now)) {
             e.mcplusOccAt = now;
             e.mcplusOccEpoch = epoch;
-            e.mcplusOccHidden = hidden(b.minX, b.minY, b.minZ, b.maxX, b.maxY, b.maxZ);
+            e.mcplusOccHidden = hidden(b.minX, b.minY, b.minZ, b.maxX, b.maxY, b.maxZ, 2);
             checks++;
         }
         if (e.mcplusOccHidden) {
@@ -79,7 +79,7 @@ final class McplusOcclusion {
         if (due(te.mcplusOccEpoch, te.mcplusOccAt, te.xCoord + te.zCoord, now)) {
             te.mcplusOccAt = now;
             te.mcplusOccEpoch = epoch;
-            te.mcplusOccHidden = hidden(te.xCoord, te.yCoord, te.zCoord, te.xCoord + 1, te.yCoord + 1, te.zCoord + 1);
+            te.mcplusOccHidden = hidden(te.xCoord, te.yCoord, te.zCoord, te.xCoord + 1, te.yCoord + 1, te.zCoord + 1, 1);
             checks++;
         }
         if (te.mcplusOccHidden) {
@@ -93,8 +93,12 @@ final class McplusOcclusion {
         return (lastEpoch != epoch || now - lastAt > RECHECK + (salt & 7) * 2000000L) && now < frameEnd;
     }
 
-    /** True when every ray from the camera to the box's middle and corners hits a solid block first. */
-    private static boolean hidden(double x0, double y0, double z0, double x1, double y1, double z1) {
+    /**
+     * True when every ray from the camera to the box's middle and corners passes through {@code need} solid blocks
+     * first. Mobs need 2 and leaves never count for them, so a tree trunk or a canopy doesn't hide them (they popped in
+     * as you walked past); block entities need 1, so chests behind a wall stay hidden.
+     */
+    private static boolean hidden(double x0, double y0, double z0, double x1, double y1, double z1, int need) {
         double mx = (x0 + x1) * 0.5;
         double my = (y0 + y1) * 0.5;
         double mz = (z0 + z1) * 0.5;
@@ -105,7 +109,7 @@ final class McplusOcclusion {
         if (dx * dx + dy * dy + dz * dz < (4.0 + size) * (4.0 + size)) {
             return false; // close by: always drawn
         }
-        if (clear(mx, my, mz)) {
+        if (clear(mx, my, mz, need)) {
             return false;
         }
         // corners pulled in a little, so a box touching a wall isn't judged by a point inside that wall
@@ -113,15 +117,15 @@ final class McplusOcclusion {
         double iy = Math.min(0.05, (y1 - y0) * 0.25);
         double iz = Math.min(0.05, (z1 - z0) * 0.25);
         for (int i = 0; i < 8; i++) {
-            if (clear((i & 1) == 0 ? x0 + ix : x1 - ix, (i & 2) == 0 ? y0 + iy : y1 - iy, (i & 4) == 0 ? z0 + iz : z1 - iz)) {
+            if (clear((i & 1) == 0 ? x0 + ix : x1 - ix, (i & 2) == 0 ? y0 + iy : y1 - iy, (i & 4) == 0 ? z0 + iz : z1 - iz, need)) {
                 return false;
             }
         }
         return true;
     }
 
-    /** Walks the blocks from the camera to the point (3D DDA); true if no solid cube is in the way. */
-    private static boolean clear(double tx, double ty, double tz) {
+    /** Walks the blocks from the camera to the point (3D DDA); true if fewer than {@code need} solid cubes are in the way. */
+    private static boolean clear(double tx, double ty, double tz, int need) {
         int x = MathHelper.floor_double(cx);
         int y = MathHelper.floor_double(cy);
         int z = MathHelper.floor_double(cz);
@@ -159,8 +163,11 @@ final class McplusOcclusion {
             if (x == ex && y == ey && z == ez) {
                 return true; // reached the target's own block
             }
-            if (y >= 0 && y < 256 && Block.opaqueCubeLookup[world.getBlockId(x, y, z)]) {
-                return false;
+            if (y >= 0 && y < 256) {
+                int id = world.getBlockId(x, y, z);
+                if (Block.opaqueCubeLookup[id] && !(need > 1 && Block.blocksList[id] instanceof BlockLeaves) && --need <= 0) {
+                    return false;
+                }
             }
         }
         return true;

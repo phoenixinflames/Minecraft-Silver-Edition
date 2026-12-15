@@ -1,6 +1,14 @@
 --- a/src/net/minecraft/src/ServerCommandManager.java
 +++ b/src/net/minecraft/src/ServerCommandManager.java
-@@ -47,6 +47,17 @@
+@@ -5,6 +5,7 @@
+ public class ServerCommandManager extends CommandHandler implements IAdminCommand {
+     public ServerCommandManager() {
+         this.registerCommand(new CommandTime());
++        McplusCommands.register(this); // mcplus: commands from newer versions
+         this.registerCommand(new CommandGameMode());
+         this.registerCommand(new CommandDifficulty());
+         this.registerCommand(new CommandDefaultGameMode());
+@@ -47,6 +48,17 @@
              this.registerCommand(new CommandSetPlayerTimeout());
          } else {
              this.registerCommand(new CommandServerPublishLocal());

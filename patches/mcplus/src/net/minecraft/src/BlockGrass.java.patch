@@ -10,7 +10,17 @@
          return var6 != Material.snow && var6 != Material.craftedSnow ? this.blockIcon : this.iconSnowSide;
      }
  
-@@ -58,20 +61,7 @@
+@@ -46,6 +49,9 @@
+ 
+     @Override
+     public int getBlockColor() {
++        if (McplusPackTint.grass) {
++            return 16777215; // mcplus: the pack coloured it already
++        }
+         double var1 = 0.5;
+         double var3 = 1.0;
+         return ColorizerGrass.getGrassColor(var1, var3);
+@@ -58,20 +64,7 @@
  
      @Override
      public int colorMultiplier(IBlockAccess var1, int var2, int var3, int var4) {
@@ -28,7 +38,7 @@
 -        }
 -
 -        return (var5 / 9 & 0xFF) << 16 | (var6 / 9 & 0xFF) << 8 | var7 / 9 & 0xFF;
-+        return McplusBiomeBlend.color(var1, var2, var4, McplusBiomeBlend.GRASS); // mcplus: smooth biome blend
++        return McplusPackTint.grass ? 16777215 : McplusBiomeBlend.color(var1, var2, var4, McplusBiomeBlend.GRASS); // mcplus: smooth biome blend
      }
  
      @Override

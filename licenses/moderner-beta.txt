@@ -1,4 +1,4 @@
-The Beta 1.7.3 world type (McplusBetaNoise, McplusBetaChunkManager, McplusBetaChunkProvider) and the island
+The Alpha 1.1.2 and Beta 1.7.3 world types (McplusBetaNoise, McplusBetaChunkManager, McplusBetaChunkProvider) and the island
 edge falloff (McplusWorldTypes) follow Moderner Beta's documented behaviour. Moderner Beta's licence:
 
 MIT License

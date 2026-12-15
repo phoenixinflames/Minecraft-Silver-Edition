@@ -134,7 +134,8 @@ public final class GuiMcplusCommands {
         c.add(new Cmd("time", "Change the time of day.")
             .run("Day", "/time set 1000").run("Noon", "/time set 6000").run("Sunset", "/time set 12000")
             .run("Night", "/time set 13000").run("Midnight", "/time set 18000")
-            .fill("Set to...", "/time set ", "A number: 0 is sunrise, 24000 a whole day.").fill("Add...", "/time add ", "Moves time forward."));
+            .fill("Set to...", "/time set ", "A number: 0 is sunrise, 24000 a whole day.").fill("Add...", "/time add ", "Moves time forward.")
+            .run("What Day Is It?", "/time query day").run("What Time Is It?", "/time query daytime"));
         c.add(new Cmd("weather", "Change the weather.").run("Clear", "/weather clear").run("Rain", "/weather rain").run("Thunder", "/weather thunder"));
         c.add(new Cmd("toggledownfall", "Starts or stops rain.").run("Toggle Rain", "/toggledownfall"));
         c.add(new Cmd("gamemode", "Change your game mode.")
@@ -168,7 +169,25 @@ public final class GuiMcplusCommands {
         c.add(new Cmd("effect", "Potion effects.").run("Clear My Effects", "/effect {me} clear")
             .fill("Give Me an Effect...", "/effect {me} ", "Effect number, then seconds and strength.").fill("For a Player...", "/effect "));
         c.add(new Cmd("enchant", "Enchant the item you hold.").fill("Enchant...", "/enchant {me} ", "Enchantment number, then level."));
-        c.add(new Cmd("kill", "Die (or kill a player).").run("Myself", "/kill"));
+        c.add(new Cmd("kill", "Die (or kill something).").run("Myself", "/kill").fill("Kill...", "/kill ", "A player, or e.g. @e[type=Zombie]."));
+        c.add(new Cmd("summon", "Make a mob or thing appear.").run("Pig", "/summon Pig").run("Horse", "/summon EntityHorse")
+            .run("Zombie", "/summon Zombie").run("Lightning", "/summon LightningBolt").fill("Summon...", "/summon ", "A name (Tab lists them), then x y z."));
+        c.add(new Cmd("ride", "Make something ride something else.").fill("Mount...", "/ride @s mount @e[type=Pig,c=1]")
+            .run("Get Off", "/ride {me} dismount"));
+        c.add(new Cmd("damage", "Hurt a player or mob.").fill("Damage...", "/damage ", "Who, how much, then a type."));
+        c.add(new Cmd("locate", "Find the nearest structure.").run("Village", "/locate village").run("Stronghold", "/locate stronghold")
+            .run("Temple", "/locate temple").run("Mineshaft", "/locate mineshaft").run("Nether Fortress", "/locate fortress"));
+        c.add(new Cmd("locatebiome", "Find the nearest biome.").run("Plains", "/locatebiome plains").run("Desert", "/locatebiome desert")
+            .run("Jungle", "/locatebiome jungle").run("Forest", "/locatebiome forest").fill("Other...", "/locatebiome ", "A biome (Tab lists them)."));
+        c.add(new Cmd("item", "Put an item straight into a slot.").fill("In My Hotbar...", "/item replace entity {me} hotbar.0 with ",
+            "An item number or name, then how many.").fill("On My Head...", "/item replace entity {me} armor.head with ")
+            .fill("Other...", "/item replace "));
+        c.add(new Cmd("experience", "Levels and points.").run("My Levels", "/experience query {me} levels")
+            .fill("Add...", "/experience add {me} ", "A number, then levels or points.").fill("Set...", "/experience set {me} "));
+        c.add(new Cmd("soundboard", "Play a sound for everyone.").run("Level Up", "/soundboard random.levelup")
+            .run("Explosion", "/soundboard random.explode").run("Ghast", "/soundboard mob.ghast.scream").run("Villager No", "/soundboard mob.villager.no")
+            .run("Creeper", "/soundboard mob.creeper.say").run("Wolf Howl", "/soundboard mob.wolf.howl").run("Thunder", "/soundboard ambient.weather.thunder")
+            .fill("Other...", "/soundboard ", "A sound (Tab lists them), volume, pitch."));
         c.add(new Cmd("seed", "Shows the world's seed.").run("Show Seed", "/seed"));
         c.add(new Cmd("list", "Who is online.").run("List Players", "/list"));
         c.add(new Cmd("say", "Message to everyone.").fill("Say...", "/say "));

@@ -1,11 +1,23 @@
 --- a/src/net/minecraft/src/BlockVine.java
 +++ b/src/net/minecraft/src/BlockVine.java
-@@ -161,7 +161,7 @@
+@@ -151,17 +151,17 @@
+ 
+     @Override
+     public int getBlockColor() {
+-        return ColorizerFoliage.getFoliageColorBasic();
++        return McplusPackTint.vineColour(ColorizerFoliage.getFoliageColorBasic());
+     }
+ 
+     @Override
+     public int getRenderColor(int var1) {
+-        return ColorizerFoliage.getFoliageColorBasic();
++        return McplusPackTint.vineColour(ColorizerFoliage.getFoliageColorBasic());
+     }
  
      @Override
      public int colorMultiplier(IBlockAccess var1, int var2, int var3, int var4) {
 -        return var1.getBiomeGenForCoords(var2, var4).getBiomeFoliageColor();
-+        return McplusBiomeBlend.color(var1, var2, var4, McplusBiomeBlend.FOLIAGE);
++        return McplusPackTint.vineColour(McplusBiomeBlend.color(var1, var2, var4, McplusBiomeBlend.FOLIAGE));
      }
  
      @Override

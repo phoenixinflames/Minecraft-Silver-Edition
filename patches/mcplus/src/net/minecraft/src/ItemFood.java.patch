@@ -1,0 +1,23 @@
+--- a/src/net/minecraft/src/ItemFood.java
++++ b/src/net/minecraft/src/ItemFood.java
+@@ -49,7 +49,20 @@
+     }
+ 
+     @Override
++    public int getItemStackLimit() {
++        return McplusCheats.betaFood() ? Math.min(4, super.getItemStackLimit()) : super.getItemStackLimit(); // mcplus Beta Food
++    }
++
++    @Override
+     public ItemStack onItemRightClick(ItemStack var1, World var2, EntityPlayer var3) {
++        if (McplusCheats.betaFood()) {
++            // mcplus Beta Food: eaten at once, healing straight away (onEaten still gives soup bowls and effects)
++            if (var3.getHealth() < var3.getMaxHealth() || this.alwaysEdible) {
++                var1 = this.onEaten(var1, var2, var3);
++                var3.heal(this.getHealAmount());
++            }
++            return var1;
++        }
+         if (var3.canEat(this.alwaysEdible)) {
+             var3.setItemInUse(var1, this.getMaxItemUseDuration(var1));
+         }

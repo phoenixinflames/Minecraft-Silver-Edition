@@ -1,12 +1,60 @@
 --- a/src/net/minecraft/src/TileEntityRenderer.java
 +++ b/src/net/minecraft/src/TileEntityRenderer.java
-@@ -76,7 +76,9 @@
+@@ -72,12 +72,57 @@
+     public void renderTileEntity(TileEntity var1, float var2) {
+         if (var1.getDistanceFrom(this.playerX, this.playerY, this.playerZ) < var1.getMaxRenderDistanceSquared()) {
+             int var3 = this.worldObj.getLightBrightnessForSkyBlocks(var1.xCoord, var1.yCoord, var1.zCoord, 0);
++            boolean mcplusChest = var1 instanceof TileEntityChest || var1 instanceof TileEntityEnderChest;
++            if (mcplusChest) {
++                var3 = this.mcplusChestLight(var1, var3);
++                mcplusAmbient(0.48F); // sides shaded like the blocks around it (vanilla's item lighting is darker)
++            }
+             int var4 = var3 % 65536;
              int var5 = var3 / 65536;
              OpenGlHelper.setLightmapTextureCoords(OpenGlHelper.lightmapTexUnit, var4 / 1.0F, var5 / 1.0F);
              GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
 +            McplusColorLight.tintAt(this.worldObj, var1.xCoord + 0.5, var1.yCoord + 0.5, var1.zCoord + 0.5, var3); // mcplus: coloured light on chests, signs...
              this.renderTileEntityAt(var1, var1.xCoord - staticPlayerX, var1.yCoord - staticPlayerY, var1.zCoord - staticPlayerZ, var2);
 +            McplusColorLight.tintOff();
++            if (mcplusChest) {
++                mcplusAmbient(0.4F); // vanilla's
++            }
          }
++    }
++
++    private static final java.nio.FloatBuffer MCPLUS_AMBIENT = org.lwjgl.BufferUtils.createFloatBuffer(4);
++
++    private static void mcplusAmbient(float a) {
++        MCPLUS_AMBIENT.clear();
++        MCPLUS_AMBIENT.put(a).put(a).put(a).put(1.0F).flip();
++        GL11.glLightModel(GL11.GL_LIGHT_MODEL_AMBIENT, MCPLUS_AMBIENT);
++    }
++
++    /**
++     * mcplus: a chest's light as the faces of the blocks around it have it. Vanilla read only the chest's own block,
++     * a level darker than the air in front of it, and a double chest only one of its two.
++     */
++    private int mcplusChestLight(TileEntity te, int own) {
++        int block = own & 0xFFFF, sky = own >>> 16;
++        int id = this.worldObj.getBlockId(te.xCoord, te.yCoord, te.zCoord);
++        int[][] halves = {{0, 0}, {1, 0}, {0, 1}};
++        int[][] around = {{0, 0, 0}, {1, 0, 0}, {-1, 0, 0}, {0, 0, 1}, {0, 0, -1}, {0, 1, 0}};
++        for (int[] h : halves) {
++            int x = te.xCoord + h[0], z = te.zCoord + h[1];
++            if (this.worldObj.getBlockId(x, te.yCoord, z) != id) {
++                continue;
++            }
++            for (int[] o : around) {
++                int v = this.worldObj.getLightBrightnessForSkyBlocks(x + o[0], te.yCoord + o[1], z + o[2], 0);
++                block = Math.max(block, v & 0xFFFF);
++                sky = Math.max(sky, v >>> 16);
++                if (McplusColorLight.packing()) { // lights we make stronger than vanilla's (furnaces...)
++                    int c = McplusColorLight.levelAt(this.worldObj, x + o[0], te.yCoord + o[1], z + o[2]);
++                    block = Math.max(block, Math.max(c & 15, Math.max(c >> 4 & 15, c >> 8 & 15)) << 4);
++                }
++            }
++        }
++        return block | sky << 16;
      }
  
+     public void renderTileEntityAt(TileEntity var1, double var2, double var4, double var6, float var8) {

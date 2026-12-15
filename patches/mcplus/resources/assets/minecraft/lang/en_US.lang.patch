@@ -9,10 +9,11 @@
  
  selectWorld.title=Select World
  selectWorld.empty=empty
-@@ -109,6 +109,10 @@
+@@ -109,6 +109,11 @@
  generator.default=Default
  generator.flat=Superflat
  generator.largeBiomes=Large Biomes
++generator.alpha112=Alpha 1.1.2
 +generator.beta173=Beta 1.7.3
 +generator.lceSmall=Small Island
 +generator.lceMedium=Medium Island
@@ -20,7 +21,7 @@
  
  selectServer.title=Select Server
  selectServer.empty=empty
-@@ -128,9 +132,9 @@
+@@ -128,9 +133,9 @@
  addServer.enterIp=Server Address
  addServer.add=Done
  addServer.hideAddress=Hide Address
@@ -32,7 +33,7 @@
  lanServer.otherPlayers=Settings for Other Players
  mcoServer.title=Minecraft Online World
  
-@@ -293,9 +297,31 @@
+@@ -293,9 +298,32 @@
  key.fog=Toggle Fog
  key.sneak=Sneak
  key.playerlist=List Players
@@ -46,6 +47,7 @@
 +key.mcplus.sprint=Sprint
 +options.mcplus.biomeBlend=Biome Blend
 +key.mcplus.sortInventory=Sort Inventory
++key.mcplus.quickLoot=Quick Loot
 +key.mcplus.screenshot=Take Screenshot
 +key.mcplus.togglePerspective=Toggle Perspective
 +key.mcplus.smoothCamera=Toggle Cinematic Camera

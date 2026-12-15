@@ -1,6 +1,6 @@
 --- a/src/net/minecraft/src/GuiButton.java
 +++ b/src/net/minecraft/src/GuiButton.java
-@@ -55,8 +55,36 @@
+@@ -55,8 +55,41 @@
                  var6 = 16777120;
              }
  
@@ -20,6 +20,11 @@
 +    /** mcplus: how many steps the slider has for the D-pad (0: it moves a quarter). */
 +    int mcplusSliderSteps() {
 +        return 0;
++    }
++
++    /** mcplus: letting go of this slider plays its own sound (no press sound then). */
++    boolean mcplusSliderSound() {
++        return false;
 +    }
 +
 +    /** mcplus: the controller let go of the slider. */

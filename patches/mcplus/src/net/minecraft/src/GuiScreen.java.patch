@@ -30,7 +30,7 @@
          GL11.glDisable(2896);
          GL11.glDisable(2912);
          Tessellator var2 = Tessellator.instance;
-@@ -192,6 +197,101 @@
+@@ -192,6 +197,106 @@
      }
  
      public static boolean isShiftKeyDown() {
@@ -77,6 +77,11 @@
 +            ((GuiButton) o).yPosition -= up;
 +        }
 +        list.func_77207_a(this.width, this.height, top, listBottom - up);
++    }
++
++    /** mcplus: D-pad moves past the last option of a row/column come round to the other end (the on-screen keyboard). */
++    boolean mcplusWrapNav() {
++        return false;
 +    }
 +
 +    /** mcplus: a screen with its own scrolling list scrolls y..y+h into view (targets marked 2); returns how far it moved up. */

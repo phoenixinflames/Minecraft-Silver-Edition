@@ -9,7 +9,20 @@
      }
  
      private boolean sameToolAndBlock(int var1, int var2, int var3) {
-@@ -271,6 +271,9 @@
+@@ -250,6 +250,12 @@
+ 
+     public boolean sendUseItem(EntityPlayer var1, World var2, ItemStack var3) {
+         this.syncCurrentPlayItem();
++        // mcplus: the server aims a bucket (or boat, pearl...) with the look it has, which vanilla only sent at
++        // the end of the tick: it missed, and the water seemed to do nothing. Not for food and bows: an extra
++        // movement packet is an extra player tick on the server.
++        if (var3.getMaxItemUseDuration() == 0 && var1 instanceof EntityClientPlayerMP && !Boolean.getBoolean("mcplus.vanillalook")) {
++            ((EntityClientPlayerMP) var1).mcplusSendLook();
++        }
+         this.netClientHandler.addToSendQueue(new Packet15Place(-1, -1, -1, 255, var1.inventory.getCurrentItem(), 0.0F, 0.0F, 0.0F));
+         int var4 = var3.stackSize;
+         ItemStack var5 = var3.useItemRightClick(var2, var1);
+@@ -271,6 +277,9 @@
  
      public void attackEntity(EntityPlayer var1, Entity var2) {
          this.syncCurrentPlayItem();

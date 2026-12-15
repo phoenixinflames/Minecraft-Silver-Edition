@@ -1,6 +1,6 @@
 --- a/src/net/minecraft/src/GuiIngameMenu.java
 +++ b/src/net/minecraft/src/GuiIngameMenu.java
-@@ -8,20 +8,32 @@
+@@ -8,20 +8,42 @@
      public void initGui() {
          this.updateCounter2 = 0;
          this.buttonList.clear();
@@ -10,7 +10,7 @@
 +        // mcplus: one long bar each, top to bottom, the whole menu centred
 +        int x = this.width / 2 - 100;
 +        int y = this.mcplusTop();
-+        this.buttonList.add(new GuiButton(1, x, y + 5 * 24 + 8, I18n.getString("menu.returnToMenu")));
++        this.buttonList.add(new GuiButton(1, x, y + this.mcplusButtons() * 24 - 16, I18n.getString("menu.returnToMenu")));
          if (!this.mc.isIntegratedServerRunning()) {
              ((GuiButton)this.buttonList.get(0)).displayString = I18n.getString("menu.disconnect");
          }
@@ -20,15 +20,25 @@
 +        this.buttonList.add(new GuiButton(4, x, y, I18n.getString("menu.returnToGame")));
 +        this.buttonList.add(new GuiButton(5, x, y + 24, I18n.getString("gui.achievements")));
 +        this.buttonList.add(new GuiButton(6, x, y + 48, I18n.getString("gui.stats")));
-+        this.buttonList.add(new GuiButton(0, x, y + 72, I18n.getString("menu.options")));
++        // mcplus: Notes (worlds hosted by this game) after Statistics
++        int notes = McplusRoles.known() ? 24 : 0;
++        if (notes > 0) {
++            this.buttonList.add(new GuiButton(70, x, y + 72, "Notes"));
++        }
++        this.buttonList.add(new GuiButton(0, x, y + 72 + notes, I18n.getString("menu.options")));
          GuiButton var3;
 -        this.buttonList.add(var3 = new GuiButton(7, this.width / 2 + 2, this.height / 4 + 96 + var1, 98, 20, I18n.getString("menu.shareToLan")));
 -        this.buttonList.add(new GuiButton(5, this.width / 2 - 100, this.height / 4 + 48 + var1, 98, 20, I18n.getString("gui.achievements")));
 -        this.buttonList.add(new GuiButton(6, this.width / 2 + 2, this.height / 4 + 48 + var1, 98, 20, I18n.getString("gui.stats")));
 -        var3.enabled = this.mc.isSingleplayer() && !this.mc.getIntegratedServer().getPublic();
-+        this.buttonList.add(var3 = new GuiButton(7, x, y + 96, I18n.getString("menu.shareToLan")));
++        this.buttonList.add(var3 = new GuiButton(7, x, y + 96 + notes, I18n.getString("menu.shareToLan")));
 +        // mcplus: while hosted, the same button asks whether to stop hosting
 +        var3.enabled = this.mc.isSingleplayer();
++    }
++
++    /** mcplus: how many buttons the menu has. */
++    private int mcplusButtons() {
++        return McplusRoles.known() ? 7 : 6;
 +    }
 +
 +    /** mcplus: answer to "Stop hosting your world?". */
@@ -42,7 +52,7 @@
      }
  
      @Override
-@@ -46,13 +58,18 @@
+@@ -46,13 +68,21 @@
                  this.mc.sndManager.resumeAllSounds();
                  break;
              case 5:
@@ -52,6 +62,9 @@
              case 6:
                  this.mc.displayGuiScreen(new GuiStats(this, this.mc.statFileWriter));
                  break;
++            case 70:
++                this.mc.displayGuiScreen(new GuiMcplusNotes(this));
++                break;
              case 7:
 -                this.mc.displayGuiScreen(new GuiShareToLan(this));
 +                if (this.mc.getIntegratedServer() != null && this.mc.getIntegratedServer().getPublic()) {
@@ -63,7 +76,7 @@
          }
      }
  
-@@ -62,10 +79,49 @@
+@@ -62,10 +92,54 @@
          this.updateCounter++;
      }
  
@@ -71,17 +84,22 @@
 +    private static final ResourceLocation MCPLUS_LOGO = new ResourceLocation("textures/mcplus/logo.png");
 +
 +    private int mcplusLogoW() {
-+        return Math.min(300, Math.max(120, (this.height - 156 - 24) * 1942 / 376));
++        return Math.min(300, Math.max(120, (this.height - this.mcplusHeight() - 24) * 1942 / 376));
 +    }
 +
 +    private int mcplusLogoH() {
 +        return this.mcplusLogoW() * 376 / 1942;
 +    }
 +
-+    /** mcplus: the first button's top: the logo, a gap and six buttons with a gap before the last (156) centred. */
++    /** mcplus: the buttons' height, with the gap before the last. */
++    private int mcplusHeight() {
++        return this.mcplusButtons() * 24 + 12;
++    }
++
++    /** mcplus: the first button's top: the logo, a gap and the buttons centred. */
 +    private int mcplusTop() {
 +        int above = this.mcplusLogoH() + 14;
-+        return Math.max(above, (this.height - 156 - above) / 2 + above);
++        return Math.max(above, (this.height - this.mcplusHeight() - above) / 2 + above);
 +    }
 +
 +    @Override

@@ -1,0 +1,80 @@
+--- a/src/net/minecraft/src/PlayerSelector.java
++++ b/src/net/minecraft/src/PlayerSelector.java
+@@ -9,7 +9,7 @@
+ import net.minecraft.server.MinecraftServer;
+ 
+ public class PlayerSelector {
+-    private static final Pattern tokenPattern = Pattern.compile("^@([parf])(?:\\[([\\w=,!-]*)\\])?$");
++    private static final Pattern tokenPattern = Pattern.compile("^@([parfes])(?:\\[([\\w=,!-]*)\\])?$");
+     private static final Pattern intListPattern = Pattern.compile("\\G([-!]?[\\w-]*)(?:$|,)");
+     private static final Pattern keyValueListPattern = Pattern.compile("\\G(\\w+)=([-!]?[\\w-]*)(?:$|,)");
+ 
+@@ -41,6 +41,19 @@
+ 
+         Map var3 = getArgumentMap(var2.group(2));
+         String var4 = var2.group(1);
++        // mcplus: @s is whoever runs the command; @e in a command for players means the players among what it matches
++        if (var4.equals("s")) {
++            return var0 instanceof EntityPlayerMP ? new EntityPlayerMP[] {(EntityPlayerMP) var0} : new EntityPlayerMP[0];
++        }
++        if (var4.equals("e")) {
++            java.util.List<EntityPlayerMP> players = new java.util.ArrayList<EntityPlayerMP>();
++            for (Entity e : mcplusEntities(var0, var1)) {
++                if (e instanceof EntityPlayerMP) {
++                    players.add((EntityPlayerMP) e);
++                }
++            }
++            return players.toArray(new EntityPlayerMP[0]);
++        }
+         int var5 = getDefaultMinimumRange(var4);
+         int var6 = getDefaultMaximumRange(var4);
+         int var7 = getDefaultMinimumLevel(var4);
+@@ -117,6 +130,48 @@
+         Collections.shuffle(var17);
+         var17 = var17.subList(0, Math.min(var9, var17.size()));
+         return var17 != null && !var17.isEmpty() ? (EntityPlayerMP[])var17.toArray(new EntityPlayerMP[0]) : new EntityPlayerMP[0];
++    }
++
++    /**
++     * mcplus: the entities of the sender's world an @e selector matches, nearest first. Arguments: type (Pig,
++     * Player...; !Pig for all but pigs), name, r and rm (furthest and nearest distance), c (how many; negative
++     * counts from the furthest), x, y, z (measure from there).
++     */
++    static java.util.List<Entity> mcplusEntities(ICommandSender sender, String selector) {
++        java.util.List<Entity> out = new java.util.ArrayList<Entity>();
++        Matcher m = tokenPattern.matcher(selector);
++        if (!m.matches() || !m.group(1).equals("e")) {
++            throw new CommandException("Can't read " + selector);
++        }
++        Map<String, String> args = getArgumentMap(m.group(2));
++        ChunkCoordinates from = sender.getPlayerCoordinates();
++        final double x = args.containsKey("x") ? MathHelper.parseIntWithDefault(args.get("x"), from.posX) : from.posX;
++        final double y = args.containsKey("y") ? MathHelper.parseIntWithDefault(args.get("y"), from.posY) : from.posY;
++        final double z = args.containsKey("z") ? MathHelper.parseIntWithDefault(args.get("z"), from.posZ) : from.posZ;
++        int r = args.containsKey("r") ? MathHelper.parseIntWithDefault(args.get("r"), 0) : 0;
++        int rm = args.containsKey("rm") ? MathHelper.parseIntWithDefault(args.get("rm"), 0) : 0;
++        int c = args.containsKey("c") ? MathHelper.parseIntWithDefault(args.get("c"), 0) : 0;
++        String type = args.get("type"), name = args.get("name");
++        boolean not = type != null && type.startsWith("!");
++        if (not) {
++            type = type.substring(1);
++        }
++        for (Object o : sender.getEntityWorld().loadedEntityList) {
++            Entity e = (Entity) o;
++            double d = e.getDistanceSq(x, y, z);
++            String is = e instanceof EntityPlayer ? "Player" : EntityList.getEntityString(e);
++            if (e.isDead || r > 0 && d > (double) r * r || rm > 0 && d < (double) rm * rm
++                || type != null && type.equalsIgnoreCase(is) == not
++                || name != null && !name.equals(e.getEntityName())) {
++                continue;
++            }
++            out.add(e);
++        }
++        java.util.Collections.sort(out, (a, b) -> Double.compare(a.getDistanceSq(x, y, z), b.getDistanceSq(x, y, z)));
++        if (c < 0) {
++            java.util.Collections.reverse(out);
++        }
++        return c != 0 && Math.abs(c) < out.size() ? new java.util.ArrayList<Entity>(out.subList(0, Math.abs(c))) : out;
+     }
+ 
+     public static Map func_96560_a(Map var0) {

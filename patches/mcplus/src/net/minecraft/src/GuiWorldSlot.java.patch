@@ -25,7 +25,7 @@
          }
  
 +        if (this.mcplusRows()) {
-+            // mcplus: LCE rows: the world icon (the user's grass block picture), the name, then the game mode with the date
++            // mcplus: LCE rows: the world icon (our grass block picture), the name, then the game mode with the date
 +            // on the right; no folder name
 +            GuiSlot.mcplusRowIcon(this.parentWorldGui.mc, var2, var3 + 2, 28);
 +            FontRenderer fr = this.parentWorldGui.fontRenderer;

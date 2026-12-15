@@ -1,0 +1,12 @@
+--- a/src/net/minecraft/src/ItemSword.java
++++ b/src/net/minecraft/src/ItemSword.java
+@@ -61,6 +61,9 @@
+ 
+     @Override
+     public ItemStack onItemRightClick(ItemStack var1, World var2, EntityPlayer var3) {
++        if (McplusCheats.noBlocking()) {
++            return var1; // mcplus: the No Blocking rule
++        }
+         var3.setItemInUse(var1, this.getMaxItemUseDuration(var1));
+         return var1;
+     }

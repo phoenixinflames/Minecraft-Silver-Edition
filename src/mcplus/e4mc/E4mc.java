@@ -99,6 +99,7 @@ public final class E4mc {
             return;
         }
         stop();
+        failReason = null;
         chat("§7Getting an address so friends outside your network can join too...");
         if (!"cloudflared".equals(config.backend)) {
             start("quiclime");
@@ -122,6 +123,9 @@ public final class E4mc {
         s.startAsync();
     }
 
+    /** Why the Cloudflare tunnel last failed, shown if nothing else works either. */
+    static volatile String failReason;
+
     static synchronized void onSessionFailed(HostSession failed, boolean wasStarted) {
         if (racing.remove(failed)) {
             log("backend " + failed.getClass().getSimpleName() + " failed");
@@ -134,7 +138,8 @@ public final class E4mc {
         }
         chat(wasStarted
             ? "§eOnline hosting connection lost. Type /e4mc restart to reconnect."
-            : "§cCouldn't open your world online right now. LAN still works; try /e4mc restart later.");
+            : "§cCouldn't open your world online right now" + (failReason == null ? "" : " (" + failReason + ")")
+                + ". LAN still works; try /e4mc restart later.");
     }
 
     static void onAddressReady(HostSession s, String address, boolean needsThisBuild) {

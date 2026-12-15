@@ -14,7 +14,7 @@
      public boolean renderBlockByRenderType(Block var1, int var2, int var3, int var4) {
 +        // mcplus: a glowing block's faces are marked so coloured light leaves them as vanilla
 +        Tessellator mcplusT = Tessellator.mcplusGet();
-+        mcplusT.mcplusGlow = Block.lightValue[var1.blockID] > 0 && McplusColorLight.packing();
++        mcplusT.mcplusGlow = Block.lightValue[var1.blockID] > 0 && !McplusColorLight.litLikeStone(var1.blockID) && McplusColorLight.packing();
 +        try {
 +            return this.mcplusRenderByType(var1, var2, var3, var4);
 +        } finally {
@@ -404,7 +404,7 @@
 +            this.uvRotateTop = McplusBetterGrass.rotation(var2, var3, var4);
 +        }
 +        try {
-+            if (!Minecraft.isAmbientOcclusionEnabled() || Block.lightValue[var1.blockID] != 0) {
++            if (!Minecraft.isAmbientOcclusionEnabled() || Block.lightValue[var1.blockID] != 0 && !McplusColorLight.litLikeStone(var1.blockID)) {
 +                return this.renderStandardBlockWithColorMultiplier(var1, var2, var3, var4, var6, var7, var8);
 +            } else {
 +                return this.partialRenderBounds
@@ -432,7 +432,7 @@
              Icon var22 = this.getBlockIcon(var1, this.blockAccess, var2, var3, var4, 2);
              this.renderFaceZNeg(var1, var2, var3, var4, var22);
 -            if (fancyGrass && var22.getIconName().equals("grass_side") && !this.hasOverrideBlockTexture()) {
-+            if ((fancyGrass || McplusBetterGrass.on(this.blockAccess, var2, var3, var4, 2)) && var22.getIconName().equals("grass_side") && !this.hasOverrideBlockTexture()) {
++            if ((fancyGrass || McplusBetterGrass.on(this.blockAccess, var2, var3, var4, 2)) && var22.getIconName().equals("grass_side") && !this.hasOverrideBlockTexture() && McplusPackTint.overlay()) {
                  this.colorRedTopLeft *= var5;
                  this.colorRedBottomLeft *= var5;
                  this.colorRedBottomRight *= var5;
@@ -450,7 +450,7 @@
              Icon var77 = this.getBlockIcon(var1, this.blockAccess, var2, var3, var4, 3);
              this.renderFaceZPos(var1, var2, var3, var4, this.getBlockIcon(var1, this.blockAccess, var2, var3, var4, 3));
 -            if (fancyGrass && var77.getIconName().equals("grass_side") && !this.hasOverrideBlockTexture()) {
-+            if ((fancyGrass || McplusBetterGrass.on(this.blockAccess, var2, var3, var4, 3)) && var77.getIconName().equals("grass_side") && !this.hasOverrideBlockTexture()) {
++            if ((fancyGrass || McplusBetterGrass.on(this.blockAccess, var2, var3, var4, 3)) && var77.getIconName().equals("grass_side") && !this.hasOverrideBlockTexture() && McplusPackTint.overlay()) {
                  this.colorRedTopLeft *= var5;
                  this.colorRedBottomLeft *= var5;
                  this.colorRedBottomRight *= var5;
@@ -468,7 +468,7 @@
              Icon var78 = this.getBlockIcon(var1, this.blockAccess, var2, var3, var4, 4);
              this.renderFaceXNeg(var1, var2, var3, var4, var78);
 -            if (fancyGrass && var78.getIconName().equals("grass_side") && !this.hasOverrideBlockTexture()) {
-+            if ((fancyGrass || McplusBetterGrass.on(this.blockAccess, var2, var3, var4, 4)) && var78.getIconName().equals("grass_side") && !this.hasOverrideBlockTexture()) {
++            if ((fancyGrass || McplusBetterGrass.on(this.blockAccess, var2, var3, var4, 4)) && var78.getIconName().equals("grass_side") && !this.hasOverrideBlockTexture() && McplusPackTint.overlay()) {
                  this.colorRedTopLeft *= var5;
                  this.colorRedBottomLeft *= var5;
                  this.colorRedBottomRight *= var5;
@@ -486,7 +486,7 @@
              Icon var79 = this.getBlockIcon(var1, this.blockAccess, var2, var3, var4, 5);
              this.renderFaceXPos(var1, var2, var3, var4, var79);
 -            if (fancyGrass && var79.getIconName().equals("grass_side") && !this.hasOverrideBlockTexture()) {
-+            if ((fancyGrass || McplusBetterGrass.on(this.blockAccess, var2, var3, var4, 5)) && var79.getIconName().equals("grass_side") && !this.hasOverrideBlockTexture()) {
++            if ((fancyGrass || McplusBetterGrass.on(this.blockAccess, var2, var3, var4, 5)) && var79.getIconName().equals("grass_side") && !this.hasOverrideBlockTexture() && McplusPackTint.overlay()) {
                  this.colorRedTopLeft *= var5;
                  this.colorRedBottomLeft *= var5;
                  this.colorRedBottomRight *= var5;
@@ -513,7 +513,7 @@
              Icon var84 = this.getBlockIcon(var1, this.blockAccess, var2, var3, var4, 2);
              this.renderFaceZNeg(var1, var2, var3, var4, var84);
 -            if (fancyGrass && var84.getIconName().equals("grass_side") && !this.hasOverrideBlockTexture()) {
-+            if ((fancyGrass || McplusBetterGrass.on(this.blockAccess, var2, var3, var4, 2)) && var84.getIconName().equals("grass_side") && !this.hasOverrideBlockTexture()) {
++            if ((fancyGrass || McplusBetterGrass.on(this.blockAccess, var2, var3, var4, 2)) && var84.getIconName().equals("grass_side") && !this.hasOverrideBlockTexture() && McplusPackTint.overlay()) {
                  this.colorRedTopLeft *= var5;
                  this.colorRedBottomLeft *= var5;
                  this.colorRedBottomRight *= var5;
@@ -531,7 +531,7 @@
              Icon var86 = this.getBlockIcon(var1, this.blockAccess, var2, var3, var4, 3);
              this.renderFaceZPos(var1, var2, var3, var4, this.getBlockIcon(var1, this.blockAccess, var2, var3, var4, 3));
 -            if (fancyGrass && var86.getIconName().equals("grass_side") && !this.hasOverrideBlockTexture()) {
-+            if ((fancyGrass || McplusBetterGrass.on(this.blockAccess, var2, var3, var4, 3)) && var86.getIconName().equals("grass_side") && !this.hasOverrideBlockTexture()) {
++            if ((fancyGrass || McplusBetterGrass.on(this.blockAccess, var2, var3, var4, 3)) && var86.getIconName().equals("grass_side") && !this.hasOverrideBlockTexture() && McplusPackTint.overlay()) {
                  this.colorRedTopLeft *= var5;
                  this.colorRedBottomLeft *= var5;
                  this.colorRedBottomRight *= var5;
@@ -549,7 +549,7 @@
              Icon var88 = this.getBlockIcon(var1, this.blockAccess, var2, var3, var4, 4);
              this.renderFaceXNeg(var1, var2, var3, var4, var88);
 -            if (fancyGrass && var88.getIconName().equals("grass_side") && !this.hasOverrideBlockTexture()) {
-+            if ((fancyGrass || McplusBetterGrass.on(this.blockAccess, var2, var3, var4, 4)) && var88.getIconName().equals("grass_side") && !this.hasOverrideBlockTexture()) {
++            if ((fancyGrass || McplusBetterGrass.on(this.blockAccess, var2, var3, var4, 4)) && var88.getIconName().equals("grass_side") && !this.hasOverrideBlockTexture() && McplusPackTint.overlay()) {
                  this.colorRedTopLeft *= var5;
                  this.colorRedBottomLeft *= var5;
                  this.colorRedBottomRight *= var5;
@@ -567,7 +567,7 @@
              Icon var90 = this.getBlockIcon(var1, this.blockAccess, var2, var3, var4, 5);
              this.renderFaceXPos(var1, var2, var3, var4, var90);
 -            if (fancyGrass && var90.getIconName().equals("grass_side") && !this.hasOverrideBlockTexture()) {
-+            if ((fancyGrass || McplusBetterGrass.on(this.blockAccess, var2, var3, var4, 5)) && var90.getIconName().equals("grass_side") && !this.hasOverrideBlockTexture()) {
++            if ((fancyGrass || McplusBetterGrass.on(this.blockAccess, var2, var3, var4, 5)) && var90.getIconName().equals("grass_side") && !this.hasOverrideBlockTexture() && McplusPackTint.overlay()) {
                  this.colorRedTopLeft *= var5;
                  this.colorRedBottomLeft *= var5;
                  this.colorRedBottomRight *= var5;
@@ -594,7 +594,7 @@
              Icon var28 = this.getBlockIcon(var1, this.blockAccess, var2, var3, var4, 2);
              this.renderFaceZNeg(var1, var2, var3, var4, var28);
 -            if (fancyGrass && var28.getIconName().equals("grass_side") && !this.hasOverrideBlockTexture()) {
-+            if ((fancyGrass || McplusBetterGrass.on(this.blockAccess, var2, var3, var4, 2)) && var28.getIconName().equals("grass_side") && !this.hasOverrideBlockTexture()) {
++            if ((fancyGrass || McplusBetterGrass.on(this.blockAccess, var2, var3, var4, 2)) && var28.getIconName().equals("grass_side") && !this.hasOverrideBlockTexture() && McplusPackTint.overlay()) {
                  var8.setColorOpaque_F(var18 * var5, var21 * var6, var24 * var7);
 -                this.renderFaceZNeg(var1, var2, var3, var4, BlockGrass.getIconSideOverlay());
 +                this.renderFaceZNeg(var1, var2, var3, var4, McplusBetterGrass.overlay(this.blockAccess, var2, var3, var4, 2));
@@ -606,7 +606,7 @@
              Icon var29 = this.getBlockIcon(var1, this.blockAccess, var2, var3, var4, 3);
              this.renderFaceZPos(var1, var2, var3, var4, var29);
 -            if (fancyGrass && var29.getIconName().equals("grass_side") && !this.hasOverrideBlockTexture()) {
-+            if ((fancyGrass || McplusBetterGrass.on(this.blockAccess, var2, var3, var4, 3)) && var29.getIconName().equals("grass_side") && !this.hasOverrideBlockTexture()) {
++            if ((fancyGrass || McplusBetterGrass.on(this.blockAccess, var2, var3, var4, 3)) && var29.getIconName().equals("grass_side") && !this.hasOverrideBlockTexture() && McplusPackTint.overlay()) {
                  var8.setColorOpaque_F(var18 * var5, var21 * var6, var24 * var7);
 -                this.renderFaceZPos(var1, var2, var3, var4, BlockGrass.getIconSideOverlay());
 +                this.renderFaceZPos(var1, var2, var3, var4, McplusBetterGrass.overlay(this.blockAccess, var2, var3, var4, 3));
@@ -618,7 +618,7 @@
              Icon var30 = this.getBlockIcon(var1, this.blockAccess, var2, var3, var4, 4);
              this.renderFaceXNeg(var1, var2, var3, var4, var30);
 -            if (fancyGrass && var30.getIconName().equals("grass_side") && !this.hasOverrideBlockTexture()) {
-+            if ((fancyGrass || McplusBetterGrass.on(this.blockAccess, var2, var3, var4, 4)) && var30.getIconName().equals("grass_side") && !this.hasOverrideBlockTexture()) {
++            if ((fancyGrass || McplusBetterGrass.on(this.blockAccess, var2, var3, var4, 4)) && var30.getIconName().equals("grass_side") && !this.hasOverrideBlockTexture() && McplusPackTint.overlay()) {
                  var8.setColorOpaque_F(var19 * var5, var22 * var6, var25 * var7);
 -                this.renderFaceXNeg(var1, var2, var3, var4, BlockGrass.getIconSideOverlay());
 +                this.renderFaceXNeg(var1, var2, var3, var4, McplusBetterGrass.overlay(this.blockAccess, var2, var3, var4, 4));
@@ -630,7 +630,7 @@
              Icon var31 = this.getBlockIcon(var1, this.blockAccess, var2, var3, var4, 5);
              this.renderFaceXPos(var1, var2, var3, var4, var31);
 -            if (fancyGrass && var31.getIconName().equals("grass_side") && !this.hasOverrideBlockTexture()) {
-+            if ((fancyGrass || McplusBetterGrass.on(this.blockAccess, var2, var3, var4, 5)) && var31.getIconName().equals("grass_side") && !this.hasOverrideBlockTexture()) {
++            if ((fancyGrass || McplusBetterGrass.on(this.blockAccess, var2, var3, var4, 5)) && var31.getIconName().equals("grass_side") && !this.hasOverrideBlockTexture() && McplusPackTint.overlay()) {
                  var8.setColorOpaque_F(var19 * var5, var22 * var6, var25 * var7);
 -                this.renderFaceXPos(var1, var2, var3, var4, BlockGrass.getIconSideOverlay());
 +                this.renderFaceXPos(var1, var2, var3, var4, McplusBetterGrass.overlay(this.blockAccess, var2, var3, var4, 5));

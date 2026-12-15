@@ -1,5 +1,51 @@
 # Changelog
 
+## 1.7
+
+### New
+- **Downloadable Content** (title screen): get Golden Days (Beta textures) and Golden Days Alpha (Alpha textures). The
+  game downloads them from Modrinth and turns them into 1.6.4 packs on your computer, sounds included; switch them on in
+  Resource Packs. Updates show in the same menu and apply without restarting.
+- **Modern Textures**: a resource pack with newer Minecraft textures, ready in Resource Packs.
+- **Game Rules** on Create World: every game rule as a button, a **Preset** slider (Default; Ultra Easy: no mob
+  griefing or fire spread, keep inventory; Beta: everything below), and new rules, also changeable with /gamerule:
+  - **Beta Food**: food heals at once and stacks to 4, no hunger bar.
+  - **No Sprinting**, **No Blocking** (swords can't block).
+  - **No Experience**: no experience orbs and no experience or locator bar; the hearts move down.
+- **Alpha 1.1.2 world type**: Alpha's terrain (monoliths included) with no biomes. **World Type** is now a slider.
+- **Beta Grass Colours** (Misc Settings): grass and leaves a rich green like in Beta, a little different in each biome.
+  Beta 1.7.3 worlds always use Beta's own colours.
+- **Speech bubbles**: chat appears in a bubble over the sender's head, with an optional sound per player (Chat Settings:
+  Chat Sound Volume, Hide Chat in Bubbles).
+- **Notes** (pause menu): a note kept with the world that everyone can read; the host and operators can edit it.
+- **Commands**: /summon, /ride, /damage, /item, /experience, /time query, /kill with a target, @e and @s, /locate and
+  /locatebiome. Clicking a /locate answer copies a /tp to that place.
+- **Quick Loot** (L, or RB on a controller): takes everything out of a chest or other container at once.
+- Hold to craft in the console crafting menu, and holding drop keeps dropping.
+- Click a saved screenshot's name in chat to copy the picture.
+- Clouds Match Render Distance (on).
+
+### Changes
+- Water colour and textures follow texture packs.
+- Create World with Menu Style LCE sits on a centred console panel. Right-click steps any option back, in Create World
+  and every options menu.
+- Texture pack changes apply without restarting: Done in Resource Packs reloads a pack whose file changed.
+- Statistics and Resource Packs screens in the console look.
+- Mobs no longer pop in from behind trees (Entity Culling).
+- Controller: the on-screen keyboard wraps round, the cursor glides onto inventory slots, and menus make the console
+  press sound when they open.
+- Particles show in front of water, lit redstone ore and furnaces are lit like stone, and chests light more evenly.
+- Chat: 90% opacity, wider, and the closed chat only stacks the lines it shows.
+
+### Fixes
+- Placing water in multiplayer sometimes did nothing for a few seconds.
+- Online hosting (Host World) failed on the Steam Deck, Linux and macOS.
+- Light leaking through the back of stairs and slabs.
+- Menu sounds played from one side.
+- Particles over the sky were fogged with Smooth Fog on.
+- Vines from some texture packs were far brighter than leaves.
+- With a controller, a white box stayed behind after changing page in Create World.
+
 ## 1.6
 
 ### New

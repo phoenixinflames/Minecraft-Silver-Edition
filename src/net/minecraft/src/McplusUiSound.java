@@ -2,7 +2,7 @@ package net.minecraft.src;
 
 /**
  * mcplus: the console editions' menu sounds (press, focus, back, scroll, craft, craft fail), from the
- * user's Xbox 360 Edition sound files in sound/mcplus. Option Console Sounds: with a controller, always, off.
+ * Xbox 360 Edition sound files in sound/mcplus. Option Console Sounds: with a controller, always, off.
  * When on, the normal menu click becomes the console "press".
  */
 public final class McplusUiSound {
@@ -42,6 +42,18 @@ public final class McplusUiSound {
             play(mc, "press");
         } else if (mc != null) {
             mc.sndManager.playSoundFX("random.click", 1.0F, 1.0F);
+        }
+    }
+
+    /**
+     * A menu opened from the game (inventory, chest, furnace, crafting, creative, Players, Commands): the console press
+     * sound, like LCE. Vanilla inventories count here even though their clicks stay vanilla's.
+     */
+    static void opened(Minecraft mc, GuiScreen before, GuiScreen now) {
+        if (before == null && mc.theWorld != null && mc.sndManager != null
+            && (now instanceof GuiContainer || now instanceof GuiMcplusPlayers || now instanceof GuiMcplusConsoleList)
+            && (McplusOptions.consoleSounds == 1 || McplusOptions.consoleSounds == 0 && McplusController.inUse())) {
+            mc.sndManager.playSoundFX("mcplus.press", 1.0F, 1.0F);
         }
     }
 

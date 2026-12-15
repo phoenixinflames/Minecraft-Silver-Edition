@@ -64,7 +64,17 @@
              }
          }
      }
-@@ -1094,14 +1114,12 @@
+@@ -942,6 +962,9 @@
+ 
+     @Override
+     public void setSprinting(boolean var1) {
++        if (var1 && this instanceof EntityPlayer && McplusCheats.noSprinting()) {
++            var1 = false; // mcplus: the No Sprinting rule
++        }
+         super.setSprinting(var1);
+         AttributeInstance var2 = this.getEntityAttribute(SharedMonsterAttributes.movementSpeed);
+         if (var2.getModifier(sprintingSpeedBoostModifierUUID) != null) {
+@@ -1094,14 +1117,12 @@
  
                  if (this.worldObj.isRemote
                      && (
@@ -84,7 +94,7 @@
                  } else {
                      this.motionY -= 0.08;
                  }
-@@ -1183,6 +1201,21 @@
+@@ -1183,6 +1204,21 @@
                  }
              }
  
@@ -106,7 +116,7 @@
              for (int var2 = 0; var2 < 5; var2++) {
                  ItemStack var3 = this.previousEquipment[var2];
                  ItemStack var4 = this.getCurrentItemOrArmor(var2);
-@@ -1202,8 +1235,13 @@
+@@ -1202,8 +1238,13 @@
                  }
              }
          }
@@ -121,7 +131,7 @@
          double var9 = this.posX - this.prevPosX;
          double var10 = this.posZ - this.prevPosZ;
          float var5 = (float)(var9 * var9 + var10 * var10);
-@@ -1297,7 +1335,28 @@
+@@ -1297,7 +1338,28 @@
              this.jumpTicks--;
          }
  
@@ -151,7 +161,7 @@
              double var1 = this.posX + (this.newPosX - this.posX) / this.newPosRotationIncrements;
              double var3 = this.posY + (this.newPosY - this.posY) / this.newPosRotationIncrements;
              double var5 = this.posZ + (this.newPosZ - this.posZ) / this.newPosRotationIncrements;
-@@ -1362,7 +1421,15 @@
+@@ -1362,7 +1424,15 @@
          this.moveStrafing *= 0.98F;
          this.moveForward *= 0.98F;
          this.randomYawVelocity *= 0.9F;
@@ -168,7 +178,7 @@
          this.worldObj.theProfiler.endSection();
          this.worldObj.theProfiler.startSection("push");
          if (!this.worldObj.isRemote) {
-@@ -1408,6 +1475,29 @@
+@@ -1408,6 +1478,29 @@
          this.newRotationYaw = var7;
          this.newRotationPitch = var8;
          this.newPosRotationIncrements = var9;
@@ -198,7 +208,7 @@
      }
  
      protected void updateAITick() {
-@@ -1497,6 +1587,23 @@
+@@ -1497,6 +1590,23 @@
          return this.worldObj.clip(var4, var6);
      }
  
@@ -222,7 +232,7 @@
      public boolean isClientWorld() {
          return !this.worldObj.isRemote;
      }
-@@ -1529,6 +1636,15 @@
+@@ -1529,6 +1639,15 @@
      @Override
      public void setRotationYawHead(float var1) {
          this.rotationYawHead = var1;

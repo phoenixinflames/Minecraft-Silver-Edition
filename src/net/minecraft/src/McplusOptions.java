@@ -33,6 +33,15 @@ public final class McplusOptions {
     public static int clouds = 0;
     /** How far clouds reach, in chunks (vanilla fancy clouds: about 24). */
     public static int cloudDistance = 24;
+    /** Clouds reach as far as the render distance (then cloudDistance is unused). */
+    public static boolean cloudsFollowRender = true;
+    /** Grass and leaf colours drift across the land like Beta's instead of following biomes (McplusBetaColour). */
+    public static boolean betaColours = false;
+
+    /** How far clouds reach now, in chunks. */
+    static int cloudChunks() {
+        return cloudsFollowRender ? Math.max(4, Minecraft.getMinecraft().gameSettings.mcplusRenderChunks) : cloudDistance;
+    }
     /** 0 full, 1 plain (no sun, moon, stars), 2 off. */
     public static int sky = 0;
     /** 0 fancy, 1 fast, 2 off (only hides rain/snow; it still rains in the game). */
@@ -122,6 +131,14 @@ public final class McplusOptions {
     public static boolean hotbarFade = false;
     /** Multiplayer: other players' faces on a bar in place of the experience bar (McplusLocatorBar). */
     public static boolean locatorBar = false;
+    /** Words over speakers' heads, the sound sent with your own messages (McplusBubbles.SOUNDS), and the two chat choices. */
+    public static boolean speechBubbles = true;
+    public static int chatSound = 2;
+    public static boolean hearChatSounds = true;
+    /** How loud other players' chat sounds are (0-1). */
+    public static float chatSoundVolume = 1.0F;
+    /** Leave out the chat line of a message whose bubble is wholly on screen. */
+    public static boolean hideBubbleChat = true;
     /** Misc: every options page as one column of long buttons. */
     public static boolean verticalMenus = false;
     /** GUI Scale is half a step bigger than gameSettings.guiScale (2.5 for 2). */
@@ -130,6 +147,8 @@ public final class McplusOptions {
     public static float screenGamma = 0.5F;
     /** Resource pack stack, bottom first, names split by |. Empty = the one in options.txt (skin). */
     public static String resourcePacks = "";
+    /** Modern Textures was made and put on (once; taking it off later is kept). */
+    public static boolean modernPackBuilt = false;
     /** 0 auto, 1 Xbox, 2 PlayStation. */
     public static int controllerLayout = 0;
     /** Console-style crafting menu: 0 with a controller, 1 always, 2 off. */
@@ -150,7 +169,7 @@ public final class McplusOptions {
     public static int padChat = 10;         // D-pad up: chat (with the on-screen keyboard; "/" for commands)
     /** Saved controller layout version: 0 = before chat moved to D-pad up (load() moves the old defaults). */
     public static int padLayout = 0;
-    public static int padCommandsMenu = -1; // the Commands menu: unbound by default (was D-pad right as padCommands)
+    public static int padCommandsMenu = 13; // the Commands menu: D-pad right
     public static int padPickBlock = 11;    // D-pad down
     public static int padAttack = 15;       // RT
     public static int padUse = 14;          // LT
@@ -215,7 +234,7 @@ public final class McplusOptions {
 
     /** Kept by Reset Video Settings: the window, its size, GUI scale halves, packs and the menu picture rotation. */
     private static final java.util.Set<String> KEEP_ON_RESET = new java.util.HashSet<String>(java.util.Arrays.asList(
-        "windowMode", "lastFullMode", "resolutionW", "resolutionH", "guiScaleHalf", "resourcePacks", "lastPanorama", "settingsVersion"));
+        "windowMode", "lastFullMode", "resolutionW", "resolutionH", "guiScaleHalf", "resourcePacks", "modernPackBuilt", "lastPanorama", "settingsVersion"));
 
     /** Back to defaults (window, resolution and GUI scale are left alone). */
     public static void resetDefaults() {
@@ -254,6 +273,13 @@ public final class McplusOptions {
                 padPlayerList = -1; // the player list is unbound by default now
             }
             padLayout = 2;
+        }
+        if (padLayout < 3) {
+            // 1.7: the Commands menu on D-pad right by default (if nothing else has it)
+            if (padCommandsMenu == -1 && padPlayerList != 13 && padChat != 13 && padPlayers != 13 && padPickBlock != 13) {
+                padCommandsMenu = 13;
+            }
+            padLayout = 3;
         }
         // self-test overrides: -Dmcplus.opt.<field>=<value>
         for (Field f : McplusOptions.class.getFields()) {
@@ -318,7 +344,7 @@ public final class McplusOptions {
      * below turns them on once. New files start at SETTINGS_VERSION (the defaults already have them).
      */
     public static int settingsVersion = 0;
-    private static final int SETTINGS_VERSION = 1;
+    private static final int SETTINGS_VERSION = 2;
 
     private static void upgrade(boolean fresh) {
         if (fresh) {
@@ -334,6 +360,9 @@ public final class McplusOptions {
                 mipmaps = 2;
                 antialiasing = -2;
             }
+        }
+        if (settingsVersion < 2) {
+            cloudsFollowRender = true; // 1.7: clouds reach the render distance by default
         }
         if (settingsVersion != SETTINGS_VERSION) {
             settingsVersion = SETTINGS_VERSION;

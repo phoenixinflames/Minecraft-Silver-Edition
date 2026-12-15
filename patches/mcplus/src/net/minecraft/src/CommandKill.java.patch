@@ -1,0 +1,25 @@
+--- a/src/net/minecraft/src/CommandKill.java
++++ b/src/net/minecraft/src/CommandKill.java
+@@ -18,6 +18,22 @@
+ 
+     @Override
+     public void processCommand(ICommandSender var1, String[] var2) {
++        // mcplus: /kill <target> for those who may use commands (@e, names...); /kill alone stays for everyone
++        if (var2.length > 0) {
++            if (!var1.canCommandSenderUseCommand(2, "kill")) {
++                throw new CommandException("commands.generic.permission");
++            }
++            java.util.List<Entity> targets = McplusCommands.entities(var1, var2[0]);
++            for (Entity e : targets) {
++                if (e instanceof EntityLivingBase) {
++                    e.attackEntityFrom(DamageSource.outOfWorld, Float.MAX_VALUE);
++                } else {
++                    e.setDead();
++                }
++            }
++            notifyAdmins(var1, "Killed %s", targets.size() == 1 ? targets.get(0).getEntityName() : targets.size() + " entities");
++            return;
++        }
+         EntityPlayerMP var3 = getCommandSenderAsPlayer(var1);
+         var3.attackEntityFrom(DamageSource.outOfWorld, Float.MAX_VALUE);
+         var1.sendChatToPlayer(ChatMessageComponent.createFromTranslationKey("commands.kill.success"));

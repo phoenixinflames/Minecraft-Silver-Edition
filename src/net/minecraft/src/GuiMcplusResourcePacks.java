@@ -103,19 +103,20 @@ public class GuiMcplusResourcePacks extends GuiScreen {
     // ---- layout ----
 
     private int panelW() {
-        return Math.min(200, this.width / 2 - 12);
+        return Math.min(200, this.width / 2 - 24);
     }
 
+    /** Two separate panels (each drawn 7 past its list) with a gap between them. */
     private int panelX(int side) {
-        return side == 0 ? this.width / 2 - 4 - this.panelW() : this.width / 2 + 4;
+        return side == 0 ? this.width / 2 - 12 - this.panelW() : this.width / 2 + 12;
     }
 
     private int top() {
-        return 44;
+        return 52;
     }
 
     private int bottom() {
-        return this.height - 36;
+        return this.height - 44;
     }
 
     private List<ResourcePackRepositoryEntry> list(int side) {
@@ -249,12 +250,47 @@ public class GuiMcplusResourcePacks extends GuiScreen {
     void mcplusNavTargets(List<int[]> targets) {
         for (int s = 0; s < 2; s++) {
             for (int i = 0; i < this.list(s).size(); i++) {
-                int y = this.rowY(s, i) + ROW / 2;
-                if (y > this.top() && y < this.bottom()) {
-                    targets.add(new int[]{this.panelX(s) + this.panelW() / 2, y});
+                int y = this.rowY(s, i);
+                if (y + ROW / 2 > this.top() && y + ROW / 2 < this.bottom()) {
+                    targets.add(new int[]{this.panelX(s) + this.panelW() / 2, y + ROW / 2, this.panelX(s), y, this.panelW(), ROW - 2});
                 }
             }
         }
+    }
+
+    /** A pack row lights up itself (blue), so the pad draws no outline round it. */
+    @Override
+    boolean mcplusLightsItself(int x, int y) {
+        int side = this.sideAt(x, y);
+        return side >= 0 && this.rowAt(side, y) >= 0;
+    }
+
+    /** Left and right go across to the other list (the same row, or its last), never down to the buttons. */
+    @Override
+    boolean mcplusPadButton(int button) {
+        if (button != McplusController.LEFT && button != McplusController.RIGHT) {
+            return false;
+        }
+        int x = (int) McplusController.cursorX(), y = (int) McplusController.cursorY();
+        int side = this.sideAt(x, y);
+        int row = side < 0 ? -1 : this.rowAt(side, y);
+        if (row < 0) {
+            return false;
+        }
+        int to = button == McplusController.LEFT ? 0 : 1;
+        if (to != side && !this.list(to).isEmpty()) {
+            int r = Math.min(row, this.list(to).size() - 1);
+            int ry = this.rowY(to, r);
+            if (ry < this.top()) {
+                this.scroll[to] -= this.top() - ry;
+            } else if (ry + ROW > this.bottom()) {
+                this.scroll[to] += ry + ROW - this.bottom();
+            }
+            ry = this.rowY(to, r);
+            McplusController.pointAt(this, new int[] {this.panelX(to) + this.panelW() / 2, ry + ROW / 2, this.panelX(to), ry, this.panelW(), ROW - 2});
+            McplusUiSound.focus(this.mc);
+        }
+        return true;
     }
 
     @Override
@@ -287,7 +323,7 @@ public class GuiMcplusResourcePacks extends GuiScreen {
             same = cur.get(i).equals(stack.get(i));
         }
         this.mc.displayGuiScreen(this.parent);
-        if (!same) {
+        if (!same || McplusDlc.packsChanged(this.mc)) { // mcplus: a pack replaced on disk loads again too
             repo.mcplusSetEntries(stack, this.mc.gameSettings);
             this.mc.refreshResources();
         }
@@ -343,9 +379,9 @@ public class GuiMcplusResourcePacks extends GuiScreen {
             this.scroll[s] = Math.max(0.0F, Math.min(this.scroll[s], this.maxScroll(s)));
         }
         this.drawDefaultBackground();
-        this.drawCenteredString(this.fontRenderer, I18n.getString("resourcePack.title"), this.width / 2, 10, 0xFFFFFF);
+        this.drawCenteredString(this.fontRenderer, I18n.getString("resourcePack.title"), this.width / 2, 8, 0xFFFFFF);
         String hint = McplusController.padInUse() ? "Hold A on a pack and move it, or tap A to switch lists" : "Drag packs to add, remove or reorder them. Top pack wins.";
-        this.drawCenteredString(this.fontRenderer, hint, this.width / 2, 22, 0x909090);
+        this.drawCenteredString(this.fontRenderer, hint, this.width / 2, 19, 0x909090);
         for (int s = 0; s < 2; s++) {
             this.drawPanel(s, mx, my);
         }
@@ -361,24 +397,29 @@ public class GuiMcplusResourcePacks extends GuiScreen {
             GL11.glTranslatef(0.0F, 0.0F, 300.0F);
             int x = mx - this.panelW() / 2;
             int y = my - ROW / 2;
-            drawRect(x, y, x + this.panelW(), y + ROW, 0xC0202020);
-            this.drawEntry(this.held, null, null, x + 2, y + 2, this.panelW() - 4, true);
+            GuiSlot.mcplusButton(this.mc, x, y, this.panelW(), ROW - 2, true);
+            this.drawEntry(this.held, null, null, x + 2, y + 1, this.panelW() - 4, true, true);
             GL11.glPopMatrix();
         }
         super.drawScreen(mx, my, partial);
     }
 
+    /**
+     * LCE look, like the Players and Commands menus: each list on its own light grey panel with its heading in dark
+     * grey, every pack a stone button (blue with yellow text when pointed at).
+     */
     private void drawPanel(int side, int mx, int my) {
         int x0 = this.panelX(side);
         int x1 = x0 + this.panelW();
         int top = this.top();
         int bottom = this.bottom();
+        McplusConsoleUi.panel(x0 - 7, top - 22, this.panelW() + 14, bottom - top + 29);
         String title = side == 0 ? "Available" : "Selected";
-        this.drawCenteredString(this.fontRenderer, title, (x0 + x1) / 2, top - 11, side == 1 ? 0xFFFFA0 : 0xFFFFFF);
+        this.fontRenderer.drawString(title, x0 + 1, top - 14, McplusConsoleUi.TEXT);
         boolean dropHere = this.dragging && this.sideAt(mx, my) == side;
-        drawRect(x0, top, x1, bottom, dropHere ? 0xA0303030 : 0x90000000);
-        drawRect(x0, top, x1, top + 1, 0xFF000000);
-        drawRect(x0, bottom - 1, x1, bottom, 0xFF000000);
+        if (dropHere) {
+            drawRect(x0 - 2, top - 2, x1 + 2, bottom + 2, 0x30000000);
+        }
         ScaledResolution sr = new ScaledResolution(this.mc.gameSettings, this.mc.displayWidth, this.mc.displayHeight);
         double f = sr.mcplusScale();
         GL11.glEnable(GL11.GL_SCISSOR_TEST);
@@ -392,19 +433,18 @@ public class GuiMcplusResourcePacks extends GuiScreen {
             }
             ResourcePackRepositoryEntry e = l.get(i);
             boolean ghost = this.dragging && e == this.held;
-            boolean hover = !this.dragging && mx >= x0 && mx < x1 && my >= y && my < y + ROW && my >= top && my < bottom;
-            if (hover) {
-                drawRect(x0 + 1, y, x1 - 1, y + ROW, 0x40FFFFFF);
-            }
-            this.drawEntry(e, null, null, x0 + 2, y + 2, this.panelW() - 4, !ghost);
+            boolean lit = !this.dragging && mx >= x0 && mx < x1 && my >= y && my < y + ROW - 2 && my >= top && my < bottom;
+            GuiSlot.mcplusButton(this.mc, x0, y, x1 - x0, ROW - 2, lit);
+            this.drawEntry(e, null, null, x0 + 2, y + 1, this.panelW() - 4, !ghost, lit);
         }
         if (side == 1) {
             int y = this.rowY(1, l.size());
             if (y + ROW >= top && y <= bottom) {
-                this.drawEntry(null, "Default", this.defaultDesc, x0 + 2, y + 2, this.panelW() - 4, false);
+                GuiSlot.mcplusButton(this.mc, x0, y, x1 - x0, ROW - 2, false);
+                this.drawEntry(null, "Default", this.defaultDesc, x0 + 2, y + 1, this.panelW() - 4, false, false);
             }
         } else if (l.isEmpty()) {
-            this.drawCenteredString(this.fontRenderer, "No other packs", (x0 + x1) / 2, top + 10, 0x808080);
+            McplusConsoleUi.centred(this.fontRenderer, "No other packs", x0, x1 - x0, top + 10, McplusConsoleUi.TEXT_DIM);
         }
         GL11.glDisable(GL11.GL_SCISSOR_TEST);
         float max = this.maxScroll(side);
@@ -412,11 +452,11 @@ public class GuiMcplusResourcePacks extends GuiScreen {
             int h = bottom - top;
             int bar = Math.max(16, h * h / (h + (int) max));
             int by = top + (int) ((h - bar) * this.scroll[side] / max);
-            drawRect(x1 - 3, by, x1 - 1, by + bar, 0xC0FFFFFF);
+            drawRect(x1 + 2, by, x1 + 4, by + bar, 0xFF555555);
         }
     }
 
-    private void drawEntry(ResourcePackRepositoryEntry e, String name, String desc, int x, int y, int w, boolean bright) {
+    private void drawEntry(ResourcePackRepositoryEntry e, String name, String desc, int x, int y, int w, boolean bright, boolean lit) {
         GL11.glColor4f(1.0F, 1.0F, 1.0F, bright ? 1.0F : 0.5F);
         GL11.glEnable(GL11.GL_BLEND);
         if (e != null) {
@@ -435,19 +475,20 @@ public class GuiMcplusResourcePacks extends GuiScreen {
         t.addVertexWithUV(x, y, 0.0, 0.0, 0.0);
         t.draw();
         GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
-        int tw = w - 36;
+        int tw = w - 38;
         if (name.endsWith(".zip")) {
             name = name.substring(0, name.length() - 4);
         }
-        this.fontRenderer.drawStringWithShadow(this.fontRenderer.trimStringToWidth(name, tw), x + 35, y + 1, bright ? 0xFFFFFF : 0x909090);
+        int nameColour = lit ? McplusConsoleUi.NAME_LIT : bright ? 0xFFFFFF : 0xB0B0B0;
+        this.fontRenderer.drawStringWithShadow(this.fontRenderer.trimStringToWidth(name, tw), x + 36, y + 2, nameColour);
         List lines = this.fontRenderer.listFormattedStringToWidth(desc == null ? "" : desc, tw);
         String note = e == null ? "" : e.mcplusFormatNote();
         int max = note.isEmpty() ? 2 : 1;
         for (int i = 0; i < max && i < lines.size(); i++) {
-            this.fontRenderer.drawStringWithShadow((String) lines.get(i), x + 35, y + 12 + 10 * i, 0x808080);
+            this.fontRenderer.drawStringWithShadow((String) lines.get(i), x + 36, y + 12 + 10 * i, 0xB8B8B8);
         }
         if (!note.isEmpty()) {
-            this.fontRenderer.drawStringWithShadow(this.fontRenderer.trimStringToWidth(note, tw), x + 35, y + 22, 0xC0A040);
+            this.fontRenderer.drawStringWithShadow(this.fontRenderer.trimStringToWidth(note, tw), x + 36, y + 22, 0xE0B040);
         }
     }
 

@@ -1,6 +1,6 @@
 --- a/src/net/minecraft/src/SoundPool.java
 +++ b/src/net/minecraft/src/SoundPool.java
-@@ -22,7 +22,49 @@
+@@ -22,7 +22,54 @@
          this.isGetRandomSound = var3;
      }
  
@@ -21,6 +21,11 @@
 +
 +    boolean mcplusHas(String file) {
 +        return this.mcplusFiles.contains(file);
++    }
++
++    /** mcplus: every sound name this pool plays ("step.grass"). */
++    java.util.Set<String> mcplusEvents() {
++        return new java.util.HashSet<String>(this.nameToSoundPoolEntriesMapping.keySet());
 +    }
 +
 +    boolean mcplusHasEvent(String name) {

@@ -510,6 +510,11 @@ public class GuiMcplusOptions extends GuiScreen {
         }
 
         @Override
+        boolean mcplusSliderSound() {
+            return this.opt.soundOnRelease();
+        }
+
+        @Override
         void mcplusSliderDone(Minecraft mc) {
             this.opt.sliderReleased(mc);
         }

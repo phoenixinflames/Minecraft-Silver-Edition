@@ -8,7 +8,27 @@
  
      protected BlockLeaves(int var1) {
          super(var1, Material.leaves, false);
-@@ -46,20 +45,7 @@
+@@ -28,6 +27,9 @@
+ 
+     @Override
+     public int getRenderColor(int var1) {
++        if (McplusPackTint.plainLeaves(var1)) {
++            return 16777215; // mcplus: the pack coloured it already
++        }
+         if ((var1 & 3) == 1) {
+             return ColorizerFoliage.getFoliageColorPine();
+         } else {
+@@ -38,6 +40,9 @@
+     @Override
+     public int colorMultiplier(IBlockAccess var1, int var2, int var3, int var4) {
+         int var5 = var1.getBlockMetadata(var2, var3, var4);
++        if (McplusPackTint.plainLeaves(var5)) {
++            return 16777215; // mcplus: the pack coloured it already
++        }
+         if ((var5 & 3) == 1) {
+             return ColorizerFoliage.getFoliageColorPine();
+         }
+@@ -46,20 +51,7 @@
              return ColorizerFoliage.getFoliageColorBirch();
          }
  
@@ -30,7 +50,7 @@
      }
  
      @Override
-@@ -81,73 +67,93 @@
+@@ -81,73 +73,93 @@
          }
      }
  

@@ -23,7 +23,54 @@
          if (var9) {
              if ((var6 & 2) != 0 && (!this.isRemote || (var6 & 4) == 0)) {
                  this.markBlockForUpdate(var1, var2, var3);
-@@ -642,6 +651,9 @@
+@@ -493,11 +502,16 @@
+             if (var4) {
+                 int var5 = this.getBlockId(var1, var2, var3);
+                 if (Block.useNeighborBrightness[var5]) {
+-                    int var6 = this.getBlockLightValue_do(var1, var2 + 1, var3, false);
+-                    int var7 = this.getBlockLightValue_do(var1 + 1, var2, var3, false);
+-                    int var8 = this.getBlockLightValue_do(var1 - 1, var2, var3, false);
+-                    int var9 = this.getBlockLightValue_do(var1, var2, var3 + 1, false);
+-                    int var10 = this.getBlockLightValue_do(var1, var2, var3 - 1, false);
++                    // mcplus: only from the sides the block is open to (McplusNeighbourLight)
++                    int s = McplusNeighbourLight.sides(var5, this.getBlockMetadata(var1, var2, var3));
++                    int var6 = (s & McplusNeighbourLight.UP) != 0 ? this.getBlockLightValue_do(var1, var2 + 1, var3, false) : 0;
++                    int var7 = (s & McplusNeighbourLight.PX) != 0 ? this.getBlockLightValue_do(var1 + 1, var2, var3, false) : 0;
++                    int var8 = (s & McplusNeighbourLight.NX) != 0 ? this.getBlockLightValue_do(var1 - 1, var2, var3, false) : 0;
++                    int var9 = (s & McplusNeighbourLight.PZ) != 0 ? this.getBlockLightValue_do(var1, var2, var3 + 1, false) : 0;
++                    int var10 = (s & McplusNeighbourLight.NZ) != 0 ? this.getBlockLightValue_do(var1, var2, var3 - 1, false) : 0;
++                    if ((s & McplusNeighbourLight.DOWN) != 0) {
++                        var6 = Math.max(var6, this.getBlockLightValue_do(var1, var2 - 1, var3, false));
++                    }
+                     if (var7 > var6) {
+                         var6 = var7;
+                     }
+@@ -581,12 +595,18 @@
+                 return var1.defaultLightValue;
+             }
+ 
+-            if (Block.useNeighborBrightness[this.getBlockId(var2, var3, var4)]) {
+-                int var12 = this.getSavedLightValue(var1, var2, var3 + 1, var4);
+-                int var8 = this.getSavedLightValue(var1, var2 + 1, var3, var4);
+-                int var9 = this.getSavedLightValue(var1, var2 - 1, var3, var4);
+-                int var10 = this.getSavedLightValue(var1, var2, var3, var4 + 1);
+-                int var11 = this.getSavedLightValue(var1, var2, var3, var4 - 1);
++            int mcplusId = this.getBlockId(var2, var3, var4);
++            if (Block.useNeighborBrightness[mcplusId]) {
++                // mcplus: only from the sides the block is open to (McplusNeighbourLight)
++                int s = McplusNeighbourLight.sides(mcplusId, this.getBlockMetadata(var2, var3, var4));
++                int var12 = (s & McplusNeighbourLight.UP) != 0 ? this.getSavedLightValue(var1, var2, var3 + 1, var4) : 0;
++                int var8 = (s & McplusNeighbourLight.PX) != 0 ? this.getSavedLightValue(var1, var2 + 1, var3, var4) : 0;
++                int var9 = (s & McplusNeighbourLight.NX) != 0 ? this.getSavedLightValue(var1, var2 - 1, var3, var4) : 0;
++                int var10 = (s & McplusNeighbourLight.PZ) != 0 ? this.getSavedLightValue(var1, var2, var3, var4 + 1) : 0;
++                int var11 = (s & McplusNeighbourLight.NZ) != 0 ? this.getSavedLightValue(var1, var2, var3, var4 - 1) : 0;
++                if ((s & McplusNeighbourLight.DOWN) != 0) {
++                    var12 = Math.max(var12, this.getSavedLightValue(var1, var2, var3 - 1, var4));
++                }
+                 if (var8 > var12) {
+                     var12 = var8;
+                 }
+@@ -642,6 +662,9 @@
                  if (var3 < 256) {
                      if (this.chunkExists(var2 >> 4, var4 >> 4)) {
                          Chunk var6 = this.getChunkFromChunkCoords(var2 >> 4, var4 >> 4);
@@ -33,13 +80,10 @@
                          var6.setLightValue(var1, var2 & 15, var3, var4 & 15, var5);
  
                          for (int var7 = 0; var7 < this.worldAccesses.size(); var7++) {
-@@ -881,6 +893,22 @@
-     public void playRecord(String var1, int var2, int var3, int var4) {
-         for (int var5 = 0; var5 < this.worldAccesses.size(); var5++) {
-             ((IWorldAccess)this.worldAccesses.get(var5)).playRecord(var1, var2, var3, var4);
-+        }
-+    }
-+
+@@ -884,6 +907,22 @@
+         }
+     }
+ 
 +    /**
 +     * mcplus: a particle made by code that only runs on the server (block ticks, mob AI): lava meeting water, a
 +     * redstone torch burning out, building golems and the Wither, breeding hearts, endermen teleporting. Vanilla
@@ -53,10 +97,23 @@
 +            float var14 = (float)Math.sqrt((var8 * var8 + var10 * var10 + var12 * var12) / 3.0);
 +            ((WorldServer)this).getMinecraftServer().getConfigurationManager()
 +                .sendToAllNear(var2, var4, var6, 64.0, this.provider.dimensionId, new Packet63WorldParticles(var1, (float)var2, (float)var4, (float)var6, var14));
-         }
++        }
++    }
++
+     public void spawnParticle(String var1, double var2, double var4, double var6, double var8, double var10, double var12) {
+         for (int var14 = 0; var14 < this.worldAccesses.size(); var14++) {
+             ((IWorldAccess)this.worldAccesses.get(var14)).spawnParticle(var1, var2, var4, var6, var8, var10, var12);
+@@ -896,6 +935,9 @@
      }
  
-@@ -1232,7 +1260,63 @@
+     public boolean spawnEntityInWorld(Entity var1) {
++        if (var1 instanceof EntityXPOrb && !this.isRemote && McplusCheats.noXp()) {
++            return false; // mcplus: the No Experience rule
++        }
+         int var2 = MathHelper.floor_double(var1.posX / 16.0);
+         int var3 = MathHelper.floor_double(var1.posZ / 16.0);
+         boolean var4 = var1.forceSpawn;
+@@ -1232,7 +1274,63 @@
      public void scheduleBlockUpdateFromLoad(int var1, int var2, int var3, int var4, int var5, int var6) {
      }
  
@@ -120,7 +177,7 @@
          this.theProfiler.startSection("entities");
          this.theProfiler.startSection("global");
  
-@@ -1323,7 +1407,8 @@
+@@ -1323,7 +1421,8 @@
  
          while (var12.hasNext()) {
              TileEntity var15 = (TileEntity)var12.next();
@@ -130,7 +187,7 @@
                  try {
                      var15.updateEntity();
                  } catch (Throwable var6) {
-@@ -1394,6 +1479,14 @@
+@@ -1394,6 +1493,14 @@
          int var3 = MathHelper.floor_double(var1.posX);
          int var4 = MathHelper.floor_double(var1.posZ);
          byte var5 = 32;
@@ -145,7 +202,7 @@
          if (!var2 || this.checkChunksExist(var3 - var5, 0, var4 - var5, var3 + var5, 0, var4 + var5)) {
              var1.lastTickPosX = var1.posX;
              var1.lastTickPosY = var1.posY;
-@@ -1408,6 +1501,7 @@
+@@ -1408,6 +1515,7 @@
                      var1.onUpdate();
                  }
              }
@@ -153,7 +210,7 @@
  
              this.theProfiler.startSection("chunkCheck");
              if (Double.isNaN(var1.posX) || Double.isInfinite(var1.posX)) {
-@@ -1978,7 +2072,7 @@
+@@ -1978,7 +2086,7 @@
              EntityPlayer var2 = (EntityPlayer)this.playerEntities.get(var1);
              int var3 = MathHelper.floor_double(var2.posX / 16.0);
              int var4 = MathHelper.floor_double(var2.posZ / 16.0);
@@ -162,7 +219,7 @@
  
              for (int var6 = -var5; var6 <= var5; var6++) {
                  for (int var7 = -var5; var7 <= var5; var7++) {
-@@ -2105,6 +2199,11 @@
+@@ -2105,6 +2213,11 @@
          return false;
      }
  
@@ -174,7 +231,7 @@
      public void updateAllLightTypes(int var1, int var2, int var3) {
          if (!this.provider.hasNoSky) {
              this.updateLightByType(EnumSkyBlock.Sky, var1, var2, var3);
-@@ -2154,13 +2253,196 @@
+@@ -2154,13 +2267,196 @@
          return var6;
      }
  
@@ -374,7 +431,7 @@
              if (var8 > var7) {
                  this.lightUpdateBlockList[var6++] = 133152;
              } else if (var8 < var7) {
-@@ -2172,7 +2454,7 @@
+@@ -2172,7 +2468,7 @@
                      int var11 = (var9 >> 6 & 63) - 32 + var3;
                      int var12 = (var9 >> 12 & 63) - 32 + var4;
                      int var13 = var9 >> 18 & 15;
@@ -383,7 +440,7 @@
                      if (var14 == var13) {
                          this.setLightValue(var1, var10, var11, var12, 0);
                          if (var13 > 0) {
-@@ -2184,8 +2466,8 @@
+@@ -2184,8 +2480,8 @@
                                      int var19 = var10 + Facing.offsetsXForSide[var18];
                                      int var20 = var11 + Facing.offsetsYForSide[var18];
                                      int var21 = var12 + Facing.offsetsZForSide[var18];
@@ -394,7 +451,7 @@
                                      if (var14 == var13 - var22 && var6 < this.lightUpdateBlockList.length) {
                                          this.lightUpdateBlockList[var6++] = var19 - var2 + 32
                                              | var20 - var3 + 32 << 6
-@@ -2209,8 +2491,8 @@
+@@ -2209,8 +2505,8 @@
                  int var24 = (var23 & 63) - 32 + var2;
                  int var25 = (var23 >> 6 & 63) - 32 + var3;
                  int var26 = (var23 >> 12 & 63) - 32 + var4;
@@ -405,7 +462,7 @@
                  if (var29 != var27) {
                      this.setLightValue(var1, var24, var25, var26, var29);
                      if (var29 > var27) {
-@@ -2219,27 +2501,27 @@
+@@ -2219,27 +2515,27 @@
                          int var32 = Math.abs(var26 - var4);
                          boolean var33 = var6 < this.lightUpdateBlockList.length - 6;
                          if (var30 + var31 + var32 < 17 && var33) {
@@ -439,7 +496,7 @@
                                  this.lightUpdateBlockList[var6++] = var24 - var2 + 32 + (var25 - var3 + 32 << 6) + (var26 + 1 - var4 + 32 << 12);
                              }
                          }
-@@ -2248,6 +2530,7 @@
+@@ -2248,6 +2544,7 @@
              }
  
              this.theProfiler.endSection();
