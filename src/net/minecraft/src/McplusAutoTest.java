@@ -66,6 +66,7 @@ public final class McplusAutoTest {
     private static java.io.File galTest;
     private static GuiMcplusShotView galView;
     private static int galStep;
+    private static boolean rulesDoneChecked;
     private static final boolean RULES = flag("mcplus.autotest.rules");
     private static final boolean SNDRACE = flag("mcplus.autotest.sndrace");
     private static boolean rulesLce;
@@ -1945,6 +1946,19 @@ public final class McplusAutoTest {
                     }
                     if (elapsed() > 5000 && elapsed() < 5200) {
                         wantShot = true;
+                    }
+                    if (elapsed() > 5600 && !rulesDoneChecked && mc.currentScreen instanceof GuiCreateWorld) {
+                        // Done on the More World Options page, clicked on its right half (where Game Rules sits on the first page)
+                        rulesDoneChecked = true;
+                        GuiCreateWorld cw = (GuiCreateWorld) mc.currentScreen;
+                        for (Object o : cw.buttonList) {
+                            GuiButton b = (GuiButton) o;
+                            if (b.id == 3) {
+                                cw.mouseClicked(b.xPosition + b.width - 8, b.yPosition + 10, 0);
+                                break;
+                            }
+                        }
+                        line("rules: Done on More World Options stays in Create World " + (mc.currentScreen instanceof GuiCreateWorld ? "PASS" : "FAIL (" + mc.currentScreen + ")"));
                     }
                     if (elapsed() > 6000) {
                         McplusOptions.menuPanorama = rulesLce;

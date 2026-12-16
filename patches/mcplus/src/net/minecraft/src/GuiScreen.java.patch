@@ -1,6 +1,14 @@
 --- a/src/net/minecraft/src/GuiScreen.java
 +++ b/src/net/minecraft/src/GuiScreen.java
-@@ -89,6 +89,7 @@
+@@ -64,6 +64,7 @@
+                     this.selectedButton = var5;
+                     this.mc.sndManager.playSoundFX("random.click", 1.0F, 1.0F);
+                     this.actionPerformed(var5);
++                    break; // mcplus: one click, one button (a button revealed by the first, like Create World's Game Rules under Done, was pressed too)
+                 }
+             }
+         }
+@@ -89,6 +90,7 @@
          this.height = var3;
          this.buttonList.clear();
          this.initGui();
@@ -8,7 +16,7 @@
      }
  
      public void initGui() {
-@@ -105,8 +106,8 @@
+@@ -105,8 +107,8 @@
      }
  
      public void handleMouseInput() {
@@ -19,7 +27,7 @@
          int var3 = Mouse.getEventButton();
          if (Minecraft.isRunningOnMac && var3 == 0 && (Keyboard.isKeyDown(29) || Keyboard.isKeyDown(157))) {
              var3 = 1;
-@@ -165,6 +166,10 @@
+@@ -165,6 +167,10 @@
      }
  
      public void drawBackground(int var1) {
@@ -30,7 +38,7 @@
          GL11.glDisable(2896);
          GL11.glDisable(2912);
          Tessellator var2 = Tessellator.instance;
-@@ -192,6 +197,111 @@
+@@ -192,6 +198,111 @@
      }
  
      public static boolean isShiftKeyDown() {
