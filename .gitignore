@@ -1,4 +1,4 @@
-# made by setup.py / the build: Minecraft's code and files, downloads, build output
+# made by the build: Minecraft's code and files, downloads, build output
 /build/
 /dist/
 /run/
@@ -7,7 +7,7 @@
 /tools/lib/
 /tools/mcp/
 *.log
-# Minecraft's own source and resources (setup.py makes them); our files in these folders are listed below
+# Minecraft's own source and resources (from your own copy of the game); our files in these folders are listed below
 /src/net/minecraft/**
 !/src/net/minecraft/**/
 /resources/**

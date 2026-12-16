@@ -6,9 +6,8 @@ An enhanced Minecraft 1.6.4 with console-edition (Legacy Console) touches, full 
 loading and rendering, and many vanilla bug fixes. It plays with vanilla 1.6.4 servers and clients.
 
 **This repository contains no Minecraft code or assets.** It holds our own code and files, plus patches that
-describe our changes to Minecraft's. `setup.py` downloads Minecraft 1.6.4 from Mojang, decompiles it and applies
-the patches. The release zip works the same way: Prism Launcher downloads Minecraft and the game patches it in
-memory at launch.
+describe our changes to Minecraft's. You need your own copy of Minecraft Java Edition: with the release zip, Prism
+Launcher gets Minecraft for your signed-in account and the game patches it in memory at launch.
 
 ## How to install
 
@@ -216,14 +215,14 @@ numbers will be different; compare the before and after.
 
 ## Build from source
 
-You need Windows, [Python 3.8+](https://www.python.org/), [JDK 8](https://adoptium.net/temurin/releases/?version=8)
-(set `JDK8` if it isn't in the default Temurin folder) and Java 17 or newer (for the decompiler).
+You need to own Minecraft Java Edition. This repository doesn't download Minecraft for you: start from your own
+copy of Minecraft 1.6.4, decompiled with MCP 8.11 into `src/net/minecraft`. Apply `patches/decompile/` and then
+`patches/mcplus/`, and our own files in `src/` and `resources/` sit next to Minecraft's. Then, on Windows with
+[JDK 8](https://adoptium.net/temurin/releases/?version=8) (set `JDK8` if it isn't in the default Temurin folder):
 
 ```
-python setup.py            # downloads Minecraft 1.6.4, MCP 8.11, Vineflower; decompiles; applies patches/
 build.bat                  # compiles to build/classes
-run.bat YourName           # plays from the run/ folder (offline name)
-python tools/make_prism.py # makes the Prism release zip in dist/
+run.bat YourName           # plays from the run/ folder
 ```
 
 ### Layout
@@ -252,7 +251,7 @@ were made by me in Photoshop.
 - Our code: see [LICENSE](LICENSE).
 - Minecraft is © Mojang AB / Microsoft. Not an official Minecraft product, and not approved by or associated with
   Mojang or Microsoft. You need your own copy of Minecraft.
-- MCP 8.11 mappings (Mod Coder Pack), Vineflower and SpecialSource are downloaded by `setup.py` and not included here.
+- MCP 8.11 mappings (Mod Coder Pack), Vineflower and SpecialSource are not included here.
 - Online LAN is ported from [e4mc Retro](https://github.com/xhyrom/e4mc-retro) (Apache 2.0), itself based on e4mc
   by Skye (MIT), and uses e4mc Retro's relays.
 - The Alpha 1.1.2 and Beta 1.7.3 world types follow [Moderner Beta](https://github.com/Nostalgica-Reverie/moderner-beta) by BlueStaggo and B3spectacled (MIT): see `licenses/moderner-beta.txt`.
