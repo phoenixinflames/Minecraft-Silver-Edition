@@ -737,7 +737,16 @@
          if (this.rightClickDelayTimer > 0) {
              this.rightClickDelayTimer--;
          }
-@@ -1096,7 +1388,7 @@
+@@ -986,6 +1278,8 @@
+         this.mcProfiler.endStartSection("gameMode");
+         if (!this.isGamePaused && this.theWorld != null) {
+             this.playerController.updateController();
++        } else if (McplusIso.active && this.getNetHandler() != null) {
++            this.getNetHandler().processReadPackets(); // mcplus: chunks still arriving for isometric screenshots
+         }
+ 
+         this.mcProfiler.endStartSection("textures");
+@@ -1096,7 +1390,7 @@
                  }
  
                  if (Keyboard.getEventKeyState()) {
@@ -746,7 +755,7 @@
                          this.toggleFullscreen();
                      } else {
                          if (this.currentScreen != null) {
-@@ -1137,7 +1429,7 @@
+@@ -1137,7 +1431,7 @@
                                  this.gameSettings.saveOptions();
                              }
  
@@ -755,7 +764,7 @@
                                  this.gameSettings.hideGUI = !this.gameSettings.hideGUI;
                              }
  
-@@ -1146,20 +1438,20 @@
+@@ -1146,20 +1440,20 @@
                                  this.gameSettings.showDebugProfilerChart = GuiScreen.isShiftKeyDown();
                              }
  
@@ -779,12 +788,16 @@
                                  this.thePlayer.inventory.currentItem = var9;
                              }
                          }
-@@ -1181,6 +1473,20 @@
+@@ -1181,6 +1475,24 @@
  
              boolean var11 = this.gameSettings.chatVisibility != 2;
  
 +            while (this.gameSettings.keyBindPlayers.isPressed()) {
 +                this.displayGuiScreen(new GuiMcplusPlayers()); // mcplus
++            }
++
++            while (this.gameSettings.keyBindIsometric.isPressed()) {
++                this.displayGuiScreen(new GuiMcplusIso(null)); // mcplus
 +            }
 +
 +            while (this.gameSettings.keyBindCommands.isPressed()) {
@@ -800,7 +813,7 @@
              while (this.gameSettings.keyBindInventory.isPressed()) {
                  if (this.playerController.func_110738_j()) {
                      this.thePlayer.func_110322_i();
-@@ -1191,6 +1497,20 @@
+@@ -1191,6 +1503,20 @@
  
              while (this.gameSettings.keyBindDrop.isPressed()) {
                  this.thePlayer.dropOneItem(GuiScreen.isCtrlKeyDown());
@@ -821,7 +834,7 @@
              }
  
              while (this.gameSettings.keyBindChat.isPressed() && var11) {
-@@ -1260,7 +1580,9 @@
+@@ -1260,7 +1586,9 @@
                      this.theWorld.lastLightningBolt--;
                  }
  
@@ -831,7 +844,7 @@
              }
  
              if (!this.isGamePaused) {
-@@ -1302,6 +1624,7 @@
+@@ -1302,6 +1630,7 @@
  
          this.mcProfiler.endSection();
          this.systemTime = getSystemTime();
@@ -839,7 +852,7 @@
      }
  
      public void launchIntegratedServer(String var1, String var2, WorldSettings var3) {
-@@ -1325,6 +1648,9 @@
+@@ -1325,6 +1654,9 @@
          this.loadingScreen.displayProgressMessage(I18n.getString("menu.loadingLevel"));
  
          while (!this.theIntegratedServer.serverIsInRunLoop()) {
@@ -849,7 +862,7 @@
              String var6 = this.theIntegratedServer.getUserMessage();
              if (var6 != null) {
                  this.loadingScreen.resetProgresAndWorkingMessage(I18n.getString(var6));
-@@ -1352,9 +1678,34 @@
+@@ -1352,9 +1684,34 @@
          this.loadWorld(var1, "");
      }
  
@@ -884,7 +897,7 @@
              NetClientHandler var3 = this.getNetHandler();
              if (var3 != null) {
                  var3.cleanup();
-@@ -1366,6 +1717,7 @@
+@@ -1366,6 +1723,7 @@
  
              if (this.theIntegratedServer != null) {
                  this.theIntegratedServer.initiateShutdown();
@@ -892,7 +905,7 @@
              }
  
              this.theIntegratedServer = null;
-@@ -1653,7 +2005,18 @@
+@@ -1653,7 +2011,18 @@
          if (theMinecraft != null) {
              IntegratedServer var0 = theMinecraft.getIntegratedServer();
              if (var0 != null) {

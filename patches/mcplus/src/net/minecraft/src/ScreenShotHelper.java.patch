@@ -1,6 +1,6 @@
 --- a/src/net/minecraft/src/ScreenShotHelper.java
 +++ b/src/net/minecraft/src/ScreenShotHelper.java
-@@ -46,7 +46,8 @@
+@@ -46,14 +46,15 @@
              }
  
              ImageIO.write(var6, "png", var7);
@@ -10,3 +10,11 @@
          } catch (Exception var8) {
              var8.printStackTrace();
              return "Failed to save: " + var8;
+         }
+     }
+ 
+-    private static File func_74290_a(File var0) {
++    static File func_74290_a(File var0) {
+         String var2 = dateFormat.format(new Date()).toString();
+         int var3 = 1;
+ 

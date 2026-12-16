@@ -82,6 +82,13 @@ final class McplusScreenshotClip {
         t.start();
     }
 
+    /** A finished copy's message, taken (the screenshot gallery shows it itself); null if none. */
+    static String take() {
+        String m = done;
+        done = null;
+        return m;
+    }
+
     /** Main thread, every frame: shows a finished copy's message. */
     static void flush(GuiNewChat chat) {
         String m = done;

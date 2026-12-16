@@ -138,6 +138,21 @@ final class McplusConsoleUi {
     /** Lesser dark text on a light panel (notes, hints). */
     static final int TEXT_DIM = 0x606060;
 
+    /** A rename window (Rename World, Rename Screenshot) with Menu Style LCE: its height, and its top (centred). */
+    static final int RENAME_H = 132;
+
+    static int renameTop(int height) {
+        return (height - RENAME_H) / 2;
+    }
+
+    /** The rename window: title, the label over the name box; the box and the two buttons sit inside it. */
+    static void renameWindow(FontRenderer fr, int width, int height, String title, String label) {
+        int y = renameTop(height);
+        panel(width / 2 - 112, y, 224, RENAME_H);
+        centred(fr, title, width / 2 - 100, 200, y + 9, TEXT);
+        fr.drawString(label, width / 2 - 100, y + 30, TEXT_DIM);
+    }
+
     /** Menu Style LCE (Misc): menus without a world, Controls and Button Mapping in the console look. */
     static boolean lce() {
         return McplusOptions.menuPanorama;

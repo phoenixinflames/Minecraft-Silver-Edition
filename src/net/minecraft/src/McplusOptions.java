@@ -170,6 +170,7 @@ public final class McplusOptions {
     /** Saved controller layout version: 0 = before chat moved to D-pad up (load() moves the old defaults). */
     public static int padLayout = 0;
     public static int padCommandsMenu = 13; // the Commands menu: D-pad right
+    public static int padIsometric = -1;    // isometric screenshots: not bound
     public static int padPickBlock = 11;    // D-pad down
     public static int padAttack = 15;       // RT
     public static int padUse = 14;          // LT

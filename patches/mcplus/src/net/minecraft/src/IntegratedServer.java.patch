@@ -34,7 +34,24 @@
          boolean var1 = this.isGamePaused;
          this.isGamePaused = this.theServerListeningThread.isGamePaused();
          if (!var1 && this.isGamePaused) {
-@@ -175,6 +190,10 @@
+@@ -104,6 +119,16 @@
+ 
+         if (!this.isGamePaused) {
+             super.tick();
++        } else if (McplusIso.active) {
++            // mcplus: isometric screenshots: the whole area keeps arriving while paused (chunks load in a circle outward)
++            for (WorldServer w : this.worldServers) {
++                if (w != null) {
++                    w.getPlayerManager().mcplusPausedLoad();
++                }
++            }
++            for (Object o : this.getConfigurationManager().playerEntityList) {
++                ((EntityPlayerMP) o).mcplusSendChunks();
++            }
+         }
+     }
+ 
+@@ -175,6 +200,10 @@
              this.lanServerPing.start();
              this.getConfigurationManager().setGameType(var1);
              this.getConfigurationManager().setCommandsAllowedForAll(var2);
@@ -45,7 +62,7 @@
              return var3;
          } catch (IOException var4) {
              return null;
-@@ -188,6 +207,7 @@
+@@ -188,6 +217,7 @@
  
      @Override
      public void stopServer() {
@@ -53,7 +70,7 @@
          super.stopServer();
          if (this.lanServerPing != null) {
              this.lanServerPing.interrupt();
-@@ -197,6 +217,7 @@
+@@ -197,6 +227,7 @@
  
      @Override
      public void initiateShutdown() {
@@ -61,7 +78,7 @@
          super.initiateShutdown();
          if (this.lanServerPing != null) {
              this.lanServerPing.interrupt();
-@@ -204,6 +225,29 @@
+@@ -204,6 +235,29 @@
          }
      }
  

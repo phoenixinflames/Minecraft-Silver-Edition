@@ -30,7 +30,7 @@
          GL11.glDisable(2896);
          GL11.glDisable(2912);
          Tessellator var2 = Tessellator.instance;
-@@ -192,6 +197,106 @@
+@@ -192,6 +197,111 @@
      }
  
      public static boolean isShiftKeyDown() {
@@ -121,6 +121,11 @@
 +
 +    /** mcplus: a panel covers the screen (e.g. option info): the pad only talks to mcplusPadButton, no outline. */
 +    boolean mcplusOverlay() {
++        return false;
++    }
++
++    /** mcplus: the screen reads the sticks itself (without a pad cursor the left stick is not a D-pad then). */
++    boolean mcplusOwnSticks() {
 +        return false;
 +    }
 +

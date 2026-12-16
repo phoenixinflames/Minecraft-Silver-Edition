@@ -8,11 +8,22 @@
          this.theItemInWorldManager.updateBlockRemoving();
          this.initialInvulnerability--;
          this.openContainer.detectAndSendChanges();
-@@ -122,13 +123,32 @@
+@@ -122,13 +123,43 @@
              this.playerNetServerHandler.sendPacketToPlayer(new Packet29DestroyEntity(var2));
          }
  
 -        if (!this.loadedChunks.isEmpty()) {
++        this.mcplusSendChunks();
++
++        if (this.field_143005_bX > 0L
++            && this.mcServer.func_143007_ar() > 0
++            && MinecraftServer.getSystemTimeMillis() - this.field_143005_bX > this.mcServer.func_143007_ar() * 1000 * 60) {
++            this.playerNetServerHandler.kickPlayerFromServer("You have been idle for too long!");
++        }
++    }
++
++    /** mcplus: sends loaded chunks (every tick; also while paused with isometric screenshots open). */
++    void mcplusSendChunks() {
 +        // mcplus: vanilla sends at most 5 chunks per tick (100 a second): after a teleport at render distance
 +        // 12 that is 6+ seconds, at 32 over 40. The single player owner gets chunks through memory, so it
 +        // gets more 5-chunk packets per tick, up to ~6 ms of server time. Network players keep vanilla's rate.
@@ -42,16 +53,24 @@
                  var7.remove();
                  if (var9 != null && this.worldObj.blockExists(var9.chunkXPos << 4, 0, var9.chunkZPos << 4)) {
                      var6.add(this.worldObj.getChunkFromChunkCoords(var9.chunkXPos, var9.chunkZPos));
-@@ -149,6 +169,8 @@
+@@ -149,13 +180,9 @@
                  for (Chunk var12 : (Iterable<Chunk>)var6) {
                      this.getServerForPlayer().getEntityTracker().func_85172_a(this, var12);
                  }
+-            }
+-        }
+-
+-        if (this.field_143005_bX > 0L
+-            && this.mcServer.func_143007_ar() > 0
+-            && MinecraftServer.getSystemTimeMillis() - this.field_143005_bX > this.mcServer.func_143007_ar() * 1000 * 60) {
+-            this.playerNetServerHandler.kickPlayerFromServer("You have been idle for too long!");
 +            } else {
 +                break; // mcplus: the rest aren't loaded yet
-             }
++            }
          }
+     }
  
-@@ -169,6 +191,7 @@
+@@ -169,6 +196,7 @@
                      Packet var8 = ((ItemMapBase)Item.itemsList[var6.itemID]).createMapDataPacket(var6, this.worldObj, this);
                      if (var8 != null) {
                          this.playerNetServerHandler.sendPacketToPlayer(var8);
@@ -59,7 +78,7 @@
                      }
                  }
              }
-@@ -660,6 +683,9 @@
+@@ -660,6 +688,9 @@
      public boolean canCommandSenderUseCommand(int var1, String var2) {
          if ("seed".equals(var2) && !this.mcServer.isDedicatedServer()) {
              return true;

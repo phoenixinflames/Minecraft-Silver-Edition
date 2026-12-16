@@ -34,7 +34,7 @@
      public float chatHeightFocused = 1.0F;
      public KeyBinding keyBindForward = new KeyBinding("key.forward", 17);
      public KeyBinding keyBindLeft = new KeyBinding("key.left", 30);
-@@ -71,8 +78,26 @@
+@@ -71,8 +78,27 @@
      public KeyBinding keyBindAttack = new KeyBinding("key.attack", -100);
      public KeyBinding keyBindUseItem = new KeyBinding("key.use", -99);
      public KeyBinding keyBindPlayerList = new KeyBinding("key.playerlist", 15);
@@ -53,6 +53,7 @@
 +    public KeyBinding keyBindFullscreen = new KeyBinding("key.mcplus.fullscreen", 87);
 +    public KeyBinding keyBindHideGui = new KeyBinding("key.mcplus.hideGui", 59);
 +    public KeyBinding keyBindZoom = new KeyBinding("key.mcplus.zoom", 46); // C
++    public KeyBinding keyBindIsometric = new KeyBinding("key.mcplus.isometric", 23); // I: isometric screenshots
 +    public KeyBinding[] keyBindsHotbar = {
 +        new KeyBinding("key.mcplus.hotbar.1", 2), new KeyBinding("key.mcplus.hotbar.2", 3), new KeyBinding("key.mcplus.hotbar.3", 4),
 +        new KeyBinding("key.mcplus.hotbar.4", 5), new KeyBinding("key.mcplus.hotbar.5", 6), new KeyBinding("key.mcplus.hotbar.6", 7),
@@ -61,7 +62,7 @@
      public KeyBinding[] keyBindings = new KeyBinding[]{
          this.keyBindAttack,
          this.keyBindUseItem,
-@@ -84,10 +109,25 @@
+@@ -84,10 +110,26 @@
          this.keyBindSneak,
          this.keyBindDrop,
          this.keyBindInventory,
@@ -82,13 +83,14 @@
 +        this.keyBindFullscreen,
 +        this.keyBindHideGui,
 +        this.keyBindZoom,
++        this.keyBindIsometric,
 +        this.keyBindsHotbar[0], this.keyBindsHotbar[1], this.keyBindsHotbar[2],
 +        this.keyBindsHotbar[3], this.keyBindsHotbar[4], this.keyBindsHotbar[5],
 +        this.keyBindsHotbar[6], this.keyBindsHotbar[7], this.keyBindsHotbar[8]
      };
      protected Minecraft mc;
      private File optionsFile;
-@@ -112,6 +152,21 @@
+@@ -112,6 +154,21 @@
          this.mc = var1;
          this.optionsFile = new File(var2, "options.txt");
          this.loadOptions();
@@ -110,7 +112,7 @@
      }
  
      public GameSettings() {
-@@ -162,6 +217,11 @@
+@@ -162,6 +219,11 @@
              this.gammaSetting = var2;
          }
  
@@ -122,7 +124,7 @@
          if (var1 == EnumOptions.CHAT_OPACITY) {
              this.chatOpacity = var2;
              this.mc.ingameGUI.getChatGUI().func_96132_b();
-@@ -211,6 +271,11 @@
+@@ -211,6 +273,11 @@
  
          if (var1 == EnumOptions.RENDER_CLOUDS) {
              this.clouds = !this.clouds;
@@ -134,7 +136,7 @@
          }
  
          if (var1 == EnumOptions.ADVANCED_OPENGL) {
-@@ -288,7 +353,16 @@
+@@ -288,7 +355,16 @@
          this.saveOptions();
      }
  
@@ -151,7 +153,7 @@
          if (var1 == EnumOptions.FOV) {
              return this.fovSetting;
          } else if (var1 == EnumOptions.GAMMA) {
-@@ -359,6 +433,9 @@
+@@ -359,6 +435,9 @@
          String var2 = I18n.getString(var1.getEnumString()) + ": ";
          if (var1.getEnumFloat()) {
              float var5 = this.getOptionFloatValue(var1);
@@ -161,7 +163,7 @@
              if (var1 == EnumOptions.SENSITIVITY) {
                  if (var5 == 0.0F) {
                      return var2 + I18n.getString("options.sensitivity.min");
-@@ -398,6 +475,11 @@
+@@ -398,6 +477,11 @@
                  return var2 + getTranslation(RENDER_DISTANCES, this.renderDistance);
              }
  
@@ -173,7 +175,7 @@
              if (var1 == EnumOptions.DIFFICULTY) {
                  return var2 + getTranslation(DIFFICULTIES, this.difficulty);
              }
-@@ -436,6 +518,24 @@
+@@ -436,6 +520,24 @@
      }
  
      public void loadOptions() {
@@ -198,7 +200,7 @@
          try {
              if (!this.optionsFile.exists()) {
                  return;
-@@ -489,6 +589,18 @@
+@@ -489,6 +591,18 @@
  
                      if (var3[0].equals("anaglyph3d")) {
                          this.anaglyph = var3[1].equals("true");
@@ -217,7 +219,7 @@
                      }
  
                      if (var3[0].equals("advancedOpengl")) {
-@@ -614,7 +726,16 @@
+@@ -614,7 +728,16 @@
                      }
  
                      if (var3[0].equals("chatWidth")) {
@@ -234,7 +236,7 @@
                      }
  
                      for (int var4 = 0; var4 < this.keyBindings.length; var4++) {
-@@ -644,6 +765,7 @@
+@@ -644,6 +767,7 @@
      }
  
      public void saveOptions() {
@@ -242,7 +244,7 @@
          try {
              PrintWriter var1 = new PrintWriter(new FileWriter(this.optionsFile));
              var1.println("music:" + this.musicVolume);
-@@ -658,6 +780,8 @@
+@@ -658,6 +782,8 @@
              var1.println("bobView:" + this.viewBobbing);
              var1.println("anaglyph3d:" + this.anaglyph);
              var1.println("advancedOpengl:" + this.advancedOpengl);
@@ -251,7 +253,7 @@
              var1.println("fpsLimit:" + this.limitFramerate);
              var1.println("difficulty:" + this.difficulty);
              var1.println("fancyGraphics:" + this.fancyGraphics);
-@@ -686,7 +810,9 @@
+@@ -686,7 +812,9 @@
              var1.println("chatHeightFocused:" + this.chatHeightFocused);
              var1.println("chatHeightUnfocused:" + this.chatHeightUnfocused);
              var1.println("chatScale:" + this.chatScale);
@@ -262,7 +264,7 @@
  
              for (int var2 = 0; var2 < this.keyBindings.length; var2++) {
                  var1.println("key_" + this.keyBindings[var2].keyDescription + ":" + this.keyBindings[var2].keyCode);
-@@ -713,6 +839,6 @@
+@@ -713,6 +841,6 @@
      }
  
      public boolean shouldRenderClouds() {

@@ -188,7 +188,7 @@
              this.loadRenderers();
          }
  
-@@ -469,6 +536,14 @@
+@@ -469,8 +536,16 @@
          }
  
          RenderHelper.disableStandardItemLighting();
@@ -201,9 +201,12 @@
 +            this.theWorld.theProfiler.endStartSection("sortchunks");
 +        }
          int var17 = 0;
-         if (this.occlusionEnabled && this.mc.gameSettings.advancedOpengl && !this.mc.gameSettings.anaglyph && var2 == 0) {
+-        if (this.occlusionEnabled && this.mc.gameSettings.advancedOpengl && !this.mc.gameSettings.anaglyph && var2 == 0) {
++        if (this.occlusionEnabled && this.mc.gameSettings.advancedOpengl && !this.mc.gameSettings.anaglyph && var2 == 0 && !McplusIso.active) {
              int var18 = 0;
-@@ -583,30 +658,164 @@
+             int var19 = 16;
+             this.checkOcclusionQueryResult(var18, var19);
+@@ -583,30 +658,187 @@
          }
      }
  
@@ -225,6 +228,29 @@
 +    }
 +
 +    /** True if cave culling found a path from the camera to this section (or culling is off). */
++    /** mcplus: isometric screenshots: the chunk columns the renderers cover (x0, z0, x1, z1), or null. */
++    int[] mcplusGridChunks() {
++        if (this.worldRenderers == null || this.worldRenderers.length == 0) {
++            return null;
++        }
++        int[] g = {Integer.MAX_VALUE, Integer.MAX_VALUE, Integer.MIN_VALUE, Integer.MIN_VALUE};
++        for (WorldRenderer wr : this.worldRenderers) {
++            g[0] = Math.min(g[0], wr.posX >> 4);
++            g[1] = Math.min(g[1], wr.posZ >> 4);
++            g[2] = Math.max(g[2], wr.posX >> 4);
++            g[3] = Math.max(g[3], wr.posZ >> 4);
++        }
++        return g;
++    }
++
++    /** mcplus: isometric screenshots: every section counts as seen (no occlusion queries then). */
++    void mcplusShowAll() {
++        for (WorldRenderer wr : this.worldRenderers) {
++            wr.isVisible = true;
++            wr.isWaitingOnOcclusionQuery = false;
++        }
++    }
++
 +    boolean mcplusSeen(WorldRenderer wr) {
 +        return this.mcplusCuller == null || this.mcplusCuller.seen(wr);
 +    }
@@ -376,7 +402,7 @@
                      var6++;
                  }
              }
-@@ -641,17 +850,64 @@
+@@ -641,17 +873,64 @@
          }
  
          this.renderAllRenderLists(var3, var4);
@@ -443,7 +469,7 @@
      }
  
      public void updateClouds() {
-@@ -735,7 +991,9 @@
+@@ -735,7 +1014,9 @@
              GL11.glDepthMask(false);
              GL11.glEnable(2912);
              GL11.glColor3f(var3, var4, var5);
@@ -454,7 +480,7 @@
              GL11.glDisable(2912);
              GL11.glDisable(3008);
              GL11.glEnable(3042);
-@@ -775,10 +1033,24 @@
+@@ -775,10 +1056,24 @@
                  }
  
                  var23.draw();
@@ -479,7 +505,7 @@
              GL11.glEnable(3553);
              GL11.glBlendFunc(770, 1);
              GL11.glPushMatrix();
-@@ -790,7 +1062,7 @@
+@@ -790,7 +1085,7 @@
              GL11.glTranslatef(var28, var29, var32);
              GL11.glRotatef(-90.0F, 0.0F, 1.0F, 0.0F);
              GL11.glRotatef(this.theWorld.getCelestialAngle(var1) * 360.0F, 1.0F, 0.0F, 0.0F);
@@ -488,7 +514,7 @@
              this.renderEngine.bindTexture(locationSunPng);
              var23.startDrawingQuads();
              var23.addVertexWithUV(-var35, 100.0, -var35, 0.0, 0.0);
-@@ -798,7 +1070,7 @@
+@@ -798,7 +1093,7 @@
              var23.addVertexWithUV(var35, 100.0, var35, 1.0, 1.0);
              var23.addVertexWithUV(-var35, 100.0, var35, 0.0, 1.0);
              var23.draw();
@@ -497,7 +523,7 @@
              this.renderEngine.bindTexture(locationMoonPhasesPng);
              int var39 = this.theWorld.getMoonPhase();
              int var41 = var39 % 4;
-@@ -815,7 +1087,7 @@
+@@ -815,7 +1110,7 @@
              var23.draw();
              GL11.glDisable(3553);
              float var20 = this.theWorld.getStarBrightness(var1) * var26;
@@ -506,7 +532,7 @@
                  GL11.glColor4f(var20, var20, var20, var20);
                  GL11.glCallList(this.starGLCallList);
              }
-@@ -868,24 +1140,94 @@
+@@ -868,24 +1163,94 @@
                  GL11.glColor3f(var3, var4, var5);
              }
  
@@ -607,7 +633,7 @@
                  Tessellator var5 = Tessellator.instance;
                  this.renderEngine.bindTexture(locationCloudsPng);
                  GL11.glEnable(3042);
-@@ -915,14 +1257,16 @@
+@@ -915,14 +1280,16 @@
                  float var20 = (float)(var13 * var24);
                  float var21 = (float)(var15 * var24);
                  var5.startDrawingQuads();
@@ -629,7 +655,7 @@
                      }
                  }
  
-@@ -976,10 +1320,198 @@
+@@ -976,10 +1343,198 @@
          float var22 = (float)(var8 - MathHelper.floor_double(var8));
          float var23 = (float)(var10 - MathHelper.floor_double(var10));
          byte var24 = 8;
@@ -830,7 +856,7 @@
          for (int var27 = 0; var27 < 2; var27++) {
              if (var27 == 0) {
                  GL11.glColorMask(false, false, false, false);
-@@ -992,155 +1524,271 @@
+@@ -992,155 +1547,271 @@
              } else {
                  GL11.glColorMask(true, true, true, true);
              }
@@ -1244,7 +1270,7 @@
          byte var3 = 2;
          RenderSorter var4 = new RenderSorter(var1);
          WorldRenderer[] var5 = new WorldRenderer[var3];
-@@ -1368,7 +2016,29 @@
+@@ -1368,7 +2039,29 @@
          var2.draw();
      }
  
@@ -1274,7 +1300,7 @@
          int var7 = MathHelper.bucketInt(var1, 16);
          int var8 = MathHelper.bucketInt(var2, 16);
          int var9 = MathHelper.bucketInt(var3, 16);
-@@ -1421,10 +2091,16 @@
+@@ -1421,10 +2114,16 @@
      }
  
      public void clipRenderersByFrustum(ICamera var1, float var2) {
@@ -1291,7 +1317,7 @@
          }
  
          this.frustumCheckOffset++;
-@@ -1462,6 +2138,9 @@
+@@ -1462,6 +2161,9 @@
      }
  
      public EntityFX doSpawnParticle(String var1, double var2, double var4, double var6, double var8, double var10, double var12) {
@@ -1301,7 +1327,7 @@
          if (this.mc != null && this.mc.renderViewEntity != null && this.mc.effectRenderer != null) {
              int var14 = this.mc.gameSettings.particleSetting;
              if (var14 == 1 && this.theWorld.rand.nextInt(3) == 0) {
-@@ -1606,6 +2285,7 @@
+@@ -1606,6 +2308,7 @@
  
      public void deleteAllDisplayLists() {
          GLAllocation.deleteDisplayLists(this.glRenderListBase);

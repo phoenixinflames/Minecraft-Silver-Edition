@@ -283,6 +283,7 @@ public final class McplusChunkBuilder {
         start();
         byte m = 1;
         ChunkCache cache = new ChunkCache(wr.worldObj, wr.posX - m, wr.posY - m, wr.posZ - m, wr.posX + 16 + m, wr.posY + 16 + m, wr.posZ + 16 + m, m);
+        cache.mcplusCutY = McplusIso.cutY; // isometric screenshots' Layer
         if (cache.extendedLevelsInChunkCache()) {
             wr.needsUpdate = true;
             wr.updateRenderer(); // nothing to draw: the normal path clears it at once

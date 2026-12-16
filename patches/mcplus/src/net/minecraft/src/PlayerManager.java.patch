@@ -15,7 +15,7 @@
              throw new IllegalArgumentException("Too big view radius!");
          }
  
-@@ -26,11 +26,93 @@
+@@ -26,11 +26,98 @@
          this.theWorldServer = var1;
      }
  
@@ -37,6 +37,11 @@
 +     * teleport. Now they load nearest to a player first, for up to budgetNanos per tick. Players get
 +     * a chunk once it is loaded (EntityPlayerMP keeps the rest waiting).
 +     */
++    /** mcplus: isometric screenshots while paused: keep loading the chunks round the player. */
++    void mcplusPausedLoad() {
++        this.mcplusLoadQueued(20000000L);
++    }
++
 +    private void mcplusLoadQueued(long budgetNanos) {
 +        List<PlayerInstance> q = this.mcplusToLoad;
 +        if (q.isEmpty()) {
@@ -109,7 +114,7 @@
          long var1 = this.theWorldServer.getTotalWorldTime();
          if (var1 - this.previousTotalWorldTime > 8000L) {
              this.previousTotalWorldTime = var1;
-@@ -53,6 +135,14 @@
+@@ -53,6 +140,14 @@
              if (!var6.canRespawnHere()) {
                  this.theWorldServer.theChunkProviderServer.unloadAllChunks();
              }
@@ -124,7 +129,7 @@
          }
      }
  
-@@ -94,6 +184,10 @@
+@@ -94,6 +189,10 @@
      }
  
      public void filterChunkLoadQueue(EntityPlayerMP var1) {
@@ -135,7 +140,7 @@
          ArrayList var2 = new ArrayList(var1.loadedChunks);
          int var3 = 0;
          int var4 = this.playerViewRadius;
-@@ -148,6 +242,44 @@
+@@ -148,6 +247,44 @@
          }
  
          this.players.remove(var1);

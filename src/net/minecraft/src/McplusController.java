@@ -46,7 +46,7 @@ public final class McplusController {
         {"padAttack", "Attack / Mine"}, {"padUse", "Use / Place"}, {"padPickBlock", "Pick Block"},
         {"padDrop", "Drop Item"}, {"padInventory", "Inventory"}, {"padCrafting", "Crafting"},
         {"padHotbarLeft", "Hotbar Left"}, {"padHotbarRight", "Hotbar Right"},
-        {"padPerspective", "Camera View"}, {"padPlayerList", "Player List"}, {"padPlayers", "Players Menu"}, {"padChat", "Chat / Commands"}, {"padCommandsMenu", "Commands Menu"}, {"padPause", "Pause"}};
+        {"padPerspective", "Camera View"}, {"padPlayerList", "Player List"}, {"padPlayers", "Players Menu"}, {"padChat", "Chat / Commands"}, {"padCommandsMenu", "Commands Menu"}, {"padIsometric", "Isometric Screenshot"}, {"padPause", "Pause"}};
     private static final float DEAD = 0.2F;
     private static final ResourceLocation XBOX_ICONS = new ResourceLocation("textures/mcplus/pad_xbox.png");
     private static final ResourceLocation PS_ICONS = new ResourceLocation("textures/mcplus/pad_ps.png");
@@ -108,7 +108,7 @@ public final class McplusController {
     private static float grabValue;
     private static long sliderTickAt;
     /** Select (Back) in a menu: the left stick steps between options like the D-pad instead of moving the pointer. */
-    static boolean stickNav;
+    static boolean stickNav = true; // locked by default: the stick steps through the options (Select frees it)
     /** When Select last switched the left stick between the pointer and stepping options (for the notice). */
     private static long cursorNoteAt;
     /** Select the first option once the new screen has been drawn (it was opened with the pad). */
@@ -769,6 +769,11 @@ public final class McplusController {
             GuiMcplusKeyboard.open(chat); // typing straight away with the on-screen keyboard
             return;
         }
+        if (pressedM(bound("padIsometric"))) {
+            releaseAll();
+            mc.displayGuiScreen(new GuiMcplusIso(null));
+            return;
+        }
         if (pressedM(bound("padCommandsMenu")) && GuiMcplusCommands.available(mc)) {
             releaseAll();
             mc.displayGuiScreen(GuiMcplusCommands.open(null));
@@ -843,9 +848,13 @@ public final class McplusController {
         if (s.mcplusOverlay()) {
             for (int b : new int[] {A, B, X, Y, UP, DOWN, LEFT, RIGHT, START}) {
                 if (b >= UP && b <= RIGHT ? pressedRepeat(b) : pressed(b)) {
+                    hidePointer(); // the pad is in charge again: its prompts show
                     s.mcplusPadButton(b);
                     consumed[b] = true;
                 }
+            }
+            if (rx != 0.0F || ry != 0.0F || Math.abs(lx) > 0.5F || Math.abs(ly) > 0.5F) {
+                hidePointer();
             }
             return;
         }
@@ -888,7 +897,9 @@ public final class McplusController {
             }
         }
         boolean moved = false;
-        if (pressed(BACK) && s.mcplusPadCursor()) {
+        if (pressed(BACK) && s.mcplusOwnSticks()) {
+            s.mcplusPadButton(BACK); // the screen's own use of Select (isometric screenshots: precise camera)
+        } else if (pressed(BACK) && s.mcplusPadCursor() && !s.mcplusOwnSticks()) {
             stickNav = !stickNav;
             cursorNoteAt = System.currentTimeMillis();
             McplusUiSound.focus(mc);
@@ -901,7 +912,11 @@ public final class McplusController {
             if (any() && !padCursor) {
                 hidePointer();
             }
-            stickAsDpad(s);
+            if (!s.mcplusOwnSticks()) {
+                stickAsDpad(s);
+            }
+        } else if (s.mcplusOwnSticks()) {
+            // the screen reads the sticks (isometric screenshots): only the D-pad picks options
         } else if (stickNav) {
             int d = stickFire();
             if (d >= 0 && !s.mcplusPadButton(d) && mc.currentScreen == s) {
@@ -984,7 +999,7 @@ public final class McplusController {
         if (mc.currentScreen != s) {
             return;
         }
-        if (ry != 0.0F) {
+        if (ry != 0.0F && !s.mcplusOwnSticks()) {
             wheelAcc -= ry * Math.abs(ry) * 10.0F * dt; // stick up scrolls up
             int notches = (int) wheelAcc;
             wheelAcc -= notches;
@@ -1213,6 +1228,11 @@ public final class McplusController {
         if (dir >= 0) {
             s.mcplusPadButton(dir);
         }
+    }
+
+    /** For a screen that reads the left stick itself (screenshot gallery): UP/DOWN/LEFT/RIGHT when it's pushed or repeats, else -1. */
+    static int stickStep() {
+        return stickFire();
     }
 
     /** The left stick as a D-pad: the direction when it is pushed or repeats, else -1. */
@@ -1719,6 +1739,20 @@ public final class McplusController {
 
     static float strafe() {
         return -moveX;
+    }
+
+    /** Left stick, after the dead zone (screens that read the sticks themselves: isometric screenshots). */
+    static float leftX() {
+        return lx;
+    }
+
+    static float leftY() {
+        return ly;
+    }
+
+    /** A button (or trigger) held down. */
+    static boolean held(int b) {
+        return holding(b);
     }
 
     /** Right stick, after the dead zone (for screens that pan, like the achievements map). */

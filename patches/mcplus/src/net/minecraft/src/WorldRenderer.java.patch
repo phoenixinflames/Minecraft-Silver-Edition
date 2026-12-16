@@ -231,10 +231,11 @@
              int var1 = this.posX;
              int var2 = this.posY;
              int var3 = this.posZ;
-@@ -103,11 +274,15 @@
+@@ -103,11 +274,16 @@
              this.tileEntityRenderers.clear();
              byte var8 = 1;
              ChunkCache var9 = new ChunkCache(this.worldObj, var1 - var8, var2 - var8, var3 - var8, var4 + var8, var5 + var8, var6 + var8, var8);
++            var9.mcplusCutY = McplusIso.cutY; // mcplus
 +            this.mcplusVis = McplusVisGraph.ALL;
              if (!var9.extendedLevelsInChunkCache()) {
 +                this.mcplusVis = McplusVisGraph.compute(var9, var1, var2, var3);
@@ -247,7 +248,7 @@
                  for (int var11 = 0; var11 < 2; var11++) {
                      boolean var12 = false;
                      boolean var13 = false;
-@@ -120,13 +295,17 @@
+@@ -120,13 +296,17 @@
                                  if (var18 > 0) {
                                      if (!var14) {
                                          var14 = true;
@@ -272,7 +273,7 @@
                                          tessellator.startDrawingQuads();
                                          tessellator.setTranslation(-this.posX, -this.posY, -this.posZ);
                                      }
-@@ -152,7 +331,12 @@
+@@ -152,7 +332,12 @@
                          }
                      }
  
@@ -286,7 +287,7 @@
                          this.bytesDrawn = this.bytesDrawn + tessellator.draw();
                          GL11.glPopMatrix();
                          GL11.glEndList();
-@@ -179,6 +363,11 @@
+@@ -179,6 +364,11 @@
              this.tileEntities.removeAll(var21);
              this.isChunkLit = Chunk.isLit;
              this.isInitialized = true;
@@ -298,7 +299,7 @@
          }
      }
  
-@@ -196,6 +385,10 @@
+@@ -196,6 +386,10 @@
  
          this.isInFrustum = false;
          this.isInitialized = false;

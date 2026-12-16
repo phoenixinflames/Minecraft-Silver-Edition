@@ -62,6 +62,13 @@ memory at launch.
   - Newer commands (/summon, /locate, /item, @e and more).
 - **Texture packs:** Modern Textures (newer Minecraft textures) built in, and Downloadable Content on the title screen
   that fetches Golden Days and Golden Days Alpha and converts them for 1.6.4 on your computer.
+- **Isometric screenshots:** a camera mode from the pause menu (or the I key) that shows your world from above in
+  isometric or top-down view, for screenshots up to 4 times your screen size. Rotate in 45° steps or freely, zoom,
+  move around, set the time of day and fog, cut away the ceiling over your head (Layer), and keep the game running or
+  paused while you frame the shot. The underground at the edges stays black, so it reveals no caves. Works with mouse,
+  keyboard and controller.
+- **Screenshot Gallery:** every screenshot in a grid on the title screen. Open one to view it big and zoom in, step to
+  the next and previous, copy it to the clipboard, duplicate, rename or delete it (to the Recycle Bin).
 - **Smooth single player:** the game and its built-in server tick in step, as single player did before 1.3. Every
   tick you see shows exactly one server tick, so mobs, items and projectiles move evenly and are one tick behind
   instead of three to five. The game never waits for the server, so it never runs in slow motion. Hosted worlds and

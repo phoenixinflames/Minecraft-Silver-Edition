@@ -230,7 +230,7 @@ final class McplusCuller {
         int sx = MathHelper.floor_double(cx) >> 4;
         int sy = MathHelper.floor_double(cy) >> 4;
         int sz = MathHelper.floor_double(cz) >> 4;
-        int start = McplusOptions.caveCulling ? this.slot(sx, sy, sz) : -1;
+        int start = McplusOptions.caveCulling && !McplusIso.active ? this.slot(sx, sy, sz) : -1;
         if (start < 0) {
             this.all = true; // off, or above/below the world
             return false;

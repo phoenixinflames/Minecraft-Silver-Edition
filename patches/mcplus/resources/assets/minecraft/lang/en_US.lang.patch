@@ -33,7 +33,7 @@
  lanServer.otherPlayers=Settings for Other Players
  mcoServer.title=Minecraft Online World
  
-@@ -293,9 +298,32 @@
+@@ -293,9 +298,33 @@
  key.fog=Toggle Fog
  key.sneak=Sneak
  key.playerlist=List Players
@@ -54,6 +54,7 @@
 +key.mcplus.fullscreen=Toggle Fullscreen
 +key.mcplus.hideGui=Hide HUD
 +key.mcplus.zoom=Zoom
++key.mcplus.isometric=Isometric Screenshot
 +key.mcplus.hotbar.1=Hotbar Slot 1
 +key.mcplus.hotbar.2=Hotbar Slot 2
 +key.mcplus.hotbar.3=Hotbar Slot 3

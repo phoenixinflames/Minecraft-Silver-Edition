@@ -31,7 +31,7 @@ final class McplusOcclusion {
     }
 
     static boolean on() {
-        return McplusOptions.entityCulling;
+        return McplusOptions.entityCulling && !McplusIso.active;
     }
 
     /** Start of the entity pass: where the camera is. */

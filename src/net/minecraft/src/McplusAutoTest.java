@@ -55,8 +55,17 @@ public final class McplusAutoTest {
     private static final boolean WATER = flag("mcplus.autotest.water");
     private static final boolean BOXLIGHT = flag("mcplus.autotest.boxlight");
     private static final boolean NOTES = flag("mcplus.autotest.notes");
+    private static final boolean ISO = flag("mcplus.autotest.iso");
+    private static float isoA;
+    private static double isoX;
+    private static int isoFiles;
+    private static int isoChunks;
     private static final boolean STATS = flag("mcplus.autotest.stats");
     private static final boolean DLC = flag("mcplus.autotest.dlc");
+    private static final boolean GALLERY = flag("mcplus.autotest.gallery");
+    private static java.io.File galTest;
+    private static GuiMcplusShotView galView;
+    private static int galStep;
     private static final boolean RULES = flag("mcplus.autotest.rules");
     private static final boolean SNDRACE = flag("mcplus.autotest.sndrace");
     private static boolean rulesLce;
@@ -462,6 +471,29 @@ public final class McplusAutoTest {
 
     private static String run(EntityPlayerMP p, String command) {
         return MinecraftServer.getServer().getCommandManager().executeCommand(p, command) > 0 ? "ran" : "REFUSED";
+    }
+
+    /** Isometric test: one more screenshot, the newest n times the window's size. */
+    private static boolean isoCheck(Minecraft mc, int n) {
+        java.io.File[] fs = new java.io.File(mc.mcDataDir, "screenshots").listFiles();
+        if (fs == null || fs.length != ++isoFiles) {
+            line("iso: screenshots " + (fs == null ? 0 : fs.length) + ", wanted " + isoFiles);
+            return false;
+        }
+        java.io.File newest = fs[0];
+        for (java.io.File f : fs) {
+            if (f.lastModified() > newest.lastModified()) {
+                newest = f;
+            }
+        }
+        try {
+            java.awt.image.BufferedImage img = javax.imageio.ImageIO.read(newest);
+            line("iso: " + newest.getName() + " " + img.getWidth() + "x" + img.getHeight());
+            return img.getWidth() == mc.displayWidth * n && img.getHeight() == mc.displayHeight * n;
+        } catch (Exception e) {
+            line("iso: can't read " + newest + ": " + e);
+            return false;
+        }
     }
 
     private static void check(String what, String ran, boolean ok) {
@@ -999,12 +1031,16 @@ public final class McplusAutoTest {
                     } else if (elapsed() > 3000 && CMDS) {
                         cmdStep = -1;
                         next(930);
+                    } else if (elapsed() > 3000 && ISO) {
+                        next(990);
                     } else if (elapsed() > 3000 && NOTES) {
                         next(920);
                     } else if (elapsed() > 3000 && STATS) {
                         next(950);
                     } else if (elapsed() > 3000 && DLC) {
                         next(960);
+                    } else if (elapsed() > 3000 && GALLERY) {
+                        next(1100);
                     } else if (elapsed() > 3000 && RULES) {
                         next(970);
                     } else if (elapsed() > 3000 && BOXLIGHT) {
@@ -1918,6 +1954,137 @@ public final class McplusAutoTest {
                         phase = 9;
                     }
                     break;
+                case 1100: { // Screenshots gallery: a test picture (newest) shows first; view, next, copy, rename, delete
+                    try {
+                        java.awt.image.BufferedImage im = new java.awt.image.BufferedImage(1280, 720, java.awt.image.BufferedImage.TYPE_INT_RGB);
+                        java.awt.Graphics2D g = im.createGraphics();
+                        g.setPaint(new java.awt.GradientPaint(0, 0, java.awt.Color.ORANGE, 1280, 720, java.awt.Color.BLUE));
+                        g.fillRect(0, 0, 1280, 720);
+                        g.dispose();
+                        galTest = new java.io.File(McplusShots.dir(mc), "zz gallery test.png");
+                        javax.imageio.ImageIO.write(im, "png", galTest);
+                        galTest.setLastModified(System.currentTimeMillis() + 3600000L);
+                    } catch (Exception ex) {
+                        line("gallery: couldn't make the test picture FAIL " + ex);
+                    }
+                    GuiMcplusShots.forceLce = false;
+                    GuiMcplusShots.chosen = 0;
+                    long t0 = System.nanoTime();
+                    mc.displayGuiScreen(new GuiMcplusShots(null));
+                    GuiMcplusShots gs = (GuiMcplusShots) mc.currentScreen;
+                    line("gallery: " + gs.files().size() + " pictures listed in " + (System.nanoTime() - t0) / 1000000L + " ms, test picture first "
+                        + (gs.files().size() > 0 && gs.files().get(0).equals(galTest) ? "PASS" : "FAIL"));
+                    next(1101);
+                    break;
+                }
+                case 1101:
+                    if (elapsed() > 2500 && !wantShot && !dlcShot) {
+                        McplusShots.Pic p = McplusShots.get(galTest, McplusShots.THUMB);
+                        line("gallery: small copy loaded " + (p.tex >= 0 && p.w == 1280 ? "PASS" : "FAIL"));
+                        dlcShot = true;
+                        wantShot = true; // Java look
+                    }
+                    if (elapsed() > 3500) {
+                        dlcShot = false;
+                        GuiMcplusShots.forceLce = true;
+                        McplusController.fake = true; // the controller look: prompts above the buttons
+                        java.util.Arrays.fill(McplusController.fakeDown, false);
+                        java.util.Arrays.fill(McplusController.fakeAxes, 0.0F);
+                        mc.displayGuiScreen(new GuiMcplusShots(null));
+                        next(1102);
+                    }
+                    break;
+                case 1102:
+                    if (elapsed() > 3400 && !dlcShot) {
+                        dlcShot = true;
+                        wantShot = true; // LCE look, controller layout (after the stick was used)
+                    }
+                    if (elapsed() > 2500 && elapsed() < 3200) {
+                        McplusController.fakeAxes[3] = 1.0F; // right stick down: scrolls
+                    }
+                    if (elapsed() > 3200 && elapsed() < 4400) {
+                        McplusController.fakeAxes[3] = 0.0F;
+                    }
+                    if (elapsed() > 3500 && galStep == 0) {
+                        galStep = 1;
+                        mc.currentScreen.mcplusPadButton(McplusController.DOWN);
+                        line("gallery: D-pad goes to the buttons " + (((GuiMcplusShots) mc.currentScreen).padButton() == 0 ? "PASS" : "FAIL"));
+                    }
+                    if (elapsed() > 3700 && elapsed() < 3800) {
+                        McplusController.fakeAxes[1] = 1.0F; // left stick down: back to the pictures
+                    }
+                    if (elapsed() > 3800 && galStep == 1) {
+                        galStep = 2;
+                        McplusController.fakeAxes[1] = 0.0F;
+                        line("gallery: left stick goes back to the pictures " + (((GuiMcplusShots) mc.currentScreen).padButton() == -1 ? "PASS" : "FAIL"));
+                    }
+                    if (elapsed() > 4400) {
+                        GuiMcplusShots g = (GuiMcplusShots) mc.currentScreen;
+                        line("gallery: right stick scrolls " + (g.scrollNow() > 20.0F ? "PASS" : "FAIL " + g.scrollNow()));
+                        g.choose(0);
+                        dlcShot = false;
+                        mc.currentScreen.mcplusPadButton(McplusController.A);
+                        line("gallery: A opens the picture " + (mc.currentScreen instanceof GuiMcplusShotView ? "PASS" : "FAIL"));
+                        next(1103);
+                    }
+                    break;
+                case 1103:
+                    if (elapsed() > 1500 && !dlcShot) {
+                        McplusShots.Pic p = McplusShots.get(galTest, McplusShots.FULL);
+                        line("gallery: full picture loaded " + (p.tex >= 0 ? "PASS" : "FAIL"));
+                        dlcShot = true;
+                        wantShot = true; // the viewer
+                    }
+                    if (elapsed() > 2500) {
+                        dlcShot = false;
+                        galView = (GuiMcplusShotView) mc.currentScreen;
+                        mc.displayGuiScreen(new GuiRenameWorld(galView, mc.getIntegratedServer().getFolderName()));
+                        next(1105);
+                    }
+                    break;
+                case 1105:
+                    if (elapsed() > 1000 && !dlcShot) {
+                        dlcShot = true;
+                        wantShot = true; // Rename World in the same window
+                    }
+                    if (elapsed() > 2000) {
+                        dlcShot = false;
+                        mc.displayGuiScreen(new GuiMcplusShotRename(galView, galTest));
+                        next(1104);
+                    }
+                    break;
+                case 1104:
+                    if (elapsed() > 1000 && !dlcShot) {
+                        dlcShot = true;
+                        wantShot = true; // the rename window
+                    }
+                    if (elapsed() > 2000) {
+                        dlcShot = false;
+                        mc.displayGuiScreen(galView);
+                        GuiMcplusShotView v = galView;
+                        v.mcplusPadButton(McplusController.RB);
+                        boolean moved = GuiMcplusShots.chosen == 1;
+                        v.mcplusPadButton(McplusController.LB);
+                        line("gallery: RB/LB next and back " + (moved && GuiMcplusShots.chosen == 0 ? "PASS" : "FAIL"));
+                        v.actionPerformed((GuiButton) v.buttonList.get(3)); // Duplicate
+                        java.io.File copy = new java.io.File(galTest.getParentFile(), "zz gallery test (copy).png");
+                        line("gallery: Duplicate " + (copy.exists() ? "PASS" : "FAIL"));
+                        line("gallery: bad name refused " + (McplusShots.badName(copy, "a/b") != null && McplusShots.badName(copy, "zz gallery test") != null ? "PASS" : "FAIL"));
+                        java.io.File ren = McplusShots.rename(copy, "zz gallery renamed");
+                        line("gallery: Rename " + (ren != null && ren.exists() && !copy.exists() ? "PASS" : "FAIL"));
+                        line("gallery: Delete to the Recycle Bin " + (ren != null && McplusShots.recycle(ren) ? "PASS" : "FAIL"));
+                        v.mcplusPadButton(McplusController.B);
+                        line("gallery: B back to the grid " + (mc.currentScreen instanceof GuiMcplusShots ? "PASS" : "FAIL"));
+                        mc.currentScreen.mcplusPadButton(McplusController.B);
+                        McplusShots.forget(galTest);
+                        galTest.delete();
+                        GuiMcplusShots.forceLce = false;
+                        McplusController.fake = false;
+                        write(mc);
+                        mc.shutdown();
+                        phase = 9;
+                    }
+                    break;
                 case 960: { // Downloadable Content: Golden Days fetched and translated into the cache (the player's packs untouched)
                     mc.displayGuiScreen(new GuiMcplusDlc(null));
                     dlcTest = new java.io.File(mc.mcDataDir, "mcplus-cache/dlc/test.zip");
@@ -2048,6 +2215,146 @@ public final class McplusAutoTest {
                     }
                     break;
                 }
+                case 990: { // isometric screenshots: pause menu button, pad flicks, sticks, triggers, A, B
+                    GuiIngameMenu menu = new GuiIngameMenu();
+                    mc.displayGuiScreen(menu);
+                    boolean has = false;
+                    for (Object o : menu.buttonList) {
+                        has |= ((GuiButton) o).id == 71 && "Isometric Screenshot".equals(((GuiButton) o).displayString);
+                    }
+                    line("iso: pause menu button " + (has ? "PASS" : "FAIL"));
+                    McplusController.fake = true;
+                    java.util.Arrays.fill(McplusController.fakeDown, false);
+                    java.util.Arrays.fill(McplusController.fakeAxes, 0.0F);
+                    mc.displayGuiScreen(new GuiMcplusIso(menu));
+                    next(991);
+                    break;
+                }
+                case 991:
+                    if (elapsed() < 2500) {
+                        break;
+                    }
+                    line("iso: mode on, player shown by default " + (McplusIso.active && mc.gameSettings.thirdPersonView == 1 ? "PASS" : "FAIL"));
+                    line("iso: paused " + (mc.currentScreen.doesGuiPauseGame() ? "PASS" : "FAIL") + ", area " + (McplusIso.areaX1 - McplusIso.areaX0) + "x" + (McplusIso.areaZ1 - McplusIso.areaZ0));
+                    isoChunks = (McplusIso.areaX1 - McplusIso.areaX0) * (McplusIso.areaZ1 - McplusIso.areaZ0) / 256;
+                    McplusController.markUsed();
+                    wantShot = true; // the screen with its panel and pad prompts
+                    isoA = McplusIso.targetYaw;
+                    McplusController.fakeAxes[2] = 1.0F; // right stick flicked right
+                    next(992);
+                    break;
+                case 992:
+                    if (elapsed() < 600) {
+                        break;
+                    }
+                    McplusController.fakeAxes[2] = 0.0F;
+                    line("iso: right stick flick turns a step (45) " + (McplusIso.targetYaw == isoA + 45.0F ? "PASS" : "FAIL " + isoA + " -> " + McplusIso.targetYaw));
+                    next(993);
+                    break;
+                case 993:
+                    McplusController.fakeAxes[3] = elapsed() < 300 ? 0.0F : -1.0F; // back to the middle, then flicked up: top down
+                    if (elapsed() < 900) {
+                        break;
+                    }
+                    McplusController.fakeAxes[3] = 0.0F;
+                    line("iso: flick up goes top down " + (McplusIso.targetPitch == McplusIso.TOP_TILT ? "PASS" : "FAIL " + McplusIso.targetPitch));
+                    isoA = McplusIso.zoom;
+                    isoX = McplusIso.cx + McplusIso.cz;
+                    McplusController.fakeDown[McplusController.RT] = true;
+                    McplusController.fakeAxes[0] = 1.0F;
+                    next(994);
+                    break;
+                case 994: {
+                    if (elapsed() < 800) {
+                        break;
+                    }
+                    McplusController.fakeDown[McplusController.RT] = false;
+                    McplusController.fakeAxes[0] = 0.0F;
+                    line("iso: RT zooms in " + (McplusIso.zoom < isoA ? "PASS" : "FAIL " + isoA + " -> " + McplusIso.zoom));
+                    line("iso: left stick moves " + (McplusIso.cx + McplusIso.cz != isoX ? "PASS" : "FAIL"));
+                    McplusIso.zoomBy(mc, 2.5F);
+                    McplusIso.tiltTo(McplusIso.ISO_TILT);
+                    McplusIso.scale = 1;
+                    String[] f = new java.io.File(mc.mcDataDir, "screenshots").list();
+                    isoFiles = f == null ? 0 : f.length;
+                    next(995);
+                    break;
+                }
+                case 995:
+                    if (elapsed() < 1500) {
+                        break;
+                    }
+                    if (isoFiles >= 0 && elapsed() < 1800) { // the pad's A on Take Screenshot
+                        GuiMcplusIso s = (GuiMcplusIso) mc.currentScreen;
+                        for (Object o : s.buttonList) {
+                            GuiButton b = (GuiButton) o;
+                            if (b.id == 11) {
+                                s.mcplusPadClick(b.xPosition + 10, b.yPosition + 10, 0, true);
+                                s.mcplusPadClick(b.xPosition + 10, b.yPosition + 10, 0, false);
+                            }
+                        }
+                        isoFiles = -1 - isoFiles; // pressed once
+                    }
+                    if (elapsed() < 5000) {
+                        break;
+                    }
+                    isoFiles = -1 - isoFiles;
+                    line("iso: Take Screenshot saves a 1x picture " + (isoCheck(mc, 1) ? "PASS" : "FAIL"));
+                    McplusIso.scale = 2;
+                    McplusIso.time = 1000L; // Day, client only
+                    McplusIso.fog = 0; // the black edges show
+                    McplusIso.showPlayer = true;
+                    McplusIso.applyPlayer(mc);
+                    McplusIso.setLayer(mc, true);
+                    int isoSky = mc.theWorld.getTopSolidOrLiquidBlock(MathHelper.floor_double(mc.thePlayer.posX), MathHelper.floor_double(mc.thePlayer.posZ));
+                    boolean open = isoSky <= mc.thePlayer.boundingBox.minY + 0.5;
+                    line("iso: layer " + (open ? "nothing cut in the open " + (!McplusIso.layer() ? "PASS" : "FAIL at " + McplusIso.cutY)
+                        : "cut at y " + McplusIso.cutY + " " + (McplusIso.cutY > mc.thePlayer.boundingBox.minY ? "PASS" : "FAIL")));
+                    line("iso: shown area while paused " + isoChunks + " -> " + (McplusIso.areaX1 - McplusIso.areaX0) * (McplusIso.areaZ1 - McplusIso.areaZ0) / 256 + " chunks (square of loaded columns)");
+                    GuiMcplusIso gs = (GuiMcplusIso) mc.currentScreen;
+                    for (Object o : gs.buttonList) {
+                        if (((GuiButton) o).id == 8) {
+                            gs.actionPerformed((GuiButton) o);
+                        }
+                    }
+                    line("iso: Game button runs the game " + (!gs.doesGuiPauseGame() ? "PASS" : "FAIL"));
+                    for (Object o : gs.buttonList) {
+                        if (((GuiButton) o).id == 8) {
+                            gs.actionPerformed((GuiButton) o);
+                        }
+                    }
+                    McplusIso.setLayer(mc, false);
+                    McplusIso.zoom = McplusIso.maxZoom(mc); // the whole loaded area: fog round the middle, black edges
+                    McplusController.fake = false;
+                    next(9951);
+                    break;
+                case 9951:
+                    if (elapsed() == 0 || elapsed() < 4000) { // the chunks rebuild without the cut blocks
+                        break;
+                    }
+                    ((GuiMcplusIso) mc.currentScreen).keyTyped(' ', 57);
+                    next(996);
+                    break;
+                case 996:
+                    if (elapsed() < 6000) {
+                        break;
+                    }
+                    if (isoFiles >= 0) {
+                        line("iso: 2x picture is twice the window " + (isoCheck(mc, 2) ? "PASS" : "FAIL"));
+                        isoFiles = -1;
+                    }
+                    McplusController.fake = true;
+                    McplusController.fakeDown[McplusController.B] = elapsed() < 6300;
+                    if (elapsed() < 7000) {
+                        break;
+                    }
+                    line("iso: layer off again after leaving " + (!McplusIso.layer() ? "PASS" : "FAIL"));
+                    line("iso: B goes back to the pause menu, mode off " + (!McplusIso.active && mc.currentScreen instanceof GuiIngameMenu ? "PASS" : "FAIL " + mc.currentScreen));
+                    McplusController.fake = false;
+                    write(mc);
+                    mc.shutdown();
+                    phase = 9;
+                    break;
                 case 920: { // notes: the pause menu's button, typing, Done, and reading it back
                     mc.displayGuiScreen(new GuiIngameMenu());
                     wantShot = true;

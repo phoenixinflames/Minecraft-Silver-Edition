@@ -31,6 +31,7 @@
 !/src/net/minecraft/src/GuiMcplusDlc.java
 !/src/net/minecraft/src/GuiMcplusGameRules.java
 !/src/net/minecraft/src/GuiMcplusHostOptions.java
+!/src/net/minecraft/src/GuiMcplusIso.java
 !/src/net/minecraft/src/GuiMcplusKeyboard.java
 !/src/net/minecraft/src/GuiMcplusNotes.java
 !/src/net/minecraft/src/GuiMcplusOptions.java
@@ -38,6 +39,9 @@
 !/src/net/minecraft/src/GuiMcplusPlayerActions.java
 !/src/net/minecraft/src/GuiMcplusPlayers.java
 !/src/net/minecraft/src/GuiMcplusResourcePacks.java
+!/src/net/minecraft/src/GuiMcplusShotRename.java
+!/src/net/minecraft/src/GuiMcplusShotView.java
+!/src/net/minecraft/src/GuiMcplusShots.java
 !/src/net/minecraft/src/GuiMcplusSplash.java
 !/src/net/minecraft/src/GuiMcplusSync.java
 !/src/net/minecraft/src/GuiMcplusSyncAsk.java
@@ -77,6 +81,8 @@
 !/src/net/minecraft/src/McplusGuiSS.java
 !/src/net/minecraft/src/McplusInvTools.java
 !/src/net/minecraft/src/McplusInventorySorter.java
+!/src/net/minecraft/src/McplusIso.java
+!/src/net/minecraft/src/McplusIsoFog.java
 !/src/net/minecraft/src/McplusLabels.java
 !/src/net/minecraft/src/McplusLagometer.java
 !/src/net/minecraft/src/McplusLandingBlocks.java
@@ -102,6 +108,7 @@
 !/src/net/minecraft/src/McplusRoles.java
 !/src/net/minecraft/src/McplusScreenshotClip.java
 !/src/net/minecraft/src/McplusShaders.java
+!/src/net/minecraft/src/McplusShots.java
 !/src/net/minecraft/src/McplusSkyFog.java
 !/src/net/minecraft/src/McplusSortTest.java
 !/src/net/minecraft/src/McplusStepSlider.java

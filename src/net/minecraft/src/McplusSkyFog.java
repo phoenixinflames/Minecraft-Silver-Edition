@@ -54,7 +54,7 @@ public final class McplusSkyFog {
     static boolean smooth(Minecraft mc) {
         return McplusOptions.skyFog && !broken && McplusOptions.fog != 3 && mc.gameSettings.renderDistance < 2
             && mc.theWorld != null && mc.theWorld.provider.isSurfaceWorld() && mc.displayWidth > 0 && mc.displayHeight > 0
-            && !mc.gameSettings.anaglyph;
+            && !mc.gameSettings.anaglyph && !McplusIso.active;
     }
 
     /** Right after the sky and the clouds drawn before the terrain: remember the depth (what to leave alone). */

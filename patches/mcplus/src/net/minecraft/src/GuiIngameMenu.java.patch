@@ -1,6 +1,6 @@
 --- a/src/net/minecraft/src/GuiIngameMenu.java
 +++ b/src/net/minecraft/src/GuiIngameMenu.java
-@@ -8,20 +8,42 @@
+@@ -8,20 +8,44 @@
      public void initGui() {
          this.updateCounter2 = 0;
          this.buttonList.clear();
@@ -25,20 +25,22 @@
 +        if (notes > 0) {
 +            this.buttonList.add(new GuiButton(70, x, y + 72, "Notes"));
 +        }
-+        this.buttonList.add(new GuiButton(0, x, y + 72 + notes, I18n.getString("menu.options")));
++        // mcplus: Isometric Screenshot after Statistics/Notes
++        this.buttonList.add(new GuiButton(71, x, y + 72 + notes, "Isometric Screenshot"));
++        this.buttonList.add(new GuiButton(0, x, y + 96 + notes, I18n.getString("menu.options")));
          GuiButton var3;
 -        this.buttonList.add(var3 = new GuiButton(7, this.width / 2 + 2, this.height / 4 + 96 + var1, 98, 20, I18n.getString("menu.shareToLan")));
 -        this.buttonList.add(new GuiButton(5, this.width / 2 - 100, this.height / 4 + 48 + var1, 98, 20, I18n.getString("gui.achievements")));
 -        this.buttonList.add(new GuiButton(6, this.width / 2 + 2, this.height / 4 + 48 + var1, 98, 20, I18n.getString("gui.stats")));
 -        var3.enabled = this.mc.isSingleplayer() && !this.mc.getIntegratedServer().getPublic();
-+        this.buttonList.add(var3 = new GuiButton(7, x, y + 96 + notes, I18n.getString("menu.shareToLan")));
++        this.buttonList.add(var3 = new GuiButton(7, x, y + 120 + notes, I18n.getString("menu.shareToLan")));
 +        // mcplus: while hosted, the same button asks whether to stop hosting
 +        var3.enabled = this.mc.isSingleplayer();
 +    }
 +
 +    /** mcplus: how many buttons the menu has. */
 +    private int mcplusButtons() {
-+        return McplusRoles.known() ? 7 : 6;
++        return McplusRoles.known() ? 8 : 7;
 +    }
 +
 +    /** mcplus: answer to "Stop hosting your world?". */
@@ -52,7 +54,7 @@
      }
  
      @Override
-@@ -46,13 +68,21 @@
+@@ -46,13 +70,24 @@
                  this.mc.sndManager.resumeAllSounds();
                  break;
              case 5:
@@ -62,6 +64,9 @@
              case 6:
                  this.mc.displayGuiScreen(new GuiStats(this, this.mc.statFileWriter));
                  break;
++            case 71:
++                this.mc.displayGuiScreen(new GuiMcplusIso(this));
++                break;
 +            case 70:
 +                this.mc.displayGuiScreen(new GuiMcplusNotes(this));
 +                break;
@@ -76,7 +81,7 @@
          }
      }
  
-@@ -62,10 +92,54 @@
+@@ -62,10 +97,54 @@
          this.updateCounter++;
      }
  
