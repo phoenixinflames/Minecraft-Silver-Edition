@@ -90,15 +90,46 @@
          } catch (Throwable var5) {
              CrashReport var3 = CrashReport.makeCrashReport(var5, "Loading entity NBT");
              CrashReportCategory var4 = var3.makeCategory("Entity being loaded");
-@@ -1229,6 +1268,11 @@
+@@ -1145,7 +1184,9 @@
+             this.onUpdate();
+             if (this.ridingEntity != null) {
+                 this.ridingEntity.updateRiderPosition();
+-                this.entityRiderYawDelta = this.entityRiderYawDelta + (this.ridingEntity.rotationYaw - this.ridingEntity.prevRotationYaw);
++                boolean mcplusCart = this.worldObj.isRemote && this.ridingEntity instanceof EntityMinecart; // mcplus: MC-201
++                this.entityRiderYawDelta = this.entityRiderYawDelta + (mcplusCart ? McplusCartView.turn(this.ridingEntity)
++                    : this.ridingEntity.rotationYaw - this.ridingEntity.prevRotationYaw);
+                 this.entityRiderPitchDelta = this.entityRiderPitchDelta + (this.ridingEntity.rotationPitch - this.ridingEntity.prevRotationPitch);
+ 
+                 while (this.entityRiderYawDelta >= 180.0) {
+@@ -1184,6 +1225,9 @@
+                 }
+ 
+                 this.entityRiderYawDelta -= var1;
++                if (mcplusCart) {
++                    this.rotationYaw = (float)(this.rotationYaw + var1); // mcplus: MC-201, this line was missing
++                }
+                 this.entityRiderPitchDelta -= var3;
+             }
+         }
+@@ -1206,6 +1250,9 @@
+     public void mountEntity(Entity var1) {
+         this.entityRiderPitchDelta = 0.0;
+         this.entityRiderYawDelta = 0.0;
++        if (this.worldObj.isRemote) {
++            McplusCartView.reset(); // mcplus: getting on a cart again starts fresh
++        }
+         if (var1 == null) {
+             if (this.ridingEntity != null) {
+                 this.setLocationAndAngles(
+@@ -1228,6 +1275,11 @@
+             var1.riddenByEntity = this;
          }
      }
- 
++
 +    /** mcplus (client, lockstep): the server's position for this tick, put in place after the entity's own update. */
 +    boolean mcplusMoving;
 +    double mcplusMoveX, mcplusMoveY, mcplusMoveZ;
 +    float mcplusMoveYaw, mcplusMovePitch;
-+
+ 
      public void setPositionAndRotation2(double var1, double var3, double var5, float var7, float var8, int var9) {
          this.setPosition(var1, var3, var5);
-         this.setRotation(var7, var8);

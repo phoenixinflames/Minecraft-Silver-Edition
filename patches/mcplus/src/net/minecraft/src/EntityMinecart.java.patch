@@ -1,6 +1,57 @@
 --- a/src/net/minecraft/src/EntityMinecart.java
 +++ b/src/net/minecraft/src/EntityMinecart.java
-@@ -735,7 +735,7 @@
+@@ -252,7 +252,9 @@
+                 if (var8 == Block.railActivator.blockID) {
+                     this.onActivatorRailPass(var18, var20, var21, (var9 & 8) != 0);
+                 }
++                this.mcplusExtraRailSteps(var4, var6);
+             } else {
++                this.mcplusCartCarry = 0.0F;
+                 this.func_94088_b(var4);
+             }
+ 
+@@ -295,6 +297,40 @@
+     }
+ 
+     public void onActivatorRailPass(int var1, int var2, int var3, boolean var4) {
++    }
++
++    /** mcplus: the y of the rail a cart is on (its own block, or the one below as vanilla checks). */
++    static int mcplusRailY(Entity c) {
++        int y = MathHelper.floor_double(c.posY);
++        return BlockRailBase.isRailBlockAt(c.worldObj, MathHelper.floor_double(c.posX), y - 1, MathHelper.floor_double(c.posZ)) ? y - 1 : y;
++    }
++
++    /** mcplus: Minecart Speed carried over between ticks (1.25x = an extra step every 4th tick). */
++    private float mcplusCartCarry;
++
++    /**
++     * mcplus: Minecart Speed (McplusCartSpeed): the rail step again, as many extra times as the rule asks this tick.
++     * Each step is a vanilla one, so corners, slopes, powered and detector rails all work as usual, just sooner.
++     */
++    private void mcplusExtraRailSteps(double var4, double var6) {
++        this.mcplusCartCarry += McplusCartSpeed.of(this.worldObj) - 1.0F;
++        while (this.mcplusCartCarry >= 1.0F) {
++            this.mcplusCartCarry -= 1.0F;
++            this.doBlockCollisions();
++            int x = MathHelper.floor_double(this.posX);
++            int y = mcplusRailY(this);
++            int z = MathHelper.floor_double(this.posZ);
++            int id = this.worldObj.getBlockId(x, y, z);
++            if (this.isDead || !BlockRailBase.isRailBlock(id)) {
++                this.mcplusCartCarry = 0.0F;
++                return;
++            }
++            int meta = this.worldObj.getBlockMetadata(x, y, z);
++            this.updateOnTrack(x, y, z, var4, var6, id, meta);
++            if (id == Block.railActivator.blockID) {
++                this.onActivatorRailPass(x, y, z, (meta & 8) != 0);
++            }
++        }
+     }
+ 
+     protected void func_94088_b(double var1) {
+@@ -735,7 +771,7 @@
          this.minecartZ = var5;
          this.minecartYaw = var7;
          this.minecartPitch = var8;

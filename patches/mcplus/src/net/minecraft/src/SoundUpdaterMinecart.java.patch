@@ -1,0 +1,46 @@
+--- a/src/net/minecraft/src/SoundUpdaterMinecart.java
++++ b/src/net/minecraft/src/SoundUpdaterMinecart.java
+@@ -17,6 +17,7 @@
+         this.theSoundManager = var1;
+         this.theMinecart = var2;
+         this.thePlayer = var3;
++        this.minecartSoundPitch = 1.0F; // mcplus
+     }
+ 
+     @Override
+@@ -64,13 +65,8 @@
+         }
+ 
+         if (this.minecartIsMoving) {
+-            if (this.minecartSoundPitch < 1.0F) {
+-                this.minecartSoundPitch += 0.0025F;
+-            }
+-
+-            if (this.minecartSoundPitch > 1.0F) {
+-                this.minecartSoundPitch = 1.0F;
+-            }
++            // mcplus: full pitch at once (vanilla crept up from 0 over 20 seconds, so a pushed cart sounded slowed down)
++            this.minecartSoundPitch = 1.0F;
+ 
+             float var10 = MathHelper.clamp_float((float)this.minecartSpeed, 0.0F, 4.0F) / 4.0F;
+             this.minecartRideSoundVolume = 0.0F + var10 * 0.75F;
+@@ -78,7 +74,7 @@
+             this.minecartMoveSoundVolume = 0.0F + var10 * 0.7F;
+         } else if (var4) {
+             this.minecartMoveSoundVolume = 0.0F;
+-            this.minecartSoundPitch = 0.0F;
++            this.minecartSoundPitch = 1.0F; // mcplus: was 0, and the next start played one tick at pitch 0
+             this.minecartRideSoundVolume = 0.0F;
+         }
+ 
+@@ -101,7 +97,9 @@
+             if (this.playerSPRidingMinecart) {
+                 this.theSoundManager.updateSoundLocation(this.thePlayer, this.theMinecart);
+             }
+-        } else {
++        } else if (!var1) {
++            // mcplus: only once both are quiet; vanilla also came here on the tick a sound started and stopped it
++            // again, so the sound stuttered for a while after getting into a moving cart
+             if (this.theSoundManager.isEntitySoundPlaying(this.theMinecart)) {
+                 this.theSoundManager.stopEntitySound(this.theMinecart);
+             }

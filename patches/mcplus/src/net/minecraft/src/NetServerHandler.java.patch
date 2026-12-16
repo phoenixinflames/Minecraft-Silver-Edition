@@ -60,7 +60,35 @@
                      ChatMessageComponent var5 = ChatMessageComponent.createFromTranslationWithSubstitutions(
                          "chat.type.text", this.playerEntity.getTranslatedEntityName(), var2
                      );
-@@ -783,6 +794,14 @@
+@@ -560,6 +571,16 @@
+         return this.netManager.packetSize();
+     }
+ 
++    /** mcplus: squared distance from the player's eyes to the nearest point of the entity's box. */
++    private double mcplusReachSq(Entity e) {
++        double x = this.playerEntity.posX, y = this.playerEntity.posY + this.playerEntity.getEyeHeight(), z = this.playerEntity.posZ;
++        AxisAlignedBB b = e.boundingBox;
++        double dx = Math.max(0.0, Math.max(b.minX - x, x - b.maxX));
++        double dy = Math.max(0.0, Math.max(b.minY - y, y - b.maxY));
++        double dz = Math.max(0.0, Math.max(b.minZ - z, z - b.maxZ));
++        return dx * dx + dy * dy + dz * dz;
++    }
++
+     @Override
+     public void handleUseEntity(Packet7UseEntity var1) {
+         WorldServer var2 = this.mcServer.worldServerForDimension(this.playerEntity.dimension);
+@@ -572,7 +593,9 @@
+                 var5 = 9.0;
+             }
+ 
+-            if (this.playerEntity.getDistanceSqToEntity(var3) < var5) {
++            // mcplus: MC-14165/15548/14518, the client measures reach from the eyes to the edge of the mob,
++            // vanilla's server from feet to feet, so far leads, feeding and mounting showed but didn't happen
++            if (this.mcplusReachSq(var3) < (var4 ? 49.0 : 16.0) || this.playerEntity.getDistanceSqToEntity(var3) < var5) {
+                 if (var1.isLeftClick == 0) {
+                     this.playerEntity.interactWith(var3);
+                 } else if (var1.isLeftClick == 1) {
+@@ -783,6 +806,14 @@
  
      @Override
      public void handleCustomPayload(Packet250CustomPayload var1) {

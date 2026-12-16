@@ -181,6 +181,11 @@ def game_jar():
         # a changed class reaches into a neighbour (private in Mojang's build), or the other way round
         print("also shipping", ", ".join(sorted(more)))
         ship |= more
+    sys.path.insert(0, os.path.join(root, "tools"))
+    import field_clash
+    bad = field_clash.clashes(vanilla_jar(), shipped)
+    if bad:
+        sys.exit("fields that hide Mojang's after renaming (rename ours):\n" + "\n".join(bad))
     entries = {}
     npatch = nnew = 0
     for n in sorted(ship):

@@ -12,8 +12,9 @@ import org.lwjgl.opengl.GLSync;
  */
 final class McplusFrameLimit {
     private static final int FRAMES = Integer.getInteger("mcplus.framesahead", 8);
-    private static final GLSync[] FENCES = new GLSync[Math.max(1, FRAMES)];
-    private static int next;
+    /** Fewer with VSync: every queued frame there is a whole monitor refresh of input delay. */
+    private static final int VSYNC_FRAMES = 2;
+    private static final java.util.ArrayDeque<GLSync> FENCES = new java.util.ArrayDeque<GLSync>();
     private static Boolean supported;
     /** Time spent waiting in the last frame (ns), for the debug output. */
     static long waitedNs;
@@ -21,7 +22,7 @@ final class McplusFrameLimit {
     private McplusFrameLimit() {}
 
     /** Right after the buffer swap. */
-    static void afterSwap() {
+    static void afterSwap(boolean vsync) {
         waitedNs = 0L;
         if (supported == null) {
             supported = GLContext.getCapabilities().OpenGL32 && FRAMES > 0;
@@ -29,15 +30,16 @@ final class McplusFrameLimit {
         if (!supported) {
             return;
         }
-        FENCES[next] = GL32.glFenceSync(GL32.GL_SYNC_GPU_COMMANDS_COMPLETE, 0);
-        next = (next + 1) % FENCES.length;
-        GLSync old = FENCES[next];
-        if (old != null) {
-            long t0 = System.nanoTime();
-            GL32.glClientWaitSync(old, GL32.GL_SYNC_FLUSH_COMMANDS_BIT, 500000000L);
+        FENCES.add(GL32.glFenceSync(GL32.GL_SYNC_GPU_COMMANDS_COMPLETE, 0));
+        int ahead = vsync ? VSYNC_FRAMES : FRAMES - 1;
+        long t0 = System.nanoTime();
+        while (FENCES.size() > ahead) {
+            GLSync old = FENCES.poll();
+            // at most 50 ms: when the window gains or loses focus the driver can hold old frames back, and
+            // waiting the full half second each time froze the game (and the pointer over it) on every alt-tab
+            GL32.glClientWaitSync(old, GL32.GL_SYNC_FLUSH_COMMANDS_BIT, 50000000L);
             GL32.glDeleteSync(old);
-            FENCES[next] = null;
-            waitedNs = System.nanoTime() - t0;
         }
+        waitedNs = System.nanoTime() - t0;
     }
 }

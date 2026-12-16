@@ -1,0 +1,49 @@
+--- a/src/net/minecraft/src/ImageBufferDownload.java
++++ b/src/net/minecraft/src/ImageBufferDownload.java
+@@ -8,6 +8,12 @@
+     private int[] imageData;
+     private int imageWidth;
+     private int imageHeight;
++    /** mcplus: whose skin this is (null: not a player skin). */
++    private final String mcplusName;
++
++    public ImageBufferDownload(String name) {
++        this.mcplusName = name;
++    }
+ 
+     @Override
+     public BufferedImage parseUserSkin(BufferedImage var1) {
+@@ -15,16 +21,29 @@
+             return null;
+         }
+ 
++        // mcplus: modern square skins (separate left arm and leg, outer layers) are kept whole; 1.6.4 cut them to 64x32
++        boolean modern = var1.getWidth() == var1.getHeight();
+         this.imageWidth = 64;
+-        this.imageHeight = 32;
++        this.imageHeight = modern ? 64 : 32;
+         BufferedImage var2 = new BufferedImage(this.imageWidth, this.imageHeight, 2);
+         Graphics var3 = var2.getGraphics();
+-        var3.drawImage(var1, 0, 0, null);
++        if (var1.getWidth() == 64) {
++            var3.drawImage(var1, 0, 0, null);
++        } else {
++            var3.drawImage(var1, 0, 0, this.imageWidth, this.imageHeight, null); // HD skins scaled down
++        }
+         var3.dispose();
+         this.imageData = ((DataBufferInt)var2.getRaster().getDataBuffer()).getData();
+         this.setAreaOpaque(0, 0, 32, 16);
+-        this.setAreaTransparent(32, 0, 64, 32);
+-        this.setAreaOpaque(0, 16, 64, 32);
++        if (modern) {
++            this.setAreaTransparent(32, 0, 64, 16);
++            this.setAreaOpaque(0, 16, 64, 32);
++            this.setAreaOpaque(16, 48, 48, 64);
++        } else {
++            this.setAreaTransparent(32, 0, 64, 32);
++            this.setAreaOpaque(0, 16, 64, 32);
++        }
++        McplusSkinModels.skinLoaded(this.mcplusName, this.imageData, this.imageWidth, this.imageHeight);
+         return var2;
+     }
+ 

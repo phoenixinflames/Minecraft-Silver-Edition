@@ -1,0 +1,11 @@
+--- a/src/net/minecraft/src/AbstractClientPlayer.java
++++ b/src/net/minecraft/src/AbstractClientPlayer.java
+@@ -39,7 +39,7 @@
+     }
+ 
+     public static ThreadDownloadImageData getDownloadImageSkin(ResourceLocation var0, String var1) {
+-        return getDownloadImage(var0, getSkinUrl(var1), locationStevePng, new ImageBufferDownload());
++        return getDownloadImage(var0, getSkinUrl(var1), locationStevePng, new ImageBufferDownload(StringUtils.stripControlCodes(var1))); // mcplus: knows whose skin
+     }
+ 
+     public static ThreadDownloadImageData getDownloadImageCape(ResourceLocation var0, String var1) {

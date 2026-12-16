@@ -29,6 +29,9 @@ Launcher gets Minecraft for your signed-in account and the game patches it in me
   - Simulation distance.
 - **Graphics:**
   - Render distance up to 32 chunks, and borderless fullscreen.
+  - Low Latency VSync: less input delay with VSync on.
+  - Modern skins: both arms and legs and the outer layers, shown in 3D up close (3D Skin Layers).
+  - Modern Horse Model: horses, donkeys and mules with the newer look.
   - Mipmaps with anisotropic filtering, gamma, and antialiasing that switches live: fast FXAA and SMAA (which also
     smooth leaves and grass) or MSAA Low/Medium/High.
   - Mob Distance: see mobs up to 4 times further away.
@@ -57,7 +60,7 @@ Launcher gets Minecraft for your signed-in account and the game patches it in me
   - World types: Alpha 1.1.2 (with its monoliths) and Beta 1.7.3 terrain, and Legacy Console island sizes; Beta Grass
     Colours for normal worlds.
   - Game Rules when creating a world, with presets (Default, Ultra Easy, Beta) and extra rules: Beta Food, No Sprinting,
-    No Experience and No Blocking.
+    No Experience, No Blocking and Minecart Speed (up to 4 times faster).
   - Newer commands (/summon, /locate, /item, @e and more).
 - **Texture packs:** Modern Textures (newer Minecraft textures) built in, and Downloadable Content on the title screen
   that fetches Golden Days and Golden Days Alpha and converts them for 1.6.4 on your computer.
@@ -137,6 +140,8 @@ Launcher gets Minecraft for your signed-in account and the game patches it in me
 | MC-3973 | Silk Touch on a lit redstone lamp gives a normal lamp, not a lit one |
 | MC-4150 | Baby zombies drop loot and experience |
 | MC-4973 | Zombie pigmen from nether portals obey the doMobSpawning rule |
+| MC-5550 | After /time set night you can sleep straight away |
+| MC-9686 | Breaking and placing at the same moment no longer leaves a block floating in the air |
 | MC-10077 | Nether portals light when obsidian frames exist on both axes |
 | MC-10257 | Pigmen made by lightning hold a sword |
 | MC-11027, MC-15688 | Axes speed up wooden slabs instead of stone slabs |
@@ -144,6 +149,8 @@ Launcher gets Minecraft for your signed-in account and the game patches it in me
 | MC-12731 | Editing or deleting a LAN world entry no longer crashes |
 | MC-12769 | /help with a page number out of range says so instead of "unknown command" |
 | MC-12913 | /weather with a bad name no longer resets the weather timers |
+| MC-13565 | Newly crafted fireworks stack with older ones |
+| MC-14165, MC-14518, MC-15548 | Leads, feeding animals and getting on horses from a few blocks away work (they only looked like they did) |
 | MC-14865 | Carpets burn (they were fireproof) |
 | MC-16435 | Boats break lily pads instead of breaking themselves |
 | MC-22927 | Animals no longer panic forever after being hit |
@@ -155,10 +162,14 @@ Launcher gets Minecraft for your signed-in account and the game patches it in me
 | MC-29088 | Shearing a mooshroom plays the shear sound |
 | MC-29279 | Blue wither skulls no longer destroy command blocks |
 | MC-29321 | Music discs follow the Sound volume, not Music |
+| MC-29424 | Other players see you in the right place after a Nether portal |
 | MC-30070 | TNT no longer destroys flowing lava |
 | MC-31031 | Spawn eggs work on lava |
 
 **Other fixes:**
+- Riding a minecart, your view turns with the cart round corners again (MC-201, broken since 1.3.1).
+- Extra hearts from gear or effects are no longer lost when a world loads (MC-17876).
+- Minecart sounds stuttering or starting slowed down.
 - Black patches of darkness under overhangs, lakes and in the distance (sky light is completed once a chunk's neighbours exist).
 - Blocks you mined coming back when the server lags; rubber-banding in single player.
 - Mobs and items shown in slightly wrong places in single player (positions are now exact); jittery mobs when walking past or hitting them.

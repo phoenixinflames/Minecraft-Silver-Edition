@@ -15,7 +15,8 @@ class GuiMcplusNotes extends GuiScreen {
     private int cursor, scroll, ticks;
     /** Where a selection starts (it ends at the cursor); -1 for none. */
     private int sel = -1;
-    private int px, py, w, h, rows;
+    /** The page (long names: after renaming for release, short ones like h could hide the screen's own width and height). */
+    private int pageX, pageY, pageW, pageH, rows;
     /** The lines as drawn: {start, end} in text (the newline or the space wrapped at is left out). */
     private final List<int[]> lines = new ArrayList<int[]>();
 
@@ -26,13 +27,13 @@ class GuiMcplusNotes extends GuiScreen {
     @Override
     public void initGui() {
         Keyboard.enableRepeatEvents(true);
-        this.w = Math.min(440, this.width - 20); // mcplus: bigger page (was 320 x 220)
-        this.h = Math.min(300, this.height - 40);
-        this.px = (this.width - this.w) / 2;
-        this.py = (this.height - this.h) / 2 - 6;
-        this.rows = (this.h - 24 - 28 - PAD * 2 + 2) / LINE;
+        this.pageW = Math.min(440, this.width - 20); // mcplus: bigger page (was 320 x 220)
+        this.pageH = Math.min(300, this.height - 40);
+        this.pageX = (this.width - this.pageW) / 2;
+        this.pageY = (this.height - this.pageH) / 2 - 6;
+        this.rows = (this.pageH - 24 - 28 - PAD * 2 + 2) / LINE;
         this.buttonList.clear();
-        this.buttonList.add(new GuiButton(0, this.width / 2 - 50, this.py + this.h - 26, 100, 20, I18n.getString("gui.done")));
+        this.buttonList.add(new GuiButton(0, this.width / 2 - 50, this.pageY + this.pageH - 26, 100, 20, I18n.getString("gui.done")));
         this.wrap();
         if (!this.loaded) {
             McplusNotes.ask(this.mc);
@@ -66,7 +67,7 @@ class GuiMcplusNotes extends GuiScreen {
 
     private void wrap() {
         this.lines.clear();
-        int max = this.w - 20 - PAD * 2;
+        int max = this.pageW - 20 - PAD * 2;
         int n = this.text.length(), start = 0;
         while (true) {
             int nl = this.text.indexOf('\n', start);
@@ -244,8 +245,8 @@ class GuiMcplusNotes extends GuiScreen {
     @Override
     protected void mouseClicked(int x, int y, int button) {
         super.mouseClicked(x, y, button);
-        int top = this.py + 24 + PAD;
-        if (button == 0 && this.editable() && x >= this.px + 10 && x < this.px + this.w - 10
+        int top = this.pageY + 24 + PAD;
+        if (button == 0 && this.editable() && x >= this.pageX + 10 && x < this.pageX + this.pageW - 10
             && y >= top && y < top + this.rows * LINE) {
             this.moving();
             this.cursor = this.placeAt(x, y);
@@ -276,10 +277,10 @@ class GuiMcplusNotes extends GuiScreen {
 
     /** The place in the text under a point of the box (above or below it: the first or last line shown). */
     private int placeAt(int x, int y) {
-        int top = this.py + 24 + PAD;
+        int top = this.pageY + 24 + PAD;
         int row = Math.max(0, Math.min(this.rows - 1, Math.floorDiv(y - top, LINE)));
         int i = Math.max(0, Math.min(this.lines.size() - 1, this.scroll + row));
-        return this.placeIn(this.lines.get(i), x - this.px - 10 - PAD + 2);
+        return this.placeIn(this.lines.get(i), x - this.pageX - 10 - PAD + 2);
     }
 
     @Override
@@ -345,15 +346,15 @@ class GuiMcplusNotes extends GuiScreen {
     @Override
     public void drawScreen(int mx, int my, float partial) {
         this.drawDefaultBackground();
-        McplusConsoleUi.panel(this.px, this.py, this.w, this.h);
-        this.fontRenderer.drawString("Notes", this.px + 10, this.py + 10, McplusConsoleUi.TEXT);
+        McplusConsoleUi.panel(this.pageX, this.pageY, this.pageW, this.pageH);
+        this.fontRenderer.drawString("Notes", this.pageX + 10, this.pageY + 10, McplusConsoleUi.TEXT);
         if (this.loaded && !this.canEdit) {
             String s = "Only the host and admins can edit";
-            this.fontRenderer.drawString(s, this.px + this.w - 10 - this.fontRenderer.getStringWidth(s), this.py + 10, McplusConsoleUi.TEXT);
+            this.fontRenderer.drawString(s, this.pageX + this.pageW - 10 - this.fontRenderer.getStringWidth(s), this.pageY + 10, McplusConsoleUi.TEXT);
         }
-        int bx = this.px + 10, by = this.py + 24;
-        McplusConsoleUi.inset(bx, by, this.w - 20, this.rows * LINE + PAD * 2 - 2);
-        drawRect(bx + 1, by + 1, bx + this.w - 21, by + this.rows * LINE + PAD * 2 - 3, 0xFF2A2A2A); // dark, so the text reads well
+        int bx = this.pageX + 10, by = this.pageY + 24;
+        McplusConsoleUi.inset(bx, by, this.pageW - 20, this.rows * LINE + PAD * 2 - 2);
+        drawRect(bx + 1, by + 1, bx + this.pageW - 21, by + this.rows * LINE + PAD * 2 - 3, 0xFF2A2A2A); // dark, so the text reads well
         if (this.selecting()) {
             int lo = Math.min(this.sel, this.cursor), hi = Math.max(this.sel, this.cursor);
             for (int i = this.scroll; i < Math.min(this.lines.size(), this.scroll + this.rows); i++) {
@@ -386,10 +387,10 @@ class GuiMcplusNotes extends GuiScreen {
             }
         }
         if (this.scroll > 0) {
-            McplusConsoleUi.arrow(this.px + this.w - 24, by + 3, -1, McplusConsoleUi.ARROW);
+            McplusConsoleUi.arrow(this.pageX + this.pageW - 24, by + 3, -1, McplusConsoleUi.ARROW);
         }
         if (this.scroll + this.rows < this.lines.size()) {
-            McplusConsoleUi.arrow(this.px + this.w - 24, by + this.rows * LINE - 2, 1, McplusConsoleUi.ARROW);
+            McplusConsoleUi.arrow(this.pageX + this.pageW - 24, by + this.rows * LINE - 2, 1, McplusConsoleUi.ARROW);
         }
         super.drawScreen(mx, my, partial);
     }

@@ -9,7 +9,7 @@ import java.util.Map;
  * on the world when it's made (McplusCheats.pending) and can be changed later with /gamerule.
  */
 public class GuiMcplusGameRules extends GuiScreen {
-    private static final String[][] RULES = {
+    static final String[][] RULES = { // also read by the Commands menu (help for our own rules)
         {"doDaylightCycle", "Daylight Cycle", "Time passes: day turns into night."},
         {"doMobSpawning", "Mob Spawning", "Animals and monsters appear by themselves."},
         {"doFireTick", "Fire Spreads", "Fire spreads and burns out."},
@@ -32,6 +32,7 @@ public class GuiMcplusGameRules extends GuiScreen {
     /** Each preset as the full set of rules it gives (a new world's, with its changes). */
     private static final Map<String, String>[] PRESET_RULES = presetRules();
     private static final int PRESET_ID = 100;
+    private static final int SPEED_ID = 101;
     private final GuiScreen parent;
     private final Map<String, String> values;
 
@@ -41,7 +42,7 @@ public class GuiMcplusGameRules extends GuiScreen {
     }
 
     private int rows() {
-        return (RULES.length + 1) / 2 + 1; // + the presets row
+        return (RULES.length + 1) / 2 + 2; // + the presets and Minecart Speed rows
     }
 
     private int top() {
@@ -53,9 +54,10 @@ public class GuiMcplusGameRules extends GuiScreen {
         this.buttonList.clear();
         int top = this.top();
         this.buttonList.add(new PresetSlider(this.width / 2 - 155, top));
+        this.buttonList.add(new SpeedSlider(this.width / 2 - 155, top + 24));
         for (int i = 0; i < RULES.length; i++) {
             int x = this.width / 2 + (i % 2 == 0 ? -155 : 5);
-            this.buttonList.add(new GuiButton(i, x, top + 24 + i / 2 * 24, 150, 20, ""));
+            this.buttonList.add(new GuiButton(i, x, top + 48 + i / 2 * 24, 150, 20, ""));
         }
         this.buttonList.add(new GuiButton(200, this.width / 2 - 100, top + this.rows() * 24 + 6, 200, 20, I18n.getString("gui.done")));
         this.update();
@@ -100,6 +102,8 @@ public class GuiMcplusGameRules extends GuiScreen {
             GuiButton b = (GuiButton) o;
             if (b.id < RULES.length) {
                 b.displayString = RULES[b.id][1] + ": " + ("true".equals(this.values.get(RULES[b.id][0])) ? "ON" : "OFF");
+            } else if (b.id == SPEED_ID) {
+                b.displayString = "Minecart Speed: " + McplusCartSpeed.label(this.speed());
             } else if (b.id == PRESET_ID) {
                 int p = this.preset();
                 b.displayString = "Preset: " + (p < 0 ? "Custom" : PRESETS[p][0]);
@@ -157,10 +161,49 @@ public class GuiMcplusGameRules extends GuiScreen {
         super.drawScreen(mx, my, partial);
         for (Object o : this.buttonList) {
             GuiButton b = (GuiButton) o;
-            if (b.id < RULES.length && mx >= b.xPosition && my >= b.yPosition && mx < b.xPosition + b.width && my < b.yPosition + b.height) {
+            String help = b.id == SPEED_ID ? McplusCartSpeed.HELP : b.id < RULES.length ? RULES[b.id][2] : null;
+            if (help != null && mx >= b.xPosition && my >= b.yPosition && mx < b.xPosition + b.width && my < b.yPosition + b.height) {
                 // what it does, under Done
-                this.drawCenteredString(this.fontRenderer, RULES[b.id][2], this.width / 2, top + this.rows() * 24 + 32, 0xE0E0E0);
+                this.drawCenteredString(this.fontRenderer, help, this.width / 2, top + this.rows() * 24 + 32, 0xE0E0E0);
             }
+        }
+    }
+
+    /** What a rule on this screen does, or null. */
+    static String help(String rule) {
+        for (String[] r : RULES) {
+            if (r[0].equals(rule)) {
+                return r[2];
+            }
+        }
+        return null;
+    }
+
+    private float speed() {
+        String v = this.values.get(McplusCartSpeed.RULE);
+        return McplusCartSpeed.parse(v == null ? "1" : v);
+    }
+
+    /** Minecart Speed: 1x to 4x, a quarter at a time. */
+    private class SpeedSlider extends McplusStepSlider {
+        SpeedSlider(int x, int y) {
+            super(SPEED_ID, x, y, 310);
+        }
+
+        @Override
+        int choices() {
+            return McplusCartSpeed.stepCount();
+        }
+
+        @Override
+        int index() {
+            return McplusCartSpeed.index(GuiMcplusGameRules.this.speed());
+        }
+
+        @Override
+        void select(int i) {
+            GuiMcplusGameRules.this.values.put(McplusCartSpeed.RULE, McplusCartSpeed.text(McplusCartSpeed.value(i)));
+            GuiMcplusGameRules.this.update();
         }
     }
 

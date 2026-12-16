@@ -68,6 +68,19 @@ public final class McplusAutoTest {
     private static int galStep;
     private static boolean rulesDoneChecked;
     private static final boolean RULES = flag("mcplus.autotest.rules");
+    private static int cartX, cartZ;
+    private static long cartT0;
+    private static double cartAx, cartAy, cartAz;
+    private static EntityMinecart cartA;
+
+    /** A cart on the Minecart Speed test track, pushed hard along it. */
+    private static EntityMinecart testCart(WorldServer ws) {
+        EntityMinecart c = EntityMinecart.createMinecart(ws, cartX + 1.5, 200.5, cartZ + 0.5, 0);
+        c.motionX = 2.0;
+        ws.spawnEntityInWorld(c);
+        cartT0 = ws.getTotalWorldTime();
+        return c;
+    }
     private static final boolean SNDRACE = flag("mcplus.autotest.sndrace");
     private static boolean rulesLce;
     private static java.io.File dlcTest;
@@ -78,6 +91,14 @@ public final class McplusAutoTest {
     private static int cmdStep;
     private static int waterRound, waterX, waterY, waterZ, waterOk;
     private static final boolean SMOOTH = flag("mcplus.autotest.smooth");
+    private static final boolean CART = flag("mcplus.autotest.cart");
+    private static final boolean SKIN = flag("mcplus.autotest.skin3d");
+    private static int skinStep;
+    private static final boolean HORSE = flag("mcplus.autotest.horse");
+    private static int horseStep;
+    private static int horseX, horseZ;
+    private static float cartYaw;
+    private static int cartStep;
     private static final boolean LAND = flag("mcplus.autotest.land");
     private static final boolean TRAVEL = flag("mcplus.autotest.travel");
     private static final boolean LOCATOR = flag("mcplus.autotest.locator");
@@ -346,6 +367,14 @@ public final class McplusAutoTest {
         if (lamp == null || lamp.itemID != Block.redstoneLampIdle.blockID) bad.add("MC-3973 silk touch lit lamp");
         if (!Block.fire.mcplusFlammable(Block.carpet.blockID)) bad.add("MC-14865 carpet not flammable");
         if (Block.lavaMoving.getExplosionResistance(null) < Block.lavaStill.getExplosionResistance(null)) bad.add("MC-30070 flowing lava blast resistance");
+        ItemStack fw = new ItemStack(Item.firework);
+        NBTTagCompound fwTag = new NBTTagCompound();
+        fwTag.setByte("Flight", (byte)1);
+        fw.setTagCompound(fwTag);
+        ItemStack fw2 = ItemStack.loadItemStackFromNBT(fw.writeToNBT(new NBTTagCompound()));
+        if (!ItemStack.areItemStackTagsEqual(fw, fw2)) bad.add("MC-13565 new fireworks don't stack with loaded ones");
+        java.util.List<?> cartTab = new CommandGameRule().addTabCompletionOptions(null, new String[] {McplusCartSpeed.RULE, ""});
+        if (cartTab == null || cartTab.size() != 13 || !"1.25".equals(cartTab.get(1))) bad.add("minecartSpeed tab values " + cartTab);
         line("bug fix self-test: " + (bad.isEmpty() ? "PASS" : "FAIL " + bad));
     }
 
@@ -1011,6 +1040,15 @@ public final class McplusAutoTest {
                         next(110);
                     } else if (elapsed() > 3000 && BLOCKS) {
                         next(100);
+                    } else if (elapsed() > 3000 && SKIN) {
+                        skinStep = 0;
+                        next(1210);
+                    } else if (elapsed() > 3000 && HORSE) {
+                        horseStep = 0;
+                        next(1220);
+                    } else if (elapsed() > 3000 && CART) {
+                        cartStep = 0;
+                        next(1200);
                     } else if (elapsed() > 3000 && SMOOTH) {
                         next(290);
                     } else if (elapsed() > 3000 && SYNC) {
@@ -1907,6 +1945,57 @@ public final class McplusAutoTest {
                         bc.append(b.biomeName).append('=').append(Integer.toHexString(McplusBetaColour.biome(b, McplusBiomeBlend.GRASS, b.getBiomeGrassColor()))).append(' ');
                     }
                     line("rules beta option: " + bc);
+                    next(975);
+                    break;
+                }
+                case 975: { // Minecart Speed: a cart pushed along 20 rails that then turn a corner, at 4x and at 1x
+                    WorldServer ws = MinecraftServer.getServer().worldServers[0];
+                    cartX = MathHelper.floor_double(mc.thePlayer.posX) + 3;
+                    cartZ = MathHelper.floor_double(mc.thePlayer.posZ) + 3;
+                    for (int i = 0; i <= 20; i++) {
+                        ws.setBlock(cartX + i, 199, cartZ, Block.stone.blockID);
+                        ws.setBlock(cartX + 20, 199, cartZ + i, Block.stone.blockID);
+                    }
+                    for (int i = 0; i <= 20; i++) {
+                        ws.setBlock(cartX + i, 200, cartZ, Block.rail.blockID);
+                    }
+                    for (int i = 1; i <= 20; i++) {
+                        ws.setBlock(cartX + 20, 200, cartZ + i, Block.rail.blockID);
+                    }
+                    ws.getGameRules().setOrCreateGameRule(McplusCartSpeed.RULE, "4");
+                    cartA = testCart(ws);
+                    next(976);
+                    break;
+                }
+                case 976:
+                case 977: {
+                    WorldServer ws = MinecraftServer.getServer().worldServers[0];
+                    if (ws.getTotalWorldTime() - cartT0 < 40) {
+                        break;
+                    }
+                    if (phase == 976) {
+                        cartAx = cartA.posX;
+                        cartAz = cartA.posZ;
+                        cartAy = cartA.posY;
+                        cartA.setDead();
+                        ws.getGameRules().setOrCreateGameRule(McplusCartSpeed.RULE, "1");
+                        cartA = testCart(ws);
+                        next(977);
+                        break;
+                    }
+                    boolean turned = Math.abs(cartAx - (cartX + 20.5)) < 0.2 && cartAz > cartZ + 3 && MathHelper.floor_double(cartAy) == 200;
+                    double run1 = cartA.posX - (cartX + 1.5);
+                    line("rules cart speed: " + (turned && run1 > 10 && run1 < 18.4 && Math.abs(cartA.posZ - (cartZ + 0.5)) < 0.1 ? "PASS" : "FAIL")
+                        + String.format(" 4x: round the corner, %.1f along; 1x: %.1f blocks, no corner", cartAz - cartZ - 0.5, run1));
+                    line("rules cart parse: " + (McplusCartSpeed.parse("4.1") == 4.0F && McplusCartSpeed.parse("1.3") == 1.25F
+                        && McplusCartSpeed.parse("x") == 1.0F && McplusCartSpeed.parse("0.5") == 1.0F ? "PASS" : "FAIL"));
+                    cartA.setDead();
+                    for (int i = 0; i <= 20; i++) {
+                        for (int y = 199; y <= 200; y++) {
+                            ws.setBlockToAir(cartX + i, y, cartZ);
+                            ws.setBlockToAir(cartX + 20, y, cartZ + i);
+                        }
+                    }
                     next(971);
                     break;
                 }
@@ -4028,6 +4117,219 @@ public final class McplusAutoTest {
                         });
                         mc.thePlayer.sendChatMessage("/gamemode 1");
                         next(8);
+                    }
+                    break;
+                }
+                case 1220: {
+                    // Modern Horse Model: a horse (saddle, iron armour), a marked horse (diamond armour), a donkey
+                    // (saddle, chest), a mule, a zombie and a skeleton horse and a foal, held still in a row; shots
+                    // with the newer model, 1.6.4's, rearing and eating, and close up with each
+                    final WorldServer w = MinecraftServer.getServer().worldServers[0];
+                    if (horseStep == 0) {
+                        final int px = horseX = MathHelper.floor_double(mc.thePlayer.posX);
+                        final int pz = horseZ = MathHelper.floor_double(mc.thePlayer.posZ);
+                        mc.thePlayer.sendChatMessage("/time set 6000");
+                        mc.thePlayer.sendChatMessage("/tp " + (px + 9) + ".5 150 " + (pz + 11) + ".5");
+                        mc.thePlayer.capabilities.isFlying = true;
+                        w.mcplusTasks.add(() -> {
+                            for (int x = -4; x <= 24; x++) {
+                                for (int z = -6; z <= 14; z++) {
+                                    w.setBlock(px + x, 149, pz + z, Block.grass.blockID, 0, 2);
+                                    for (int y = 150; y < 160; y++) {
+                                        w.setBlock(px + x, y, pz + z, 0, 0, 2);
+                                    }
+                                }
+                            }
+                            int[][] kinds = {{0, 0, 1, 1, 0, 0}, {0, 3 | 2 << 8, 0, 3, 0, 0}, {1, 0, 1, 0, 1, 0}, {2, 0, 0, 0, 1, 0},
+                                {3, 0, 0, 0, 0, 0}, {4, 0, 0, 0, 0, 0}, {0, 1 | 1 << 8, 0, 0, 0, 1}}; // type, variant, saddle, armour, chest, foal
+                            for (int i = 0; i < kinds.length; i++) {
+                                int[] k = kinds[i];
+                                EntityHorse h = new EntityHorse(w);
+                                h.setHorseType(k[0]);
+                                h.setHorseVariant(k[1]);
+                                h.setHorseTamed(true);
+                                h.setHorseSaddled(k[2] == 1);
+                                h.func_110236_r(k[3]);
+                                h.setChested(k[4] == 1);
+                                if (k[5] == 1) {
+                                    h.setGrowingAge(-24000);
+                                }
+                                h.setCustomNameTag("mcplus test " + i);
+                                h.setLocationAndAngles(px + i * 3 + 0.5, 150, pz + 0.5, -90.0F, 0.0F);
+                                w.spawnEntityInWorld(h);
+                            }
+                        });
+                        mc.gameSettings.hideGUI = true;
+                        mc.gameSettings.thirdPersonView = 0;
+                        horseStep = 1;
+                        phaseStart = System.currentTimeMillis();
+                    } else if (horseStep < 11) {
+                        // odd steps wait and take a shot (1 newer wide, 3 old wide, 5 newer rearing and eating,
+                        // 7 newer close, 9 old close), even steps let the option settle
+                        final int step = horseStep;
+                        boolean close = step >= 7;
+                        McplusOptions.modernHorse = step != 3 && step != 4 && step != 9 && step != 10;
+                        mc.thePlayer.capabilities.isFlying = true;
+                        mc.thePlayer.setPosition(horseX + (close ? 3.5 : 9.5), 150 + mc.thePlayer.yOffset + (close ? 0.5 : 1.5), horseZ + (close ? 5.0 : 13.0));
+                        mc.thePlayer.motionX = mc.thePlayer.motionY = mc.thePlayer.motionZ = 0;
+                        mc.thePlayer.rotationYaw = close ? 200.0F : 180.0F;
+                        mc.thePlayer.rotationPitch = close ? 15.0F : 12.0F;
+                        w.mcplusTasks.add(() -> {
+                            for (Object o : w.loadedEntityList) {
+                                if (o instanceof EntityHorse && ((EntityHorse) o).getCustomNameTag().startsWith("mcplus test ")) {
+                                    EntityHorse h = (EntityHorse) o;
+                                    int i = Integer.parseInt(h.getCustomNameTag().substring(12));
+                                    h.setLocationAndAngles(horseX + i * 3 + 0.5, 150, horseZ + 0.5, -90.0F, 0.0F);
+                                    h.rotationYawHead = h.renderYawOffset = -90.0F;
+                                    h.motionX = h.motionZ = 0;
+                                    h.getNavigator().clearPathEntity();
+                                    h.setRearing(step == 5 || step == 6 ? i == 0 || i == 4 : false);
+                                    h.setEatingHaystack(step == 5 || step == 6 ? i == 1 || i == 3 : false);
+                                }
+                            }
+                        });
+                        if (step == 1 && elapsed() > 5000L) {
+                            RenderHorse r = (RenderHorse) RenderManager.instance.getEntityClassRenderObject(EntityHorse.class);
+                            int seen = 0, made = 0;
+                            for (Object o : mc.theWorld.loadedEntityList) {
+                                if (o instanceof EntityHorse) {
+                                    seen++;
+                                    made += r.mcplusModernTexture((EntityHorse) o) != null ? 1 : 0;
+                                }
+                            }
+                            line("horses " + seen + ", newer model textures made for " + made + " " + (seen >= 7 && made == seen ? "PASS" : "FAIL"));
+                        }
+                        if (elapsed() > (step == 1 ? 5000L : step % 2 == 1 ? 2500L : 300L)) {
+                            if (step % 2 == 1) {
+                                wantShot = true;
+                            }
+                            horseStep++;
+                            phaseStart = System.currentTimeMillis();
+                        }
+                    } else {
+                        McplusOptions.modernHorse = true;
+                        write(mc);
+                        mc.shutdown();
+                        phase = 9;
+                    }
+                    break;
+                }
+                case 1210: {
+                    // 3D skin layers: a made-up modern skin (cap, jacket with an open zip, sleeves, boots), seen from
+                    // the front and the back, with the layers in 3D, flat, and far away
+                    if (skinStep == 0) {
+                        mc.thePlayer.sendChatMessage("/tp " + MathHelper.floor_double(mc.thePlayer.posX) + ".5 200 " + MathHelper.floor_double(mc.thePlayer.posZ) + ".5");
+                        mc.thePlayer.capabilities.isFlying = true;
+                        java.awt.image.BufferedImage img = new java.awt.image.BufferedImage(64, 64, java.awt.image.BufferedImage.TYPE_INT_ARGB);
+                        java.awt.Graphics2D g = img.createGraphics();
+                        g.setColor(new java.awt.Color(0xE0B090)); g.fillRect(0, 0, 32, 16); g.fillRect(40, 16, 16, 16); g.fillRect(32, 48, 16, 16);
+                        g.setColor(java.awt.Color.WHITE); g.fillRect(16, 16, 24, 16);
+                        g.setColor(java.awt.Color.GRAY); g.fillRect(0, 16, 16, 16); g.fillRect(16, 48, 16, 16);
+                        g.setColor(new java.awt.Color(0x203060)); g.fillRect(8, 8, 2, 2); g.fillRect(12, 8, 2, 2); // eyes
+                        g.setColor(new java.awt.Color(0xC02020)); g.fillRect(40, 0, 8, 8); g.fillRect(32, 8, 32, 2); // cap: top and a band
+                        g.setColor(new java.awt.Color(0x208020)); g.fillRect(16, 32, 40, 16); g.fillRect(48, 48, 16, 16); // jacket, sleeves
+                        g.setColor(new java.awt.Color(0x603010)); g.fillRect(0, 44, 16, 4); g.fillRect(0, 60, 16, 4); // boots
+                        g.dispose();
+                        for (int y = 36; y < 48; y++) {
+                            img.setRGB(23, y, 0); // the jacket's open zip
+                            img.setRGB(24, y, 0);
+                        }
+                        String name = mc.thePlayer.username;
+                        java.awt.image.BufferedImage skin = new ImageBufferDownload(name).parseUserSkin(img);
+                        mc.getTextureManager().loadTexture(mc.thePlayer.getLocationSkin(), new DynamicTexture(skin));
+                        line("3D skin model made: " + (McplusSkinModels.get(name, false, true) != null ? "PASS" : "FAIL"));
+                        mc.gameSettings.thirdPersonView = 2;
+                        mc.gameSettings.hideGUI = true;
+                        skinStep = 1;
+                        phaseStart = System.currentTimeMillis();
+                    } else if (skinStep < 7) {
+                        mc.thePlayer.rotationPitch = 10.0F;
+                        mc.thePlayer.rotationYaw = 30.0F;
+                        McplusOptions.skin3d = skinStep < 5;
+                        mc.gameSettings.thirdPersonView = skinStep == 3 || skinStep == 4 ? 1 : 2;
+                        if (elapsed() > 1500L * skinStep) {
+                            if (skinStep % 2 == 1) {
+                                wantShot = true; // 1: 3D front, 3: 3D back, 5: flat front
+                            }
+                            skinStep += skinStep % 2 == 1 ? 1 : 1;
+                        }
+                    } else {
+                        McplusOptions.skin3d = true;
+                        write(mc);
+                        mc.shutdown();
+                        phase = 9;
+                    }
+                    break;
+                }
+                case 1200: {
+                    // MC-201: the view turns with the cart through a corner, and back again after the cart bounces
+                    final WorldServer w = MinecraftServer.getServer().worldServers[0];
+                    if (cartStep == 0) {
+                        final int px = MathHelper.floor_double(mc.thePlayer.posX);
+                        final int pz = MathHelper.floor_double(mc.thePlayer.posZ);
+                        mc.gameSettings.enableVsync = true; // also runs the VSync frame order
+                        org.lwjgl.opengl.Display.setVSyncEnabled(true);
+                        mc.thePlayer.sendChatMessage("/tp " + px + ".5 152 " + pz + ".5");
+                        final String name = mc.thePlayer.username;
+                        w.mcplusTasks.add(() -> {
+                            for (int x = -2; x <= 12; x++) {
+                                for (int z = -11; z <= 2; z++) {
+                                    w.setBlock(px + x, 149, pz + z, Block.stone.blockID, 0, 2);
+                                    for (int y = 150; y < 156; y++) {
+                                        w.setBlock(px + x, y, pz + z, 0, 0, 2);
+                                    }
+                                }
+                            }
+                            for (int z = -8; z <= 0; z++) {
+                                w.setBlock(px, 150, pz + z, Block.rail.blockID, 0, 2);
+                            }
+                            w.setBlock(px, 150, pz - 9, Block.rail.blockID, 6, 2);
+                            for (int x = 1; x <= 9; x++) {
+                                w.setBlock(px + x, 150, pz - 9, Block.rail.blockID, 1, 2);
+                            }
+                            w.setBlock(px + 10, 150, pz - 9, Block.stone.blockID, 0, 2);
+                            EntityMinecart cart = EntityMinecart.createMinecart(w, px + 0.5, 150.5, pz + 0.5, 0);
+                            w.spawnEntityInWorld(cart);
+                            MinecraftServer.getServer().getConfigurationManager().getPlayerForUsername(name).mountEntity(cart);
+                        });
+                        cartStep = 1;
+                    } else if (cartStep == 1 && mc.thePlayer.ridingEntity instanceof EntityMinecart) {
+                        mc.thePlayer.rotationYaw = 180.0F; // looking north, the way the cart will go
+                        mc.thePlayer.rotationPitch = 20.0F;
+                        cartYaw = mc.thePlayer.rotationYaw;
+                        w.mcplusTasks.add(() -> {
+                            for (Object o : w.loadedEntityList) {
+                                if (o instanceof EntityMinecart) {
+                                    ((EntityMinecart) o).motionZ = -0.4;
+                                }
+                            }
+                        });
+                        cartStep = 2;
+                        phaseStart = System.currentTimeMillis();
+                    } else if (cartStep == 2 && elapsed() > 2600) {
+                        double turned = mc.thePlayer.rotationYaw - cartYaw;
+                        line("cart at " + String.format(Locale.ROOT, "%.1f %.1f", mc.thePlayer.posX, mc.thePlayer.posZ)
+                            + ", fps " + mc.debug.split(" ")[0] + ", view turned " + Math.round(turned) + " (want 90) " + (Math.abs(turned - 90) < 3 ? "PASS" : "FAIL"));
+                        wantShot = true;
+                        cartStep = 3;
+                    } else if (cartStep == 3 && elapsed() > 4000) {
+                        w.mcplusTasks.add(() -> {
+                            for (Object o : w.loadedEntityList) {
+                                if (o instanceof EntityMinecart) {
+                                    ((EntityMinecart) o).motionX = -0.4; // stopped at the block: sent back
+                                }
+                            }
+                        });
+                        cartStep = 4;
+                    } else if (cartStep == 4 && elapsed() > 6500) {
+                        double turned = mc.thePlayer.rotationYaw - cartYaw;
+                        line("cart at " + String.format(Locale.ROOT, "%.1f %.1f", mc.thePlayer.posX, mc.thePlayer.posZ)
+                            + " sent back, view turned " + Math.round(turned) + " (want 0) " + (Math.abs(turned) < 3 ? "PASS" : "FAIL"));
+                        write(mc);
+                        mc.shutdown();
+                        phase = 9;
+                    } else if (elapsed() > 20000) {
+                        fail("cart test stuck at step " + cartStep);
                     }
                     break;
                 }

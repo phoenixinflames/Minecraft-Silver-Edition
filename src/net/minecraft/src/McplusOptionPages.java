@@ -78,6 +78,10 @@ public final class McplusOptionPages {
                 "Classic: the spinning, blurred panorama.", "Console: a wide picture slowly scrolling past, like the console", "editions (a different one each time the menu opens)."),
             McplusOption.toggle("Fading Hotbar", () -> McplusOptions.hotbarFade, v -> McplusOptions.hotbarFade = v, null,
                 "The hotbar fades away after a few seconds when nothing", "changes and comes back when you switch items, pick", "something up, or your health, food or armour changes."),
+            McplusOption.toggle("3D Skin Layers", () -> McplusOptions.skin3d, v -> McplusOptions.skin3d = v, null,
+                "Hats, jackets, sleeves and trousers on players' skins stand out", "in 3D instead of being painted flat (up to 12 blocks away)."),
+            McplusOption.toggle("Modern Horse Model", () -> McplusOptions.modernHorse, v -> McplusOptions.modernHorse = v, null,
+                "Horses, donkeys and mules have the newer shape from", "Minecraft 1.15 on: straight legs, a longer head and a hanging", "tail. Off: 1.6.4's own horse."),
             McplusOption.cycle("Paperdoll", new String[] {"OFF", "Auto", "Always"}, () -> McplusOptions.paperdoll, v -> McplusOptions.paperdoll = v, null,
                 "A small model of you in the top left, like the console editions.", "Auto: while you sprint, sneak, fly, jump, ride, eat or get hurt."),
             McplusOption.cycle("Hotbar Height", new String[] {"Bottom", "Raised", "Console"}, () -> McplusOptions.hotbarHeight, v -> McplusOptions.hotbarHeight = Math.max(0, Math.min(2, v)), null,
@@ -150,6 +154,8 @@ public final class McplusOptionPages {
                 McplusOptions.applyMaxFps(mc().gameSettings, true);
             }, () -> McplusOptions.maxFps == 0 ? "VSync" : McplusOptions.maxFps >= 260 ? "Unlimited" : McplusOptions.maxFps + " fps", null,
                 "VSync matches your monitor. Unlimited has no cap."),
+            McplusOption.toggle("Low Latency VSync", () -> McplusOptions.vsyncLowLatency, v -> McplusOptions.vsyncLowLatency = v, null,
+                "Only with Max Framerate on VSync. Starts each frame as late as it can", "and still make the monitor's next refresh, so the mouse is read", "just before the picture is shown. Turn it off if it stutters."),
             McplusOption.vanilla(EnumOptions.GAMMA, "Brightness of dark areas."),
             McplusOption.slider("Gamma", () -> McplusOptions.screenGamma, v -> McplusOptions.screenGamma = Math.round(v * 100) / 100.0F,
                 () -> Math.abs(McplusOptions.screenGamma - 0.5F) < 0.01F ? "Normal" : Math.round(McplusOptions.screenGamma * 100) + "%", null,
@@ -158,9 +164,9 @@ public final class McplusOptionPages {
                 v -> pendingResolution = Math.round(v * (Minecraft.mcplusResolutions().size() - 1)), McplusOptionPages::resolutionText,
                 McplusOptionPages::applyResolution,
                 "Fullscreen: the screen's mode (lower is faster but blurrier).", "Windowed: the window's size. Borderless always uses", "the screen's own. Changes when you let go of the slider."),
-            McplusOption.cycle("Window", new String[] {"Windowed", "Fullscreen", "Borderless"}, () -> McplusOptions.windowMode,
-                v -> mc().mcplusChooseWindowMode(v), null,
-                "Borderless covers the screen like Fullscreen but alt-tabs instantly", "and is just as fast on Windows 10/11. Fullscreen changes the", "monitor's mode, which makes the screen blink for a moment.", "F11 switches between windowed and your fullscreen choice.", "Shift-click or right-click any button to go backwards.").wide(),
+            McplusOption.slider("Window", () -> windowShown() / 2.0F, v -> pendingWindow = Math.round(v * 2),
+                () -> WINDOW_NAMES[windowShown()], McplusOptionPages::applyWindow,
+                "Borderless covers the screen like Fullscreen but alt-tabs instantly", "and is just as fast on Windows 10/11. Fullscreen changes the", "monitor's mode, which makes the screen blink for a moment.", "F11 switches between windowed and your fullscreen choice.", "Changes when you let go of the slider.").steps(2).wide(),
             McplusOption.slider("GUI Scale", () -> guiScaleShown() / (float) guiScaleSteps(),
                 v -> pendingGuiScale = Math.round(v * guiScaleSteps()),
                 () -> guiScaleShown() == 0 ? "Auto (" + guiScaleFit() + ")" : guiScaleText(guiScaleShown()),
@@ -345,6 +351,21 @@ public final class McplusOptionPages {
             }
         }
         return l.size() - 1;
+    }
+
+    private static final String[] WINDOW_NAMES = {"Windowed", "Fullscreen", "Borderless"};
+    private static int pendingWindow = -1;
+
+    private static int windowShown() {
+        return pendingWindow >= 0 ? pendingWindow : McplusOptions.windowMode;
+    }
+
+    private static void applyWindow() {
+        int mode = pendingWindow;
+        pendingWindow = -1;
+        if (mode >= 0 && mode != McplusOptions.windowMode) {
+            mc().mcplusChooseWindowMode(mode);
+        }
     }
 
     private static String resolutionText() {

@@ -1,0 +1,60 @@
+--- a/src/net/minecraft/src/RenderHorse.java
++++ b/src/net/minecraft/src/RenderHorse.java
+@@ -12,8 +12,29 @@
+     private static final ResourceLocation zombieHorseTextures = new ResourceLocation("textures/entity/horse/horse_zombie.png");
+     private static final ResourceLocation skeletonHorseTextures = new ResourceLocation("textures/entity/horse/horse_skeleton.png");
+ 
++    private final ModelBase mcplusOld; // mcplus: 1.6.4's model, and the newer shape (Modern Horse Model)
++    private final McplusModelHorse mcplusModern = new McplusModelHorse();
++
+     public RenderHorse(ModelBase var1, float var2) {
+         super(var1, var2);
++        this.mcplusOld = var1;
++    }
++
++    /** mcplus: the newer model's texture for this horse, or null when 1.6.4's model draws it. */
++    ResourceLocation mcplusModernTexture(EntityHorse var1) {
++        return McplusHorseTexture.get(var1, var1.func_110239_cn() ? null : this.mcplusPlain(var1).toString());
++    }
++
++    /** mcplus: the modern texture picked in doRenderLiving, for the horse being drawn. */
++    private EntityHorse mcplusTexFor;
++    private ResourceLocation mcplusTex;
++
++    @Override
++    public void doRenderLiving(EntityLiving var1, double var2, double var4, double var6, float var8, float var9) {
++        this.mcplusTexFor = (EntityHorse)var1; // mcplus
++        this.mcplusTex = this.mcplusModernTexture(this.mcplusTexFor);
++        this.mainModel = this.mcplusTex != null ? this.mcplusModern : this.mcplusOld;
++        super.doRenderLiving(var1, var2, var4, var6, var8, var9);
+     }
+ 
+     protected void func_110847_a(EntityHorse var1, float var2) {
+@@ -39,7 +60,17 @@
+     }
+ 
+     protected ResourceLocation func_110849_a(EntityHorse var1) {
+-        if (!var1.func_110239_cn()) {
++        if (this.mainModel == this.mcplusModern) { // mcplus
++            ResourceLocation var2 = var1 == this.mcplusTexFor ? this.mcplusTex : this.mcplusModernTexture(var1);
++            if (var2 != null) {
++                return var2;
++            }
++        }
++        return var1.func_110239_cn() ? this.func_110848_b(var1) : this.mcplusPlain(var1);
++    }
++
++    private ResourceLocation mcplusPlain(EntityHorse var1) {
++        {
+             switch (var1.getHorseType()) {
+                 case 0:
+                 default:
+@@ -53,8 +84,6 @@
+                 case 4:
+                     return skeletonHorseTextures;
+             }
+-        } else {
+-            return this.func_110848_b(var1);
+         }
+     }
+ 

@@ -100,7 +100,7 @@
 +        McplusOptions.load(var2);
 +        if (!McplusOptions.wasLoaded()) {
 +            // first run with optionsplus.txt: carry over the vanilla choices
-+            McplusOptions.windowMode = this.fullScreen ? 2 : 0; // fullscreen becomes borderless by default
++            McplusOptions.windowMode = McplusAutoTest.ENABLED ? 0 : 2; // borderless by default (tests stay in a window)
 +            McplusOptions.maxFps = this.enableVsync ? 0 : this.limitFramerate == 0 ? 260 : performanceFps(this.limitFramerate);
 +        }
 +        this.fullScreen = McplusOptions.windowMode != 0;

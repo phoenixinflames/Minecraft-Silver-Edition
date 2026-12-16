@@ -150,13 +150,21 @@ public final class GuiMcplusCommands {
             {"doDaylightCycle", "The sun and moon move."}, {"doMobSpawning", "Mobs spawn."}, {"keepInventory", "Keep your items when you die."},
             {"mobGriefing", "Creepers, Endermen and others change blocks."}, {"doFireTick", "Fire spreads and burns out."},
             {"naturalRegeneration", "Health comes back over time."}, {"doMobLoot", "Mobs drop items."}, {"doTileDrops", "Broken blocks drop items."},
-            {"commandBlockOutput", "Command blocks report in chat."}};
+            {"commandBlockOutput", "Command blocks report in chat."},
+            // mcplus rules (McplusCheats), described as on Create World's Game Rules screen
+            {McplusCheats.BETA_FOOD, GuiMcplusGameRules.help(McplusCheats.BETA_FOOD)}, {McplusCheats.NO_SPRINTING, GuiMcplusGameRules.help(McplusCheats.NO_SPRINTING)},
+            {McplusCheats.NO_XP, GuiMcplusGameRules.help(McplusCheats.NO_XP)}, {McplusCheats.NO_BLOCKING, GuiMcplusGameRules.help(McplusCheats.NO_BLOCKING)}};
         for (String[] r : gr) {
             List<McplusOption> sub = new ArrayList<McplusOption>();
             sub.add(entry("On", "/gamerule " + r[0] + " true", true, r[1]));
             sub.add(entry("Off", "/gamerule " + r[0] + " false", true, r[1]));
             rules.page(McplusOption.screen(r[0], s -> list(s, "/gamerule " + r[0], sub), r[1]));
         }
+        List<McplusOption> speeds = new ArrayList<McplusOption>();
+        for (String v : McplusCartSpeed.steps()) {
+            speeds.add(entry(v + "x", "/gamerule " + McplusCartSpeed.RULE + " " + v, true, McplusCartSpeed.HELP));
+        }
+        rules.page(McplusOption.screen(McplusCartSpeed.RULE, s -> list(s, "/gamerule " + McplusCartSpeed.RULE, speeds), McplusCartSpeed.HELP));
         c.add(rules);
         c.add(new Cmd("give", "Give items.").fill("Give Me...", "/give {me} ", "Type an item number, then how many.")
             .fill("Give a Player...", "/give ", "Player name, item number, how many."));

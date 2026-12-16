@@ -1,6 +1,6 @@
 --- a/src/net/minecraft/src/CommandTime.java
 +++ b/src/net/minecraft/src/CommandTime.java
-@@ -21,6 +21,17 @@
+@@ -21,13 +21,24 @@
  
      @Override
      public void processCommand(ICommandSender var1, String[] var2) {
@@ -18,6 +18,14 @@
          if (var2.length > 1) {
              if (var2[0].equals("set")) {
                  int var4;
+                 if (var2[1].equals("day")) {
+                     var4 = 0;
+                 } else if (var2[1].equals("night")) {
+-                    var4 = 12500;
++                    var4 = 13000; // mcplus: MC-5550, 12500 was before beds work (as 1.7)
+                 } else {
+                     var4 = parseIntWithMin(var1, var2[1], 0);
+                 }
 @@ -51,8 +62,11 @@
      @Override
      public List addTabCompletionOptions(ICommandSender var1, String[] var2) {

@@ -60,7 +60,13 @@
              this.field_98214_c
                  .logWarning("Memory connection overburdened; after processing 2500 packets, we still have " + this.readPacketCache.size() + " to go!");
          }
-@@ -111,6 +128,7 @@
+@@ -107,10 +124,12 @@
+     }
+ 
+     public void processOrCachePacket(Packet var1) {
+-        if (var1.canProcessAsync() && this.myNetHandler.canProcessPacketsAsync()) {
++        // mcplus: the other end may have closed meanwhile (quit as a world opened): vanilla crashed the server
++        if (var1.canProcessAsync() && this.myNetHandler != null && this.myNetHandler.canProcessPacketsAsync()) {
              var1.processPacket(this.myNetHandler);
          } else {
              this.readPacketCache.add(var1);

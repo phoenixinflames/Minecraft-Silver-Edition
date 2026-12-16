@@ -14,7 +14,13 @@ import java.lang.reflect.Modifier;
 public final class McplusOptions {
     // ---- window ----
     /** 0 windowed, 1 fullscreen (exclusive), 2 borderless fullscreen. */
-    public static int windowMode = 0;
+    public static int windowMode = 2;
+    /** With VSync: wait for each frame to be shown before starting the next. */
+    public static boolean vsyncLowLatency = false;
+    /** Players' outer skin layers (hat, jacket, sleeves, trousers) built in 3D. */
+    public static boolean skin3d = true;
+    /** Horses, donkeys and mules drawn with the newer (1.15+) shape (McplusModelHorse). */
+    public static boolean modernHorse = true;
     /** What F11 switches to from windowed (1 or 2). */
     public static int lastFullMode = 2;
 
@@ -345,7 +351,7 @@ public final class McplusOptions {
      * below turns them on once. New files start at SETTINGS_VERSION (the defaults already have them).
      */
     public static int settingsVersion = 0;
-    private static final int SETTINGS_VERSION = 2;
+    private static final int SETTINGS_VERSION = 3;
 
     private static void upgrade(boolean fresh) {
         if (fresh) {
@@ -364,6 +370,9 @@ public final class McplusOptions {
         }
         if (settingsVersion < 2) {
             cloudsFollowRender = true; // 1.7: clouds reach the render distance by default
+        }
+        if (settingsVersion < 3) {
+            modernHorse = true; // 1.9: the newer horse shape by default
         }
         if (settingsVersion != SETTINGS_VERSION) {
             settingsVersion = SETTINGS_VERSION;

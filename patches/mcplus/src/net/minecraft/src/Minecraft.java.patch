@@ -283,7 +283,15 @@
          AxisAlignedBB.getAABBPool().cleanPool();
          if (this.theWorld != null) {
              this.theWorld.getWorldVec3Pool().clear();
-@@ -534,9 +557,16 @@
+@@ -521,6 +544,7 @@
+ 
+         this.mcProfiler.startSection("root");
+         if (Display.isCloseRequested()) {
++            this.getLogAgent().logInfo("The window was asked to close"); // mcplus: tells a closed window from a crash
+             this.shutdown();
+         }
+ 
+@@ -534,9 +558,16 @@
  
          long var6 = System.nanoTime();
          this.mcProfiler.startSection("tick");
@@ -300,21 +308,21 @@
          }
  
          this.mcProfiler.endStartSection("preRenderErrors");
-@@ -553,9 +583,13 @@
+@@ -553,8 +584,11 @@
          this.mcProfiler.startSection("render");
          this.mcProfiler.startSection("display");
          GL11.glEnable(3553);
-+        long mcplusSwap = System.nanoTime();
-         if (!Keyboard.isKeyDown(65)) {
-             Display.update();
+-        if (!Keyboard.isKeyDown(65)) {
+-            Display.update();
++        // mcplus: with VSync the swap waits for the monitor, so it goes last: the next frame's time is then read
++        // right after the refresh. Done first, that moment moved with how long each frame took to draw.
++        boolean mcplusLateSwap = this.gameSettings.enableVsync || Keyboard.isKeyDown(65);
++        if (!mcplusLateSwap) {
++            this.mcplusSwap();
          }
-+        McplusFrameLimit.afterSwap();
-+        McplusChunkVbo.debugFrame(System.nanoTime() - mcplusSwap);
-+        McplusLagometer.frame();
  
          if (this.thePlayer != null && this.thePlayer.isEntityInsideOpaqueBlock()) {
-             this.gameSettings.thirdPersonView = 0;
-@@ -564,15 +598,22 @@
+@@ -564,15 +598,23 @@
          this.mcProfiler.endSection();
          if (!this.skipRenderWorld) {
              this.mcProfiler.endStartSection("gameRenderer");
@@ -333,14 +341,15 @@
 -        if (!Display.isActive() && this.fullscreen) {
 -            this.toggleFullscreen();
 -        }
-+        if (!Display.isActive() && this.mcplusWindowMode == 1) {
-+            this.mcplusSetWindowMode(0); // exclusive fullscreen drops to a window on alt-tab (vanilla behaviour, not saved)
++        // mcplus: exclusive fullscreen stays on alt-tab (vanilla dropped to a window): it minimizes and comes back
++        if (this.mcplusWindowMode == 1 && !Display.isActive() && !Display.isVisible()) {
++            Display.sync(30); // minimized: nothing is swapped, so VSync no longer holds the frame rate down
 +        }
 +        this.mcplusCheckGrab();
  
          if (this.gameSettings.showDebugInfo && this.gameSettings.showDebugProfilerChart) {
              if (!this.mcProfiler.profilingEnabled) {
-@@ -586,7 +627,9 @@
+@@ -586,14 +628,25 @@
              this.prevFrameTime = System.nanoTime();
          }
  
@@ -349,9 +358,11 @@
 +            this.guiAchievement.updateAchievementWindow();
 +        }
          this.mcProfiler.startSection("root");
-         Thread.yield();
-         if (Keyboard.isKeyDown(65)) {
-@@ -594,6 +637,13 @@
+-        Thread.yield();
+-        if (Keyboard.isKeyDown(65)) {
+-            Display.update();
++        if (!mcplusLateSwap) {
++            Thread.yield();
          }
  
          this.screenshotListener();
@@ -362,10 +373,13 @@
 +            McplusAutoTest.wantShot = false;
 +            ScreenShotHelper.saveScreenshot(this.mcDataDir, this.displayWidth, this.displayHeight);
 +        }
++        if (mcplusLateSwap) {
++            this.mcplusSwap(); // after the screenshots, which read the frame before it is swapped away
++        }
          if (!this.fullscreen && Display.wasResized()) {
              this.displayWidth = Display.getWidth();
              this.displayHeight = Display.getHeight();
-@@ -632,13 +682,20 @@
+@@ -632,13 +685,87 @@
          }
  
          this.mcProfiler.endSection();
@@ -381,6 +395,73 @@
          }
      }
  
++    /** mcplus: shows the finished frame. */
++    private void mcplusSwap() {
++        long start = System.nanoTime();
++        boolean latent = this.gameSettings.enableVsync && McplusOptions.vsyncLowLatency;
++        if (latent && this.mcplusWorkStart != 0L) {
++            this.mcplusWork[this.mcplusWorkIndex++ % this.mcplusWork.length] = start - this.mcplusWorkStart;
++        }
++        Display.update();
++        if (latent) {
++            GL11.glFinish(); // until this frame has been shown, which with VSync is the monitor's refresh
++            this.mcplusLatentWait(System.nanoTime() - start);
++            Display.processMessages(); // read the mouse and keys after the wait
++        }
++        McplusFrameLimit.afterSwap(this.gameSettings.enableVsync);
++        this.mcplusSwapNs = System.nanoTime() - start;
++        this.mcplusWorkStart = System.nanoTime();
++        McplusChunkVbo.debugFrame(this.mcplusSwapNs);
++        McplusLagometer.frame();
++    }
++
++    private long mcplusSwapNs;
++    private long mcplusWorkStart;
++    private final long[] mcplusWork = new long[30];
++    private int mcplusWorkIndex;
++    private long mcplusLatentMargin = 2000000L;
++    private int mcplusRefreshHz;
++
++    /**
++     * mcplus: Low Latency VSync. Plain VSync starts the next frame as soon as one is shown, so the mouse is read
++     * nearly a whole refresh before that frame reaches the screen. This waits instead, so the next frame starts
++     * just early enough to make the next refresh (judged from the slowest of the last 30 frames): the mouse is read
++     * as late as possible. If frames start arriving late the safety margin grows by itself.
++     */
++    private void mcplusLatentWait(long swapWait) {
++        if (this.mcplusRefreshHz <= 0 || (this.mcplusWorkIndex & 255) == 0) {
++            DisplayMode m = this.mcplusWindowMode == 1 ? Display.getDisplayMode() : Display.getDesktopDisplayMode();
++            this.mcplusRefreshHz = m.getFrequency() > 0 ? m.getFrequency() : 60;
++        }
++        long period = 1000000000L / this.mcplusRefreshHz;
++        // a swap that hardly waited arrived at (or after) the refresh: likely missed it, so leave more room
++        if (swapWait < 1000000L) {
++            this.mcplusLatentMargin = Math.min(period / 2, this.mcplusLatentMargin + 500000L);
++        } else {
++            this.mcplusLatentMargin = Math.max(1500000L, this.mcplusLatentMargin - 20000L);
++        }
++        long work = 0L;
++        for (long w : this.mcplusWork) {
++            work = Math.max(work, w);
++        }
++        long wait = period - work - this.mcplusLatentMargin;
++        if (wait < 1000000L) {
++            return;
++        }
++        long until = System.nanoTime() + Math.min(wait, period);
++        try {
++            long sleep = (until - System.nanoTime()) / 1000000L - 2L;
++            if (sleep > 0L) {
++                Thread.sleep(sleep);
++            }
++        } catch (InterruptedException e) {
++            // carry on
++        }
++        while (System.nanoTime() < until) {
++            Thread.yield();
++        }
++    }
++
      private int getLimitFramerate() {
 -        return this.currentScreen != null && this.currentScreen instanceof GuiMainMenu ? 2 : this.gameSettings.limitFramerate;
 +        // mcplus: MC-11037, every menu without a world (not just the title screen) is capped, so they don't max out the GPU
@@ -388,7 +469,7 @@
      }
  
      public void freeMemory() {
-@@ -665,7 +722,7 @@
+@@ -665,7 +792,7 @@
      }
  
      private void screenshotListener() {
@@ -397,7 +478,7 @@
              if (!this.isTakingScreenshot) {
                  this.isTakingScreenshot = true;
                  this.ingameGUI.getChatGUI().printChatMessage(ScreenShotHelper.saveScreenshot(this.mcDataDir, this.displayWidth, this.displayHeight));
-@@ -811,6 +868,47 @@
+@@ -811,6 +938,69 @@
          this.running = false;
      }
  
@@ -410,9 +491,32 @@
 +     * LWJGL still thinks it does: the mouse moved, the view or menu pointer didn't. For half a second after the
 +     * window becomes active again the capture is checked every frame, and redone from scratch twice.
 +     */
++    private long mcplusFocusLogUntil;
++    private long mcplusFocusLogNext;
++    private long mcplusLastFrame;
++
++    /** mcplus: for 3 s after the window gains or loses focus, what the mouse does (to track a stuck pointer). */
++    private void mcplusLogFocus(boolean active, long now) {
++        long gap = now - this.mcplusLastFrame;
++        this.mcplusLastFrame = now;
++        if (active != this.mcplusWasActive) {
++            this.mcplusFocusLogUntil = now + 3000L;
++            this.mcplusFocusLogNext = 0L;
++        }
++        if (now < this.mcplusFocusLogUntil && (now >= this.mcplusFocusLogNext || gap > 100L)) {
++            this.mcplusFocusLogNext = now + 500L;
++            this.getLogAgent().logInfo("focus: active=" + active + " grabbed=" + Mouse.isGrabbed() + " mouse=" + Mouse.getX() + "," + Mouse.getY()
++                + " screen=" + (this.currentScreen == null ? "-" : this.currentScreen.getClass().getSimpleName()) + " frame=" + gap + "ms swap=" + this.mcplusSwapNs / 1000000L + "ms queue=" + McplusFrameLimit.waitedNs / 1000000L + "ms");
++        }
++    }
++
 +    private void mcplusCheckGrab() {
 +        boolean active = Display.isActive();
 +        long now = getSystemTime();
++        if (!active && Mouse.isGrabbed()) {
++            McplusMouse.setGrabbed(false); // let go at once, not only when the pause menu opens half a second later
++        }
++        this.mcplusLogFocus(active, now);
 +        if (active && !this.mcplusWasActive) {
 +            this.mcplusActiveAt = now;
 +            this.mcplusRegrabs = 0;
@@ -431,21 +535,20 @@
 +        if (redo) {
 +            this.mcplusRegrabs++;
 +        }
-+        if (redo || Mouse.isGrabbed() != want) {
-+            if (want) {
-+                McplusMouse.setGrabbed(false);
-+                this.mouseHelper.grabMouseCursor(); // also throws away the jump this makes
-+            } else {
-+                McplusMouse.setGrabbed(true);
-+                McplusMouse.setGrabbed(false);
-+            }
++        if (want && (redo || !Mouse.isGrabbed())) {
++            McplusMouse.setGrabbed(false);
++            this.mouseHelper.grabMouseCursor(); // also throws away the jump this makes
++        } else if (!want && Mouse.isGrabbed()) {
++            // only let go: taking and releasing it again put the pointer back where the game last took it,
++            // twice, so it seemed stuck over the window after alt-tab
++            McplusMouse.setGrabbed(false);
 +        }
 +    }
 +
      public void setIngameFocus() {
          if (Display.isActive()) {
              if (!this.inGameHasFocus) {
-@@ -836,6 +934,7 @@
+@@ -836,6 +1026,7 @@
              if (this.isSingleplayer() && !this.theIntegratedServer.getPublic()) {
                  this.sndManager.pauseAllSounds();
              }
@@ -453,7 +556,7 @@
          }
      }
  
-@@ -919,46 +1018,229 @@
+@@ -919,46 +1110,229 @@
          }
      }
  
@@ -719,7 +822,7 @@
          this.displayWidth = var1 <= 0 ? 1 : var1;
          this.displayHeight = var2 <= 0 ? 1 : var2;
          if (this.currentScreen != null) {
-@@ -969,7 +1251,17 @@
+@@ -969,7 +1343,17 @@
          }
      }
  
@@ -737,7 +840,7 @@
          if (this.rightClickDelayTimer > 0) {
              this.rightClickDelayTimer--;
          }
-@@ -986,6 +1278,8 @@
+@@ -986,6 +1370,8 @@
          this.mcProfiler.endStartSection("gameMode");
          if (!this.isGamePaused && this.theWorld != null) {
              this.playerController.updateController();
@@ -746,7 +849,7 @@
          }
  
          this.mcProfiler.endStartSection("textures");
-@@ -1096,7 +1390,7 @@
+@@ -1096,7 +1482,7 @@
                  }
  
                  if (Keyboard.getEventKeyState()) {
@@ -755,7 +858,7 @@
                          this.toggleFullscreen();
                      } else {
                          if (this.currentScreen != null) {
-@@ -1137,7 +1431,7 @@
+@@ -1137,7 +1523,7 @@
                                  this.gameSettings.saveOptions();
                              }
  
@@ -764,7 +867,7 @@
                                  this.gameSettings.hideGUI = !this.gameSettings.hideGUI;
                              }
  
-@@ -1146,20 +1440,20 @@
+@@ -1146,20 +1532,20 @@
                                  this.gameSettings.showDebugProfilerChart = GuiScreen.isShiftKeyDown();
                              }
  
@@ -788,7 +891,7 @@
                                  this.thePlayer.inventory.currentItem = var9;
                              }
                          }
-@@ -1181,6 +1475,24 @@
+@@ -1181,6 +1567,24 @@
  
              boolean var11 = this.gameSettings.chatVisibility != 2;
  
@@ -813,12 +916,10 @@
              while (this.gameSettings.keyBindInventory.isPressed()) {
                  if (this.playerController.func_110738_j()) {
                      this.thePlayer.func_110322_i();
-@@ -1191,6 +1503,20 @@
- 
-             while (this.gameSettings.keyBindDrop.isPressed()) {
+@@ -1193,6 +1597,20 @@
                  this.thePlayer.dropOneItem(GuiScreen.isCtrlKeyDown());
-+            }
-+
+             }
+ 
 +            // mcplus: holding drop keeps dropping, faster and faster
 +            if (this.currentScreen == null && (this.gameSettings.keyBindDrop.pressed || McplusController.dropHeld)) {
 +                this.mcplusDropTicks++;
@@ -831,10 +932,32 @@
 +            } else {
 +                this.mcplusDropTicks = 0;
 +                this.mcplusDropAcc = 0.0F;
-             }
- 
++            }
++
              while (this.gameSettings.keyBindChat.isPressed() && var11) {
-@@ -1260,7 +1586,9 @@
+                 this.displayGuiScreen(new GuiChat());
+             }
+@@ -1215,11 +1633,19 @@
+                 while (this.gameSettings.keyBindPickBlock.isPressed()) {
+                 }
+             } else {
++                boolean mcplusAttacked = false;
+                 while (this.gameSettings.keyBindAttack.isPressed()) {
+                     this.clickMouse(0);
++                    mcplusAttacked = true;
+                 }
+ 
+                 while (this.gameSettings.keyBindUseItem.isPressed()) {
++                    if (mcplusAttacked) {
++                        // mcplus: MC-9686, aim again after an attack in the same tick; vanilla placed against
++                        // the block it had just broken, so the new block floated in the air
++                        this.entityRenderer.getMouseOver(1.0F);
++                        mcplusAttacked = false;
++                    }
+                     this.clickMouse(1);
+                 }
+ 
+@@ -1260,7 +1686,9 @@
                      this.theWorld.lastLightningBolt--;
                  }
  
@@ -844,7 +967,7 @@
              }
  
              if (!this.isGamePaused) {
-@@ -1302,6 +1630,7 @@
+@@ -1302,6 +1730,7 @@
  
          this.mcProfiler.endSection();
          this.systemTime = getSystemTime();
@@ -852,7 +975,7 @@
      }
  
      public void launchIntegratedServer(String var1, String var2, WorldSettings var3) {
-@@ -1325,6 +1654,9 @@
+@@ -1325,6 +1754,9 @@
          this.loadingScreen.displayProgressMessage(I18n.getString("menu.loadingLevel"));
  
          while (!this.theIntegratedServer.serverIsInRunLoop()) {
@@ -862,7 +985,7 @@
              String var6 = this.theIntegratedServer.getUserMessage();
              if (var6 != null) {
                  this.loadingScreen.resetProgresAndWorkingMessage(I18n.getString(var6));
-@@ -1352,9 +1684,34 @@
+@@ -1352,9 +1784,34 @@
          this.loadWorld(var1, "");
      }
  
@@ -897,7 +1020,7 @@
              NetClientHandler var3 = this.getNetHandler();
              if (var3 != null) {
                  var3.cleanup();
-@@ -1366,6 +1723,7 @@
+@@ -1366,6 +1823,7 @@
  
              if (this.theIntegratedServer != null) {
                  this.theIntegratedServer.initiateShutdown();
@@ -905,7 +1028,7 @@
              }
  
              this.theIntegratedServer = null;
-@@ -1653,7 +2011,18 @@
+@@ -1653,7 +2111,18 @@
          if (theMinecraft != null) {
              IntegratedServer var0 = theMinecraft.getIntegratedServer();
              if (var0 != null) {

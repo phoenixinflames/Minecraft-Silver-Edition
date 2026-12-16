@@ -17,16 +17,25 @@
      }
  
      public String allowUserToConnect(SocketAddress var1, String var2) {
-@@ -389,6 +392,8 @@
+@@ -389,11 +392,15 @@
              var3.theProfiler.startSection("placing");
              var5 = MathHelper.clamp_int((int)var5, -29999872, 29999872);
              var7 = MathHelper.clamp_int((int)var7, -29999872, 29999872);
 +            var5 = McplusWorldTypes.clampInside(var4, (int)var5, 24); // mcplus: island worlds
 +            var7 = McplusWorldTypes.clampInside(var4, (int)var7, 24);
              if (var1.isEntityAlive()) {
++                // mcplus: MC-29424, move to the portal before joining the new world (as 1.7); vanilla joined
++                // first, so other players were told the old spot and saw the player far off
++                var1.setLocationAndAngles(var5, var1.posY, var7, var1.rotationYaw, var1.rotationPitch);
++                var4.getDefaultTeleporter().placeInPortal(var1, var11, var13, var15, var17);
                  var4.spawnEntityInWorld(var1);
-                 var1.setLocationAndAngles(var5, var1.posY, var7, var1.rotationYaw, var1.rotationPitch);
-@@ -462,10 +467,12 @@
+-                var1.setLocationAndAngles(var5, var1.posY, var7, var1.rotationYaw, var1.rotationPitch);
+                 var4.updateEntityWithOptionalForce(var1, false);
+-                var4.getDefaultTeleporter().placeInPortal(var1, var11, var13, var15, var17);
+             }
+ 
+             var3.theProfiler.endSection();
+@@ -462,10 +469,12 @@
  
      public void addOp(String var1) {
          this.ops.add(var1.toLowerCase());
@@ -39,7 +48,7 @@
      }
  
      public boolean isAllowedToLogin(String var1) {
-@@ -478,7 +485,8 @@
+@@ -478,7 +487,8 @@
              || this.mcServer.isSinglePlayer()
                  && this.mcServer.worldServers[0].getWorldInfo().areCommandsAllowed()
                  && this.mcServer.getServerOwner().equalsIgnoreCase(var1)
@@ -49,7 +58,7 @@
      }
  
      public EntityPlayerMP getPlayerForUsername(String var1) {
-@@ -637,6 +645,9 @@
+@@ -637,6 +647,9 @@
          if (var2.isRaining()) {
              var1.playerNetServerHandler.sendPacketToPlayer(new Packet70GameEvent(1, 0));
          }
@@ -59,7 +68,7 @@
      }
  
      public void syncPlayerInventory(EntityPlayerMP var1) {
-@@ -705,6 +716,12 @@
+@@ -705,6 +718,12 @@
  
      public void setCommandsAllowedForAll(boolean var1) {
          this.commandsAllowedForAll = var1;
