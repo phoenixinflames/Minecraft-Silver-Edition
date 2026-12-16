@@ -254,12 +254,13 @@ your edits into `patches/mcplus`. New files of your own go next to them; list th
 
 ## AI usage
 
-All of the code in this project was written by AI (Claude), directed and play/bug tested by me. The logo and icon
-were made by me in Photoshop.
+All of the code in this project was written by AI (Claude), directed and play/bug tested by me. The icon was made
+by me in Photoshop.
 
 ## Credits and licences
 
 - Our code: see [LICENSE](LICENSE).
+- Logo by u/rickyybrez.
 - Minecraft is © Mojang AB / Microsoft. Not an official Minecraft product, and not approved by or associated with
   Mojang or Microsoft. You need your own copy of Minecraft.
 - MCP 8.11 mappings (Mod Coder Pack), Vineflower and SpecialSource are not included here.
