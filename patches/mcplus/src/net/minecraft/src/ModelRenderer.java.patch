@@ -1,6 +1,21 @@
 --- a/src/net/minecraft/src/ModelRenderer.java
 +++ b/src/net/minecraft/src/ModelRenderer.java
-@@ -88,22 +88,14 @@
+@@ -35,6 +35,14 @@
+         this.setTextureSize(var1.textureWidth, var1.textureHeight);
+     }
+ 
++    /** mcplus: frees this part's display list (a model that is thrown away, e.g. a rebuilt skin model). */
++    public void mcplusFree() {
++        if (this.compiled) {
++            GLAllocation.deleteDisplayLists(this.displayList);
++            this.compiled = false;
++        }
++    }
++
+     public ModelRenderer(ModelBase var1) {
+         this(var1, null);
+     }
+@@ -88,22 +96,14 @@
                      this.compileDisplayList(var1);
                  }
  
@@ -29,7 +44,7 @@
                      GL11.glCallList(this.displayList);
                      if (this.childModels != null) {
                          for (int var4 = 0; var4 < this.childModels.size(); var4++) {
-@@ -131,9 +123,31 @@
+@@ -131,9 +131,31 @@
                      GL11.glTranslatef(-this.rotationPointX * var1, -this.rotationPointY * var1, -this.rotationPointZ * var1);
                  }
  

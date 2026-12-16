@@ -49,17 +49,39 @@ final class McplusSkinModels {
         }
         Object[] e = MODELS.get(name);
         if (e == null || e[0] != p || e[1] != (Boolean) slim) {
-            e = new Object[] {p, slim, null, null};
+            if (e != null) {
+                free(e[2]);
+                free(e[3]);
+            }
+            e = new Object[] {p, slim, null, null, null};
             MODELS.put(name, e);
+        }
+        Integer depth = McplusOptions.skin3dDepth;
+        if (voxels && e[3] != null && !depth.equals(e[4])) {
+            free(e[3]); // 3D Skin Depth changed
+            e[3] = null;
         }
         int i = voxels ? 3 : 2;
         if (e[i] == null) {
-            e[i] = build(p, slim, voxels);
+            e[i] = build(p, slim, voxels, depth / 8.0F);
+            if (voxels) {
+                e[4] = depth;
+            }
         }
         return (ModelBiped) e[i];
     }
 
-    private static ModelBiped build(Pixels p, boolean slim, boolean voxels) {
+    /** Frees a model's display lists (it is being replaced). */
+    private static void free(Object model) {
+        if (model != null) {
+            for (Object r : ((ModelBiped) model).boxList) {
+                ((ModelRenderer) r).mcplusFree();
+            }
+        }
+    }
+
+    /** depth: how far the 3D layers stand out, in pixels (3D Skin Depth). */
+    private static ModelBiped build(Pixels p, boolean slim, boolean voxels, float depth) {
         boolean modern = p.h >= 64;
         ModelBiped m = new ModelBiped(0.0F, 0.0F, 64, modern ? 64 : 32);
         int arm = slim ? 3 : 4;
@@ -78,16 +100,16 @@ final class McplusSkinModels {
         }
         if (voxels) {
             m.bipedHeadwear.showModel = false;
-            layer(m, m.bipedHead, p, 32, 0, -4, -8, -4, 8, 8, 8, false, 1.0F);
+            layer(m, m.bipedHead, p, 32, 0, -4, -8, -4, 8, 8, 8, false, depth);
         }
         if (!modern) {
             return m;
         }
-        layer(m, m.bipedBody, p, 16, 32, -4, 0, -2, 8, 12, 4, voxels, 0.75F);
-        layer(m, m.bipedRightArm, p, 40, 32, -(arm - 1), -2, -2, arm, 12, 4, voxels, 0.75F);
-        layer(m, m.bipedLeftArm, p, 48, 48, -1, -2, -2, arm, 12, 4, voxels, 0.75F);
-        layer(m, m.bipedRightLeg, p, 0, 32, -2, 0, -2, 4, 12, 4, voxels, 0.75F);
-        layer(m, m.bipedLeftLeg, p, 0, 48, -2, 0, -2, 4, 12, 4, voxels, 0.75F);
+        layer(m, m.bipedBody, p, 16, 32, -4, 0, -2, 8, 12, 4, voxels, depth);
+        layer(m, m.bipedRightArm, p, 40, 32, -(arm - 1), -2, -2, arm, 12, 4, voxels, depth);
+        layer(m, m.bipedLeftArm, p, 48, 48, -1, -2, -2, arm, 12, 4, voxels, depth);
+        layer(m, m.bipedRightLeg, p, 0, 32, -2, 0, -2, 4, 12, 4, voxels, depth);
+        layer(m, m.bipedLeftLeg, p, 0, 48, -2, 0, -2, 4, 12, 4, voxels, depth);
         return m;
     }
 

@@ -4237,7 +4237,13 @@ public final class McplusAutoTest {
                         String name = mc.thePlayer.username;
                         java.awt.image.BufferedImage skin = new ImageBufferDownload(name).parseUserSkin(img);
                         mc.getTextureManager().loadTexture(mc.thePlayer.getLocationSkin(), new DynamicTexture(skin));
-                        line("3D skin model made: " + (McplusSkinModels.get(name, false, true) != null ? "PASS" : "FAIL"));
+                        ModelBiped depthA = McplusSkinModels.get(name, false, true);
+                        line("3D skin model made: " + (depthA != null ? "PASS" : "FAIL"));
+                        McplusOptions.skin3dDepth = 12;
+                        ModelBiped depthB = McplusSkinModels.get(name, false, true);
+                        McplusOptions.skin3dDepth = 3;
+                        ModelBiped depthC = McplusSkinModels.get(name, false, true);
+                        line("3D skin depth rebuilds: " + (depthA != depthB && depthB != depthC && depthC == McplusSkinModels.get(name, false, true) ? "PASS" : "FAIL"));
                         mc.gameSettings.thirdPersonView = 2;
                         mc.gameSettings.hideGUI = true;
                         skinStep = 1;
