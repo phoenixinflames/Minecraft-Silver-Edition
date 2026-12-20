@@ -1,6 +1,6 @@
 --- a/src/net/minecraft/src/GuiOptions.java
 +++ b/src/net/minecraft/src/GuiOptions.java
-@@ -1,119 +1,82 @@
+@@ -1,119 +1,79 @@
  package net.minecraft.src;
  
 -public class GuiOptions extends GuiScreen {
@@ -27,8 +27,6 @@
 + * last one alone as a long bar (one column with Vertical Menus), and a search box that looks through every setting.
 + */
 +public class GuiOptions extends GuiMcplusOptions {
-+    private static final String[] MCPLUS_MUSIC = {"Default", "Frequent", "Constant"};
-+
 +    public GuiOptions(GuiScreen parent, GameSettings settings) {
 +        super(parent, I18n.getString("options.title"), entries());
 +        this.slidersHalf = true; // vanilla's two columns (one column with Misc > Vertical Menus)
@@ -40,24 +38,23 @@
 +
 +    private static List<McplusOption> entries() {
 +        List<McplusOption> o = new ArrayList<McplusOption>();
-+        o.add(McplusOption.vanilla(EnumOptions.MUSIC, "Music volume."));
-+        o.add(McplusOption.vanilla(EnumOptions.SOUND, "Volume of everything else."));
-+        o.add(McplusOption.vanilla(EnumOptions.FOV, "Field of view: how wide you can see."));
-+        o.add(McplusOption.vanilla(EnumOptions.SENSITIVITY, "How fast the mouse turns the camera."));
++        // FOV and Sensitivity on long bars, then the pages in related pairs
++        o.add(McplusOption.vanilla(EnumOptions.FOV, "Field of view: how wide you can see.").wide());
++        o.add(McplusOption.vanilla(EnumOptions.SENSITIVITY, "How fast the mouse turns the camera.").wide());
 +        o.add(difficulty());
-+        o.add(McplusOption.cycle("Music Frequency", MCPLUS_MUSIC, () -> McplusOptions.musicFrequency % 3, v -> McplusOptions.musicFrequency = v, null,
-+            "How often music plays.", "Default: now and then, like vanilla. Frequent: more often.", "Constant: one song after another."));
 +        o.add(McplusOption.vanilla(EnumOptions.INVERT_MOUSE, "Moving the mouse up looks down."));
-+        o.add(McplusOption.screen(I18n.getString("options.controls"), s -> McplusController.padInUse() ? McplusOptionPages.controller(s, true) : new GuiControls(s, mc().gameSettings),
-+            "Key bindings and the controller (with a controller: its own settings first)."));
 +        o.add(McplusOption.page(I18n.getString("options.video"), s -> new GuiVideoSettings(s, mc().gameSettings),
 +            "Graphics, display, sky and performance settings."));
-+        o.add(McplusOption.screen(I18n.getString("options.language"), s -> new GuiLanguage(s, mc().gameSettings, mc().getLanguageManager()),
-+            "The game's language."));
++        o.add(McplusOption.page("Sound Settings...", McplusSounds::page,
++            "Music and sound volume, a volume for each kind of sound, music choices and menu sounds."));
++        o.add(McplusOption.screen(I18n.getString("options.controls"), s -> McplusController.padInUse() ? McplusOptionPages.controller(s, true) : new GuiControls(s, mc().gameSettings),
++            "Key bindings and the controller (with a controller: its own settings first)."));
++        o.add(McplusOption.page("Misc Settings...", McplusOptionPages::misc,
++            "Menu style, hotbar, paperdoll, skins, horses, updates and vertical menus."));
 +        o.add(McplusOption.page(I18n.getString("options.multiplayer.title"), s -> new ScreenChatOptions(s, mc().gameSettings),
-+            "Chat look and size, and capes."));
-+        o.add(McplusOption.screen(I18n.getString("options.snooper.view"), s -> new GuiSnooper(s, mc().gameSettings),
-+            "What anonymous usage data the game may send."));
++            "Chat look and size, speech bubbles, chat sounds, capes and hosting."));
++        o.add(McplusOption.screen("Change Skin...", s -> new GuiMcplusSkins(s),
++            "Pick a skin from the skin packs, or add your own. Friends in your worlds see it too."));
 +        o.add(McplusOption.screen(I18n.getString("options.resourcepack"), s -> new GuiMcplusResourcePacks(s),
 +            "Stack packs to change how the game looks. Packs for older and newer versions work too."));
 +        return o;

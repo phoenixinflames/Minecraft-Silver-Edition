@@ -1,0 +1,20 @@
+--- a/src/net/minecraft/src/AnimationMetadataSection.java
++++ b/src/net/minecraft/src/AnimationMetadataSection.java
+@@ -16,6 +16,17 @@
+         this.frameWidth = var2;
+         this.frameHeight = var3;
+         this.frameTime = var4;
++    }
++
++    /** mcplus: without the frames a picture of this many hasn't got (some packs list them; newer versions skip them too). */
++    AnimationMetadataSection mcplusOnly(int frames) {
++        java.util.ArrayList<Object> l = new java.util.ArrayList<Object>();
++        for (Object f : this.animationFrames) {
++            if (((AnimationFrame)f).getFrameIndex() < frames) {
++                l.add(f);
++            }
++        }
++        return l.size() == this.animationFrames.size() ? this : new AnimationMetadataSection(l, this.frameWidth, this.frameHeight, this.frameTime);
+     }
+ 
+     public int getFrameHeight() {

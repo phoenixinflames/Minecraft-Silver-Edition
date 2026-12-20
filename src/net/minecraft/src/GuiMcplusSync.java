@@ -82,7 +82,7 @@ public class GuiMcplusSync extends GuiScreen {
         if (this.peer == null && this.sendFolder != null) {
             // Send World: a click sends the chosen world to a device that is ready to receive
             for (McplusWorldSync.Peer p : n.peers()) {
-                this.items.add(new Item(p.name, p.receiving ? "ready" : "not receiving", p.receiving ? 0x60E060 : 0xA0A0A0,
+                this.items.add(new Item(p.name, p.receiving ? "Ready" : "Not Receiving", p.receiving ? 0x60E060 : 0xA0A0A0,
                     p.receiving ? () -> this.ui().push(p, this.sendFolder, this.sendName, this) : null));
             }
             return;
@@ -90,7 +90,7 @@ public class GuiMcplusSync extends GuiScreen {
         if (this.peer == null) {
             for (McplusWorldSync.Peer p : n.peers()) {
                 List<McplusWorldSync.World> ws = p.worlds;
-                this.items.add(new Item(p.name, ws == null ? "" : ws.size() + (ws.size() == 1 ? " world" : " worlds"), 0xA0A0A0, () -> this.open(p)));
+                this.items.add(new Item(p.name, ws == null ? "" : ws.size() + (ws.size() == 1 ? " World" : " Worlds"), 0xA0A0A0, () -> this.open(p)));
             }
             return;
         }
@@ -105,22 +105,22 @@ public class GuiMcplusSync extends GuiScreen {
             String note;
             int colour;
             if (t.open) {
-                note = "being played";
+                note = "Being Played";
                 colour = 0xA0A0A0;
             } else if (mine == null) {
-                note = "not here";
+                note = "Not Here";
                 colour = 0xFFFFFF;
             } else if (mine.seed != t.seed) {
-                note = "another world here";
+                note = "Different World Here";
                 colour = 0xA0A0A0;
             } else if (t.lastPlayed > mine.lastPlayed + 5000L) {
-                note = "newer there";
+                note = "Newer There";
                 colour = 0x60E060;
             } else if (mine.lastPlayed > t.lastPlayed + 5000L) {
-                note = "older there";
+                note = "Older There";
                 colour = 0xE0A040;
             } else {
-                note = "same";
+                note = "Same";
                 colour = 0xA0A0A0;
             }
             Runnable get = t.open ? null : () -> this.confirmGet(p, t, mine);

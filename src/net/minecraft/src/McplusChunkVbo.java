@@ -240,9 +240,9 @@ public final class McplusChunkVbo {
 
     /**
      * Converts captured Tessellator segments (its raw format, relative to the chunk's corner) into buffer format,
-     * placed at ox, oy, oz inside the render list. Safe on chunk builder threads.
+     * placed at ox, oy, oz inside the render list; solid: the quads sorted by the way they face. Safe on chunk builder threads.
      */
-    static Packed pack(List<int[]> segs, int ox, int oy, int oz, ChunkCache cache, int wx, int wy, int wz) {
+    static Packed pack(List<int[]> segs, int ox, int oy, int oz, ChunkCache cache, int wx, int wy, int wz, boolean solid) {
         boolean rgb = McplusColorLight.packing();
         Packed out = new Packed();
         out.ox = ox;
@@ -291,7 +291,80 @@ public final class McplusChunkVbo {
         out.data = w;
         out.ints = p;
         out.verts = verts;
+        if (solid && SIDES && out.rangeCount == 1 && out.ranges[0] == GL11.GL_QUADS && verts >= 64) {
+            bySide(out);
+        }
         return out;
+    }
+
+    /**
+     * Faces looking away from the camera are never seen (back faces are culled), but the graphics card still worked out
+     * their corners: half of all, at high render distances most of its work. A solid mesh's quads are therefore
+     * sorted by the way they face (idea from Sodium), each way a draw range of its own: its mode has the way in the
+     * bits above 8. Near to each other in SIDE_ORDER: what is usually seen together (one range then).
+     * -Dmcplus.nosides=true turns it off.
+     */
+    private static final boolean SIDES = !Boolean.getBoolean("mcplus.nosides");
+    private static final int WEST = 1, EAST = 2, DOWN = 3, UP = 4, NORTH = 5, SOUTH = 6;
+    private static final int[] SIDE_ORDER = {WEST, NORTH, UP, 0, SOUTH, EAST, DOWN};
+
+    /** Which way a quad faces, 0 when not straight along an axis. */
+    private static int side(int[] w, int p) {
+        for (int a = 0; a < 3; a++) {
+            if (w[p + a] == w[p + 6 + a] && w[p + a] == w[p + 12 + a] && w[p + a] == w[p + 18 + a]) {
+                int b = p + (a + 1) % 3, c = p + (a + 2) % 3;
+                float b0 = Float.intBitsToFloat(w[b]), c0 = Float.intBitsToFloat(w[c]);
+                // across both diagonals, so a corner pulled in doesn't matter
+                float n = (Float.intBitsToFloat(w[b + 12]) - b0) * (Float.intBitsToFloat(w[c + 18]) - Float.intBitsToFloat(w[c + 6]))
+                    - (Float.intBitsToFloat(w[c + 12]) - c0) * (Float.intBitsToFloat(w[b + 18]) - Float.intBitsToFloat(w[b + 6]));
+                return n > 0.0F ? a * 2 + 2 : n < 0.0F ? a * 2 + 1 : 0;
+            }
+        }
+        return 0;
+    }
+
+    private static final ThreadLocal<int[]> SORTED = new ThreadLocal<int[]>();
+
+    private static void bySide(Packed m) {
+        int quads = m.verts / 4;
+        byte[] of = new byte[quads];
+        int[] at = new int[7], count = new int[7];
+        for (int q = 0; q < quads; q++) {
+            count[of[q] = (byte) side(m.data, q * 24)]++;
+        }
+        int[] w = SORTED.get();
+        if (w == null || w.length < m.ints) {
+            SORTED.set(w = new int[m.ints * 5 / 4]);
+        }
+        m.rangeCount = 0;
+        int first = 0;
+        for (int s : SIDE_ORDER) {
+            at[s] = first;
+            if (count[s] > 0) {
+                addRange(m, GL11.GL_QUADS | s << 8, first * 4, count[s] * 4);
+            }
+            first += count[s];
+        }
+        for (int q = 0; q < quads; q++) {
+            System.arraycopy(m.data, q * 24, w, at[of[q]]++ * 24, 24);
+        }
+        System.arraycopy(w, 0, m.data, 0, m.ints);
+    }
+
+    private static int camX, camY, camZ;
+
+    /** Where this frame is seen from. */
+    static void camera(double x, double y, double z) {
+        camX = MathHelper.floor_double(x);
+        camY = MathHelper.floor_double(y);
+        camZ = MathHelper.floor_double(z);
+    }
+
+    /** The ways (bits) faces of a chunk can look and be seen; a block to spare for models that stick out and view bobbing. */
+    private static int sidesSeen(int wx, int wy, int wz) {
+        return McplusIso.active ? -1 // (seen from all over: no one point)
+            : 1 | (camX < wx + 18 ? 1 << WEST : 0) | (camX > wx - 3 ? 1 << EAST : 0) | (camY < wy + 18 ? 1 << DOWN : 0)
+            | (camY > wy - 3 ? 1 << UP : 0) | (camZ < wz + 18 ? 1 << NORTH : 0) | (camZ > wz - 3 ? 1 << SOUTH : 0);
     }
 
     private static void addRange(Packed m, int mode, int first, int n) {
@@ -343,7 +416,7 @@ public final class McplusChunkVbo {
 
     /** Stores a chunk pass from captured segments, its corner at x, y, z in its render list (main thread). */
     static int upload(int id, List<int[]> segs, int x, int y, int z, ChunkCache cache, int wx, int wy, int wz) {
-        return upload(id, pack(segs, x, y, z, cache, wx, wy, wz));
+        return upload(id, pack(segs, x, y, z, cache, wx, wy, wz, false));
     }
 
     /** Stores a chunk pass under its display list id (main thread). Returns the bytes uploaded. */
@@ -581,10 +654,18 @@ public final class McplusChunkVbo {
                 a.otherCount = 0;
                 touched.add(a);
             }
+            int seen = sidesSeen(m.wx, m.wy, m.wz);
             for (int r = 0; r < m.rangeCount; r++) {
                 int mode = m.ranges[r * 3];
+                if ((seen >> (mode >> 8) & 1) == 0) {
+                    continue;
+                }
+                mode &= 255;
                 int first = m.base + m.ranges[r * 3 + 1];
                 int count = m.ranges[r * 3 + 2];
+                while (joins(m, r, mode, first - m.base + count, seen)) {
+                    count += m.ranges[++r * 3 + 2];
+                }
                 if (mode == GL11.GL_QUADS) {
                     if (!a.firsts.hasRemaining()) {
                         a.firsts = grow(a.firsts);
@@ -622,9 +703,7 @@ public final class McplusChunkVbo {
                 Mesh m = NEAR.get(k);
                 m.arena.bind();
                 bound = true;
-                for (int r = 0; r < m.rangeCount; r++) {
-                    GL11.glDrawArrays(m.ranges[r * 3], m.base + m.ranges[r * 3 + 1], m.ranges[r * 3 + 2]);
-                }
+                drawRanges(m, m.base, sidesSeen(m.wx, m.wy, m.wz));
             }
             McplusColorLight.dynamicLights(false);
         }
@@ -650,9 +729,7 @@ public final class McplusChunkVbo {
                 return;
             }
             m.arena.bind();
-            for (int r = 0; r < m.rangeCount; r++) {
-                GL11.glDrawArrays(m.ranges[r * 3], m.base + m.ranges[r * 3 + 1], m.ranges[r * 3 + 2]);
-            }
+            drawRanges(m, m.base, -1);
             return;
         }
         if (m == null || m.buffer == 0) {
@@ -671,9 +748,28 @@ public final class McplusChunkVbo {
             GL15.glBindBuffer(GL15.GL_ARRAY_BUFFER, m.buffer);
             pointers();
         }
+        drawRanges(m, 0, -1);
+    }
+
+    /** A mesh's ranges of the ways seen, those next to each other in one go. */
+    private static void drawRanges(Mesh m, int base, int seen) {
         for (int r = 0; r < m.rangeCount; r++) {
-            GL11.glDrawArrays(m.ranges[r * 3], m.ranges[r * 3 + 1], m.ranges[r * 3 + 2]);
+            int mode = m.ranges[r * 3];
+            if ((seen >> (mode >> 8) & 1) == 0) {
+                continue;
+            }
+            int first = m.ranges[r * 3 + 1], count = m.ranges[r * 3 + 2];
+            while (joins(m, r, mode, first + count, seen)) {
+                count += m.ranges[++r * 3 + 2];
+            }
+            GL11.glDrawArrays(mode & 255, base + first, count);
         }
+    }
+
+    /** Whether the range after r carries on where it ends, with the same kind of shape. */
+    private static boolean joins(Mesh m, int r, int mode, int end, int seen) {
+        int n = r * 3 + 3;
+        return r + 1 < m.rangeCount && (m.ranges[n] & 255) == (mode & 255) && (seen >> (m.ranges[n] >> 8) & 1) != 0 && m.ranges[n + 1] == end;
     }
 
     /** Frees every buffer (renderers remade without buffers, or the world closed). */

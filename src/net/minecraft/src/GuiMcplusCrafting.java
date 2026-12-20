@@ -96,6 +96,9 @@ public class GuiMcplusCrafting extends GuiContainer {
             return;
         }
         EntityPlayer p = mc.thePlayer;
+        if (p.mcplusSpectator()) {
+            return;
+        }
         boolean console = McplusConsoleUi.on();
         mc.displayGuiScreen(mc.playerController.isInCreativeMode()
             ? console ? new GuiMcplusCreative(p) : new GuiContainerCreative(p)

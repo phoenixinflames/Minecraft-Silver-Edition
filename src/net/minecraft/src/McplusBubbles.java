@@ -22,8 +22,8 @@ final class McplusBubbles {
     static final String[] SOUND_NAMES = {"None", "Oof", "Pop", "Ding", "Click", "Meow", "Villager", "Oink"};
     static final String[] SOUNDS = {null, "random.classic_hurt", "random.pop", "random.orb", "random.click",
         "mob.cat.meow", "mob.villager.haggle", "mob.pig.say"};
-    /** How far the message is sent, and how near a speaker must be for their chat line to be left out. */
-    private static final double RANGE = 64.0, HIDE_RANGE = 32.0;
+    /** How far away a speaker's sound is at its quietest. */
+    private static final double RANGE = 64.0;
     private static final int WRAP = 140;
     private static final double FADE_FROM = 16.0, SHOWN = 48.0;
 
@@ -60,9 +60,8 @@ final class McplusBubbles {
         }
         for (Object other : from.mcServer.getConfigurationManager().playerEntityList) {
             EntityPlayerMP p = (EntityPlayerMP) other;
-            if (p.dimension == from.dimension && p.getDistanceSqToEntity(from) <= RANGE * RANGE) {
-                p.playerNetServerHandler.sendPacketToPlayer(new Packet250CustomPayload(SAY, b.toByteArray()));
-            }
+            // to everyone, like the chat line itself: far away only the sound matters (the bubble needs the speaker in view)
+            p.playerNetServerHandler.sendPacketToPlayer(new Packet250CustomPayload(SAY, b.toByteArray()));
         }
     }
 
@@ -84,11 +83,14 @@ final class McplusBubbles {
             if (mc.thePlayer != null && id == mc.thePlayer.entityId) {
                 e = mc.thePlayer;
             }
+            if (mc.theWorld != null && McplusOptions.hearChatSounds && McplusOptions.chatSoundVolume > 0.0F && sound > 0 && sound < SOUNDS.length) {
+                // not placed in the world: world sounds stop at 16 blocks, so a friend further off was never heard
+                double away = e == null || mc.renderViewEntity == null ? RANGE : Math.sqrt(mc.renderViewEntity.getDistanceSqToEntity(e));
+                float near = (float) Math.max(0.5, 1.0 - 0.5 * away / RANGE); // half as loud from 64 blocks on
+                mc.sndManager.playSoundFX(SOUNDS[sound], McplusOptions.chatSoundVolume * 0.85F * near, 1.0F);
+            }
             if (e == null) {
                 return;
-            }
-            if (McplusOptions.hearChatSounds && McplusOptions.chatSoundVolume > 0.0F && sound > 0 && sound < SOUNDS.length) {
-                mc.theWorld.playSound(e.posX, e.posY, e.posZ, SOUNDS[sound], McplusOptions.chatSoundVolume * 0.85F, 1.0F, false); // a little over other sounds (1.0 was too loud)
             }
             if (!McplusOptions.speechBubbles) {
                 return;
@@ -127,33 +129,39 @@ final class McplusBubbles {
         return true;
     }
 
-    /** A speaker's place on screen this frame: in the window (-1 to 1) and how many window halves a block is there. */
+    /** Where a speaker's tail tip goes this frame, seen from the camera (x right, y up, z back), in blocks. */
     private static final class Anchor {
         final int entity;
-        /** x and y are where the tail's tip goes. */
-        final double x, y, perBlock;
+        final double x, y, z;
+        /** Blocks for each of the font's pixels. */
+        final float scale;
         final float alpha;
 
-        Anchor(int entity, double x, double y, double perBlock, float alpha) {
-            this.alpha = alpha;
+        Anchor(int entity, double x, double y, double z, float scale, float alpha) {
             this.entity = entity;
             this.x = x;
             this.y = y;
-            this.perBlock = perBlock;
+            this.z = z;
+            this.scale = scale;
+            this.alpha = alpha;
         }
     }
 
-    /** A point (camera-relative) in the window: {x, y (-1 to 1), depth factor}, or null behind the camera. */
-    private static double[] project(double x, double y, double z) {
-        double ex = VIEW.get(0) * x + VIEW.get(4) * y + VIEW.get(8) * z + VIEW.get(12);
-        double ey = VIEW.get(1) * x + VIEW.get(5) * y + VIEW.get(9) * z + VIEW.get(13);
-        double ez = VIEW.get(2) * x + VIEW.get(6) * y + VIEW.get(10) * z + VIEW.get(14);
+    /** A camera-relative point turned to how the camera looks. */
+    private static double[] eye(double x, double y, double z) {
+        return new double[] {VIEW.get(0) * x + VIEW.get(4) * y + VIEW.get(8) * z + VIEW.get(12),
+            VIEW.get(1) * x + VIEW.get(5) * y + VIEW.get(9) * z + VIEW.get(13),
+            VIEW.get(2) * x + VIEW.get(6) * y + VIEW.get(10) * z + VIEW.get(14)};
+    }
+
+    /** Where such a point is in the window, {x, y} from -1 to 1. */
+    private static double[] window(double ex, double ey, double ez) {
         double w = PROJECTION.get(3) * ex + PROJECTION.get(7) * ey + PROJECTION.get(11) * ez + PROJECTION.get(15);
         if (w < 0.05) {
             return null;
         }
         return new double[] {(PROJECTION.get(0) * ex + PROJECTION.get(4) * ey + PROJECTION.get(8) * ez + PROJECTION.get(12)) / w,
-            (PROJECTION.get(1) * ex + PROJECTION.get(5) * ey + PROJECTION.get(9) * ez + PROJECTION.get(13)) / w, w};
+            (PROJECTION.get(1) * ex + PROJECTION.get(5) * ey + PROJECTION.get(9) * ez + PROJECTION.get(13)) / w};
     }
 
     /** Whether the matrices were read this frame. */
@@ -161,8 +169,8 @@ final class McplusBubbles {
     private static final List<Anchor> anchors = new ArrayList<Anchor>();
     private static final FloatBuffer VIEW = BufferUtils.createFloatBuffer(16), PROJECTION = BufferUtils.createFloatBuffer(16);
     /**
-     * Notes where the speakers are on screen (while the world's camera is set up). The bubbles are drawn later with
-     * the HUD: flat and upright from any angle, and over every block, like name tags.
+     * Notes where the speakers are (while the world's camera is set up). The bubbles are drawn later, after the fog:
+     * part of the world like name tags, so they stay put over the head, flat to the screen and over every block.
      */
     static void locate(float partial) {
         Minecraft m0 = Minecraft.getMinecraft();
@@ -206,34 +214,22 @@ final class McplusBubbles {
         if (x * x + top * top + z * z > SHOWN * SHOWN) {
             return null;
         }
-        double[] head = project(x, top + 0.1, z);
-        if (head == null) {
-            return null;
+        // others carry a name tag (half a block over the head, with a second line for a score) to sit above; you don't
+        boolean tag = e != mc.renderViewEntity;
+        double[] p = eye(x, top + (tag ? 0.5 : 0.15), z);
+        if (p[2] > -0.1) {
+            return null; // behind the camera
         }
-        double perBlock = Math.abs(PROJECTION.get(5)) / head[2];
-        // the highest the head reaches on screen, so from below or close up the bubble stays off the face
-        double tip = head[1];
-        for (int c = 0; c < 4; c++) {
-            double[] corner = project(x + ((c & 1) == 0 ? -0.28 : 0.28), top + 0.1, z + ((c & 2) == 0 ? -0.28 : 0.28));
-            if (corner != null) {
-                tip = Math.max(tip, corner[1]);
-            }
-        }
-        // others carry a name tag (its middle half a block over the head) to sit above; you don't
-        double[] tag = e == mc.renderViewEntity ? null : project(x, top + 0.5, z);
-        if (tag != null) {
-            tip = Math.max(tip, tag[1] + 0.17 * Math.abs(PROJECTION.get(5)) / tag[2]);
-        }
-        // solid up to FADE_FROM blocks from the camera, then ever more see-through
         double away = Math.sqrt(x * x + top * top + z * z);
+        if (tag) {
+            boolean score = away < 10.0 && mc.theWorld.getScoreboard().func_96539_a(2) != null;
+            p[1] += (score ? 14 : 5) * McplusLabels.SCALE;
+        }
+        // as big as a name tag up close; from 9 blocks on it keeps its size on screen, so it stays readable
+        float scale = McplusLabels.SCALE * (float) Math.max(1.0, away / 9.0);
+        // solid up to FADE_FROM blocks from the camera, then ever more see-through
         float alpha = (float) Math.max(0.2, 1.0 - 0.8 * Math.max(0.0, away - FADE_FROM) / (SHOWN - FADE_FROM));
-        return new Anchor(id, head[0], tip + 0.12 * perBlock, perBlock, alpha);
-    }
-
-    /** Screen pixels for each of the font's: whole ones, so the bubble stays crisp. */
-    private static int pixel(Minecraft mc, double perBlock) {
-        int least = Math.max(1, Math.round(mc.displayHeight / 480.0F)), most = Math.max(2, Math.round(mc.displayHeight / 240.0F));
-        return Math.max(least, Math.min(most, (int) Math.round(0.022 * perBlock * mc.displayHeight / 2.0)));
+        return new Anchor(id, p[0], p[1], p[2], scale, alpha);
     }
 
     /** Whether a new bubble with this text is wholly on screen and solid (then its chat line isn't needed). */
@@ -245,25 +241,24 @@ final class McplusBubbles {
         if (at == null || at.alpha < 1.0F) {
             return false;
         }
-        int px = pixel(mc, at.perBlock);
         List<?> lines = mc.fontRenderer.listFormattedStringToWidth(text, WRAP);
         int w = 0;
         for (Object l : lines) {
             w = Math.max(w, mc.fontRenderer.getStringWidth((String) l));
         }
-        double sx = (at.x + 1.0) / 2.0 * mc.displayWidth, sy = (1.0 - at.y) / 2.0 * mc.displayHeight;
-        double half = (w / 2 + 6) * px, top = sy - (lines.size() * 9 + 12) * px;
-        return sx - half >= 0.0 && sx + half <= mc.displayWidth && top >= 0.0 && sy <= mc.displayHeight;
+        double half = (w / 2 + 6) * at.scale;
+        double[] a = window(at.x - half, at.y, at.z), b = window(at.x + half, at.y + (lines.size() * 9 + 12) * at.scale, at.z);
+        return a != null && b != null && a[0] >= -1.0 && b[0] <= 1.0 && a[1] >= -1.0 && b[1] <= 1.0;
     }
 
-    /** Draws the bubbles located this frame, in the HUD's units. */
-    static void draw(Minecraft mc, double guiW, double guiH) {
+    /** Draws the bubbles located this frame (in the world, after the fog). */
+    static void draw(Minecraft mc) {
         if (anchors.isEmpty()) {
             return;
         }
-        double gui = guiH / mc.displayHeight; // HUD units in a screen pixel
-        // whole screen pixels for each of the font's, so the bubble stays crisp
         GL11.glDisable(GL11.GL_DEPTH_TEST);
+        GL11.glDepthMask(false);
+        GL11.glDisable(GL11.GL_LIGHTING);
         List<Integer> speakers = new ArrayList<Integer>();
         List<Integer> heights = new ArrayList<Integer>(); // how far up each speaker's bubbles reach
         int i = bubbles.size() - 1;
@@ -284,14 +279,11 @@ final class McplusBubbles {
                     continue;
                 }
             }
-            double perBlockPx = at.perBlock * mc.displayHeight / 2.0;
-            int px = pixel(mc, at.perBlock);
-            double sx = Math.round((at.x + 1.0) / 2.0 * mc.displayWidth);
-            double sy = Math.round((1.0 - at.y) / 2.0 * mc.displayHeight);
             int up = known < 0 ? 0 : heights.get(known);
             GL11.glPushMatrix();
-            GL11.glTranslated(sx * guiW / mc.displayWidth, sy * gui, 0.0);
-            GL11.glScaled(px * gui, px * gui, 1.0);
+            GL11.glLoadIdentity();
+            GL11.glTranslated(at.x, at.y, at.z);
+            GL11.glScalef(at.scale, -at.scale, -at.scale);
             int height = box(mc.fontRenderer, text, -up, known < 0, (int) (at.alpha * 255.0F) << 24);
             GL11.glPopMatrix();
             if (known < 0) {
@@ -302,8 +294,9 @@ final class McplusBubbles {
             }
         }
         anchors.clear();
+        GL11.glDepthMask(true);
         GL11.glEnable(GL11.GL_DEPTH_TEST);
-        GL11.glEnable(GL11.GL_BLEND);
+        GL11.glDisable(GL11.GL_BLEND);
         GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
     }
 

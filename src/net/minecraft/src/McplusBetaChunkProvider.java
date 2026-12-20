@@ -10,7 +10,7 @@ import java.util.Random;
  * (strongholds keep the End reachable). Ported after Beta 1.7.3's ChunkProviderGenerate as Moderner Beta
  * (MIT) documents it.
  */
-public class McplusBetaChunkProvider implements IChunkProvider {
+public class McplusBetaChunkProvider implements IChunkProvider, McplusGenPool.Maker {
     private final World world;
     private final boolean mapFeatures;
     private final Random rand;
@@ -22,12 +22,16 @@ public class McplusBetaChunkProvider implements IChunkProvider {
     private final McplusBetaNoise.Octaves scale;
     private final McplusBetaNoise.Octaves depth;
     private final McplusBetaNoise.Octaves forest;
-    private final McplusBetaChunkManager climate;
+    private McplusBetaChunkManager climate;
     private final MapGenBase caves = new MapGenCaves();
     private final MapGenStronghold stronghold = new MapGenStronghold();
     private final MapGenVillage village = new MapGenVillage();
     private final MapGenMineshaft mineshaft = new MapGenMineshaft();
     private final MapGenScatteredFeature scattered = new MapGenScatteredFeature();
+
+    /** Modern Alpha/Beta: the mushroom islands, or null. */
+    McplusMushroomIsles mcplusIsles;
+    private final double[] mcplusIsle = new double[2];
 
     private double[] noise;
     private double[] mainNoise;
@@ -91,9 +95,28 @@ public class McplusBetaChunkProvider implements IChunkProvider {
         }
     }
 
-    private void terrain(int cx, int cz, byte[] blocks) {
+    /** For Modern Alpha/Beta: only this type's stone and water, without ice. */
+    synchronized void mcplusShape(int cx, int cz, byte[] blocks, int sea) {
+        if (this.alpha) {
+            this.alphaClimate();
+        } else {
+            this.climate(cx, cz);
+        }
+        this.terrain(cx, cz, blocks, sea, false);
+    }
+
+    /** For Modern Alpha/Beta: above 0 where Beta had sand at the shore (z + x * 16). */
+    double[] mcplusBeach(double[] out, int cx, int cz) {
+        return this.beach.generate(out, cx * 16, cz * 16, 0.0, 16, 16, 1, 0.03125, 0.03125, 1.0);
+    }
+
+    /** The first y above the sea (64; 63 in a world that was normal terrain before). */
+    private int sea() {
+        return McplusBlend.sea(this.world, 64);
+    }
+
+    private void terrain(int cx, int cz, byte[] blocks, int sea, boolean ice) {
         int cells = 4;
-        int sea = 64;
         int sx = cells + 1;
         int sy = 17;
         int sz = cells + 1;
@@ -125,7 +148,7 @@ public class McplusBetaChunkProvider implements IChunkProvider {
                                 int y = k * 8 + l;
                                 int id = 0;
                                 if (y < sea) {
-                                    id = t < 0.5 && y >= sea - 1 ? Block.ice.blockID : Block.waterStill.blockID;
+                                    id = ice && t < 0.5 && y >= sea - 1 ? Block.ice.blockID : Block.waterStill.blockID;
                                 }
                                 if (v > 0.0) {
                                     id = Block.stone.blockID;
@@ -161,6 +184,7 @@ public class McplusBetaChunkProvider implements IChunkProvider {
         int n = 0;
         int n2 = 0;
         int step = 16 / sx;
+        int half = this.world == null || this.world.getWorldInfo() == null ? 0 : McplusWorldTypes.islandHalf(this.world.getWorldInfo().getTerrainType());
         for (int i = 0; i < sx; i++) {
             int bx = i * step + step / 2;
             for (int k = 0; k < sz; k++) {
@@ -203,6 +227,10 @@ public class McplusBetaChunkProvider implements IChunkProvider {
                 sc += 0.5;
                 dp = dp * sy / 16.0;
                 double mid = sy / 2.0 + dp * 4.0;
+                boolean isle = this.mcplusIsles != null && this.mcplusIsles.at((x + i) * 4, (z + k) * 4, this.mcplusIsle);
+                double hills = isle ? McplusWorldTypes.valueNoise(this.world.getSeed(), (x + i) * 4, (z + k) * 4, 18.0, 53) : 0.0;
+                double top0 = half > 0 ? McplusWorldTypes.seaFloor(half, this.world.getSeed(), (x + i) * 4, (z + k) * 4) : 256.0;
+                double edge = half > 0 ? McplusWorldTypes.falloff(half, this.world.getSeed(), (x + i) * 4, (z + k) * 4) : 0.0;
                 n2++;
                 for (int j = 0; j < sy; j++) {
                     double off = (j - mid) * 12.0 / sc;
@@ -214,6 +242,15 @@ public class McplusBetaChunkProvider implements IChunkProvider {
                     double sel = (this.mainNoise[n] / 10.0 + 1.0) / 2.0;
                     double v = sel < 0.0 ? lo : sel > 1.0 ? hi : lo + (hi - lo) * sel;
                     v -= off;
+                    if (edge > 0.0) {
+                        v -= edge;
+                    }
+                    if (top0 < 256.0) {
+                        v = Math.min(v, (top0 - j * 8) * 1.5); // the sea round a size world: no flat land left standing in it
+                    }
+                    if (isle) {
+                        v = McplusMushroomIsles.shape(v, j * 8, this.mcplusIsle, hills);
+                    }
                     if (j > sy - 4) {
                         double top = (j - (sy - 4)) / 3.0F;
                         v = v * (1.0 - top) + -10.0 * top;
@@ -227,7 +264,7 @@ public class McplusBetaChunkProvider implements IChunkProvider {
     }
 
     private void surface(int cx, int cz, byte[] blocks) {
-        int sea = 64;
+        int sea = this.sea();
         double d = 0.03125;
         this.sandNoise = this.beach.generate(this.sandNoise, cx * 16, cz * 16, 0.0, 16, 16, 1, d, d, 1.0);
         this.gravelNoise = this.beach.generate(this.gravelNoise, cx * 16, 109.0134, cz * 16, 16, 1, 16, d, 1.0, d);
@@ -295,6 +332,30 @@ public class McplusBetaChunkProvider implements IChunkProvider {
 
     @Override
     public Chunk provideChunk(int cx, int cz) {
+        Chunk c = this.mcplusMake(cx, cz);
+        this.mcplusStarts(cx, cz);
+        return c;
+    }
+
+    @Override
+    public void mcplusOwn(WorldChunkManager m) {
+        if (m instanceof McplusBetaChunkManager) {
+            this.climate = (McplusBetaChunkManager) m;
+        }
+    }
+
+    @Override
+    public void mcplusStarts(int cx, int cz) {
+        if (this.mapFeatures) {
+            this.mineshaft.generate(this, this.world, cx, cz, null);
+            this.village.generate(this, this.world, cx, cz, null);
+            this.stronghold.generate(this, this.world, cx, cz, null);
+            this.scattered.generate(this, this.world, cx, cz, null);
+        }
+    }
+
+    @Override
+    public Chunk mcplusMake(int cx, int cz) {
         this.rand.setSeed(cx * 341873128712L + cz * 132897987541L);
         byte[] blocks = new byte[32768];
         if (this.alpha) {
@@ -302,21 +363,32 @@ public class McplusBetaChunkProvider implements IChunkProvider {
         } else {
             this.climate(cx, cz);
         }
-        this.terrain(cx, cz, blocks);
+        this.terrain(cx, cz, blocks, this.sea(), true);
         this.surface(cx, cz, blocks);
-        this.caves.generate(this, this.world, cx, cz, blocks);
-        if (this.mapFeatures) {
-            this.mineshaft.generate(this, this.world, cx, cz, blocks);
-            this.village.generate(this, this.world, cx, cz, blocks);
-            this.stronghold.generate(this, this.world, cx, cz, blocks);
-            this.scattered.generate(this, this.world, cx, cz, blocks);
+        BiomeGenBase[] biome = new BiomeGenBase[256];
+        McplusDiverse diverse = this.alpha ? null : this.climate.betaDiverse;
+        for (int x = 0; x < 16; x++) {
+            for (int z = 0; z < 16; z++) {
+                biome[z << 4 | x] = this.alpha ? BiomeGenBase.plains : McplusBetaChunkManager.vanilla(this.betaBiomes[x * 16 + z]);
+                int top = (x * 16 + z) * 128 + this.sea() - 1;
+                if (diverse != null && blocks[top] == Block.ice.blockID && !diverse.floe(cx * 16 + x, cz * 16 + z, 0.0, McplusBetaChunkManager.REGION_COLD)) {
+                    blocks[top] = (byte) Block.waterStill.blockID; // ice frays out towards a warm region
+                    biome[z << 4 | x] = BiomeGenBase.plains;
+                }
+            }
+        }
+        McplusBlend blend = McplusBlend.of(this.world);
+        if (blend != null) {
+            blend.apply(this.world, cx, cz, blocks, biome, this.sea(), false);
+        }
+        if (blend == null || !blend.noCaves(cx, cz, blocks)) {
+            this.caves.mcplusBiomes = biome;
+            this.caves.generate(this, this.world, cx, cz, blocks);
         }
         Chunk chunk = new Chunk(this.world, blocks, cx, cz);
         byte[] biomes = chunk.getBiomeArray();
-        for (int x = 0; x < 16; x++) {
-            for (int z = 0; z < 16; z++) {
-                biomes[z << 4 | x] = (byte) (this.alpha ? BiomeGenBase.plains : McplusBetaChunkManager.vanilla(this.betaBiomes[x * 16 + z])).biomeID;
-            }
+        for (int i = 0; i < 256; i++) {
+            biomes[i] = (byte) biome[i].biomeID;
         }
         chunk.generateSkylightMap();
         return chunk;
@@ -375,7 +447,14 @@ public class McplusBetaChunkProvider implements IChunkProvider {
             new WorldGenDungeons().generate(w, r, x0 + r.nextInt(16) + 8, r.nextInt(128), z0 + r.nextInt(16) + 8);
         }
         for (int i = 0; i < 10; i++) {
-            new WorldGenClay(32).generate(w, r, x0 + r.nextInt(16), r.nextInt(128), z0 + r.nextInt(16));
+            // Beta's clay: a vein of up to 32 blocks in the sand under water. (The newer game's generator takes 32 as a
+            // radius: huge discs that made chunks load each other in a chain, a crash where there is much sea.)
+            int x = x0 + r.nextInt(16);
+            int y = r.nextInt(128);
+            int z = z0 + r.nextInt(16);
+            if (w.getBlockMaterial(x + 8, y, z + 8) == Material.water) {
+                new WorldGenMinable(Block.blockClay.blockID, 32, Block.sand.blockID).generate(w, r, x, y, z);
+            }
         }
         this.ore(Block.dirt.blockID, 32, 20, 128);
         this.ore(Block.gravel.blockID, 32, 10, 128);
@@ -537,6 +616,11 @@ public class McplusBetaChunkProvider implements IChunkProvider {
         }
         return type == EnumCreatureType.monster && this.mapFeatures && this.scattered.func_143030_a(x, y, z)
             ? this.scattered.getScatteredFeatureSpawnList() : b.getSpawnableList(type);
+    }
+
+    /** mcplus: self-test: the village of a size world. */
+    String mcplusVillageCheck() {
+        return this.village.mcplusCheck(this.world);
     }
 
     @Override

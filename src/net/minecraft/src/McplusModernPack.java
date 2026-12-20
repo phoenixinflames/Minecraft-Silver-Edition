@@ -22,7 +22,7 @@ import org.apache.commons.io.IOUtils;
 /**
  * mcplus: "Modern Textures", a plain 1.6.4 resource pack made from a newer Minecraft's own textures. The built pack
  * ships in resources/mcplus/modern_textures.zip and is copied to resourcepacks at the first start (left off: switch it on in Resource Packs).
- * To remake it: run once with -Dmcplus.modernfrom=<newer client jar or vanilla pack zip>, then copy the result over.
+ * To remake it: run once with -Dmcplus.modernfrom=<zip of a newer client jar's assets with a pack.mcmeta of its pack_format; the bare jar has none and isn't seen as newer>, then copy the result over.
  * <p>
  * Building: every texture 1.6.4 has (the list comes from 1.6.4's own jar) is asked of the newer files through
  * McplusPackWrap (which knows the renames); one is kept only when it still fits 1.6.4: blocks and items square or
@@ -49,13 +49,41 @@ final class McplusModernPack {
         {"items/empty_armor_slot_leggings", "gui/sprites/container/slot/leggings"},
         {"items/empty_armor_slot_boots", "gui/sprites/container/slot/boots"},
         {"entity/arrow", "entity/projectiles/arrow"},
+        {"entity/sign", "entity/signs/oak"},
+        {"entity/iron_golem", "entity/iron_golem/iron_golem"},
+        {"entity/squid", "entity/squid/squid"},
+        {"entity/experience_orb", "entity/experience/experience_orb"},
+        {"entity/slime/magmacube", "entity/slime/magmacube_v1"},
+        {"entity/sheep/sheep_fur", "entity/sheep/sheep_wool"},
+        {"entity/endercrystal/endercrystal", "entity/end_crystal/end_crystal"},
+        {"entity/endercrystal/endercrystal_beam", "entity/end_crystal/end_crystal_beam"},
+        {"entity/cow/cow", "entity/cow/cow_temperate^"},
+        {"entity/cow/mooshroom", "entity/cow/mooshroom_red^"},
+        {"entity/cow/mooshroom", "entity/cow/red_mooshroom^"},
+        {"entity/pig/pig", "entity/pig/pig_temperate^"},
+        {"entity/pig/pig_saddle", "entity/equipment/pig_saddle/saddle^"},
+        {"entity/chicken", "entity/chicken/chicken_temperate"},
+        {"entity/cat/red", "entity/cat/cat_red"},
+        {"entity/cat/black", "entity/cat/cat_black"},
+        {"entity/cat/siamese", "entity/cat/cat_siamese"},
+        {"entity/snowman", "entity/snow_golem/snow_golem"},
+        {"entity/blaze", "entity/blaze/blaze"},
+        {"entity/silverfish", "entity/silverfish/silverfish"},
+        {"entity/witch", "entity/witch/witch"},
+        {"entity/minecart", "entity/minecart/minecart"},
+        {"entity/lead_knot", "entity/lead_knot/lead_knot"},
+        {"entity/spider_eyes", "entity/spider/spider_eyes"},
+        {"entity/enchanting_table_book", "entity/enchantment/enchanting_table_book"},
+        {"entity/beacon_beam", "entity/beacon/beacon_beam"},
+        {"entity/end_portal", "entity/end_portal/end_portal"},
+        {"environment/sun", "environment/celestial/sun"},
         {"entity/steve", "entity/player/wide/steve^"},
-        {"models/armor/cloth_layer_1", "entity/equipment/humanoid/leather"},
-        {"models/armor/cloth_layer_1_overlay", "entity/equipment/humanoid/leather_overlay"},
-        {"models/armor/cloth_layer_2", "entity/equipment/humanoid_leggings/leather"},
-        {"models/armor/cloth_layer_2_overlay", "entity/equipment/humanoid_leggings/leather_overlay"},
-        {"models/armor/chain_layer_1", "entity/equipment/humanoid/chainmail"},
-        {"models/armor/chain_layer_2", "entity/equipment/humanoid_leggings/chainmail"},
+        {"models/armor/leather_layer_1", "entity/equipment/humanoid/leather"},
+        {"models/armor/leather_layer_1_overlay", "entity/equipment/humanoid/leather_overlay"},
+        {"models/armor/leather_layer_2", "entity/equipment/humanoid_leggings/leather"},
+        {"models/armor/leather_layer_2_overlay", "entity/equipment/humanoid_leggings/leather_overlay"},
+        {"models/armor/chainmail_layer_1", "entity/equipment/humanoid/chainmail"},
+        {"models/armor/chainmail_layer_2", "entity/equipment/humanoid_leggings/chainmail"},
         {"models/armor/iron_layer_1", "entity/equipment/humanoid/iron"},
         {"models/armor/iron_layer_2", "entity/equipment/humanoid_leggings/iron"},
         {"models/armor/gold_layer_1", "entity/equipment/humanoid/gold"},
@@ -64,21 +92,252 @@ final class McplusModernPack {
         {"models/armor/diamond_layer_2", "entity/equipment/humanoid_leggings/diamond"},
     };
 
-    /** Left as 1.6.4's: chests were re-laid-out in 1.15 in the same shape, so they'd be drawn scrambled. */
     private static boolean skipped(String path) {
-        return path.startsWith("textures/gui/title/") || path.startsWith("textures/entity/chest/");
+        return path.startsWith("textures/gui/title/");
     }
 
-    /** A newer file by its path under textures/, or null. */
-    private static BufferedImage newer(McplusPackWrap modern, String path) {
-        boolean top = path.endsWith("^");
-        ResourceLocation loc = new ResourceLocation("textures/" + (top ? path.substring(0, path.length() - 1) : path) + ".png");
-        try (InputStream in = modern.mcplusRaw(loc)) {
-            BufferedImage im = in == null ? null : flat(ImageIO.read(in));
-            return im == null || !top ? im : im.getSubimage(0, 0, im.getWidth(), im.getHeight() / 2);
-        } catch (Exception e) {
+    /**
+     * Pictures put together from newer ones (layouts found by matching Mojang's own pictures of both versions, pixel for
+     * pixel). Each piece: where it goes in 1.6.4's picture (x, y), its size in the newer one (w, h), which newer picture and
+     * where in it (x, y), and how it is turned (V upside down, R half round, Q a quarter clockwise, - as it is).
+     */
+    private static final String CHEST = "14 0 14 14 0 28 0 V;28 0 14 14 0 14 0 V;0 14 14 5 0 0 14 R;14 14 14 5 0 42 14 R;28 14 14 5 0 28 14 R;42 14 14 5 0 14 14 R;"
+        + "14 19 14 14 0 28 19 V;28 19 14 14 0 14 19 V;0 33 14 10 0 0 33 R;14 33 14 10 0 42 33 R;28 33 14 10 0 28 33 R;42 33 14 10 0 14 33 R;"
+        + "1 0 2 1 0 3 0 V;3 0 2 1 0 1 0 V;0 1 1 4 0 0 1 R;1 1 2 4 0 4 1 R;3 1 1 4 0 3 1 R;4 1 2 4 0 1 1 R";
+    /** Picture 0 the right half, 1 the left. */
+    private static final String DOUBLE_CHEST = "14 0 15 14 0 29 0 V;29 0 15 14 1 29 0 V;44 0 15 14 0 14 0 V;59 0 15 14 1 14 0 V;0 14 14 5 0 0 14 R;14 14 15 5 0 43 14 R;29 14 15 5 1 43 14 R;"
+        + "44 14 14 5 1 29 14 R;58 14 15 5 1 14 14 R;73 14 15 5 0 14 14 R;"
+        + "14 19 15 14 0 29 19 V;29 19 15 14 1 29 19 V;44 19 15 14 0 14 19 V;59 19 15 14 1 14 19 V;0 33 14 10 0 0 33 R;14 33 15 10 0 43 33 R;29 33 15 10 1 43 33 R;"
+        + "44 33 14 10 1 29 33 R;58 33 15 10 1 14 33 R;73 33 15 10 0 14 33 R;"
+        + "1 0 1 1 0 2 0 V;2 0 1 1 1 2 0 V;3 0 1 1 0 1 0 V;4 0 1 1 1 1 0 V;0 1 1 4 0 0 1 R;1 1 1 4 0 3 1 R;2 1 1 4 1 3 1 R;3 1 1 4 1 2 1 R;4 1 1 4 1 1 1 R;5 1 1 4 0 1 1 R";
+    /** 26.3's (an ordinary block's picture). */
+    private static final String SIGN = "2 0 24 2 0 0 0 -;2 2 24 12 0 0 2 -;26 2 2 12 0 24 2 -;26 0 24 2 0 0 16 -;28 2 24 12 0 0 18 -;0 2 2 12 0 24 18 -;"
+        + "0 16 4 14 0 28 0 -;4 16 4 14 0 28 16 -;2 14 2 2 0 28 30 -";
+    private static final String LEGS = ";0 13 3 3 0 53 3 -;13 13 3 3 0 50 3 R";
+
+    private static BufferedImage rebuilt(McplusPackWrap modern, String bare) {
+        if (bare.startsWith("entity/chest/christmas") && newer(modern, "entity/chest/christmas") == null) {
+            bare = bare.replace("christmas", "normal"); // no presents in the pack: its ordinary chest, not 1.6.4's
+        }
+        if (bare.startsWith("entity/chest/")) {
+            return bare.endsWith("_double") ? pieces(DOUBLE_CHEST, 128, 64, 64, newer(modern, bare.replace("_double", "_right")), newer(modern, bare.replace("_double", "_left")))
+                : pieces(CHEST, 64, 64, 64, newer(modern, bare));
+        }
+        String bed = bare.equals("blocks/bed_head_top") ? "0 0 16 16 0 6 6 Q" : bare.equals("blocks/bed_feet_top") ? "0 0 16 16 0 6 28 Q"
+            : bare.equals("blocks/bed_head_side") ? "0 7 6 16 0 22 6 Q;13 13 3 3 0 50 3 R" : bare.equals("blocks/bed_feet_side") ? "0 7 6 16 0 22 28 Q;0 13 3 3 0 53 3 -"
+            : bare.equals("blocks/bed_head_end") ? "0 7 16 6 0 6 0 V" + LEGS : bare.equals("blocks/bed_feet_end") ? "0 7 16 6 0 22 22 V" + LEGS : null;
+        if (bed != null) {
+            BufferedImage all = newer(modern, "entity/bed/red");
+            return all != null ? pieces(bed, 16, 16, 64, all) : bare.endsWith("_top") ? pieces("0 0 16 16 0 0 0 Q", 16, 16, 16, newer(modern, bare.contains("head") ? "block/red_bed_head_up" : "block/red_bed_foot_up"))
+                : newer(modern, bare.equals("blocks/bed_head_side") ? "block/red_bed_head_east" : bare.equals("blocks/bed_feet_side") ? "block/red_bed_foot_east"
+                : bare.equals("blocks/bed_feet_end") ? "block/red_bed_foot_south" : "block/bed_head_north"); // 26.3: ordinary blocks again
+        }
+        return bare.equals("entity/sign") ? pieces(SIGN, 64, 32, 32, newer(modern, "block/oak_sign")) : null;
+    }
+
+    /** w x h: the picture to make, at the size the newer ones (from pixels wide) are multiplied by. */
+    private static BufferedImage pieces(String list, int w, int h, int from, BufferedImage... src) {
+        for (BufferedImage s : src) {
+            if (s == null || s.getWidth() != s.getHeight() || s.getWidth() % from != 0 || s.getWidth() != src[0].getWidth()) {
+                return null;
+            }
+        }
+        int k = src[0].getWidth() / from;
+        BufferedImage o = new BufferedImage(w * k, h * k, BufferedImage.TYPE_INT_ARGB);
+        for (String piece : list.split(";")) {
+            String[] p = piece.split(" ");
+            int[] n = new int[7];
+            for (int i = 0; i < 7; i++) {
+                n[i] = Integer.parseInt(p[i]) * (i == 4 ? 1 : k);
+            }
+            char turn = p[7].charAt(0);
+            for (int y = 0; y < n[3]; y++) {
+                for (int x = 0; x < n[2]; x++) {
+                    int tx = turn == 'R' ? n[2] - 1 - x : turn == 'Q' ? n[3] - 1 - y : x;
+                    int ty = turn == 'R' || turn == 'V' ? n[3] - 1 - y : turn == 'Q' ? x : y;
+                    o.setRGB(n[0] + tx, n[1] + ty, src[n[4]].getRGB(n[5] + x, n[6] + y));
+                }
+            }
+        }
+        return o;
+    }
+
+    /** Sheets whose pictures are files of their own now: x y w h name (gui/icons and gui/widgets since 1.20.2). */
+    private static final String[] ICONS = {
+        "16 0 9 9 hud/heart/container", "25 0 9 9 hud/heart/container_blinking", "52 0 9 9 hud/heart/full", "61 0 9 9 hud/heart/half",
+        "70 0 9 9 hud/heart/full_blinking", "79 0 9 9 hud/heart/half_blinking", "88 0 9 9 hud/heart/poisoned_full", "97 0 9 9 hud/heart/poisoned_half",
+        "106 0 9 9 hud/heart/poisoned_full_blinking", "115 0 9 9 hud/heart/poisoned_half_blinking", "124 0 9 9 hud/heart/withered_full",
+        "133 0 9 9 hud/heart/withered_half", "142 0 9 9 hud/heart/withered_full_blinking", "151 0 9 9 hud/heart/withered_half_blinking",
+        "160 0 9 9 hud/heart/absorbing_full", "169 0 9 9 hud/heart/absorbing_half",
+        "16 9 9 9 hud/armor_empty", "25 9 9 9 hud/armor_half", "34 9 9 9 hud/armor_full", "52 9 9 9 hud/heart/vehicle_container",
+        "88 9 9 9 hud/heart/vehicle_full", "97 9 9 9 hud/heart/vehicle_half", "16 18 9 9 hud/air", "25 18 9 9 hud/air_bursting",
+        "16 27 9 9 hud/food_empty", "52 27 9 9 hud/food_full", "61 27 9 9 hud/food_half", "88 27 9 9 hud/food_full_hunger", "97 27 9 9 hud/food_half_hunger",
+        "133 27 9 9 hud/food_empty_hunger", "0 64 182 5 hud/experience_bar_background", "0 69 182 5 hud/experience_bar_progress"};
+    private static final String[] WIDGETS = {"0 0 182 22 hud/hotbar", "0 22 24 23 hud/hotbar_selection", "0 46 200 20 widget/button_disabled",
+        "0 66 200 20 widget/button", "0 86 200 20 widget/button_highlighted"};
+
+    private static final String[] MOONS = {"0 0 32 32 full_moon", "32 0 32 32 waning_gibbous", "64 0 32 32 third_quarter", "96 0 32 32 waning_crescent",
+        "0 32 32 32 new_moon", "32 32 32 32 waxing_crescent", "64 32 32 32 first_quarter", "96 32 32 32 waxing_gibbous"};
+    /** (Places found by matching Mojang's own pictures of both versions.) */
+    private static final String[] PARTICLES = particles();
+
+    private static String[] particles() {
+        List<String> l = new ArrayList<String>();
+        for (int i = 0; i < 8; i++) {
+            l.add(i * 8 + " 0 8 8 generic_" + i);
+            l.add(i * 8 + " 64 8 8 effect_" + i);
+            l.add(i * 8 + " 72 8 8 spell_" + i);
+            l.add(i * 8 + " 80 8 8 spark_" + i);
+        }
+        for (int i = 0; i < 4; i++) {
+            l.add(24 + i * 8 + " 8 8 8 splash_" + i);
+        }
+        for (int i = 1; i <= 26; i++) {
+            l.add(i % 16 * 8 + " " + (112 + i / 16 * 8) + " 8 8 sga_" + (char) ('a' + i - 1));
+        }
+        l.addAll(java.util.Arrays.asList("0 16 8 8 bubble", "0 24 8 8 flame", "8 24 8 8 lava", "0 32 8 8 note", "8 32 8 8 critical_hit", "16 32 8 8 enchanted_hit",
+            "0 40 8 8 heart", "8 40 8 8 angry", "16 40 8 8 glint", "0 56 8 8 drip_hang", "8 56 8 8 drip_fall", "16 56 8 8 drip_land"));
+        return l.toArray(new String[0]);
+    }
+
+    /** Whether made() starts from 1.6.4's own picture (they're the only ones it needs read). */
+    static boolean sheeted(String bare) {
+        return bare.equals("gui/icons") || bare.equals("gui/widgets") || bare.equals("environment/moon_phases") || bare.equals("particle/particles")
+            || bare.startsWith("painting/") || bare.startsWith("entity/villager/");
+    }
+
+    /** A 1.6.4 picture that has to be put together from the pack's newer ones, or null. */
+    static BufferedImage made(McplusPackWrap modern, String bare, BufferedImage was) {
+        if (bare.startsWith("entity/chest/")) {
+            return modern.format == 4 ? null : rebuilt(modern, bare); // (1.13 and 1.14 still had the old chests)
+        }
+        BufferedImage made = rebuilt(modern, bare);
+        if (made != null || modern.mcplusHas("textures/" + bare + ".png") && !bare.startsWith("entity/")) {
+            return made;
+        }
+        switch (bare) {
+            case "gui/icons":
+                return sheet(modern, "gui/sprites/", ICONS, was);
+            case "gui/widgets":
+                return sheet(modern, "gui/sprites/", WIDGETS, was);
+            case "environment/moon_phases":
+                return sheet(modern, "environment/celestial/moon/", MOONS, was);
+            case "particle/particles":
+                return sheet(modern, "particle/", PARTICLES, was);
+            case "items/compass":
+            case "items/clock":
+                return strip(modern, bare.substring(6));
+            default:
+                return McplusPackMobs.make(modern, bare, was);
+        }
+    }
+
+    /** Where in the pack a picture renamed since is, or null ("^": only its top half is wanted). */
+    static String later(McplusPackWrap modern, String bare) {
+        for (String[] l : LATER) {
+            if (l[0].equals(bare)) {
+                for (String part : PARTS) {
+                    String name = (part.isEmpty() ? "" : part + "/") + "assets/minecraft/textures/" + l[1].replace("^", "") + ".png";
+                    if (modern.raw.hasResourceName(name)) {
+                        return name;
+                    }
+                }
+            }
+        }
+        return null;
+    }
+
+    /** 1.6.4's own sheet with the pack's single pictures put in their places; null when it has none of them. */
+    private static BufferedImage sheet(McplusPackWrap modern, String folder, String[] list, BufferedImage was) {
+        List<BufferedImage> found = new ArrayList<BufferedImage>();
+        int k = 0;
+        for (String s : list) {
+            String[] p = s.split(" ");
+            int w = Integer.parseInt(p[2]), h = Integer.parseInt(p[3]);
+            BufferedImage im = newer(modern, folder + p[4]);
+            if (im != null && (im.getWidth() % w != 0 || im.getWidth() / w > 8 || im.getHeight() != im.getWidth() / w * h)) {
+                im = null; // another shape (a frame that is stretched)
+            }
+            found.add(im);
+            k = im == null ? k : Math.max(k, im.getWidth() / w);
+        }
+        if (k == 0) {
             return null;
         }
+        BufferedImage o = new BufferedImage(was.getWidth() * k, was.getHeight() * k, BufferedImage.TYPE_INT_ARGB);
+        java.awt.Graphics2D g = o.createGraphics(); // (nearest by default: pixels stay sharp)
+        g.drawImage(was, 0, 0, o.getWidth(), o.getHeight(), null);
+        g.setComposite(java.awt.AlphaComposite.Src);
+        for (int i = 0; i < list.length; i++) {
+            String[] p = list[i].split(" ");
+            if (found.get(i) != null) {
+                g.drawImage(found.get(i), Integer.parseInt(p[0]) * k, Integer.parseInt(p[1]) * k, Integer.parseInt(p[2]) * k, Integer.parseInt(p[3]) * k, null);
+            }
+        }
+        g.dispose();
+        return o;
+    }
+
+    /** Where packs keep what only some versions use (overlays), tried after the pack itself. */
+    private static final String[] PARTS = {"", "1_21_5", "1_21_9", "26_1"};
+
+    /** A newer file by its path under textures/, or null. */
+    static BufferedImage newer(McplusPackWrap modern, String path) {
+        boolean top = path.endsWith("^");
+        ResourceLocation loc = new ResourceLocation("textures/" + (top ? path.substring(0, path.length() - 1) : path) + ".png");
+        for (String part : PARTS) {
+            try (InputStream in = part.isEmpty() ? modern.mcplusRaw(loc) : modern.mcplusRaw(part + "/assets/minecraft/" + loc.getResourcePath())) {
+                BufferedImage im = in == null ? null : read(in);
+                if (im != null) {
+                    return !top || im.getWidth() != im.getHeight() ? im : im.getSubimage(0, 0, im.getWidth(), im.getHeight() / 2);
+                }
+            } catch (Exception e) {
+                // try the next
+            }
+        }
+        return null;
+    }
+
+    /** A picture of a newer pack as it looks in the game: greys as they are (flat), and one colour see-through where the file says so. */
+    static BufferedImage read(InputStream in) throws IOException {
+        byte[] b = IOUtils.toByteArray(in);
+        BufferedImage im = ImageIO.read(new java.io.ByteArrayInputStream(b));
+        int at = oneClear(b);
+        if (im == null || at < 0) {
+            return flat(im);
+        }
+        // Java leaves this out: clouds, fire and grass edges came out black
+        int bands = b[25] == 2 ? 3 : 1;
+        java.awt.image.Raster r = im.getRaster();
+        BufferedImage from = flat(im), o = new BufferedImage(im.getWidth(), im.getHeight(), BufferedImage.TYPE_INT_ARGB);
+        for (int y = 0; y < o.getHeight(); y++) {
+            for (int x = 0; x < o.getWidth(); x++) {
+                boolean clear = true;
+                for (int i = 0; i < bands; i++) {
+                    clear &= r.getSample(x, y, i) == ((b[at + i * 2] & 255) << 8 | b[at + i * 2 + 1] & 255);
+                }
+                o.setRGB(x, y, clear ? 0 : from.getRGB(x, y));
+            }
+        }
+        return o;
+    }
+
+    /** Where a PNG without see-through pixels of its own names one colour as see-through (its tRNS chunk's data), or -1. */
+    static int oneClear(byte[] b) {
+        if (b.length < 33 || b[25] != 0 && b[25] != 2) {
+            return -1;
+        }
+        for (int i = 8; i >= 0 && i + 8 < b.length;) {
+            String kind = new String(b, i + 4, 4, java.nio.charset.StandardCharsets.ISO_8859_1);
+            if (kind.equals("tRNS")) {
+                return i + 8;
+            }
+            if (kind.equals("IDAT")) {
+                return -1;
+            }
+            i += 12 + ((b[i] & 255) << 24 | (b[i + 1] & 255) << 16 | (b[i + 2] & 255) << 8 | b[i + 3] & 255);
+        }
+        return -1;
     }
 
     /**
@@ -130,7 +389,7 @@ final class McplusModernPack {
     }
 
     /** Fast graphics' leaves: the see-through gaps filled with 1.6.4's dark grey. */
-    private static BufferedImage opaque(BufferedImage leaves) {
+    static BufferedImage opaque(BufferedImage leaves) {
         BufferedImage o = new BufferedImage(leaves.getWidth(), leaves.getHeight(), BufferedImage.TYPE_INT_ARGB);
         for (int y = 0; y < o.getHeight(); y++) {
             for (int x = 0; x < o.getWidth(); x++) {
@@ -142,7 +401,7 @@ final class McplusModernPack {
     }
 
     /** What the last build kept and left out (for the self-test). */
-    static int kept, misshapen, missing;
+    static int kept, misshapen, missing, styled;
 
     private static volatile boolean ready;
 
@@ -160,17 +419,17 @@ final class McplusModernPack {
             }
             return;
         }
-        if (McplusOptions.modernPackBuilt || out.exists()) {
-            McplusOptions.modernPackBuilt = true;
-            return;
+        if (McplusOptions.modernPackBuilt && !out.exists()) {
+            return; // the player threw it away
         }
         try (InputStream in = McplusModernPack.class.getResourceAsStream("/mcplus/modern_textures.zip")) {
-            if (in == null) {
-                return;
+            byte[] b = in == null ? null : IOUtils.toByteArray(in);
+            if (b == null || out.length() == b.length) {
+                return; // (an older one is replaced)
             }
             out.getParentFile().mkdirs();
             try (OutputStream o = new FileOutputStream(out)) {
-                IOUtils.copy(in, o);
+                o.write(b);
             }
             McplusOptions.modernPackBuilt = true; // left off: players switch it on in Resource Packs
         } catch (IOException e) {
@@ -205,7 +464,7 @@ final class McplusModernPack {
 
     /** Builds a 1.6.4 pack from a newer pack: its description and icon (PNG bytes, or null for the source's). */
     static void build(File source, File out, String description, byte[] icon, boolean sounds) throws Exception {
-        kept = misshapen = missing = 0;
+        kept = misshapen = missing = styled = 0;
         McplusPackWrap modern = new McplusPackWrap(new FileResourcePack(source));
         File tmp = new File(out.getPath() + ".part");
         java.util.Map<String, URL> old = oldFiles();
@@ -235,34 +494,53 @@ final class McplusModernPack {
                 String bare = path.substring("textures/".length(), path.length() - 4);
                 ResourceLocation loc = new ResourceLocation(path);
                 byte[] png = null;
-                BufferedImage now = null, was;
-                boolean ownMeta = false; // a picture made here: 1.6.4's own .mcmeta goes with it
+                BufferedImage now = null, was = null;
                 try {
                     was = ImageIO.read(old.get(name).openStream());
                     for (String[] l : LATER) {
-                        if (l[0].equals(bare)) {
+                        if (l[0].equals(bare) && now == null) {
                             now = newer(modern, l[1]);
                         }
                     }
-                    if (bare.equals("items/compass") || bare.equals("items/clock")) {
-                        now = strip(modern, bare.substring(6));
-                        ownMeta = true;
-                    } else if (bare.startsWith("blocks/leaves_") && bare.endsWith("_opaque")) {
+                    BufferedImage made = made(modern, bare, was);
+                    if (made != null) {
+                        put(z, name, png(made));
+                        if (made.getHeight() > made.getWidth() && old.containsKey(name + ".mcmeta")) { // compass, clock: 1.6.4's own animation goes with it
+                            try (InputStream in = old.get(name + ".mcmeta").openStream()) {
+                                put(z, name + ".mcmeta", IOUtils.toByteArray(in));
+                            }
+                        }
+                        kept++;
+                        continue;
+                    }
+                    if (bare.startsWith("entity/chest/")) {
+                        missing++; // the newer layout as it is would be drawn scrambled
+                        continue;
+                    }
+                    if (bare.startsWith("blocks/leaves_") && bare.endsWith("_opaque")) {
                         try (InputStream in = modern.getInputStream(new ResourceLocation(path.replace("_opaque", "")))) {
-                            now = opaque(flat(ImageIO.read(in)));
+                            now = opaque(read(in));
                         }
                     }
                     if (now != null) {
                         png = png(now);
                     } else if (modern.resourceExists(loc)) {
                         try (InputStream in = modern.getInputStream(loc)) {
-                            now = flat(ImageIO.read(in));
+                            now = read(in);
                             png = png(now);
                         }
                     }
                 } catch (Exception e) {
                     now = null;
-                    was = null;
+                }
+                if (sounds && (now == null || !fits(path, was, now))) {
+                    BufferedImage like = McplusPackMobs.styled(modern, bare, was); // nothing for it in the pack
+                    if (like != null) {
+                        put(z, name, png(like));
+                        kept++;
+                        styled++;
+                        continue;
+                    }
                 }
                 if (now == null) {
                     missing++;
@@ -275,11 +553,7 @@ final class McplusModernPack {
                 put(z, name, png);
                 kept++;
                 ResourceLocation meta = new ResourceLocation(path + ".mcmeta");
-                if (ownMeta && old.containsKey(name + ".mcmeta")) {
-                    try (InputStream in = old.get(name + ".mcmeta").openStream()) {
-                        put(z, name + ".mcmeta", IOUtils.toByteArray(in));
-                    }
-                } else if (!ownMeta && modern.resourceExists(meta)) {
+                if (modern.resourceExists(meta)) {
                     try (InputStream in = modern.getInputStream(meta)) {
                         put(z, name + ".mcmeta", IOUtils.toByteArray(in));
                     }
@@ -356,6 +630,9 @@ final class McplusModernPack {
         if (js == null) {
             return;
         }
+        music(modern, js, "music.game", "", z);
+        music(modern, js, "music.nether", "nether/", z);
+        music(modern, js, "music.end", "end/", z);
         // 1.6.4's sound names, and the files it can play: its own and the ones copied above
         Minecraft mc = Minecraft.getMinecraft();
         if (mc == null || mc.sndManager == null) {
@@ -391,6 +668,26 @@ final class McplusModernPack {
         }
         if (out.entrySet().size() > 0) {
             put(z, "assets/minecraft/sounds.json", out.toString().getBytes("UTF-8"));
+        }
+    }
+
+    /** Start of the names of tracks that play instead of the game's own (a mash-up's music). */
+    static final String MASHUP = "mashup_";
+
+    /** A pack's own music for a dimension, where the game finds it (SoundManager then plays only these). */
+    private static void music(McplusPackWrap modern, JsonObject js, String event, String folder, ZipOutputStream z) throws IOException {
+        List<String> files = new ArrayList<String>();
+        eventFiles(js, event, files, 0);
+        for (String f : new java.util.LinkedHashSet<String>(files)) {
+            if (!f.startsWith("music/") || f.startsWith("music/game/")) {
+                continue; // the game's own, or copied already
+            }
+            try (InputStream in = modern.mcplusRaw(new ResourceLocation("sounds/" + f + ".ogg"))) {
+                if (in != null) {
+                    put(z, "assets/minecraft/sounds/music/game/" + folder + MASHUP + f.substring(6).toLowerCase(java.util.Locale.ROOT).replaceAll("[^a-z0-9_]", "_") + ".ogg", IOUtils.toByteArray(in));
+                    soundsKept++;
+                }
+            }
         }
     }
 
@@ -469,6 +766,11 @@ final class McplusModernPack {
         }
         if ((long) w * nh != (long) h * nw) {
             return false; // another shape: laid out differently
+        }
+        if (path.startsWith("textures/entity/") || path.startsWith("textures/models/armor/") || path.startsWith("textures/environment/")) {
+            // laid out as they were (the ones that changed are put together in McplusPackMobs); themed ones can have holes
+            return !path.startsWith("textures/entity/chest/") && !path.endsWith("/bat.png") && !path.endsWith("/boat.png") && !path.contains("/horse/")
+                && !path.endsWith("_villager.png") && !path.endsWith("/zombie_pigman.png");
         }
         // the same see-through areas (where the parts of a mob or menu sit), compared at 1.6.4's size
         int both = 0, either = 0;

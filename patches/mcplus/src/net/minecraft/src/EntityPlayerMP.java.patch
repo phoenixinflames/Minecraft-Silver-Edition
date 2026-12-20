@@ -1,6 +1,34 @@
 --- a/src/net/minecraft/src/EntityPlayerMP.java
 +++ b/src/net/minecraft/src/EntityPlayerMP.java
-@@ -100,6 +100,7 @@
+@@ -17,7 +17,7 @@
+     public ItemInWorldManager theItemInWorldManager;
+     public double managedPosX;
+     public double managedPosZ;
+-    public final List loadedChunks = new LinkedList();
++    public final java.util.Set loadedChunks = new java.util.LinkedHashSet(); // mcplus: was a list, searched for every changed chunk
+     public final List destroyedItemsNetCache = new LinkedList();
+     private float field_130068_bO = Float.MIN_VALUE;
+     private float lastHealth = -1.0E8F;
+@@ -45,9 +45,15 @@
+         int var8 = var5.posY;
+         if (!var2.provider.hasNoSky && var2.getWorldInfo().getGameType() != EnumGameType.ADVENTURE) {
+             int var9 = Math.max(5, var1.getSpawnProtectionSize() - 6);
+-            var6 += this.rand.nextInt(var9 * 2) - var9;
+-            var7 += this.rand.nextInt(var9 * 2) - var9;
+-            var8 = var2.getTopSolidOrLiquidBlock(var6, var7);
++            // mcplus: vanilla could put you on the sea floor; look for a dry spot round the spawn first
++            for (int mcplusTry = 0; mcplusTry < 24; mcplusTry++) {
++                var6 = var5.posX + this.rand.nextInt(var9 * 2) - var9;
++                var7 = var5.posZ + this.rand.nextInt(var9 * 2) - var9;
++                var8 = var2.getTopSolidOrLiquidBlock(var6, var7);
++                if (!var2.getBlockMaterial(var6, var8, var7).isLiquid()) {
++                    break;
++                }
++            }
+         }
+ 
+         this.mcServer = var1;
+@@ -100,6 +106,7 @@
  
      @Override
      public void onUpdate() {
@@ -8,7 +36,7 @@
          this.theItemInWorldManager.updateBlockRemoving();
          this.initialInvulnerability--;
          this.openContainer.detectAndSendChanges();
-@@ -122,13 +123,43 @@
+@@ -122,13 +129,67 @@
              this.playerNetServerHandler.sendPacketToPlayer(new Packet29DestroyEntity(var2));
          }
  
@@ -20,6 +48,27 @@
 +            && MinecraftServer.getSystemTimeMillis() - this.field_143005_bX > this.mcServer.func_143007_ar() * 1000 * 60) {
 +            this.playerNetServerHandler.kickPlayerFromServer("You have been idle for too long!");
 +        }
++    }
++
++    /**
++     * mcplus: a chunk waits until its neighbours are decorated and its light is done (McplusLightMaker), instead of being
++     * sent half finished and then again. Not at the edge of the view, where the chunks it needs don't come, and for five
++     * seconds at most.
++     */
++    private boolean mcplusHold(ChunkCoordIntPair at) {
++        if (!McplusLightMaker.on()) {
++            return false;
++        }
++        Chunk c = ((WorldServer)this.worldObj).theChunkProviderServer.provideChunk(at.chunkXPos, at.chunkZPos);
++        int r = ((WorldServer)this.worldObj).getPlayerManager().mcplusViewRadius() - 2;
++        if (c.mcplusLightFixed || Math.abs(at.chunkXPos - ((int)this.managedPosX >> 4)) > r || Math.abs(at.chunkZPos - ((int)this.managedPosZ >> 4)) > r) {
++            return false;
++        }
++        long now = this.worldObj.getTotalWorldTime();
++        if (c.mcplusHeldSince == 0L || now < c.mcplusHeldSince) {
++            c.mcplusHeldSince = now;
++        }
++        return now - c.mcplusHeldSince < 100L;
 +    }
 +
 +    /** mcplus: sends loaded chunks (every tick; also while paused with isometric screenshots open). */
@@ -50,10 +99,13 @@
 +                    && !((WorldServer)this.worldObj).theChunkProviderServer.chunkExists(var9.chunkXPos, var9.chunkZPos)) {
 +                    continue;
 +                }
++                if (var9 != null && this.mcplusHold(var9)) {
++                    continue;
++                }
                  var7.remove();
                  if (var9 != null && this.worldObj.blockExists(var9.chunkXPos << 4, 0, var9.chunkZPos << 4)) {
                      var6.add(this.worldObj.getChunkFromChunkCoords(var9.chunkXPos, var9.chunkZPos));
-@@ -149,13 +180,9 @@
+@@ -149,13 +210,9 @@
                  for (Chunk var12 : (Iterable<Chunk>)var6) {
                      this.getServerForPlayer().getEntityTracker().func_85172_a(this, var12);
                  }
@@ -70,7 +122,7 @@
          }
      }
  
-@@ -169,6 +196,7 @@
+@@ -169,6 +226,7 @@
                      Packet var8 = ((ItemMapBase)Item.itemsList[var6.itemID]).createMapDataPacket(var6, this.worldObj, this);
                      if (var8 != null) {
                          this.playerNetServerHandler.sendPacketToPlayer(var8);
@@ -78,13 +130,43 @@
                      }
                  }
              }
-@@ -660,6 +688,9 @@
+@@ -647,8 +705,27 @@
+ 
+     @Override
+     public void setGameType(EnumGameType var1) {
++        if (var1 == EnumGameType.SPECTATOR) { // mcplus
++            this.mountEntityAndWakeUp();
++            if (this.ridingEntity != null) {
++                this.mountEntity((Entity)null);
++            }
++            if (this.openContainer != this.inventoryContainer) {
++                this.closeScreen();
++            }
++        }
+         this.theItemInWorldManager.setGameType(var1);
+         this.playerNetServerHandler.sendPacketToPlayer(new Packet70GameEvent(3, var1.getID()));
++        if (var1 == EnumGameType.SPECTATOR) {
++            this.sendPlayerAbilities(); // the original game takes mode 3 for survival: let it fly at least
++        }
++        this.getServerForPlayer().getEntityTracker().mcplusSpectating(this);
++        this.getServerForPlayer().updateAllPlayersSleepingFlag();
++    }
++
++    @Override
++    public boolean mcplusSpectator() {
++        return this.theItemInWorldManager != null && this.theItemInWorldManager.getGameType() == EnumGameType.SPECTATOR;
+     }
+ 
+     @Override
+@@ -660,6 +737,11 @@
      public boolean canCommandSenderUseCommand(int var1, String var2) {
          if ("seed".equals(var2) && !this.mcServer.isDedicatedServer()) {
              return true;
 +        } else if (!this.mcServer.isDedicatedServer() && this.username.equalsIgnoreCase(this.mcServer.getServerOwner())
 +            && mcplus.Tweaks.HOST_COMMANDS.contains(var2)) {
 +            return true;
++        } else if (!this.mcServer.isDedicatedServer() && McplusRoles.CHEATS.contains(var2) && !this.mcServer.getConfigurationManager().mcplusCheats()) {
++            return false; // mcplus: with cheats off not even admins
          } else if (!"tell".equals(var2) && !"help".equals(var2) && !"me".equals(var2)) {
              return this.mcServer.getConfigurationManager().isPlayerOpped(this.username) ? this.mcServer.func_110455_j() >= var1 : false;
          } else {

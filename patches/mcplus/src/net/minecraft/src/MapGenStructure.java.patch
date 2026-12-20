@@ -1,6 +1,65 @@
 --- a/src/net/minecraft/src/MapGenStructure.java
 +++ b/src/net/minecraft/src/MapGenStructure.java
-@@ -136,6 +136,34 @@
+@@ -11,15 +11,56 @@
+ 
+     public abstract String func_143025_a();
+ 
++    /** mcplus: chunks whose structure would have crossed the wall. */
++    private final java.util.Set<Long> mcplusRejected = new java.util.HashSet<Long>();
++
++    /** mcplus: says whether a chunk is dry enough for villages and temples (null: anywhere). */
++    interface Where {
++        boolean ok(int chunkX, int chunkZ);
++    }
++
++    Where mcplusDry;
++
++    /** mcplus: beside the land of the type the world had before: would this structure be cut off by chunks made long ago? */
++    private boolean mcplusCut(World w, StructureStart s) {
++        McplusBlend b = McplusBlend.of(w);
++        StructureBoundingBox bb = b == null || s.getComponents().isEmpty() ? null : s.getBoundingBox();
++        if (bb == null) {
++            return false;
++        }
++        if (this instanceof MapGenMineshaft) {
++            return b.lowNear(bb); // it may end at the seam, but would stand out of the low ground beside a Superflat plain
++        }
++        for (int x = bb.minX >> 4; x <= bb.maxX >> 4; x++) {
++            for (int z = bb.minZ >> 4; z <= bb.maxZ >> 4; z++) {
++                if (b.isOld(x, z)) {
++                    return true;
++                }
++            }
++        }
++        return false;
++    }
++
+     @Override
+     protected final void recursiveGenerate(World var1, int var2, int var3, int var4, int var5, byte[] var6) {
+         this.func_143027_a(var1);
+-        if (!this.structureMap.containsKey(ChunkCoordIntPair.chunkXZ2Int(var2, var3))) {
++        if (!this.structureMap.containsKey(ChunkCoordIntPair.chunkXZ2Int(var2, var3)) && !this.mcplusRejected.contains(ChunkCoordIntPair.chunkXZ2Int(var2, var3))) {
+             this.rand.nextInt();
+ 
+             try {
+-                if (this.canSpawnStructureAtCoords(var2, var3)) {
++                McplusBlend mcplusB = McplusBlend.of(var1);
++                if (mcplusB != null && mcplusB.isOld(var2, var3)) {
++                    return; // mcplus: what starts there was built (or not) when the chunk was made
++                }
++                if (this.canSpawnStructureAtCoords(var2, var3) && (this.mcplusDry == null || this.mcplusDry.ok(var2, var3))) {
+                     StructureStart var7 = this.getStructureStart(var2, var3);
++                    // mcplus: nothing is built that reaches over a size world's wall
++                    int bh = McplusWorldTypes.borderHalf(var1);
++                    StructureBoundingBox bb = bh == 0 ? null : var7.getBoundingBox();
++                    if (bb != null && (bb.minX < -bh || bb.maxX > bh || bb.minZ < -bh || bb.maxZ > bh) || this.mcplusCut(var1, var7)) {
++                        this.mcplusRejected.add(ChunkCoordIntPair.chunkXZ2Int(var2, var3));
++                        return;
++                    }
+                     this.structureMap.put(ChunkCoordIntPair.chunkXZ2Int(var2, var3), var7);
+                     this.func_143026_a(var2, var3, var7);
+                 }
+@@ -136,6 +177,34 @@
          }
      }
  

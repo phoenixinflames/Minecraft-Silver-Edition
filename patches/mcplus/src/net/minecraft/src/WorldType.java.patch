@@ -1,15 +1,92 @@
 --- a/src/net/minecraft/src/WorldType.java
 +++ b/src/net/minecraft/src/WorldType.java
-@@ -6,6 +6,12 @@
+@@ -1,11 +1,47 @@
+ package net.minecraft.src;
+ 
+ public class WorldType {
+-    public static final WorldType[] worldTypes = new WorldType[16];
++    public static final WorldType[] worldTypes = new WorldType[64]; // mcplus: was 16
+     public static final WorldType DEFAULT = new WorldType(0, "default", 1).setVersioned();
      public static final WorldType FLAT = new WorldType(1, "flat");
      public static final WorldType LARGE_BIOMES = new WorldType(2, "largeBiomes");
      public static final WorldType DEFAULT_1_1 = new WorldType(8, "default_1_1", 0).setCanBeCreated(false);
 +    // mcplus: extra world types (see McplusWorldTypes). Vanilla clients read unknown names as Default.
 +    public static final WorldType MCPLUS_ALPHA = new WorldType(9, "alpha112");
 +    public static final WorldType MCPLUS_BETA = new WorldType(10, "beta173");
-+    public static final WorldType MCPLUS_SMALL = new WorldType(11, "lceSmall");
-+    public static final WorldType MCPLUS_MEDIUM = new WorldType(12, "lceMedium");
-+    public static final WorldType MCPLUS_LARGE = new WorldType(13, "lceLarge");
++    public static final WorldType MCPLUS_SMALL = new WorldType(11, "lceSmall").mcplusSized(DEFAULT, 3);
++    public static final WorldType MCPLUS_MEDIUM = new WorldType(12, "lceMedium").mcplusSized(DEFAULT, 4);
++    public static final WorldType MCPLUS_LARGE = new WorldType(13, "lceLarge").mcplusSized(DEFAULT, 5);
++    /** Alpha's and Beta's land with the normal game's biomes and more caves (McplusModernOldProvider). */
++    public static final WorldType MCPLUS_ALPHA_MODERN = new WorldType(38, "alphaModern");
++    public static final WorldType MCPLUS_BETA_MODERN = new WorldType(39, "betaModern");
++    static {
++        // mcplus: every other kind of terrain in every size. A world's size is part of its type's name, so it is saved
++        // and sent to players with it.
++        new WorldType(16, "lceTiny").mcplusSized(DEFAULT, 1);
++        new WorldType(17, "lceXSmall").mcplusSized(DEFAULT, 2);
++        int id = 18;
++        for (WorldType base : new WorldType[] {FLAT, LARGE_BIOMES, MCPLUS_ALPHA, MCPLUS_BETA}) {
++            for (int size = 1; size <= 5; size++) {
++                new WorldType(id++, "s" + size + "_" + base.worldType).mcplusSized(base, size); // names: 16 letters at most
++            }
++        }
++        id = 40;
++        for (WorldType base : new WorldType[] {MCPLUS_ALPHA_MODERN, MCPLUS_BETA_MODERN}) {
++            for (int size = 1; size <= 5; size++) {
++                new WorldType(id++, "s" + size + "_" + base.worldType).mcplusSized(base, size);
++            }
++        }
++    }
++
++    /** mcplus: Modern Alpha or Modern Beta. */
++    boolean mcplusModernOld() {
++        return this.mcplusTerrain == MCPLUS_ALPHA_MODERN || this.mcplusTerrain == MCPLUS_BETA_MODERN;
++    }
++
++    /** mcplus: the terrain (one of the types without a size), and the size (McplusWorldTypes.SIZE_NAMES). */
++    private WorldType mcplusTerrain = this;
++    private int mcplusSize;
      private final int worldTypeId;
      private final String worldType;
      private final int generatorVersion;
+@@ -24,12 +60,39 @@
+         worldTypes[var1] = this;
+     }
+ 
++    private WorldType mcplusSized(WorldType terrain, int size) {
++        this.mcplusTerrain = terrain;
++        this.mcplusSize = size;
++        this.canBeCreated = false; // Create World picks the terrain and the size apart
++        return this;
++    }
++
++    /** mcplus: the kind of terrain, whatever the size. */
++    public WorldType mcplusTerrain() {
++        return this.mcplusTerrain;
++    }
++
++    /** mcplus: 0 infinite, 1 Tiny ... 5 Large. */
++    public int mcplusSize() {
++        return this.mcplusSize;
++    }
++
++    /** mcplus: the type for this terrain in this size. */
++    static WorldType mcplusOf(WorldType terrain, int size) {
++        for (WorldType t : worldTypes) {
++            if (t != null && t.mcplusTerrain == terrain && t.mcplusSize == size) {
++                return t;
++            }
++        }
++        return terrain;
++    }
++
+     public String getWorldTypeName() {
+         return this.worldType;
+     }
+ 
+     public String getTranslateName() {
+-        return "generator." + this.worldType;
++        return "generator." + this.mcplusTerrain.worldType; // mcplus: the terrain's name
+     }
+ 
+     public int getGeneratorVersion() {

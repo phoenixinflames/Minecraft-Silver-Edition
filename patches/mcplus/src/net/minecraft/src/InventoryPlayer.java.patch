@@ -1,0 +1,14 @@
+--- a/src/net/minecraft/src/InventoryPlayer.java
++++ b/src/net/minecraft/src/InventoryPlayer.java
+@@ -91,6 +91,11 @@
+     }
+ 
+     public void changeCurrentItem(int var1) {
++        if (this.player.mcplusSpectator()) {
++            McplusSpectator.scroll(this.player, var1);
++            return;
++        }
++
+         if (var1 > 0) {
+             var1 = 1;
+         }

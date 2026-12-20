@@ -1,0 +1,46 @@
+--- a/src/net/minecraft/src/SoundPoolEntry.java
++++ b/src/net/minecraft/src/SoundPoolEntry.java
+@@ -11,6 +11,43 @@
+         this.soundUrl = var2;
+     }
+ 
++    private Boolean mcplusSilent;
++
++    /**
++     * mcplus: an ogg file with no sound in it at all. Packs use those to silence something (Golden Days: lava); the game
++     * can't load them and then played whatever old sound had the same slot, mostly menu clicks.
++     */
++    synchronized boolean mcplusEmpty() {
++        if (this.mcplusSilent == null) {
++            this.mcplusSilent = false;
++            if (this.soundName.endsWith(".ogg")) {
++                try (java.io.InputStream in = this.soundUrl.openStream()) {
++                    byte[] d = new byte[16384];
++                    int size = 0;
++                    for (int n; size < d.length && (n = in.read(d, size, d.length - size)) > 0; ) {
++                        size += n;
++                    }
++                    if (size < d.length) { // a real sound that short doesn't matter; longer files aren't empty
++                        long length = 0L;
++                        for (int i = 0; i + 14 <= size; i++) {
++                            if (d[i] == 'O' && d[i + 1] == 'g' && d[i + 2] == 'g' && d[i + 3] == 'S') {
++                                long at = 0L;
++                                for (int b = 7; b >= 0; b--) {
++                                    at = at << 8 | d[i + 6 + b] & 255;
++                                }
++                                length = Math.max(length, at); // how many samples there are up to here
++                            }
++                        }
++                        this.mcplusSilent = length == 0L;
++                    }
++                } catch (Exception e) {
++                    // not readable here: let the sound system say so
++                }
++            }
++        }
++        return this.mcplusSilent;
++    }
++
+     public String getSoundName() {
+         return this.soundName;
+     }

@@ -7,10 +7,9 @@ import net.minecraft.server.MinecraftServer;
  * game mode, admin (op), kick and ban, sent as the normal commands. In a hosted world (this game's host,
  * see McplusRoles) only what you may do is shown: the host does anything to anyone else, admins change
  * game modes and kick/ban ordinary players, others only look. On other servers everything is shown and
- * the server decides.
+ * the server decides. With cheats off nobody teleports or changes a game mode.
  */
 public class GuiMcplusPlayerActions extends GuiScreen {
-    private static final String[] MODES = {"Survival", "Creative", "Adventure"};
     private static final int W = GuiMcplusPlayers.W; // the same size as the Players menu
     private int panelH;
     private final GuiScreen parent;
@@ -45,7 +44,7 @@ public class GuiMcplusPlayerActions extends GuiScreen {
             }
         }
         if (this.self()) {
-            return this.mc.playerController.isInCreativeMode() ? 1 : 0;
+            return this.mc.playerController.mcplusSpectator() ? 3 : this.mc.playerController.isInCreativeMode() ? 1 : 0;
         }
         return this.mode;
     }
@@ -57,6 +56,9 @@ public class GuiMcplusPlayerActions extends GuiScreen {
     /** What you may do to this player (see the class comment), plus teleporting to/from anyone else. */
     private int allowed() {
         int a = this.allowedNoTeleport();
+        if (!McplusRoles.cheats()) {
+            return a & ~1;
+        }
         return this.mayTeleport() ? a | 8 : a;
     }
 
@@ -111,7 +113,24 @@ public class GuiMcplusPlayerActions extends GuiScreen {
             y += 24;
         }
         if ((this.shown & 1) != 0) {
-            this.buttonList.add(new GuiButton(0, x, y, 220, 20, ""));
+            this.buttonList.add(new McplusStepSlider(0, x, y, 220) { // Game Mode: a slider
+                @Override
+                int choices() {
+                    return McplusModeSlider.MODES.length;
+                }
+
+                @Override
+                int index() {
+                    return Math.max(0, McplusModeSlider.place(GuiMcplusPlayerActions.this.mode()));
+                }
+
+                @Override
+                void select(int i) {
+                    i = McplusModeSlider.mode(i);
+                    GuiMcplusPlayerActions.this.mode = i;
+                    GuiMcplusPlayerActions.this.command("/gamemode " + i + " " + GuiMcplusPlayerActions.this.name);
+                }
+            });
             y += 24;
         }
         if ((this.shown & 2) != 0) {
@@ -135,8 +154,8 @@ public class GuiMcplusPlayerActions extends GuiScreen {
         for (Object o : this.buttonList) {
             GuiButton b = (GuiButton) o;
             if (b.id == 0) {
-                int m = this.mode();
-                b.displayString = "Game Mode: " + (m >= 0 && m < 3 ? MODES[m] : "Change");
+                int m = McplusModeSlider.place(this.mode());
+                b.displayString = "Game Mode: " + (m >= 0 ? McplusModeSlider.MODES[m] : "Change");
             } else if (b.id == 1) {
                 b.displayString = this.admin() ? "Remove Admin" : "Make Admin";
             }
@@ -157,12 +176,8 @@ public class GuiMcplusPlayerActions extends GuiScreen {
             return;
         }
         switch (b.id) {
-            case 0: {
-                int next = (Math.max(0, this.mode()) + 1) % 3;
-                this.mode = next;
-                this.command("/gamemode " + next + " " + this.name);
+            case 0: // the slider already did it
                 break;
-            }
             case 1:
                 this.madeAdmin = !this.admin();
                 this.command((this.madeAdmin ? "/op " : "/deop ") + this.name);
@@ -228,7 +243,7 @@ public class GuiMcplusPlayerActions extends GuiScreen {
         int px = (this.width - W) / 2;
         McplusConsoleUi.panel(px, this.py, W, this.panelH);
         if (this.buttonList.size() == 1) {
-            String note = "Only the host or an admin can do this.";
+            String note = McplusRoles.cheats() ? "Only the host or an admin can do this." : "Cheats are off in this world.";
             this.fontRenderer.drawString(note, (this.width - this.fontRenderer.getStringWidth(note)) / 2, this.py + 56, McplusConsoleUi.TEXT);
         }
         GuiMcplusPlayers.face(this.mc, this.name, this.width / 2 - 12, this.py + 8, 24);

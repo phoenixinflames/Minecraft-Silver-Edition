@@ -53,12 +53,24 @@ public class McplusPackWrap implements ResourcePack, Closeable {
     private boolean[] itemsFiller;
     private BufferedImage items;
     private static final Object NONE = new Object();
+    /** In the player's own pack list: leaves out menu and HUD pictures when the player wants the game's own. */
+    boolean listed;
+
+    private boolean hidden(String path) {
+        return this.listed && !McplusOptions.packInterface && (path.startsWith("textures/gui/") || path.startsWith("textures/font/") || path.startsWith("font/"));
+    }
+
+    /** Whether the pack itself has this file under this very name. */
+    boolean mcplusHas(String path) {
+        return this.raw.hasResourceName("assets/minecraft/" + path);
+    }
 
     /** Where a 1.6.4 file comes from in the pack. */
     private static final class Src {
         final String name; // raw file name in the pack (null for made-up files)
-        final int mode; // 0 as is, 1 terrain tile, 2 items tile, 3 top half, 4 .txt animation, 5 made-up animation
+        final int mode; // 0 as is, 1 terrain tile, 2 items tile, 3 top half, 4 .txt animation, 5 made-up animation, 6 water, 7 put together here
         final int tile;
+        byte[] made;
 
         Src(String name, int mode, int tile) {
             this.name = name;
@@ -181,6 +193,12 @@ public class McplusPackWrap implements ResourcePack, Closeable {
             }
             return this.resolveMeta(path.substring(0, path.length() - 7));
         }
+        if (this.kind == MODERN || this.kind == NATIVE && this.format > 1 && !this.raw.hasResourceName(direct)) {
+            Src s = this.changed(path);
+            if (s != null) {
+                return s;
+            }
+        }
         if (this.raw.hasResourceName(direct)) {
             return this.checked(path, direct);
         }
@@ -230,6 +248,38 @@ public class McplusPackWrap implements ResourcePack, Closeable {
         return null;
     }
 
+    /** Pictures laid out differently or renamed since (mobs, chests, beds, redstone, paintings...), as the converter makes them. */
+    private Src changed(String path) {
+        if (!path.startsWith("textures/") || !path.endsWith(".png")) {
+            return null;
+        }
+        String bare = path.substring(9, path.length() - 4);
+        try (InputStream in = McplusPackWrap.class.getResourceAsStream("/assets/minecraft/" + path)) {
+            if (in == null) {
+                return null;
+            }
+            boolean leaves = bare.startsWith("blocks/leaves_") && bare.endsWith("_opaque") && !this.mcplusHas(path);
+            BufferedImage im;
+            if (leaves) {
+                ResourceLocation whole = new ResourceLocation(path.replace("_opaque", ""));
+                im = this.resourceExists(whole) ? McplusModernPack.opaque(McplusModernPack.read(this.getInputStream(whole))) : null;
+            } else {
+                im = McplusModernPack.made(this, bare, McplusModernPack.sheeted(bare) ? ImageIO.read(in) : null);
+            }
+            if (im != null) {
+                ByteArrayOutputStream b = new ByteArrayOutputStream();
+                ImageIO.write(im, "png", b);
+                Src s = new Src(null, 7, im.getHeight() > im.getWidth() ? 1 : 0);
+                s.made = b.toByteArray();
+                return s;
+            }
+        } catch (Exception e) {
+            // a picture of an unexpected shape: as if it weren't there
+        }
+        String later = McplusModernPack.later(this, bare);
+        return later == null ? null : this.checked(path, later);
+    }
+
     /** Entity skins from newer packs (64x64) cut back to 64x32 where 1.6.4 expects that. */
     private Src checked(String path, String name) {
         if (path.startsWith("textures/entity/") && path.endsWith(".png")) {
@@ -244,6 +294,9 @@ public class McplusPackWrap implements ResourcePack, Closeable {
 
     private Src resolveMeta(String png) {
         Src p = this.find(png);
+        if (p != null && p.mode == 7 && p.tile == 1) {
+            return new Src(null, 5, 0); // compass, clock
+        }
         if (p == null || p.name == null) {
             return null;
         }
@@ -373,7 +426,7 @@ public class McplusPackWrap implements ResourcePack, Closeable {
         if (!"minecraft".equals(loc.getResourceDomain())) {
             return this.raw.getInputStream(loc);
         }
-        Src s = this.find(loc.getResourcePath());
+        Src s = this.hidden(loc.getResourcePath()) ? null : this.find(loc.getResourcePath());
         if (s == null) {
             throw new FileNotFoundException(loc.toString());
         }
@@ -382,22 +435,24 @@ public class McplusPackWrap implements ResourcePack, Closeable {
             case 2:
                 return png(tile(s.mode == 1 ? this.sheet(true) : this.sheet(false), s.tile));
             case 3: {
-                BufferedImage im = ImageIO.read(this.raw.getInputStreamByName(s.name));
+                BufferedImage im = McplusModernPack.read(this.raw.getInputStreamByName(s.name));
                 return png(im.getSubimage(0, 0, im.getWidth(), im.getHeight() / 2));
             }
             case 4:
                 return text(animationFromTxt(this.raw.getInputStreamByName(s.name)));
             case 5:
                 return text("{\"animation\":{}}");
+            case 7:
+                return new ByteArrayInputStream(s.made);
             case 6:
-                return png(water(McplusModernPack.flat(ImageIO.read(this.raw.getInputStreamByName(s.name)))));
+                return png(water(McplusModernPack.read(this.raw.getInputStreamByName(s.name))));
             default:
                 if (this.kind == MODERN && s.name.endsWith(".png")) {
                     // newer packs' greyscale pictures (stone, grass): Java brightens grey as it reads it, so they're
                     // turned into ordinary colour pictures first (McplusModernPack.flat)
                     byte[] b = IOUtils.toByteArray(this.raw.getInputStreamByName(s.name));
-                    if (b.length > 25 && (b[25] == 0 || b[25] == 4)) {
-                        return png(McplusModernPack.flat(ImageIO.read(new java.io.ByteArrayInputStream(b))));
+                    if (b.length > 25 && (b[25] == 0 || b[25] == 4 || McplusModernPack.oneClear(b) >= 0)) {
+                        return png(McplusModernPack.read(new java.io.ByteArrayInputStream(b)));
                     }
                     return new java.io.ByteArrayInputStream(b);
                 }
@@ -410,7 +465,7 @@ public class McplusPackWrap implements ResourcePack, Closeable {
         if (!"minecraft".equals(loc.getResourceDomain())) {
             return this.raw.resourceExists(loc);
         }
-        return this.find(loc.getResourcePath()) != null;
+        return !this.hidden(loc.getResourcePath()) && this.find(loc.getResourcePath()) != null;
     }
 
     @Override

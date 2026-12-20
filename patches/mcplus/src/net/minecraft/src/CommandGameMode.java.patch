@@ -1,0 +1,20 @@
+--- a/src/net/minecraft/src/CommandGameMode.java
++++ b/src/net/minecraft/src/CommandGameMode.java
+@@ -42,6 +42,8 @@
+             return EnumGameType.SURVIVAL;
+         } else if (var2.equalsIgnoreCase(EnumGameType.CREATIVE.getName()) || var2.equalsIgnoreCase("c")) {
+             return EnumGameType.CREATIVE;
++        } else if (var2.equalsIgnoreCase(EnumGameType.SPECTATOR.getName()) || var2.equalsIgnoreCase("sp")) {
++            return EnumGameType.SPECTATOR;
+         } else {
+             return !var2.equalsIgnoreCase(EnumGameType.ADVENTURE.getName()) && !var2.equalsIgnoreCase("a")
+                 ? WorldSettings.getGameTypeById(parseIntBounded(var1, var2, 0, EnumGameType.values().length - 2))
+@@ -52,7 +54,7 @@
+     @Override
+     public List addTabCompletionOptions(ICommandSender var1, String[] var2) {
+         if (var2.length == 1) {
+-            return getListOfStringsMatchingLastWord(var2, "survival", "creative", "adventure");
++            return getListOfStringsMatchingLastWord(var2, "survival", "creative", "adventure", "spectator");
+         } else {
+             return var2.length == 2 ? getListOfStringsMatchingLastWord(var2, this.getListOfPlayerUsernames()) : null;
+         }

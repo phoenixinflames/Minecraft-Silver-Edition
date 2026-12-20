@@ -21,9 +21,11 @@ import org.lwjgl.opengl.GLContext;
  * shader looks each channel up in vanilla's light map on its own. With only white light that is exactly
  * vanilla's picture. Needs vertex buffers (Performance > Vertex Buffers) and OpenGL 2.0.
  *
- * The levels are worked out on the main thread: when a chunk arrives (its own light sources, plus light already
- * next to it), when a block that glows or blocks light changes (everything within 15 blocks is worked out
- * again), and when the server resends a chunk with different blocks.
+ * The levels are worked out on a thread of their own (it took over half of every frame while land loaded: caves with
+ * lava everywhere): when a chunk arrives (its own light sources, plus light already next to it), when a block that glows or
+ * blocks light changes (everything within 15 blocks is worked out again), and when the server resends a chunk with
+ * different blocks. Only that thread writes levels; it reads blocks while the main thread may change them, and every such
+ * change queues its surroundings again. What it changed comes back as boxes to rebuild.
  */
 final class McplusColorLight {
     private McplusColorLight() {}
@@ -48,11 +50,16 @@ final class McplusColorLight {
         return EMIT[id];
     }
 
+    /** Whether the table has the ores' glow in it (Dynamic Lights on when it was built). */
+    private static volatile boolean oresIn;
+
     private static void buildTable() {
         if (tableBuilt) {
             return;
         }
         tableBuilt = true;
+        oresIn = oresGlow();
+        EMIT[0] = 0;
         for (int id = 1; id < 4096; id++) {
             int l = Block.lightValue[id];
             EMIT[id] = l <= 0 ? 0 : l | l << 4 | l << 8; // white unless listed below
@@ -76,6 +83,34 @@ final class McplusColorLight {
         colour(Block.enderChest.blockID, 0.55F, 0.9F, 0.85F);
         colour(Block.dragonEgg.blockID, 0.7F, 0.3F, 1.0F);
         colour(Block.brewingStand.blockID, 1.0F, 0.92F, 0.7F);
+        if (oresIn) {
+            // ores light what is round them in their own colour (client only; vanilla gives them no light)
+            colour(Block.oreDiamond.blockID, 7, 0.35F, 1.0F, 0.95F);
+            colour(Block.oreEmerald.blockID, 7, 0.3F, 1.0F, 0.45F);
+            colour(Block.oreLapis.blockID, 7, 0.25F, 0.4F, 1.0F);
+            colour(Block.oreGold.blockID, 7, 1.0F, 0.85F, 0.3F);
+            colour(Block.oreRedstone.blockID, 7, 1.0F, 0.25F, 0.2F);
+            colour(Block.oreIron.blockID, 5, 1.0F, 0.75F, 0.6F);
+            colour(Block.oreNetherQuartz.blockID, 5, 1.0F, 0.95F, 0.9F);
+        }
+    }
+
+    private static boolean oresGlow() {
+        return McplusOptions.dynamicLights && McplusOptions.oreLighting;
+    }
+
+    /** Dynamic Lights or Dynamic Ore Lighting was switched: ores' glow in or out of the table, and the loaded world lit again. */
+    static void oresChanged() {
+        if (!tableBuilt || oresIn == oresGlow()) {
+            return;
+        }
+        tableBuilt = false;
+        buildTable();
+        Minecraft mc = Minecraft.getMinecraft();
+        if (pack && mc.theWorld != null) {
+            dropAll(mc.theWorld);
+            seedAll(mc.theWorld);
+        }
     }
 
     // ---- which mode chunks are packed and drawn in
@@ -85,7 +120,8 @@ final class McplusColorLight {
     private static volatile boolean pack;
 
     /** A new client world (main thread): checks what the card can do. */
-    static void worldStarted() {
+    static void worldStarted(World w) {
+        endWorld = w != null && w.provider.dimensionId == 1;
         gl20 = GLContext.getCapabilities().OpenGL20;
         buildTable();
         update();
@@ -96,8 +132,11 @@ final class McplusColorLight {
         return pack;
     }
 
+    /** The End is lit by natural light everywhere, so coloured light and dynamic colours look wrong there: both are off. */
+    static volatile boolean endWorld;
+
     static boolean enabled() {
-        return McplusOptions.colouredLight && gl20 && !failed && McplusChunkVbo.on();
+        return McplusOptions.colouredLight && !endWorld && gl20 && !failed && McplusChunkVbo.on();
     }
 
     /** Whether chunks are drawn through our terrain shader (coloured light and/or dynamic lights). */
@@ -119,6 +158,18 @@ final class McplusColorLight {
 
     // ---- light levels
 
+    /** The loaded client chunks by position: the world's own table can't be read from another thread. Wider than the farthest view. */
+    private static final java.util.concurrent.atomic.AtomicReferenceArray<Chunk> LOADED = new java.util.concurrent.atomic.AtomicReferenceArray<Chunk>(16384);
+
+    private static int slot(int cx, int cz) {
+        return (cx & 127) << 7 | cz & 127;
+    }
+
+    static void chunkGone(Chunk c) {
+        LOADED.compareAndSet(slot(c.xPosition, c.zPosition), c, null);
+    }
+
+    // from here to finishChanges: the light thread's
     private static World world;
     private static Chunk lastChunk;
     private static int lastCx = Integer.MIN_VALUE, lastCz;
@@ -128,18 +179,25 @@ final class McplusColorLight {
     static long nanos, seedNanos, refillNanos, changeNanos;
     static int seeds, refills, changeBoxes, recomputes;
 
+    /** The world is left (main thread). */
     static void clear() {
-        world = null;
-        lastChunk = null;
-        lastCx = Integer.MIN_VALUE;
+        synchronized (LOCK) {
+            arrived.clear();
+            changes.clear();
+            first.clear();
+        }
+        boxes.clear();
+        for (int i = 0; i < LOADED.length(); i++) {
+            LOADED.lazySet(i, null);
+        }
     }
 
     private static Chunk chunk(int cx, int cz) {
         if (cx == lastCx && cz == lastCz) {
             return lastChunk;
         }
-        Chunk c = world.getChunkFromChunkCoords(cx, cz);
-        if (c == null || c instanceof EmptyChunk) {
+        Chunk c = LOADED.get(slot(cx, cz));
+        if (c != null && (c.xPosition != cx || c.zPosition != cz || c.worldObj != world)) {
             c = null;
         }
         lastCx = cx;
@@ -200,10 +258,7 @@ final class McplusColorLight {
     }
 
     private static void startChanges(World w) {
-        if (world != w) {
-            clear();
-            world = w;
-        }
+        world = w;
         lastCx = Integer.MIN_VALUE;
         qn = 0;
         minX = minY = minZ = Integer.MAX_VALUE;
@@ -227,7 +282,7 @@ final class McplusColorLight {
         }
         qn = 0;
         if (maxX >= minX) {
-            world.markBlockRangeForRenderUpdate(minX - 1, minY - 1, minZ - 1, maxX + 1, maxY + 1, maxZ + 1);
+            boxes.add(new Box(world, minX - 1, minY - 1, minZ - 1, maxX + 1, maxY + 1, maxZ + 1));
         }
     }
 
@@ -274,7 +329,7 @@ final class McplusColorLight {
         int bx = c.xPosition << 4, bz = c.zPosition << 4;
         for (int sy = Math.max(0, y0 >> 4); sy <= Math.min(15, y1 >> 4); sy++) {
             ExtendedBlockStorage s = st[sy];
-            if (s == null || !anyLight(s)) {
+            if (s == null || !oresIn && !anyLight(s)) { // glowing ores sit where there's no light yet
                 continue;
             }
             int ya = Math.max(y0, sy << 4), yb = Math.min(y1, (sy << 4) + 15);
@@ -318,29 +373,108 @@ final class McplusColorLight {
         return h;
     }
 
-    /** Chunks that arrived and aren't worked out yet (at most 2 ms of them a frame: they come 60 a tick). */
+    // ---- between the main thread and the light thread
+
+    private static final class Box {
+        final World w;
+        final int x0, y0, z0, x1, y1, z1;
+
+        Box(World w, int x0, int y0, int z0, int x1, int y1, int z1) {
+            this.w = w;
+            this.x0 = x0;
+            this.y0 = y0;
+            this.z0 = z0;
+            this.x1 = x1;
+            this.y1 = y1;
+            this.z1 = z1;
+        }
+    }
+
+    private static final Object LOCK = new Object();
+    /** Chunks that arrived and aren't worked out yet. */
     private static final java.util.LinkedHashSet<Chunk> arrived = new java.util.LinkedHashSet<Chunk>();
-    private static World arrivedWorld;
+    /** Changed blocks whose surroundings aren't worked out yet: done before arrived chunks. */
+    private static final java.util.ArrayList<int[]> changes = new java.util.ArrayList<int[]>();
+    private static World changesWorld;
+    /** Done before anything else. */
+    private static final java.util.ArrayDeque<Runnable> first = new java.util.ArrayDeque<Runnable>();
+    private static long given, finished;
+    private static boolean working;
+    private static final java.util.concurrent.ConcurrentLinkedQueue<Box> boxes = new java.util.concurrent.ConcurrentLinkedQueue<Box>();
+    private static Thread thread;
+
+    /** With LOCK held. */
+    private static void wake() {
+        if (thread == null) {
+            thread = new Thread(McplusColorLight::work, "Coloured light");
+            thread.setDaemon(true);
+            thread.setPriority(Thread.NORM_PRIORITY - 1);
+            thread.start();
+        }
+        LOCK.notifyAll();
+    }
+
+    private static void work() {
+        while (true) {
+            Runnable run = null;
+            int[][] batch = null;
+            Chunk c = null;
+            World w = null;
+            long ticket;
+            synchronized (LOCK) {
+                working = false;
+                LOCK.notifyAll();
+                while (first.isEmpty() && changes.isEmpty() && arrived.isEmpty()) {
+                    try {
+                        LOCK.wait();
+                    } catch (InterruptedException e) {
+                        // nobody interrupts this thread: look again
+                    }
+                }
+                working = true;
+                ticket = given;
+                if (!first.isEmpty()) {
+                    run = first.poll();
+                } else if (!changes.isEmpty()) {
+                    batch = changes.toArray(new int[0][]);
+                    changes.clear();
+                    w = changesWorld;
+                } else {
+                    java.util.Iterator<Chunk> it = arrived.iterator();
+                    c = it.next();
+                    it.remove();
+                }
+            }
+            try {
+                if (run != null) {
+                    run.run();
+                } else if (batch != null) {
+                    runChanges(w, batch);
+                } else if (pack && LOADED.get(slot(c.xPosition, c.zPosition)) == c) {
+                    process(c.worldObj, c);
+                }
+            } catch (Throwable t) {
+                t.printStackTrace(); // colours missing somewhere is no reason to stop
+            }
+            if (batch != null) {
+                synchronized (LOCK) {
+                    finished = ticket;
+                    LOCK.notifyAll();
+                }
+            }
+        }
+    }
 
     /** A chunk arrived from the server, new or resent (main thread). */
     static void chunkFilled(World w, Chunk c) {
-        if (!pack || c == null) {
+        if (c == null || c instanceof EmptyChunk) {
             return;
         }
-        if (arrivedWorld != w) {
-            arrived.clear();
-            arrivedWorld = w;
-        }
-        arrived.add(c);
-    }
-
-    private static void runArrived(long deadline) {
-        java.util.Iterator<Chunk> it = arrived.iterator();
-        while (it.hasNext() && System.nanoTime() < deadline) {
-            Chunk c = it.next();
-            it.remove();
-            if (arrivedWorld.getChunkFromChunkCoords(c.xPosition, c.zPosition) == c) {
-                process(arrivedWorld, c);
+        LOADED.set(slot(c.xPosition, c.zPosition), c);
+        if (pack) {
+            synchronized (LOCK) {
+                arrived.add(c);
+                wake();
             }
         }
     }
@@ -429,14 +563,17 @@ final class McplusColorLight {
         if (!pack || y < 0 || y > 255) {
             return;
         }
-        startChanges(w);
-        Chunk c = chunk(x >> 4, z >> 4);
-        if (c == null) {
+        Chunk c = w.getChunkFromChunkCoords(x >> 4, z >> 4);
+        if (c == null || c instanceof EmptyChunk) {
             return;
         }
-        // no light here, none next to it and the new block gives none: nothing can change
-        if (EMIT[c.getBlockID(x & 15, y, z & 15)] == 0 && get(x, y, z) == 0 && get(x - 1, y, z) == 0 && get(x + 1, y, z) == 0
-            && get(x, y - 1, z) == 0 && get(x, y + 1, z) == 0 && get(x, y, z - 1) == 0 && get(x, y, z + 1) == 0) {
+        // no light here, none next to it and the new block gives none: nothing can change (unless light is on its way)
+        boolean quiet;
+        synchronized (LOCK) {
+            quiet = !working && arrived.isEmpty() && changes.isEmpty();
+        }
+        if (quiet && EMIT[c.getBlockID(x & 15, y, z & 15)] == 0 && levelAt(w, x, y, z) == 0 && levelAt(w, x - 1, y, z) == 0 && levelAt(w, x + 1, y, z) == 0
+            && levelAt(w, x, y - 1, z) == 0 && levelAt(w, x, y + 1, z) == 0 && levelAt(w, x, y, z - 1) == 0 && levelAt(w, x, y, z + 1) == 0) {
             return;
         }
         if (pendingWorld != w) {
@@ -456,25 +593,55 @@ final class McplusColorLight {
     private static final long MERGE_CELLS = 216000L;
 
     /**
-     * Once a frame (main thread): works out the light around the block changes since the last frame. A change can
-     * only alter light within 15 blocks of it; changes close together share one box, so building or an explosion
-     * is worked out once instead of once per block.
+     * Once a frame (main thread): hands over the block changes since the last frame and asks for a rebuild where light
+     * has changed. For a change close to the player it waits up to 2 ms, so a torch put down has its colour at once.
      */
     static void runPending() {
-        if (!arrived.isEmpty()) {
-            if (!pack || arrivedWorld != Minecraft.getMinecraft().theWorld) {
-                arrived.clear();
-            } else {
-                runArrived(System.nanoTime() + 2000000L);
+        World w = Minecraft.getMinecraft().theWorld;
+        if (pendingN > 0) {
+            if (pack && pendingWorld != null && pendingWorld == w) {
+                EntityLivingBase p = Minecraft.getMinecraft().renderViewEntity;
+                boolean near = false;
+                for (int i = 0; i < pendingN && p != null && !near && pendingN <= 32; i++) {
+                    double dx = pending[i][0] - p.posX, dy = pending[i][1] - p.posY, dz = pending[i][2] - p.posZ;
+                    near = dx * dx + dy * dy + dz * dz < 64.0;
+                }
+                synchronized (LOCK) {
+                    if (changesWorld != w) {
+                        changes.clear();
+                        changesWorld = w;
+                    }
+                    for (int i = 0; i < pendingN; i++) {
+                        changes.add(pending[i]);
+                    }
+                    long mine = ++given, until = System.nanoTime() + 2000000L, left;
+                    wake();
+                    while (near && finished < mine && (left = until - System.nanoTime()) > 0L) {
+                        try {
+                            LOCK.wait(left / 1000000L, (int) (left % 1000000L));
+                        } catch (InterruptedException e) {
+                            break;
+                        }
+                    }
+                }
+            }
+            pendingN = 0;
+            java.util.Arrays.fill(pending, null);
+        }
+        Box b;
+        while ((b = boxes.poll()) != null) {
+            if (b.w == w) {
+                w.markBlockRangeForRenderUpdate(b.x0, b.y0, b.z0, b.x1, b.y1, b.z1);
             }
         }
-        if (pendingN == 0) {
-            return;
-        }
-        if (!pack || pendingWorld == null || pendingWorld != Minecraft.getMinecraft().theWorld) {
-            pendingN = 0;
-            return;
-        }
+    }
+
+    /**
+     * Works out the light around changed blocks. A change can only alter light within 15 blocks of it; changes close
+     * together share one box, so building or an explosion is worked out once instead of once per block.
+     */
+    private static void runChanges(World w, int[][] pending) {
+        int pendingN = pending.length;
         long t0 = System.nanoTime();
         boolean[] done = new boolean[pendingN];
         for (int i = 0; i < pendingN; i++) {
@@ -495,12 +662,10 @@ final class McplusColorLight {
                     done[j] = true;
                 }
             }
-            recompute(pendingWorld, x0, Math.max(0, y0), z0, x1, Math.min(255, y1), z1);
+            recompute(w, x0, Math.max(0, y0), z0, x1, Math.min(255, y1), z1);
             changeBoxes++;
         }
         changeNanos += System.nanoTime() - t0;
-        pendingN = 0;
-        java.util.Arrays.fill(pending, null);
         nanos += System.nanoTime() - t0;
     }
 
@@ -570,7 +735,7 @@ final class McplusColorLight {
             return;
         }
         for (Object o : ((ChunkProviderClient) w.getChunkProvider()).mcplusLoaded()) {
-            process(w, (Chunk) o);
+            chunkFilled(w, (Chunk) o);
         }
     }
 
@@ -578,24 +743,29 @@ final class McplusColorLight {
         if (!(w.getChunkProvider() instanceof ChunkProviderClient)) {
             return;
         }
-        for (Object o : ((ChunkProviderClient) w.getChunkProvider()).mcplusLoaded()) {
-            Chunk c = (Chunk) o;
-            c.mcplusRgb = null;
-            c.mcplusRgbSeeded = false;
+        final Chunk[] all = (Chunk[]) ((ChunkProviderClient) w.getChunkProvider()).mcplusLoaded().toArray(new Chunk[0]);
+        synchronized (LOCK) {
+            arrived.clear();
+            first.add(() -> {
+                for (Chunk c : all) {
+                    c.mcplusRgb = null;
+                    c.mcplusRgbSeeded = false;
+                }
+            });
+            wake();
         }
-        arrived.clear();
     }
 
     // ---- packing (chunk builder threads)
 
-    /** Self-test: a block's levels (red | green << 4 | blue << 8). */
+    /** A block's levels (red | green << 4 | blue << 8; main thread). */
     static int levelAt(World w, int x, int y, int z) {
-        if (world != w) {
-            clear();
-            world = w;
+        if (y < 0 || y > 255) {
+            return 0;
         }
-        lastCx = Integer.MIN_VALUE;
-        return get(x, y, z);
+        short[][] a = w.getChunkFromChunkCoords(x >> 4, z >> 4).mcplusRgb;
+        short[] s = a == null ? null : a[y >> 4];
+        return s == null ? 0 : s[(y & 15) << 8 | (z & 15) << 4 | (x & 15)];
     }
 
     private static int vanillaAt(ChunkCache cache, int x, int y, int z) {
@@ -646,7 +816,8 @@ final class McplusColorLight {
         if (bl > 240) {
             bl = 240;
         }
-        if (bl == 0 || cache == null || glow) {
+        // (no light of vanilla's: only ores can still light it, which shows only where the sky hardly reaches)
+        if (bl == 0 && (!oresIn || sky > 128) || cache == null || glow) {
             // glow: a glowing block's own faces stay as vanilla (vanilla's light map darkens fast below full
             // light, so even a slight tint made lava look dull)
             return bl | sky << 8 | WHITE << 16;
@@ -707,15 +878,11 @@ final class McplusColorLight {
         int m = 0;
         float cr = 0.0F, cg = 0.0F, cb = 0.0F;
         if (pack) {
-            if (world != w) {
-                clear();
-                world = w;
-            }
             // the most of each channel in the 8 blocks around the point, as chunk corners do
             int bx = MathHelper.floor_double(x - 0.5), by = MathHelper.floor_double(y - 0.5), bz = MathHelper.floor_double(z - 0.5);
             int r = 0, g = 0, b = 0;
             for (int i = 0; i < 8; i++) {
-                int v = get(bx + (i & 1), by + (i >> 1 & 1), bz + (i >> 2));
+                int v = levelAt(w, bx + (i & 1), by + (i >> 1 & 1), bz + (i >> 2));
                 r = Math.max(r, v & 15);
                 g = Math.max(g, v >> 4 & 15);
                 b = Math.max(b, v >> 8 & 15);
@@ -878,7 +1045,7 @@ final class McplusColorLight {
         + "}\n";
 
     private static final String FS = "#version 120\n"
-        + "uniform sampler2D tex; uniform sampler2D lightmap; uniform int fogMode; uniform float fade;\n"
+        + "uniform sampler2D tex; uniform sampler2D lightmap; uniform int fogMode; uniform float fade; uniform int ores;\n"
         + "varying vec2 uv; varying vec4 col; varying vec2 lit; varying vec3 hue; varying float fogc;\n"
         + "void main() {\n"
         // vanilla's light map (across by block light, down by sky light); what block light adds over the sky's
@@ -887,7 +1054,13 @@ final class McplusColorLight {
         + "  vec3 l = texture2D(lightmap, vec2((lit.x + 8.0) / 256.0, s)).rgb;\n"
         + "  vec3 sky = texture2D(lightmap, vec2(8.0 / 256.0, s)).rgb;\n"
         + "  l -= max(vec3(0.0), l - sky) * (1.0 - hue);\n"
-        + "  vec4 c = texture2D(tex, uv) * col * vec4(l, 1.0);\n"
+        + "  vec4 t = texture2D(tex, uv);\n"
+        + "  vec4 c = t * col * vec4(l, 1.0);\n"
+        // an ore's face (McplusOreGlow): its ore pixels shine by themselves
+        + "  if (ores != 0 && col.a > 0.994 && col.a < 0.998) {\n"
+        + "    c.rgb = mix(c.rgb, max(c.rgb, t.rgb), clamp((1.0 - t.a) * " + 255.0F / McplusOreGlow.MARK + ", 0.0, 1.0));\n"
+        + "    c.a = 1.0;\n"
+        + "  }\n"
         + "  c.a *= fade;\n"
         + "  if (fogMode != 0) {\n"
         + "    float f = fogMode == 1 ? (gl_Fog.end - fogc) * gl_Fog.scale\n"
@@ -898,7 +1071,7 @@ final class McplusColorLight {
         + "}\n";
 
     private static int program;
-    private static int uFog, uFade, uRgb, uIntensity, uDn, uDl, uDc;
+    private static int uFog, uFade, uRgb, uIntensity, uOres, uDn, uDl, uDc;
     private static final FloatBuffer DL = org.lwjgl.BufferUtils.createFloatBuffer(16 * 4), DC = org.lwjgl.BufferUtils.createFloatBuffer(16 * 3);
     private static boolean bound;
 
@@ -922,6 +1095,7 @@ final class McplusColorLight {
             uFade = GL20.glGetUniformLocation(program, "fade");
             uRgb = GL20.glGetUniformLocation(program, "rgb");
             uIntensity = GL20.glGetUniformLocation(program, "intensity");
+            uOres = GL20.glGetUniformLocation(program, "ores");
             uDn = GL20.glGetUniformLocation(program, "dn");
             uDl = GL20.glGetUniformLocation(program, "dl");
             uDc = GL20.glGetUniformLocation(program, "dc");
@@ -930,6 +1104,7 @@ final class McplusColorLight {
         dynSet = -1;
         GL20.glUniform1i(uRgb, pack ? 1 : 0);
         GL20.glUniform1f(uIntensity, McplusOptions.colourIntensity);
+        GL20.glUniform1i(uOres, oresGlow() ? 1 : 0);
         // dynamic lights into eye space: the modelview here is the camera's (render lists add their own offset)
         int n = McplusDynamicLight.count;
         if (n > 0) {
@@ -965,6 +1140,11 @@ final class McplusColorLight {
                 reach[i * 4 + 1] = L[i * 7 + 1];
                 reach[i * 4 + 2] = L[i * 7 + 2];
                 reach[i * 4 + 3] = r * r;
+                for (int a = 0; a < 3; a++) {
+                    float c = L[i * 7 + a] - 8.0F; // (a chunk's corner is 8 from its middle)
+                    reachMin[a] = i == 0 ? c - r : Math.min(reachMin[a], c - r);
+                    reachMax[a] = i == 0 ? c + r : Math.max(reachMax[a], c + r);
+                }
             }
         }
         int mode = 0;
@@ -981,6 +1161,8 @@ final class McplusColorLight {
     private static boolean dynOn;
     private static int dynSet = -1;
     private static final float[] reach = new float[16 * 4];
+    /** Round every light's reach, for chunk corners: nearly every chunk is outside and done with at once. */
+    private static final float[] reachMin = new float[3], reachMax = new float[3];
 
     /**
      * Turns the shader's dynamic lights on (for chunks within their reach) or off. Returns whether there are any
@@ -1000,6 +1182,9 @@ final class McplusColorLight {
 
     /** Whether a chunk with this world corner is within some dynamic light's reach. */
     static boolean inDynamicReach(int wx, int wy, int wz) {
+        if (wx < reachMin[0] || wx > reachMax[0] || wz < reachMin[2] || wz > reachMax[2] || wy < reachMin[1] || wy > reachMax[1]) {
+            return false;
+        }
         float cx = wx + 8.0F, cy = wy + 8.0F, cz = wz + 8.0F;
         for (int i = 0; i < dynN; i++) {
             float dx = cx - reach[i * 4], dy = cy - reach[i * 4 + 1], dz = cz - reach[i * 4 + 2];

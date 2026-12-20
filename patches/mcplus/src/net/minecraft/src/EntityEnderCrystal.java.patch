@@ -1,0 +1,15 @@
+--- a/src/net/minecraft/src/EntityEnderCrystal.java
++++ b/src/net/minecraft/src/EntityEnderCrystal.java
+@@ -16,6 +16,12 @@
+     public EntityEnderCrystal(World var1, double var2, double var4, double var6) {
+         this(var1);
+         this.setPosition(var2, var4, var6);
++    }
++
++    /** mcplus: the crystal sits in the same block as the tower's bedrock cap, which has no light: lit from the air above instead. */
++    @Override
++    public int getBrightnessForRender(float var1) {
++        return this.worldObj.getLightBrightnessForSkyBlocks(MathHelper.floor_double(this.posX), MathHelper.floor_double(this.posY) + 1, MathHelper.floor_double(this.posZ), 0);
+     }
+ 
+     @Override

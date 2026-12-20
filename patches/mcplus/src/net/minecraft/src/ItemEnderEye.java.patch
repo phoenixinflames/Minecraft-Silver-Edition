@@ -1,0 +1,10 @@
+--- a/src/net/minecraft/src/ItemEnderEye.java
++++ b/src/net/minecraft/src/ItemEnderEye.java
+@@ -20,6 +20,7 @@
+ 
+         var3.setBlockMetadataWithNotify(var4, var5, var6, var12 + 4, 2);
+         var3.func_96440_m(var4, var5, var6, Block.endPortalFrame.blockID);
++        McplusPlaceSound.play(var3, var4, var5, var6, Block.endPortalFrame.blockID); // mcplus
+         var1.stackSize--;
+ 
+         for (int var13 = 0; var13 < 16; var13++) {

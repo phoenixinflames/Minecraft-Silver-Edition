@@ -20,7 +20,13 @@ import org.lwjgl.opengl.GL11;
  */
 final class McplusBenchmark {
     private static boolean on;
-    private static long startNs, lastNs, secondStartNs;
+
+    static boolean running() {
+        return on;
+    }
+
+    private static long startNs, secondStartNs;
+    static volatile long lastNs;
     private static float[] frames = new float[1 << 16];
     private static int count;
     private static int secondFirst, secondRebuilds, secondMissed;

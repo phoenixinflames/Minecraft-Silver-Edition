@@ -1,0 +1,12 @@
+--- a/src/net/minecraft/src/TileEntitySkullRenderer.java
++++ b/src/net/minecraft/src/TileEntitySkullRenderer.java
+@@ -45,6 +45,9 @@
+                 }
+ 
+                 this.bindTexture(var9);
++                if (McplusSkinModels.boundSkinSquare()) {
++                    var8 = this.field_82395_d; // mcplus: modern 64x64 skin
++                }
+                 break;
+             case 4:
+                 this.bindTexture(field_110639_f);

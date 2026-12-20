@@ -1,0 +1,34 @@
+--- a/src/net/minecraft/src/ItemBucket.java
++++ b/src/net/minecraft/src/ItemBucket.java
+@@ -33,6 +33,7 @@
+ 
+                 if (var2.getBlockMaterial(var6, var7, var8) == Material.water && var2.getBlockMetadata(var6, var7, var8) == 0) {
+                     var2.setBlockToAir(var6, var7, var8);
++                    McplusPlaceSound.bucket(var2, var6, var7, var8, false, true); // mcplus
+                     if (var3.capabilities.isCreativeMode) {
+                         return var1;
+                     }
+@@ -50,6 +51,7 @@
+ 
+                 if (var2.getBlockMaterial(var6, var7, var8) == Material.lava && var2.getBlockMetadata(var6, var7, var8) == 0) {
+                     var2.setBlockToAir(var6, var7, var8);
++                    McplusPlaceSound.bucket(var2, var6, var7, var8, true, true); // mcplus
+                     if (var3.capabilities.isCreativeMode) {
+                         return var1;
+                     }
+@@ -97,8 +99,13 @@
+                     return var1;
+                 }
+ 
+-                if (this.tryPlaceContainedLiquid(var2, var6, var7, var8) && !var3.capabilities.isCreativeMode) {
+-                    return new ItemStack(Item.bucketEmpty);
++                if (this.tryPlaceContainedLiquid(var2, var6, var7, var8)) {
++                    if (var2.getBlockId(var6, var7, var8) == this.isFull) { // mcplus (water in the Nether hisses by itself)
++                        McplusPlaceSound.bucket(var2, var6, var7, var8, this.isFull == Block.lavaMoving.blockID, false);
++                    }
++                    if (!var3.capabilities.isCreativeMode) {
++                        return new ItemStack(Item.bucketEmpty);
++                    }
+                 }
+             }
+         }

@@ -1,6 +1,11 @@
 --- a/src/net/minecraft/src/GuiSelectWorld.java
 +++ b/src/net/minecraft/src/GuiSelectWorld.java
-@@ -19,6 +19,42 @@
+@@ -15,12 +15,75 @@
+     private GuiWorldSlot worldSlotContainer;
+     private String localizedWorldText;
+     private String localizedMustConvertText;
+-    private String[] localizedGameModeText = new String[3];
++    private String[] localizedGameModeText = new String[4];
      private boolean deleting;
      private GuiButton buttonDelete;
      private GuiButton buttonSelect;
@@ -42,10 +47,41 @@
 +    }
      private GuiButton buttonRename;
      private GuiButton buttonRecreate;
++
++    private GuiMcplusImport mcplusImporter;
++    private int mcplusImported;
++
++    @Override
++    public void updateScreen() {
++        super.updateScreen();
++        if (this.mcplusImporter != null) {
++            this.mcplusImporter.tick();
++            int n = this.mcplusImporter.addedWorlds().size();
++            if (n != this.mcplusImported) {
++                this.mcplusImported = n;
++                try {
++                    this.loadSaves();
++                } catch (AnvilConverterException e) {
++                    e.printStackTrace();
++                }
++            }
++        }
++    }
++
++    @Override
++    public void onGuiClosed() {
++        if (this.mcplusImporter != null) {
++            this.mcplusImporter.close();
++        }
++    }
  
-@@ -44,8 +80,10 @@
+     public GuiSelectWorld(GuiScreen var1) {
+         this.parentScreen = var1;
+@@ -43,9 +106,12 @@
+         this.localizedGameModeText[EnumGameType.SURVIVAL.getID()] = I18n.getString("gameMode.survival");
          this.localizedGameModeText[EnumGameType.CREATIVE.getID()] = I18n.getString("gameMode.creative");
          this.localizedGameModeText[EnumGameType.ADVENTURE.getID()] = I18n.getString("gameMode.adventure");
++        this.localizedGameModeText[EnumGameType.SPECTATOR.getID()] = I18n.getString("gameMode.spectator");
          this.worldSlotContainer = new GuiWorldSlot(this);
 +        this.worldSlotContainer.mcplusTitle = this.screenTitle; // mcplus: LCE menus: the title sits inside the border
          this.worldSlotContainer.registerScrollButtons(4, 5);
@@ -54,22 +90,30 @@
      }
  
      private void loadSaves() throws AnvilConverterException {
-@@ -69,8 +107,11 @@
+@@ -69,9 +135,14 @@
      }
  
      public void initButtons() {
 -        this.buttonList.add(this.buttonSelect = new GuiButton(1, this.width / 2 - 154, this.height - 52, 150, 20, I18n.getString("selectWorld.select")));
 -        this.buttonList.add(new GuiButton(3, this.width / 2 + 4, this.height - 52, 150, 20, I18n.getString("selectWorld.create")));
+-        this.buttonList.add(this.buttonRename = new GuiButton(6, this.width / 2 - 154, this.height - 28, 72, 20, I18n.getString("selectWorld.rename")));
 +        // mcplus: a third row for World Sync (the list ends 24 px higher, GuiWorldSlot)
 +        this.buttonList.add(this.buttonSelect = new GuiButton(1, this.width / 2 - 154, this.height - 76, 150, 20, I18n.getString("selectWorld.select")));
 +        this.buttonList.add(new GuiButton(3, this.width / 2 + 4, this.height - 76, 150, 20, I18n.getString("selectWorld.create")));
-+        this.buttonList.add(this.mcplusSend = new GuiButton(8, this.width / 2 - 154, this.height - 52, 150, 20, "Send World"));
-+        this.buttonList.add(new GuiButton(9, this.width / 2 + 4, this.height - 52, 150, 20, "Receive World"));
-         this.buttonList.add(this.buttonRename = new GuiButton(6, this.width / 2 - 154, this.height - 28, 72, 20, I18n.getString("selectWorld.rename")));
++        this.buttonList.add(this.mcplusSend = new GuiButton(8, this.width / 2 - 154, this.height - 52, 66, 20, "Send World"));
++        this.buttonList.add(new GuiButton(9, this.width / 2 - 84, this.height - 52, 82, 20, "Receive World"));
++        this.buttonList.add(new GuiButton(10, this.width / 2 + 2, this.height - 52, 76, 20, "Import World"));
++        this.buttonList.add(new GuiButton(11, this.width / 2 + 82, this.height - 52, 72, 20, "Open Folder"));
++        this.buttonList.add(this.buttonRename = new GuiButton(6, this.width / 2 - 154, this.height - 28, 72, 20, "Edit"));
          this.buttonList.add(this.buttonDelete = new GuiButton(2, this.width / 2 - 76, this.height - 28, 72, 20, I18n.getString("selectWorld.delete")));
          this.buttonList.add(this.buttonRecreate = new GuiButton(7, this.width / 2 + 4, this.height - 28, 72, 20, I18n.getString("selectWorld.recreate")));
-@@ -99,6 +140,11 @@
-                 this.mc.displayGuiScreen(new GuiRenameWorld(this, this.getSaveFileName(this.selectedWorld)));
+         this.buttonList.add(new GuiButton(0, this.width / 2 + 82, this.height - 28, 72, 20, I18n.getString("gui.cancel")));
+@@ -96,9 +167,26 @@
+             } else if (var1.id == 3) {
+                 this.mc.displayGuiScreen(new GuiCreateWorld(this));
+             } else if (var1.id == 6) {
+-                this.mc.displayGuiScreen(new GuiRenameWorld(this, this.getSaveFileName(this.selectedWorld)));
++                this.mc.displayGuiScreen(new GuiMcplusEditWorld(this, this.getSaveFileName(this.selectedWorld)));
              } else if (var1.id == 0) {
                  this.mc.displayGuiScreen(this.parentScreen);
 +            } else if (var1.id == 8 && this.mcplusChosen()) {
@@ -77,10 +121,22 @@
 +                this.mc.displayGuiScreen(new GuiMcplusSync(this, this.getSaveFileName(this.selectedWorld), this.getSaveName(this.selectedWorld)));
 +            } else if (var1.id == 9) {
 +                this.mc.displayGuiScreen(new GuiMcplusSyncReceive(this));
++            } else if (var1.id == 10) {
++                // mcplus: the drop window opens over the game, the list stays here and picks up what is copied in
++                if (this.mcplusImporter == null || !this.mcplusImporter.isOpen()) {
++                    if (this.mcplusImporter != null) {
++                        this.mcplusImporter.close();
++                    }
++                    this.mcplusImporter = new GuiMcplusImport(this.mc);
++                }
++            } else if (var1.id == 11) {
++                java.io.File saves = new java.io.File(this.mc.mcDataDir, "saves");
++                saves.mkdirs();
++                GuiMcplusResourcePacks.openFolder(saves);
              } else if (var1.id == 7) {
                  GuiCreateWorld var5 = new GuiCreateWorld(this);
                  ISaveHandler var6 = this.mc.getSaveLoader().getSaveLoader(this.getSaveFileName(this.selectedWorld), false);
-@@ -126,6 +172,12 @@
+@@ -126,6 +214,12 @@
                  var3 = "World" + var1;
              }
  
@@ -93,7 +149,7 @@
              if (this.mc.getSaveLoader().canLoadWorld(var2)) {
                  this.mc.launchIntegratedServer(var2, var3, null);
                  this.mc.statFileWriter.readStat(StatList.loadWorldStat, 1);
-@@ -155,8 +207,11 @@
+@@ -155,8 +249,11 @@
  
      @Override
      public void drawScreen(int var1, int var2, float var3) {

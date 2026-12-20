@@ -1,0 +1,10 @@
+--- a/src/net/minecraft/src/ItemSign.java
++++ b/src/net/minecraft/src/ItemSign.java
+@@ -56,6 +56,7 @@
+             var3.setBlock(var4, var5, var6, Block.signWall.blockID, var7, 3);
+         }
+ 
++        McplusPlaceSound.play(var3, var4, var5, var6, Block.signPost.blockID); // mcplus
+         var1.stackSize--;
+         TileEntitySign var12 = (TileEntitySign)var3.getBlockTileEntity(var4, var5, var6);
+         if (var12 != null) {

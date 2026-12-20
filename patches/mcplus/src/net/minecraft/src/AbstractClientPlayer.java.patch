@@ -1,6 +1,29 @@
 --- a/src/net/minecraft/src/AbstractClientPlayer.java
 +++ b/src/net/minecraft/src/AbstractClientPlayer.java
-@@ -39,7 +39,7 @@
+@@ -26,20 +26,28 @@
+         return this.downloadImageSkin;
+     }
+ 
++    /** mcplus: whether there is a cape to draw: the pack skin's, or the account's once downloaded. */
++    boolean mcplusHasCape() {
++        McplusSkins.Look own = McplusSkins.of(this.username);
++        return own != null && own.cape != null || this.downloadImageCape.isTextureUploaded();
++    }
++
+     public ThreadDownloadImageData getTextureCape() {
+         return this.downloadImageCape;
+     }
+ 
+     public ResourceLocation getLocationSkin() {
+-        return this.locationSkin;
++        McplusSkins.Look own = McplusSkins.of(this.username); // mcplus: chosen in Change Skin
++        return own != null ? own.skin : this.locationSkin;
+     }
+ 
+     public ResourceLocation getLocationCape() {
+-        return this.locationCape;
++        McplusSkins.Look own = McplusSkins.of(this.username);
++        return own != null && own.cape != null ? own.cape : this.locationCape;
      }
  
      public static ThreadDownloadImageData getDownloadImageSkin(ResourceLocation var0, String var1) {

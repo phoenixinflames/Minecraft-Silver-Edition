@@ -1,0 +1,31 @@
+--- a/src/net/minecraft/src/ChunkProviderEnd.java
++++ b/src/net/minecraft/src/ChunkProviderEnd.java
+@@ -3,7 +3,7 @@
+ import java.util.List;
+ import java.util.Random;
+ 
+-public class ChunkProviderEnd implements IChunkProvider {
++public class ChunkProviderEnd implements IChunkProvider, McplusGenPool.Maker {
+     private Random endRNG;
+     private NoiseGeneratorOctaves noiseGen1;
+     private NoiseGeneratorOctaves noiseGen2;
+@@ -132,6 +132,19 @@
+ 
+     @Override
+     public Chunk provideChunk(int var1, int var2) {
++        return this.mcplusMake(var1, var2);
++    }
++
++    @Override
++    public void mcplusOwn(WorldChunkManager m) {
++    }
++
++    @Override
++    public void mcplusStarts(int var1, int var2) {
++    }
++
++    @Override
++    public Chunk mcplusMake(int var1, int var2) {
+         this.endRNG.setSeed(var1 * 341873128712L + var2 * 132897987541L);
+         byte[] var3 = new byte[32768];
+         this.biomesForGeneration = this.endWorld.getWorldChunkManager().loadBlockGeneratorData(this.biomesForGeneration, var1 * 16, var2 * 16, 16, 16);

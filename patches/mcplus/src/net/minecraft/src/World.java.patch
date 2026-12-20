@@ -1,6 +1,16 @@
 --- a/src/net/minecraft/src/World.java
 +++ b/src/net/minecraft/src/World.java
-@@ -266,10 +266,19 @@
+@@ -11,6 +11,9 @@
+ import net.minecraft.server.MinecraftServer;
+ 
+ public abstract class World implements IBlockAccess {
++    /** mcplus: what McplusBlend knows of this world (its type was changed), read when first asked for. */
++    McplusBlend mcplusBlend;
++    volatile boolean mcplusBlendRead;
+     public boolean scheduledUpdatesAreImmediate;
+     public List loadedEntityList = new ArrayList();
+     protected List unloadedEntityList = new ArrayList();
+@@ -266,10 +269,19 @@
              var8 = var7.getBlockID(var1 & 15, var2, var3 & 15);
          }
  
@@ -23,7 +33,7 @@
          if (var9) {
              if ((var6 & 2) != 0 && (!this.isRemote || (var6 & 4) == 0)) {
                  this.markBlockForUpdate(var1, var2, var3);
-@@ -493,11 +502,16 @@
+@@ -493,11 +505,16 @@
              if (var4) {
                  int var5 = this.getBlockId(var1, var2, var3);
                  if (Block.useNeighborBrightness[var5]) {
@@ -45,7 +55,7 @@
                      if (var7 > var6) {
                          var6 = var7;
                      }
-@@ -581,12 +595,18 @@
+@@ -581,12 +598,18 @@
                  return var1.defaultLightValue;
              }
  
@@ -70,7 +80,7 @@
                  if (var8 > var12) {
                      var12 = var8;
                  }
-@@ -642,6 +662,9 @@
+@@ -642,6 +665,9 @@
                  if (var3 < 256) {
                      if (this.chunkExists(var2 >> 4, var4 >> 4)) {
                          Chunk var6 = this.getChunkFromChunkCoords(var2 >> 4, var4 >> 4);
@@ -80,7 +90,7 @@
                          var6.setLightValue(var1, var2 & 15, var3, var4 & 15, var5);
  
                          for (int var7 = 0; var7 < this.worldAccesses.size(); var7++) {
-@@ -884,6 +907,22 @@
+@@ -884,6 +910,26 @@
          }
      }
  
@@ -95,7 +105,11 @@
 +            this.spawnParticle(var1, var2, var4, var6, var8, var10, var12);
 +        } else if (this instanceof WorldServer) {
 +            float var14 = (float)Math.sqrt((var8 * var8 + var10 * var10 + var12 * var12) / 3.0);
-+            ((WorldServer)this).getMinecraftServer().getConfigurationManager()
++            MinecraftServer mcplusServer = ((WorldServer)this).getMinecraftServer();
++            if (mcplusServer == null || mcplusServer.getConfigurationManager() == null) {
++                return; // the world is still being made (lava met water while the first chunks were built): nobody to tell
++            }
++            mcplusServer.getConfigurationManager()
 +                .sendToAllNear(var2, var4, var6, 64.0, this.provider.dimensionId, new Packet63WorldParticles(var1, (float)var2, (float)var4, (float)var6, var14));
 +        }
 +    }
@@ -103,7 +117,7 @@
      public void spawnParticle(String var1, double var2, double var4, double var6, double var8, double var10, double var12) {
          for (int var14 = 0; var14 < this.worldAccesses.size(); var14++) {
              ((IWorldAccess)this.worldAccesses.get(var14)).spawnParticle(var1, var2, var4, var6, var8, var10, var12);
-@@ -896,6 +935,9 @@
+@@ -896,6 +942,9 @@
      }
  
      public boolean spawnEntityInWorld(Entity var1) {
@@ -113,7 +127,7 @@
          int var2 = MathHelper.floor_double(var1.posX / 16.0);
          int var3 = MathHelper.floor_double(var1.posZ / 16.0);
          boolean var4 = var1.forceSpawn;
-@@ -1128,6 +1170,9 @@
+@@ -1128,6 +1177,9 @@
      }
  
      public float getCelestialAngle(float var1) {
@@ -123,7 +137,7 @@
          return this.provider.calculateCelestialAngle(this.worldInfo.getWorldTime(), var1);
      }
  
-@@ -1232,7 +1277,63 @@
+@@ -1232,7 +1284,63 @@
      public void scheduleBlockUpdateFromLoad(int var1, int var2, int var3, int var4, int var5, int var6) {
      }
  
@@ -187,7 +201,7 @@
          this.theProfiler.startSection("entities");
          this.theProfiler.startSection("global");
  
-@@ -1323,7 +1424,8 @@
+@@ -1323,7 +1431,8 @@
  
          while (var12.hasNext()) {
              TileEntity var15 = (TileEntity)var12.next();
@@ -197,7 +211,7 @@
                  try {
                      var15.updateEntity();
                  } catch (Throwable var6) {
-@@ -1394,6 +1496,14 @@
+@@ -1394,6 +1503,14 @@
          int var3 = MathHelper.floor_double(var1.posX);
          int var4 = MathHelper.floor_double(var1.posZ);
          byte var5 = 32;
@@ -212,7 +226,7 @@
          if (!var2 || this.checkChunksExist(var3 - var5, 0, var4 - var5, var3 + var5, 0, var4 + var5)) {
              var1.lastTickPosX = var1.posX;
              var1.lastTickPosY = var1.posY;
-@@ -1408,6 +1518,7 @@
+@@ -1408,6 +1525,7 @@
                      var1.onUpdate();
                  }
              }
@@ -220,7 +234,7 @@
  
              this.theProfiler.startSection("chunkCheck");
              if (Double.isNaN(var1.posX) || Double.isInfinite(var1.posX)) {
-@@ -1978,7 +2089,7 @@
+@@ -1978,7 +2096,7 @@
              EntityPlayer var2 = (EntityPlayer)this.playerEntities.get(var1);
              int var3 = MathHelper.floor_double(var2.posX / 16.0);
              int var4 = MathHelper.floor_double(var2.posZ / 16.0);
@@ -229,7 +243,7 @@
  
              for (int var6 = -var5; var6 <= var5; var6++) {
                  for (int var7 = -var5; var7 <= var5; var7++) {
-@@ -2105,6 +2216,11 @@
+@@ -2105,6 +2223,11 @@
          return false;
      }
  
@@ -241,7 +255,7 @@
      public void updateAllLightTypes(int var1, int var2, int var3) {
          if (!this.provider.hasNoSky) {
              this.updateLightByType(EnumSkyBlock.Sky, var1, var2, var3);
-@@ -2154,13 +2270,196 @@
+@@ -2154,13 +2277,202 @@
          return var6;
      }
  
@@ -409,8 +423,14 @@
 +        return var6;
 +    }
 +
++    /** mcplus: land is being decorated: its light is worked out afterwards, all at once (McplusLightMaker). */
++    boolean mcplusQuietLight;
++
      public void updateLightByType(EnumSkyBlock var1, int var2, int var3, int var4) {
 -        if (this.doChunksNearChunkExist(var2, var3, var4, 17)) {
++        if (this.mcplusQuietLight) {
++            return;
++        }
 +        // mcplus: most updates are for a solid, unlit block whose light can't change (ore replacing stone,
 +        // world generation). Vanilla then computes the same value as saved and does nothing; answer that
 +        // directly. Only in a loaded chunk, so nothing gets loaded that vanilla wouldn't load.
@@ -441,7 +461,7 @@
              if (var8 > var7) {
                  this.lightUpdateBlockList[var6++] = 133152;
              } else if (var8 < var7) {
-@@ -2172,7 +2471,7 @@
+@@ -2172,7 +2484,7 @@
                      int var11 = (var9 >> 6 & 63) - 32 + var3;
                      int var12 = (var9 >> 12 & 63) - 32 + var4;
                      int var13 = var9 >> 18 & 15;
@@ -450,7 +470,7 @@
                      if (var14 == var13) {
                          this.setLightValue(var1, var10, var11, var12, 0);
                          if (var13 > 0) {
-@@ -2184,8 +2483,8 @@
+@@ -2184,8 +2496,8 @@
                                      int var19 = var10 + Facing.offsetsXForSide[var18];
                                      int var20 = var11 + Facing.offsetsYForSide[var18];
                                      int var21 = var12 + Facing.offsetsZForSide[var18];
@@ -461,7 +481,7 @@
                                      if (var14 == var13 - var22 && var6 < this.lightUpdateBlockList.length) {
                                          this.lightUpdateBlockList[var6++] = var19 - var2 + 32
                                              | var20 - var3 + 32 << 6
-@@ -2209,8 +2508,8 @@
+@@ -2209,8 +2521,8 @@
                  int var24 = (var23 & 63) - 32 + var2;
                  int var25 = (var23 >> 6 & 63) - 32 + var3;
                  int var26 = (var23 >> 12 & 63) - 32 + var4;
@@ -472,7 +492,7 @@
                  if (var29 != var27) {
                      this.setLightValue(var1, var24, var25, var26, var29);
                      if (var29 > var27) {
-@@ -2219,27 +2518,27 @@
+@@ -2219,27 +2531,27 @@
                          int var32 = Math.abs(var26 - var4);
                          boolean var33 = var6 < this.lightUpdateBlockList.length - 6;
                          if (var30 + var31 + var32 < 17 && var33) {
@@ -506,7 +526,7 @@
                                  this.lightUpdateBlockList[var6++] = var24 - var2 + 32 + (var25 - var3 + 32 << 6) + (var26 + 1 - var4 + 32 << 12);
                              }
                          }
-@@ -2248,6 +2547,7 @@
+@@ -2248,6 +2560,7 @@
              }
  
              this.theProfiler.endSection();
@@ -514,3 +534,21 @@
          }
      }
  
+@@ -2519,7 +2832,7 @@
+         for (int var12 = 0; var12 < this.playerEntities.size(); var12++) {
+             EntityPlayer var13 = (EntityPlayer)this.playerEntities.get(var12);
+             double var14 = var13.getDistanceSq(var1, var3, var5);
+-            if ((var7 < 0.0 || var14 < var7 * var7) && (var9 == -1.0 || var14 < var9)) {
++            if ((var7 < 0.0 || var14 < var7 * var7) && (var9 == -1.0 || var14 < var9) && !var13.mcplusSpectator()) {
+                 var9 = var14;
+                 var11 = var13;
+             }
+@@ -2767,7 +3080,7 @@
+     }
+ 
+     public double getHorizon() {
+-        return this.worldInfo.getTerrainType() == WorldType.FLAT ? 0.0 : 63.0;
++        return this.worldInfo.getTerrainType().mcplusTerrain() == WorldType.FLAT ? 0.0 : 63.0;
+     }
+ 
+     public CrashReportCategory addWorldInfoToCrashReport(CrashReport var1) {

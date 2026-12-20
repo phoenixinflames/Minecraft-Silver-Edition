@@ -1,6 +1,34 @@
 --- a/src/net/minecraft/src/EntityPlayerSP.java
 +++ b/src/net/minecraft/src/EntityPlayerSP.java
-@@ -129,6 +129,17 @@
+@@ -24,6 +24,18 @@
+     }
+ 
+     @Override
++    public boolean mcplusSpectator() {
++        return this.mc.playerController != null && this.mc.playerController.mcplusSpectator();
++    }
++
++    @Override
++    public void setAngles(float var1, float var2) {
++        if (McplusSpectator.target == null) { // mcplus: else you look where it looks
++            super.setAngles(var1, var2);
++        }
++    }
++
++    @Override
+     public void updateEntityActionState() {
+         super.updateEntityActionState();
+         this.moveStrafing = this.movementInput.moveStrafe;
+@@ -114,7 +126,7 @@
+             this.pushOutOfBlocks(this.posX + this.width * 0.35, this.boundingBox.minY + 0.5, this.posZ - this.width * 0.35);
+             this.pushOutOfBlocks(this.posX + this.width * 0.35, this.boundingBox.minY + 0.5, this.posZ + this.width * 0.35);
+             boolean var4 = this.getFoodStats().getFoodLevel() > 6.0F || this.capabilities.allowFlying;
+-            if (this.onGround
++            if ((this.onGround || this.capabilities.isFlying) // mcplus: double-tap forward works while flying too
+                 && !var3
+                 && this.movementInput.moveForward >= var2
+                 && !this.isSprinting()
+@@ -129,6 +141,17 @@
                  }
              }
  
@@ -18,7 +46,30 @@
              if (this.isSneaking()) {
                  this.sprintToggleTimer = 0;
              }
-@@ -261,6 +272,11 @@
+@@ -137,7 +160,7 @@
+                 this.setSprinting(false);
+             }
+ 
+-            if (this.capabilities.allowFlying && !var1 && this.movementInput.jump) {
++            if (this.capabilities.allowFlying && !this.mcplusSpectator() && !var1 && this.movementInput.jump) {
+                 if (this.flyToggleTimer == 0) {
+                     this.flyToggleTimer = 7;
+                 } else {
+@@ -149,11 +172,11 @@
+ 
+             if (this.capabilities.isFlying) {
+                 if (this.movementInput.sneak) {
+-                    this.motionY -= 0.15;
++                    this.motionY -= this.capabilities.getFlySpeed() * 3.0F; // mcplus: was 0.15, the same at the usual speed
+                 }
+ 
+                 if (this.movementInput.jump) {
+-                    this.motionY += 0.15;
++                    this.motionY += this.capabilities.getFlySpeed() * 3.0F;
+                 }
+             }
+ 
+@@ -261,6 +284,11 @@
  
      @Override
      public void displayGUIWorkbench(int var1, int var2, int var3) {
@@ -30,3 +81,14 @@
          this.mc.displayGuiScreen(new GuiCrafting(this.inventory, this.worldObj, var1, var2, var3));
      }
  
+@@ -365,6 +393,10 @@
+ 
+     @Override
+     protected boolean pushOutOfBlocks(double var1, double var3, double var5) {
++        if (this.noClip) {
++            return false; // mcplus: spectator
++        }
++
+         int var7 = MathHelper.floor_double(var1);
+         int var8 = MathHelper.floor_double(var3);
+         int var9 = MathHelper.floor_double(var5);

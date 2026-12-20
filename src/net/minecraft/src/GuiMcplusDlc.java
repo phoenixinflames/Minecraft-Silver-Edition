@@ -15,6 +15,8 @@ public class GuiMcplusDlc extends GuiScreen {
     private final GuiScreen parent;
     private int py;
     private int panelH;
+    private int rows;
+    private int scroll;
     private final Map<String, ResourceLocation> icons = new HashMap<String, ResourceLocation>();
 
     public GuiMcplusDlc(GuiScreen parent) {
@@ -27,11 +29,13 @@ public class GuiMcplusDlc extends GuiScreen {
         McplusDlc.refresh(this.mc);
         McplusDlc.fetchIcons(this.mc);
         int n = McplusDlc.ENTRIES.size();
-        this.panelH = 38 + n * ROW + 4;
+        this.rows = Math.max(1, Math.min(n, (this.height - 88) / ROW));
+        this.scroll = Math.max(0, Math.min(this.scroll, n - this.rows));
+        this.panelH = 38 + this.rows * ROW + 4;
         this.py = Math.max(4, (this.height - this.panelH - 30) / 2);
         int x = (this.width - W) / 2 + 10;
-        for (int i = 0; i < n; i++) {
-            this.buttonList.add(new Row(i, x, this.py + 28 + i * ROW, W - 20, McplusDlc.ENTRIES.get(i)));
+        for (int i = 0; i < this.rows; i++) {
+            this.buttonList.add(new Row(i, x, this.py + 28 + i * ROW, W - 20));
         }
         this.buttonList.add(new GuiButton(200, (this.width - W) / 2, this.py + this.panelH + 6, W, 20, I18n.getString("gui.done")));
     }
@@ -41,13 +45,26 @@ public class GuiMcplusDlc extends GuiScreen {
         if (b.id == 200) {
             this.mc.displayGuiScreen(this.parent);
         } else if (b instanceof Row) {
-            McplusDlc.Entry e = ((Row) b).entry;
+            McplusDlc.Entry e = ((Row) b).entry();
             if (e.state == McplusDlc.State.INSTALLED) {
-                // nothing to do here: it's switched on in Resource Packs
+                // switched on in Resource Packs; here it can be fetched and made again
+                this.again = e;
+                this.mc.displayGuiScreen(new GuiYesNo(this, "Download " + e.title + " again?", "It is downloaded and converted from scratch, and replaces the one you have.", 0));
             } else if (e.state != McplusDlc.State.WORKING) {
                 McplusDlc.install(this.mc, e);
             }
         }
+    }
+
+    /** The installed pack asked about. */
+    private McplusDlc.Entry again;
+
+    @Override
+    public void confirmClicked(boolean yes, int id) {
+        if (yes) {
+            McplusDlc.install(this.mc, this.again);
+        }
+        this.mc.displayGuiScreen(this);
     }
 
     @Override
@@ -55,6 +72,45 @@ public class GuiMcplusDlc extends GuiScreen {
         if (key == 1) {
             this.mc.displayGuiScreen(this.parent);
         }
+    }
+
+    /** One pack up (-1) or down (1); false at the end of the list. */
+    private boolean scrollBy(int by) {
+        int s = this.scroll + by;
+        if (s < 0 || s > McplusDlc.ENTRIES.size() - this.rows) {
+            return false;
+        }
+        this.scroll = s;
+        return true;
+    }
+
+    @Override
+    void mcplusScroll(int notches) {
+        this.scrollBy(-Integer.signum(notches));
+    }
+
+    @Override
+    public void handleMouseInput() {
+        super.handleMouseInput();
+        int w = org.lwjgl.input.Mouse.getEventDWheel();
+        if (w != 0) {
+            this.mcplusScroll(w);
+        }
+    }
+
+    /** Up on the first row shown and down on the last bring the next pack in, until the list ends. */
+    @Override
+    boolean mcplusPadButton(int b) {
+        if (b != McplusController.UP && b != McplusController.DOWN || !McplusController.pointing(this)) {
+            return false;
+        }
+        GuiButton edge = (GuiButton) this.buttonList.get(b == McplusController.UP ? 0 : this.rows - 1);
+        float y = McplusController.cursorY();
+        if (y >= edge.yPosition && y < edge.yPosition + edge.height && this.scrollBy(b == McplusController.UP ? -1 : 1)) {
+            McplusUiSound.focus(this.mc);
+            return true;
+        }
+        return false;
     }
 
     @Override
@@ -74,6 +130,12 @@ public class GuiMcplusDlc extends GuiScreen {
         McplusConsoleUi.panel(px, this.py, W, this.panelH);
         this.fontRenderer.drawString("Downloadable Content", px + 10, this.py + 11, McplusConsoleUi.TEXT);
         super.drawScreen(mx, my, partial);
+        if (this.scroll > 0) {
+            McplusConsoleUi.arrow(px + W / 2, this.py + 22, -1, McplusConsoleUi.ARROW);
+        }
+        if (this.scroll + this.rows < McplusDlc.ENTRIES.size()) {
+            McplusConsoleUi.arrow(px + W / 2, this.py + 29 + this.rows * ROW, 1, McplusConsoleUi.ARROW);
+        }
         McplusConsoleUi.centred(this.fontRenderer, "Downloaded from each pack's page on Modrinth and set up on this computer.", 0, this.width,
             this.py + this.panelH + 32, 0x909090);
     }
@@ -96,12 +158,18 @@ public class GuiMcplusDlc extends GuiScreen {
         return r;
     }
 
-    private final class Row extends GuiButton {
-        final McplusDlc.Entry entry;
+    /** Self-test: scrolled all the way down. */
+    boolean testAtEnd() {
+        return this.scroll == McplusDlc.ENTRIES.size() - this.rows;
+    }
 
-        Row(int id, int x, int y, int w, McplusDlc.Entry entry) {
-            super(id, x, y, w, ROW - 2, entry.title);
-            this.entry = entry;
+    private final class Row extends GuiButton {
+        Row(int id, int x, int y, int w) {
+            super(id, x, y, w, ROW - 2, "");
+        }
+
+        McplusDlc.Entry entry() {
+            return McplusDlc.ENTRIES.get(GuiMcplusDlc.this.scroll + this.id);
         }
 
         @Override
@@ -110,7 +178,7 @@ public class GuiMcplusDlc extends GuiScreen {
                 return;
             }
             boolean over = McplusConsoleUi.row(this, mx, my);
-            McplusDlc.Entry e = this.entry;
+            McplusDlc.Entry e = this.entry();
             int ix = this.xPosition + 4, iy = this.yPosition + 3;
             ResourceLocation ic = GuiMcplusDlc.this.icon(e);
             Gui.drawRect(ix - 1, iy - 1, ix + 33, iy + 33, 0xFF000000);
@@ -139,7 +207,7 @@ public class GuiMcplusDlc extends GuiScreen {
                     colour = 0xE0B040;
                     break;
                 case INSTALLED:
-                    state = !e.status.isEmpty() ? e.status : McplusDlc.inUse(mc, e) ? "Installed, in use" : "Installed: switch it on in Resource Packs";
+                    state = !e.status.isEmpty() ? e.status : "Installed (choose to download again)";
                     colour = 0x80FF80;
                     break;
                 default:

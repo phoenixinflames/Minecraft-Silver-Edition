@@ -17,7 +17,7 @@
      private int tickCounter;
      protected Proxy serverProxy = Proxy.NO_PROXY;
      public String currentTask;
-@@ -192,6 +193,20 @@
+@@ -192,6 +193,22 @@
          WorldServer var7 = this.worldServers[var6];
          ChunkCoordinates var8 = var7.getSpawnPoint();
          long var9 = getSystemTimeMillis();
@@ -30,6 +30,8 @@
 +                    this.outputPercentRemaining("Preparing spawn area", i * 100 / mcplusArea.length);
 +                    var9 = t;
 +                }
++                var7.theChunkProviderServer.mcplusAhead(mcplusArea, i);
++                var7.theChunkProviderServer.mcplusLight();
 +                var7.theChunkProviderServer.loadChunk(mcplusArea[i][0], mcplusArea[i][1]);
 +            }
 +            this.clearCurrentTask();
@@ -38,7 +40,7 @@
  
          for (short var11 = -192; var11 <= 192 && this.isServerRunning(); var11 += 16) {
              for (short var12 = -192; var12 <= 192 && this.isServerRunning(); var12 += 16) {
-@@ -248,6 +263,21 @@
+@@ -248,6 +265,21 @@
          }
      }
  
@@ -60,7 +62,7 @@
      public void stopServer() {
          if (!this.worldIsBeingDeleted) {
              this.getLogAgent().logInfo("Stopping server");
-@@ -299,6 +329,14 @@
+@@ -299,6 +331,14 @@
                  long var51 = 0L;
  
                  while (this.serverRunning) {
@@ -75,7 +77,7 @@
                      long var5 = getSystemTimeMillis();
                      long var7 = var5 - var1;
                      if (var7 > 2000L && var1 - this.timeOfLastWarning >= 15000L) {
-@@ -383,12 +421,23 @@
+@@ -383,12 +423,23 @@
          }
  
          this.theProfiler.startSection("root");
@@ -101,7 +103,7 @@
          }
  
          this.theProfiler.startSection("tallying");
-@@ -416,6 +465,12 @@
+@@ -416,6 +467,12 @@
      }
  
      public void updateTimeLightAndEntities() {
@@ -114,7 +116,7 @@
          this.theProfiler.startSection("levels");
  
          for (int var1 = 0; var1 < this.worldServers.length; var1++) {
-@@ -465,7 +520,9 @@
+@@ -465,7 +522,9 @@
          }
  
          this.theProfiler.endStartSection("connection");

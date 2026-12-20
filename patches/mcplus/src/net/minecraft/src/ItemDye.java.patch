@@ -1,0 +1,10 @@
+--- a/src/net/minecraft/src/ItemDye.java
++++ b/src/net/minecraft/src/ItemDye.java
+@@ -78,6 +78,7 @@
+                 if (var3.isAirBlock(var4, var5, var6)) {
+                     int var13 = Block.blocksList[Block.cocoaPlant.blockID].onBlockPlaced(var3, var4, var5, var6, var7, var8, var9, var10, 0);
+                     var3.setBlock(var4, var5, var6, Block.cocoaPlant.blockID, var13, 2);
++                    McplusPlaceSound.play(var3, var4, var5, var6, Block.cocoaPlant.blockID); // mcplus
+                     if (!var2.capabilities.isCreativeMode) {
+                         var1.stackSize--;
+                     }

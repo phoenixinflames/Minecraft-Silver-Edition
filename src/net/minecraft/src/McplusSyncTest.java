@@ -177,6 +177,34 @@ final class McplusSyncTest {
             makeWorld(new File(hb.saves(), "Alpha"), "Alpha World", 1L, now, 1, 3000, 500, 1000, 20, 5);
             makeWorld(new File(hb.saves(), "Beta"), "Beta World", 2L, now - 1000, 2, 800, 10);
 
+            // Import World: a folder, a zip with the world inside a folder, and things that must be refused
+            File imp = new File(base, "import"), saves = new File(base, "import-saves");
+            makeWorld(new File(imp, "outer/Dropped"), "Dropped", 21L, now, 12, 300, 20);
+            McplusWorldImport.Result r1 = new McplusWorldImport().add(new File(imp, "outer"), saves);
+            McplusWorldImport.Result r2 = new McplusWorldImport().add(new File(imp, "outer/Dropped"), saves);
+            check.accept("import a folder, twice: " + ("Dropped".equals(r1.folder) && "Dropped-2".equals(r2.folder)
+                && compare(new File(imp, "outer/Dropped"), new File(saves, "Dropped-2")) == null ? "PASS" : "FAIL " + r1.error + " / " + r2.error));
+            File zip = new File(imp, "My Map.zip"), bad = new File(imp, "bad.zip");
+            for (File z : new File[] {zip, bad}) {
+                java.util.zip.ZipOutputStream zo = new java.util.zip.ZipOutputStream(new FileOutputStream(z));
+                List<String> fs = new ArrayList<String>();
+                McplusWorldSync.files(new File(imp, "outer/Dropped"), "", fs);
+                for (String f : fs) {
+                    zo.putNextEntry(new java.util.zip.ZipEntry("The Map/" + f));
+                    zo.write(read(new File(imp, "outer/Dropped/" + f)));
+                }
+                if (z == bad) {
+                    zo.putNextEntry(new java.util.zip.ZipEntry("The Map/../../../evil.txt"));
+                    zo.write(1);
+                }
+                zo.close();
+            }
+            McplusWorldImport.Result r3 = new McplusWorldImport().add(zip, saves);
+            check.accept("import a zip: " + ("The Map".equals(r3.folder) && compare(new File(imp, "outer/Dropped"), new File(saves, "The Map")) == null ? "PASS" : "FAIL " + r3.error));
+            McplusWorldImport.Result r4 = new McplusWorldImport().add(bad, saves), r5 = new McplusWorldImport().add(new File(saves, "Dropped"), saves);
+            check.accept("bad zip and own world refused: " + (r4.folder == null && r5.folder == null && !new File(base, "evil.txt").exists() && saves.listFiles().length == 3
+                ? "PASS (\"" + r4.error + "\" / \"" + r5.error + "\")" : "FAIL"));
+
             // finding each other
             McplusWorldSync.Peer pb = waitPeer(a, b.id, 9000L), pa = waitPeer(b, a.id, 9000L);
             check.accept("devices find each other: " + (pb != null && pa != null ? "PASS (" + (System.currentTimeMillis() - t0) + " ms, " + pb.addr.getHostAddress() + ")" : "FAIL"));
@@ -273,6 +301,22 @@ final class McplusSyncTest {
             McplusWorldSync.Transfer t9 = push(b, pa, "Big");
             secs = (System.nanoTime() - s0) / 1e9;
             check.accept("send 80 MB: " + (t9.ok ? String.format("PASS (%.1f s, %.0f MB/s on this PC)", secs, t9.done / 1048576.0 / secs) : "FAIL " + t9.message));
+
+            // a connection that breaks half way carries on by itself, both ways, without asking again
+            makeWorld(new File(hb.saves(), "Cut"), "Cut", 10L, now, 8, 6000, 6000, 6000);
+            int asked = ha.offers;
+            McplusWorldSync.Node.testCut = 9000000L;
+            McplusWorldSync.Transfer t10 = push(b, pa, "Cut");
+            diff = compare(new File(hb.saves(), "Cut"), new File(ha.saves(), "Cut"));
+            check.accept("send carries on after a lost connection: " + (t10.ok && diff == null && ha.offers == asked + 1 && McplusWorldSync.Node.testCut == 0L
+                && !leftovers(ha.saves()) ? "PASS" : "FAIL " + t10.message + " " + diff));
+            makeWorld(new File(hb.saves(), "Cut2"), "Cut2", 11L, now, 9, 6000, 6000, 6000);
+            McplusWorldSync.Node.testCut = 9000000L;
+            McplusWorldSync.Transfer t11 = pull(a, pb, "Cut2");
+            diff = compare(new File(hb.saves(), "Cut2"), new File(ha.saves(), "Cut2"));
+            check.accept("get carries on after a lost connection: " + (t11.ok && diff == null && McplusWorldSync.Node.testCut == 0L
+                && !leftovers(ha.saves()) ? "PASS" : "FAIL " + t11.message + " " + diff));
+            pa.resumes = false;
 
             // a device sending names that climb out of the saves folder
             check.accept("bad file name refused: " + evil(a, ha));

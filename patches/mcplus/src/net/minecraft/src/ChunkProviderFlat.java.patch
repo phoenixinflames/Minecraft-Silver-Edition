@@ -1,0 +1,54 @@
+--- a/src/net/minecraft/src/ChunkProviderFlat.java
++++ b/src/net/minecraft/src/ChunkProviderFlat.java
+@@ -64,6 +64,40 @@
+         }
+     }
+ 
++    /** mcplus: a chunk beside the land of the type this world had before (McplusBlend), or null when there is none near. */
++    private Chunk mcplusSeam(int cx, int cz) {
++        McplusBlend blend = McplusBlend.of(this.worldObj);
++        if (blend == null) {
++            return null;
++        }
++        byte[] blocks = new byte[32768];
++        for (int i = 0; i < 256; i++) {
++            System.arraycopy(this.cachedBlockIDs, 0, blocks, i * 128, 128);
++        }
++        BiomeGenBase[] biomes = this.worldObj.getWorldChunkManager().loadBlockGeneratorData(null, cx * 16, cz * 16, 16, 16);
++        if (!blend.apply(this.worldObj, cx, cz, blocks, biomes, McplusBlend.sea(this.worldObj, 63), true)) {
++            return null;
++        }
++        Chunk c = new Chunk(this.worldObj, blocks, cx, cz);
++        byte[] ids = c.getBiomeArray();
++        for (int i = 0; i < 256; i++) {
++            ids[i] = (byte)biomes[i].biomeID;
++        }
++        for (int y = 0; y < 128; y++) {
++            ExtendedBlockStorage s = this.cachedBlockMetadata[y] == 0 ? null : c.getBlockStorageArray()[y >> 4];
++            for (int i = 0; s != null && i < 256; i++) {
++                if (s.getExtBlockID(i & 15, y & 15, i >> 4) == (this.cachedBlockIDs[y] & 255)) {
++                    s.setExtBlockMetadata(i & 15, y & 15, i >> 4, this.cachedBlockMetadata[y]); // the layers' own colours and kinds
++                }
++            }
++        }
++        for (MapGenStructure g : (Iterable<MapGenStructure>)this.structureGenerators) {
++            g.generate(this, this.worldObj, cx, cz, null);
++        }
++        c.generateSkylightMap();
++        return c;
++    }
++
+     @Override
+     public Chunk loadChunk(int var1, int var2) {
+         return this.provideChunk(var1, var2);
+@@ -71,6 +105,10 @@
+ 
+     @Override
+     public Chunk provideChunk(int var1, int var2) {
++        Chunk mcplusSeam = this.mcplusSeam(var1, var2);
++        if (mcplusSeam != null) {
++            return mcplusSeam;
++        }
+         Chunk var3 = new Chunk(this.worldObj, var1, var2);
+ 
+         for (int var4 = 0; var4 < this.cachedBlockIDs.length; var4++) {

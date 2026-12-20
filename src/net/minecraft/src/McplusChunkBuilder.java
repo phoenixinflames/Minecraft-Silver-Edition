@@ -46,12 +46,12 @@ public final class McplusChunkBuilder {
         final int version;
         final int generation;
         @SuppressWarnings("unchecked")
-        final List<int[]>[] segments = new List[] {new ArrayList<int[]>(), new ArrayList<int[]>()};
-        final int[][] deferred = new int[2][];
-        final int[] deferredCount = new int[2];
-        final boolean[] drew = new boolean[2];
+        final List<int[]>[] segments = new List[] {new ArrayList<int[]>(), new ArrayList<int[]>(), new ArrayList<int[]>()};
+        final int[][] deferred = new int[3][];
+        final int[] deferredCount = new int[3];
+        final boolean[] drew = new boolean[3];
         /** Vertex buffer contents per pass, packed here instead of on the main thread (null: display lists). */
-        final McplusChunkVbo.Packed[] packed = new McplusChunkVbo.Packed[2];
+        final McplusChunkVbo.Packed[] packed = new McplusChunkVbo.Packed[3];
         final boolean vbo;
         /** The chunk's corner in its render list, where the vertex buffer places it. */
         final int clipX, clipY, clipZ;
@@ -94,8 +94,11 @@ public final class McplusChunkBuilder {
             rb.mcplusOffThread = true;
             Chunk.isLit = false;
             try {
-                for (int pass = 0; pass < 2; pass++) {
-                    boolean other = false;
+                int passes = 1; // the passes blocks here use (known after the first)
+                for (int pass = 0; pass < 3; pass++) {
+                    if ((passes >> pass & 1) == 0) {
+                        continue;
+                    }
                     boolean started = false;
                     boolean drew = false;
                     t.mcplusCapture = this.segments[pass];
@@ -119,7 +122,7 @@ public final class McplusChunkBuilder {
                                     this.addTileEntity(bx, by, bz);
                                 }
                                 if (b.getRenderBlockPass() != pass) {
-                                    other = true;
+                                    passes |= 1 << b.getRenderBlockPass();
                                 } else if (UNSAFE[id]) {
                                     this.defer(pass, bx, by, bz);
                                 } else {
@@ -134,10 +137,7 @@ public final class McplusChunkBuilder {
                     }
                     this.drew[pass] = drew;
                     if (this.vbo) {
-                        this.packed[pass] = McplusChunkVbo.pack(this.segments[pass], this.clipX, this.clipY, this.clipZ, this.cache, this.x, this.y, this.z);
-                    }
-                    if (!other) {
-                        break;
+                        this.packed[pass] = McplusChunkVbo.pack(this.segments[pass], this.clipX, this.clipY, this.clipZ, this.cache, this.x, this.y, this.z, pass == 0);
                     }
                 }
             } finally {

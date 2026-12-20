@@ -1,0 +1,75 @@
+--- a/src/net/minecraft/src/BlockFlowing.java
++++ b/src/net/minecraft/src/BlockFlowing.java
+@@ -138,7 +138,7 @@
+         }
+     }
+ 
+-    private int calculateFlowCost(World var1, int var2, int var3, int var4, int var5, int var6) {
++    private int calculateFlowCost(World var1, int var2, int var3, int var4, int var5, int var6, byte[] ways, int wayX, int wayZ) {
+         int var7 = 1000;
+ 
+         for (int var8 = 0; var8 < 4; var8++) {
+@@ -162,14 +162,14 @@
+                     var11++;
+                 }
+ 
+-                if (!this.blockBlocksFlow(var1, var9, var10, var11)
+-                    && (var1.getBlockMaterial(var9, var10, var11) != this.blockMaterial || var1.getBlockMetadata(var9, var10, var11) != 0)) {
+-                    if (!this.blockBlocksFlow(var1, var9, var10 - 1, var11)) {
++                int way = this.mcplusWay(var1, var9, var10, var11, ways, wayX, wayZ);
++                if (way != 1) {
++                    if (way == 3) {
+                         return var5;
+                     }
+ 
+                     if (var5 < 4) {
+-                        int var12 = this.calculateFlowCost(var1, var9, var10, var11, var5 + 1, var8);
++                        int var12 = this.calculateFlowCost(var1, var9, var10, var11, var5 + 1, var8, ways, wayX, wayZ);
+                         if (var12 < var7) {
+                             var7 = var12;
+                         }
+@@ -181,7 +181,29 @@
+         return var7;
+     }
+ 
++    /**
++     * mcplus: 1 blocked (or a source), 2 open, 3 open with a way down. The search passes the same few blocks hundreds of
++     * times; each is read from the world once. What was read is handed along, not kept in this block: reading can load
++     * a chunk, whose new springs then search in the middle of this search.
++     */
++    private int mcplusWay(World w, int x, int y, int z, byte[] ways, int wayX, int wayZ) {
++        int i = (x - wayX) * 11 + z - wayZ;
++        int way = ways[i];
++        if (way == 0) {
++            if (this.blockBlocksFlow(w, x, y, z) || w.getBlockMaterial(x, y, z) == this.blockMaterial && w.getBlockMetadata(x, y, z) == 0) {
++                way = 1;
++            } else {
++                way = this.blockBlocksFlow(w, x, y - 1, z) ? 2 : 3;
++            }
++            ways[i] = (byte)way;
++        }
++        return way;
++    }
++
+     private boolean[] getOptimalFlowDirections(World var1, int var2, int var3, int var4) {
++        byte[] ways = new byte[121];
++        int wayX = var2 - 5;
++        int wayZ = var4 - 5;
+         for (int var5 = 0; var5 < 4; var5++) {
+             this.flowCost[var5] = 1000;
+             int var6 = var2;
+@@ -203,10 +225,10 @@
+                 var8++;
+             }
+ 
+-            if (!this.blockBlocksFlow(var1, var6, var7, var8)
+-                && (var1.getBlockMaterial(var6, var7, var8) != this.blockMaterial || var1.getBlockMetadata(var6, var7, var8) != 0)) {
+-                if (this.blockBlocksFlow(var1, var6, var7 - 1, var8)) {
+-                    this.flowCost[var5] = this.calculateFlowCost(var1, var6, var7, var8, 1, var5);
++            int way = this.mcplusWay(var1, var6, var7, var8, ways, wayX, wayZ);
++            if (way != 1) {
++                if (way == 2) {
++                    this.flowCost[var5] = this.calculateFlowCost(var1, var6, var7, var8, 1, var5, ways, wayX, wayZ);
+                 } else {
+                     this.flowCost[var5] = 0;
+                 }

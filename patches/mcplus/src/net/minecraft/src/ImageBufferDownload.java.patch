@@ -1,19 +1,51 @@
 --- a/src/net/minecraft/src/ImageBufferDownload.java
 +++ b/src/net/minecraft/src/ImageBufferDownload.java
-@@ -8,6 +8,12 @@
+@@ -8,6 +8,44 @@
      private int[] imageData;
      private int imageWidth;
      private int imageHeight;
 +    /** mcplus: whose skin this is (null: not a player skin). */
 +    private final String mcplusName;
++    private boolean mcplusHoles;
++    private boolean mcplusAll;
 +
 +    public ImageBufferDownload(String name) {
 +        this.mcplusName = name;
 +    }
++
++    /** mcplus: see-through parts of the body stay so (skeletons' ribs) if enough of the body is drawn to be seen. */
++    ImageBufferDownload mcplusKeepHoles() {
++        this.mcplusHoles = true;
++        return this;
++    }
++
++    /** An LCE skin: every pixel stays as drawn (some have no head or body of their own, and boxes use the corners). */
++    ImageBufferDownload mcplusAsDrawn() {
++        this.mcplusAll = true;
++        return this;
++    }
++
++    /** At least about a third of the front drawn, and some of the head (the same rule as tools/make_skinpacks.py). */
++    private boolean mcplusVisible() {
++        int head = this.opaque(8, 8, 16, 16);
++        return head >= 20 && head + this.opaque(20, 20, 28, 32) + 2 * this.opaque(44, 20, 48, 32) + 2 * this.opaque(4, 20, 8, 32) >= 124;
++    }
++
++    private int opaque(int x0, int y0, int x1, int y1) {
++        int n = 0;
++        for (int x = x0; x < x1; x++) {
++            for (int y = y0; y < y1; y++) {
++                if (this.imageData[x + y * this.imageWidth] >>> 24 >= 128) {
++                    n++;
++                }
++            }
++        }
++        return n;
++    }
  
      @Override
      public BufferedImage parseUserSkin(BufferedImage var1) {
-@@ -15,16 +21,29 @@
+@@ -15,16 +53,38 @@
              return null;
          }
  
@@ -32,6 +64,15 @@
 +        }
          var3.dispose();
          this.imageData = ((DataBufferInt)var2.getRaster().getDataBuffer()).getData();
++        if (this.mcplusAll || this.mcplusHoles && this.mcplusVisible()) {
++            if (!this.hasTransparency(32, 8, 64, 16) && !this.hasTransparency(40, 0, 56, 8)) {
++                // an all-solid hat is no hat (the corners beside it may be boxes' pictures)
++                this.setAreaTransparent(32, 8, 64, 16);
++                this.setAreaTransparent(40, 0, 56, 8);
++            }
++            McplusSkinModels.skinLoaded(this.mcplusName, this.imageData, this.imageWidth, this.imageHeight);
++            return var2;
++        }
          this.setAreaOpaque(0, 0, 32, 16);
 -        this.setAreaTransparent(32, 0, 64, 32);
 -        this.setAreaOpaque(0, 16, 64, 32);

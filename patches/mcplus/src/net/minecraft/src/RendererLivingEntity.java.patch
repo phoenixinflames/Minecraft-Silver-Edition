@@ -1,32 +1,86 @@
 --- a/src/net/minecraft/src/RendererLivingEntity.java
 +++ b/src/net/minecraft/src/RendererLivingEntity.java
-@@ -381,6 +381,9 @@
-     }
- 
+@@ -329,35 +329,7 @@
+             if (var10 < var12 * var12) {
+                 String var13 = var1.getTranslatedEntityName();
+                 if (var1.isSneaking()) {
+-                    FontRenderer var14 = this.getFontRendererFromRenderManager();
+-                    GL11.glPushMatrix();
+-                    GL11.glTranslatef((float)var2 + 0.0F, (float)var4 + var1.height + 0.5F, (float)var6);
+-                    GL11.glNormal3f(0.0F, 1.0F, 0.0F);
+-                    GL11.glRotatef(-this.renderManager.playerViewY, 0.0F, 1.0F, 0.0F);
+-                    GL11.glRotatef(this.renderManager.playerViewX, 1.0F, 0.0F, 0.0F);
+-                    GL11.glScalef(-var9, -var9, var9);
+-                    GL11.glDisable(2896);
+-                    GL11.glTranslatef(0.0F, 0.25F / var9, 0.0F);
+-                    GL11.glDepthMask(false);
+-                    GL11.glEnable(3042);
+-                    GL11.glBlendFunc(770, 771);
+-                    Tessellator var15 = Tessellator.instance;
+-                    GL11.glDisable(3553);
+-                    var15.startDrawingQuads();
+-                    int var16 = var14.getStringWidth(var13) / 2;
+-                    var15.setColorRGBA_F(0.0F, 0.0F, 0.0F, 0.25F);
+-                    var15.addVertex(-var16 - 1, -1.0, 0.0);
+-                    var15.addVertex(-var16 - 1, 8.0, 0.0);
+-                    var15.addVertex(var16 + 1, 8.0, 0.0);
+-                    var15.addVertex(var16 + 1, -1.0, 0.0);
+-                    var15.draw();
+-                    GL11.glEnable(3553);
+-                    GL11.glDepthMask(true);
+-                    var14.drawString(var13, -var14.getStringWidth(var13) / 2, 0, 553648127);
+-                    GL11.glEnable(2896);
+-                    GL11.glDisable(3042);
+-                    GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
+-                    GL11.glPopMatrix();
++                    McplusLabels.label(this.getFontRendererFromRenderManager(), var1, var13, var2, var4 + var1.height + 0.5, var6, true); // mcplus
+                 } else {
+                     this.func_96449_a(var1, var2, var4, var6, var13, var9, var10);
+                 }
+@@ -383,44 +355,8 @@
      protected void renderLivingLabel(EntityLivingBase var1, String var2, double var3, double var5, double var7, int var9) {
-+        if (McplusLabels.defer(this, var1, var2, var3, var5, var7, var9)) {
-+            return; // mcplus: drawn after the smooth fog
-+        }
          double var10 = var1.getDistanceSqToEntity(this.renderManager.livingPlayer);
          if (!(var10 > var9 * var9)) {
-             FontRenderer var12 = this.getFontRendererFromRenderManager();
-@@ -411,6 +414,19 @@
-             var15.addVertex(-var17 - 1, 8 + var16, 0.0);
-             var15.addVertex(var17 + 1, 8 + var16, 0.0);
-             var15.addVertex(var17 + 1, -1 + var16, 0.0);
-+            if (var1 instanceof EntityPlayer && McplusOptions.consoleNameTags) {
-+                // mcplus: a frame in the player's colour, like the console editions (same as their map arrow)
-+                int c = McplusPlayerColors.of(var1.getEntityName());
-+                var15.setColorRGBA_I(c, 200);
-+                double l = -var17 - 2, r = var17 + 2, t = -2 + var16, b = 9 + var16;
-+                double[][] edges = {{l, t, r, t + 1}, {l, b - 1, r, b}, {l, t + 1, l + 1, b - 1}, {r - 1, t + 1, r, b - 1}};
-+                for (double[] e : edges) {
-+                    var15.addVertex(e[0], e[1], 0.0);
-+                    var15.addVertex(e[0], e[3], 0.0);
-+                    var15.addVertex(e[2], e[3], 0.0);
-+                    var15.addVertex(e[2], e[1], 0.0);
-+                }
-+            }
-             var15.draw();
-             GL11.glEnable(3553);
-             var12.drawString(var2, -var12.getStringWidth(var2) / 2, var16, 553648127);
+-            FontRenderer var12 = this.getFontRendererFromRenderManager();
+-            float var13 = 1.6F;
+-            float var14 = 0.016666668F * var13;
+-            GL11.glPushMatrix();
+-            GL11.glTranslatef((float)var3 + 0.0F, (float)var5 + var1.height + 0.5F, (float)var7);
+-            GL11.glNormal3f(0.0F, 1.0F, 0.0F);
+-            GL11.glRotatef(-this.renderManager.playerViewY, 0.0F, 1.0F, 0.0F);
+-            GL11.glRotatef(this.renderManager.playerViewX, 1.0F, 0.0F, 0.0F);
+-            GL11.glScalef(-var14, -var14, var14);
+-            GL11.glDisable(2896);
+-            GL11.glDepthMask(false);
+-            GL11.glDisable(2929);
+-            GL11.glEnable(3042);
+-            GL11.glBlendFunc(770, 771);
+-            Tessellator var15 = Tessellator.instance;
+-            byte var16 = 0;
+-            if (var2.equals("deadmau5")) {
+-                var16 = -10;
+-            }
+-
+-            GL11.glDisable(3553);
+-            var15.startDrawingQuads();
+-            int var17 = var12.getStringWidth(var2) / 2;
+-            var15.setColorRGBA_F(0.0F, 0.0F, 0.0F, 0.25F);
+-            var15.addVertex(-var17 - 1, -1 + var16, 0.0);
+-            var15.addVertex(-var17 - 1, 8 + var16, 0.0);
+-            var15.addVertex(var17 + 1, 8 + var16, 0.0);
+-            var15.addVertex(var17 + 1, -1 + var16, 0.0);
+-            var15.draw();
+-            GL11.glEnable(3553);
+-            var12.drawString(var2, -var12.getStringWidth(var2) / 2, var16, 553648127);
+-            GL11.glEnable(2929);
+-            GL11.glDepthMask(true);
+-            var12.drawString(var2, -var12.getStringWidth(var2) / 2, var16, -1);
+-            GL11.glEnable(2896);
+-            GL11.glDisable(3042);
+-            GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
+-            GL11.glPopMatrix();
++            // mcplus: several lines in one box, flat to the screen, drawn after the smooth fog
++            McplusLabels.label(this.getFontRendererFromRenderManager(), var1, var2, var3, var5 + var1.height + 0.5, var7, false);
+         }
+     }
+ 

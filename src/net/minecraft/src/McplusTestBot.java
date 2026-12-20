@@ -14,6 +14,8 @@ final class McplusTestBot extends NetHandler {
     final TcpConnection conn;
     volatile String closed;
     volatile boolean loggedIn;
+    /** Self-test: connected, but answering nothing. */
+    volatile boolean frozen;
     volatile int chunks;
     volatile long bytesRead;
 
@@ -37,7 +39,7 @@ final class McplusTestBot extends NetHandler {
     /** Every client tick. */
     void tick() {
         this.conn.processReadPackets();
-        if (this.loggedIn && this.closed == null) {
+        if (this.loggedIn && this.closed == null && !this.frozen) {
             this.conn.addToSendQueue(new Packet10Flying(true));
         }
     }
@@ -72,12 +74,24 @@ final class McplusTestBot extends NetHandler {
 
     @Override
     public void handleKeepAlive(Packet0KeepAlive p) {
-        this.conn.addToSendQueue(new Packet0KeepAlive(p.randomId));
+        if (!this.frozen) {
+            this.conn.addToSendQueue(new Packet0KeepAlive(p.randomId));
+        }
     }
 
     @Override
     public void handleMapChunks(Packet56MapChunks p) {
         this.chunks += p.getNumberOfChunkInPacket();
+    }
+
+    /** Skin messages received. */
+    final java.util.List<byte[]> skins = new java.util.ArrayList<byte[]>();
+
+    @Override
+    public void handleCustomPayload(Packet250CustomPayload p) {
+        if (McplusSkins.CHANNEL.equals(p.channel)) {
+            this.skins.add(p.data);
+        }
     }
 
     @Override

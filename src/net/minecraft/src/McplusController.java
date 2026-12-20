@@ -66,6 +66,7 @@ public final class McplusController {
     /** Held when the screen changed: ignored until released (the press that opened a menu doesn't click in it). */
     private static final boolean[] consumed = new boolean[COUNT];
     private static final long[] repeatAt = new long[COUNT];
+    private static final long[] pressedAt = new long[COUNT];
     /** gui(): this frame's presses and which of them the screen used (kept to avoid allocating every frame) */
     private static final boolean[] FIRE = new boolean[COUNT];
     private static final boolean[] TAKEN = new boolean[COUNT];
@@ -79,6 +80,9 @@ public final class McplusController {
     private static boolean sneakHeld;
     private static GuiScreen lastScreen;
     private static boolean screenSeen;
+    private static boolean titleSeen;
+    /** Which of the screen's options has the outline, to find it again when the window changes size. */
+    private static int navAt = -1;
     private static float cx = -1.0F;
     /** Inventory slot the cursor is gliding onto (snap), or null. */
     private static int[] snapTo;
@@ -561,14 +565,25 @@ public final class McplusController {
         return b >= 0 && b < COUNT && down[b] && !was[b] && !consumed[b];
     }
 
+    /** How long until a direction held for this long steps again (0: just pressed). */
+    private static long repeatIn(long held, long first, long then) {
+        GuiScreen s = Minecraft.getMinecraft().currentScreen;
+        if (s != null && s.mcplusSlowRepeat()) {
+            return held == 0L ? 600L : held < 3000L ? 300L : 130L;
+        }
+        return held == 0L ? first : then;
+    }
+
     /** Pressed, or held long enough to repeat (D-pad in menus). */
     private static boolean pressedRepeat(int b) {
+        long now = System.currentTimeMillis();
         if (pressed(b)) {
-            repeatAt[b] = System.currentTimeMillis() + 400L;
+            pressedAt[b] = now;
+            repeatAt[b] = now + repeatIn(0L, 400L, 0L);
             return true;
         }
-        if (down[b] && !consumed[b] && System.currentTimeMillis() >= repeatAt[b]) {
-            repeatAt[b] = System.currentTimeMillis() + 110L;
+        if (down[b] && !consumed[b] && now >= repeatAt[b]) {
+            repeatAt[b] = now + repeatIn(now - pressedAt[b], 400L, 110L);
             return true;
         }
         return false;
@@ -649,7 +664,10 @@ public final class McplusController {
             navRect = null;
             grabbed = null;
             selectFirstIn = 0;
-            if (screen != null && (System.currentTimeMillis() - lastUse < 3000L || trackpad())) {
+            // the title screen: always when the game starts with a pad there, and after a world however long saving took
+            boolean title = screen instanceof GuiMainMenu && (!titleSeen || inUse());
+            titleSeen |= screen instanceof GuiMainMenu;
+            if (screen != null && (title || System.currentTimeMillis() - lastUse < 3000L || trackpad())) {
                 hidePointer(); // opened with the pad: no mouse pointer popping up in the middle
                 if (!(screen instanceof GuiContainer) && screen.mcplusPadCursor()) {
                     selectFirstIn = 2; // menus start with their first option selected, no cursor
@@ -794,10 +812,10 @@ public final class McplusController {
             return;
         }
         if (pressedM(bound("padHotbarLeft"))) {
-            p.inventory.changeCurrentItem(1);
+            p.inventory.changeCurrentItem(p.mcplusSpectator() ? -1 : 1); // (spectating: right is faster)
         }
         if (pressedM(bound("padHotbarRight"))) {
-            p.inventory.changeCurrentItem(-1);
+            p.inventory.changeCurrentItem(p.mcplusSpectator() ? 1 : -1);
         }
         if (pressedM(bound("padPerspective"))) {
             gs.thirdPersonView = (gs.thirdPersonView + 1) % 3;
@@ -831,8 +849,14 @@ public final class McplusController {
             // GUI scale or window size changed: the old outline no longer fits, so drop it and keep the pointer in place
             cx = cx * s.width / lastW;
             cy = cy * s.height / lastH;
+            boolean chosen = navMode && navAt >= 0 && !(s instanceof GuiContainer);
             navMode = false;
             navRect = null;
+            List<int[]> now = chosen ? targets(s) : null;
+            if (chosen && navAt < now.size()) {
+                choose(s, now.get(navAt));
+                showPadCursor(mc, s);
+            }
         }
         lastW = s.width;
         lastH = s.height;
@@ -1205,6 +1229,13 @@ public final class McplusController {
             best[1] -= moved;
             best[3] -= moved;
         }
+        navAt = -1;
+        List<int[]> all = targets(s);
+        for (int i = 0; i < all.size(); i++) {
+            if (all.get(i)[0] == best[0] && all.get(i)[1] == best[1]) {
+                navAt = i;
+            }
+        }
         cx = best[0];
         cy = best[1];
         navMode = true;
@@ -1220,6 +1251,7 @@ public final class McplusController {
     }
 
     private static long stickRepeatAt;
+    private static long stickSince;
     private static int stickDir = -1;
 
     /** Screens without a pointer (console crafting): the left stick works like the D-pad. */
@@ -1248,10 +1280,11 @@ public final class McplusController {
         }
         if (dir != stickDir) {
             stickDir = dir;
-            stickRepeatAt = now + 450L;
+            stickSince = now;
+            stickRepeatAt = now + repeatIn(0L, 450L, 0L);
             return dir;
         } else if (now >= stickRepeatAt) {
-            stickRepeatAt = now + 130L;
+            stickRepeatAt = now + repeatIn(now - stickSince, 450L, 130L);
             return dir;
         }
         return -1;
@@ -1305,6 +1338,12 @@ public final class McplusController {
     /** The last D-pad move: from, to, and the direction that goes straight back (so up then down returns). */
     private static int[] memFrom, memTo;
     private static int memDir = -1;
+
+    /** Self-test: as if leaving the world had taken this long since the last press. */
+    static void testIdle(long ms) {
+        lastUse = System.currentTimeMillis() - ms;
+        lastPick.clear();
+    }
 
     /** Self-test: the outlined option {x, y, w, h}, or null. */
     static int[] selected() {

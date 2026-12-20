@@ -10,3 +10,12 @@
          boolean var1 = this.onGround;
          super.onUpdate();
          if (this.onGround && !var1) {
+@@ -188,7 +188,7 @@
+     @Override
+     public boolean getCanSpawnHere() {
+         Chunk var1 = this.worldObj.getChunkFromBlockCoords(MathHelper.floor_double(this.posX), MathHelper.floor_double(this.posZ));
+-        if (this.worldObj.getWorldInfo().getTerrainType() == WorldType.FLAT && this.rand.nextInt(4) != 1) {
++        if (this.worldObj.getWorldInfo().getTerrainType().mcplusTerrain() == WorldType.FLAT && this.rand.nextInt(4) != 1) {
+             return false;
+         }
+ 

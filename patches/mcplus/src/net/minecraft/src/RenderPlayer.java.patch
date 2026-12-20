@@ -1,6 +1,6 @@
 --- a/src/net/minecraft/src/RenderPlayer.java
 +++ b/src/net/minecraft/src/RenderPlayer.java
-@@ -7,6 +7,28 @@
+@@ -7,13 +7,37 @@
      private ModelBiped modelBipedMain = (ModelBiped)this.mainModel;
      private ModelBiped modelArmorChestplate = new ModelBiped(1.0F);
      private ModelBiped modelArmor = new ModelBiped(0.5F);
@@ -22,14 +22,24 @@
 +
 +    /** distSq: how far away it is drawn (3D skin layers only close up). */
 +    private void mcplusPickModel(EntityPlayer p, double distSq) {
-+        boolean slim = mcplus.Skins.slim(p.username);
-+        ModelBiped own = McplusSkinModels.get(p.username, slim, McplusOptions.skin3d && distSq < 144.0);
++        McplusSkins.Look look = McplusSkins.of(p.username); // chosen in Change Skin
++        boolean slim = look != null ? look.slim : mcplus.Skins.slim(p.username);
++        ModelBiped own = McplusSkinModels.get(look != null ? look.key : p.username, slim, McplusOptions.skin3d && distSq < 144.0);
 +        this.mainModel = this.modelBipedMain = own != null ? own : slim ? this.mcplusSlim : this.mcplusWide;
 +    }
  
      public RenderPlayer() {
          super(new ModelBiped(0.0F), 0.5F);
-@@ -70,6 +92,7 @@
+     }
+ 
+     protected int setArmorModel(AbstractClientPlayer var1, int var2, float var3) {
+-        ItemStack var4 = var1.inventory.armorItemInSlot(3 - var2);
++        ItemStack var4 = this.modelBipedMain instanceof McplusSkinShape.Body && (((McplusSkinShape.Body)this.modelBipedMain).shape.anim & McplusSkinShape.NO_ARMOUR) != 0
++            ? null : var1.inventory.armorItemInSlot(3 - var2); // mcplus: some LCE skins wear no armour (it wouldn't fit)
+         if (var4 != null) {
+             Item var5 = var4.getItem();
+             if (var5 instanceof ItemArmor) {
+@@ -70,6 +94,7 @@
      }
  
      public void func_130009_a(AbstractClientPlayer var1, double var2, double var4, double var6, float var8, float var9) {
@@ -37,7 +47,50 @@
          float var10 = 1.0F;
          GL11.glColor3f(var10, var10, var10);
          ItemStack var11 = var1.inventory.getCurrentItem();
-@@ -299,11 +322,19 @@
+@@ -153,7 +178,7 @@
+             }
+         }
+ 
+-        boolean var25 = var1.getTextureCape().isTextureUploaded();
++        boolean var25 = var1.mcplusHasCape();
+         boolean var27 = !var1.isInvisible();
+         boolean var28 = !var1.getHideCape();
+         if (var25 && var27 && var28) {
+@@ -180,6 +205,9 @@
+             if (var20 < 0.0F) {
+                 var20 = 0.0F;
+             }
++            // mcplus: at flying speed or on a horse these ran away (the cape spun through the body): newer versions limit them too
++            var20 = Math.min(var20, 150.0F);
++            var21 = Math.max(-80.0F, Math.min(80.0F, var21));
+ 
+             float var22 = var1.prevCameraYaw + (var1.cameraYaw - var1.prevCameraYaw) * var2;
+             var19 += MathHelper.sin((var1.prevDistanceWalkedModified + (var1.distanceWalkedModified - var1.prevDistanceWalkedModified) * var2) * 6.0F)
+@@ -189,7 +217,7 @@
+                 var19 += 25.0F;
+             }
+ 
+-            GL11.glRotatef(6.0F + var20 / 2.0F + var19, 1.0F, 0.0F, 0.0F);
++            GL11.glRotatef(Math.min(88.0F, 6.0F + var20 / 2.0F + var19), 1.0F, 0.0F, 0.0F); // never past level (through the back)
+             GL11.glRotatef(var21 / 2.0F, 0.0F, 0.0F, 1.0F);
+             GL11.glRotatef(-var21 / 2.0F, 0.0F, 1.0F, 0.0F);
+             GL11.glRotatef(180.0F, 0.0F, 1.0F, 0.0F);
+@@ -285,13 +313,7 @@
+             ScoreObjective var13 = var12.func_96539_a(2);
+             if (var13 != null) {
+                 Score var14 = var12.func_96529_a(var1.getEntityName(), var13);
+-                if (var1.isPlayerSleeping()) {
+-                    this.renderLivingLabel(var1, var14.getScorePoints() + " " + var13.getDisplayName(), var2, var4 - 1.5, var6, 64);
+-                } else {
+-                    this.renderLivingLabel(var1, var14.getScorePoints() + " " + var13.getDisplayName(), var2, var4, var6, 64);
+-                }
+-
+-                var4 += this.getFontRendererFromRenderManager().FONT_HEIGHT * 1.15F * var9;
++                var8 = var8 + "\n" + var14.getScorePoints() + " " + var13.getDisplayName(); // mcplus: one tag with two lines
+             }
+         }
+ 
+@@ -299,11 +321,19 @@
      }
  
      public void renderFirstPersonArm(EntityPlayer var1) {

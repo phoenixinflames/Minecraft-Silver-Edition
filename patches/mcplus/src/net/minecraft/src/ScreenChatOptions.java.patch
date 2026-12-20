@@ -1,6 +1,6 @@
 --- a/src/net/minecraft/src/ScreenChatOptions.java
 +++ b/src/net/minecraft/src/ScreenChatOptions.java
-@@ -1,123 +1,46 @@
+@@ -1,123 +1,66 @@
  package net.minecraft.src;
  
 -public class ScreenChatOptions extends GuiScreen {
@@ -28,7 +28,7 @@
 +/** mcplus: Chat Settings on our options pages (two columns, or one with Misc > Vertical Menus). */
 +public class ScreenChatOptions extends GuiMcplusOptions {
 +    public ScreenChatOptions(GuiScreen parent, GameSettings settings) {
-+        super(parent, I18n.getString("options.chat.title").replace("...", ""),
++        super(parent, I18n.getString("options.chat.title").replace("...", ""), arrange(
 +            McplusOption.vanilla(EnumOptions.CHAT_VISIBILITY, "Show all chat, only commands, or none."),
 +            McplusOption.vanilla(EnumOptions.CHAT_COLOR, "Coloured chat text."),
 +            McplusOption.vanilla(EnumOptions.CHAT_LINKS, "Web links in chat can be clicked."),
@@ -38,15 +38,21 @@
 +            McplusOption.vanilla(EnumOptions.CHAT_WIDTH, "Width of the chat box."),
 +            McplusOption.vanilla(EnumOptions.CHAT_HEIGHT_FOCUSED, "Chat height while typing."),
 +            McplusOption.vanilla(EnumOptions.CHAT_HEIGHT_UNFOCUSED, "Chat height while playing."),
++            McplusOption.toggle("HUD Over Chat", () -> McplusOptions.hudOverChat, v -> McplusOptions.hudOverChat = v, null,
++                "Draws the hotbar, hearts and bars on top of the chat", "where they overlap, instead of under it."),
 +            McplusOption.vanilla(EnumOptions.SHOW_CAPE, "Show players' capes."),
 +            McplusOption.toggle("Player Locator Bar", () -> McplusOptions.locatorBar, v -> McplusOptions.locatorBar = v, null,
 +                "Shows where other players are on a bar in place of the", "experience bar, like newer versions. The experience bar",
 +                "comes back for a few seconds when you gain experience."),
++            McplusOption.cycle("Host World Service", mcplus.e4mc.E4mc.SERVICE_NAMES,
++                () -> Math.max(0, Math.min(3, McplusOptions.hostService)), v -> McplusOptions.hostService = v, null,
++                "Which free service gives your world an online address", "when you press Host World. Auto tries e4mc and",
++                "Cloudflare and uses the first that works. If friends", "can't join, try another one and host again."),
 +            McplusOption.toggle("Speech Bubbles", () -> McplusOptions.speechBubbles, v -> McplusOptions.speechBubbles = v, null,
 +                "Shows what players say in a bubble over their head,", "in worlds hosted by this game."),
 +            McplusOption.slider("My Chat Sound", () -> sound() / (float) (McplusBubbles.SOUNDS.length - 1),
 +                v -> McplusOptions.chatSound = Math.round(v * (McplusBubbles.SOUNDS.length - 1)),
-+                () -> McplusBubbles.SOUND_NAMES[sound()], () -> previewSound(1.0F), "What others near you hear when you send a message."),
++                () -> McplusBubbles.SOUND_NAMES[sound()], () -> previewSound(1.0F), "What other players hear when you send a message."),
 +            McplusOption.slider("Chat Sound Volume", () -> McplusOptions.hearChatSounds ? McplusOptions.chatSoundVolume : 0.0F,
 +                v -> {
 +                    McplusOptions.chatSoundVolume = Math.round(v * 20.0F) / 20.0F;
@@ -55,7 +61,11 @@
 +                () -> !McplusOptions.hearChatSounds || McplusOptions.chatSoundVolume <= 0.0F ? "Off" : Math.round(McplusOptions.chatSoundVolume * 100.0F) + "%",
 +                () -> previewSound(McplusOptions.chatSoundVolume), "How loud other players' chat sounds are."),
 +            McplusOption.toggle("Hide Chat in Bubbles", () -> McplusOptions.hideBubbleChat, v -> McplusOptions.hideBubbleChat = v, null,
-+                "Leaves out a message's chat line when its whole bubble is on", "screen. It's still there when you open chat."));
++                "Leaves out a message's chat line when its whole bubble is on", "screen. It's still there when you open chat."),
++            McplusOption.slider("Background Opacity", () -> McplusOptions.chatBgOpacity, v -> McplusOptions.chatBgOpacity = Math.round(v * 20.0F) / 20.0F,
++                () -> Math.round(McplusOptions.chatBgOpacity * 100.0F) + "%", null,
++                "How dark the bar behind the chat text is.", "Text Opacity (above) fades the text and the bar together.")));
++        this.slidersHalf = true;
      }
  
 -    @Override
@@ -91,7 +101,13 @@
 -            }
 -
 -            var1++;
--        }
++    /** Related settings side by side: chat text and size, then bubbles and sounds, then the multiplayer ones. */
++    private static java.util.List<McplusOption> arrange(McplusOption... o) {
++        int[] order = {0, 1, 2, 3, 4, 17, 5, 6, 7, 8, 9, 11, 13, 16, 14, 15, 12, 10};
++        java.util.List<McplusOption> l = new java.util.ArrayList<McplusOption>();
++        for (int i : order) {
++            l.add(o[i]);
+         }
 -
 -        if (var1 % 2 == 1) {
 -            var1++;
@@ -130,8 +146,7 @@
 -        }
 -
 -        this.buttonList.add(new GuiButton(200, this.width / 2 - 100, this.height / 6 + 168, I18n.getString("gui.done")));
-+    private static int sound() {
-+        return Math.max(0, Math.min(McplusBubbles.SOUNDS.length - 1, McplusOptions.chatSound));
++        return l;
      }
  
 -    @Override
@@ -141,7 +156,10 @@
 -                this.theSettings.setOptionValue(((GuiSmallButton)var1).returnEnumOptions(), 1);
 -                var1.displayString = this.theSettings.getKeyBinding(EnumOptions.getEnumOptions(var1.id));
 -            }
--
++    private static int sound() {
++        return Math.max(0, Math.min(McplusBubbles.SOUNDS.length - 1, McplusOptions.chatSound));
++    }
+ 
 -            if (var1.id == 200) {
 -                this.mc.gameSettings.saveOptions();
 -                this.mc.displayGuiScreen(this.theGuiScreen);

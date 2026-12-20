@@ -1,5 +1,14 @@
 --- a/src/net/minecraft/src/EntityTracker.java
 +++ b/src/net/minecraft/src/EntityTracker.java
+@@ -7,7 +7,7 @@
+ public class EntityTracker {
+     private final WorldServer theWorld;
+     private Set trackedEntities = new HashSet();
+-    private IntHashMap trackedEntityIDs = new IntHashMap();
++    IntHashMap trackedEntityIDs = new IntHashMap();
+     private int entityViewDistance;
+ 
+     public EntityTracker(WorldServer var1) {
 @@ -27,6 +27,9 @@
              }
          } else if (var1 instanceof EntityFishHook) {
@@ -34,3 +43,21 @@
          } else if (var1 instanceof EntityDragon) {
              this.addEntityToTracker(var1, 160, 3, true);
          } else if (var1 instanceof EntityTNTPrimed) {
+@@ -169,6 +172,17 @@
+         }
+     }
+ 
++    /** mcplus: this player's game mode changed: who sees them, and whether they see other spectators. */
++    public void mcplusSpectating(EntityPlayerMP p) {
++        for (EntityTrackerEntry t : (Iterable<EntityTrackerEntry>)this.trackedEntities) {
++            if (t.myEntity == p) {
++                t.sendEventsToPlayers(p.worldObj.playerEntities);
++            } else if (t.myEntity instanceof EntityPlayerMP) {
++                t.tryStartWachingThis(p);
++            }
++        }
++    }
++
+     public void func_85172_a(EntityPlayerMP var1, Chunk var2) {
+         for (EntityTrackerEntry var4 : (Iterable<EntityTrackerEntry>)this.trackedEntities) {
+             if (var4.myEntity != var1 && var4.myEntity.chunkCoordX == var2.xPosition && var4.myEntity.chunkCoordZ == var2.zPosition) {

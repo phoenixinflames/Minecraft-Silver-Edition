@@ -66,7 +66,7 @@ public class GuiMcplusSyncProgress extends GuiScreen {
         if (t.finished) {
             status = t.ok ? "Done!" : "It didn't work.";
         } else if (t.total > 0 && t.done > 0) {
-            status = McplusWorldSync.sizeText(t.done) + " of " + McplusWorldSync.sizeText(t.total) + " (" + t.percent() + "%)";
+            status = t.waiting ? t.message : McplusWorldSync.sizeText(t.done) + " of " + McplusWorldSync.sizeText(t.total) + " (" + t.percent() + "%)";
         } else {
             status = t.message.isEmpty() ? "Connecting..." : t.message;
         }

@@ -1,0 +1,15 @@
+--- a/src/net/minecraft/src/MapGenBase.java
++++ b/src/net/minecraft/src/MapGenBase.java
+@@ -6,6 +6,12 @@
+     protected int range = 8;
+     protected Random rand = new Random();
+     protected World worldObj;
++    /** mcplus: the chunk's biomes (z * 16 + x), so carving never has to ask the world (other threads make land too). */
++    BiomeGenBase[] mcplusBiomes;
++
++    protected byte mcplusTop(int x, int z, int cx, int cz) {
++        return this.mcplusBiomes != null ? this.mcplusBiomes[z * 16 + x].topBlock : this.worldObj.getBiomeGenForCoords(x + cx * 16, z + cz * 16).topBlock;
++    }
+ 
+     public void generate(IChunkProvider var1, World var2, int var3, int var4, byte[] var5) {
+         int var6 = this.range;

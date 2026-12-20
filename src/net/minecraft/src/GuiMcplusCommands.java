@@ -139,10 +139,10 @@ public final class GuiMcplusCommands {
         c.add(new Cmd("weather", "Change the weather.").run("Clear", "/weather clear").run("Rain", "/weather rain").run("Thunder", "/weather thunder"));
         c.add(new Cmd("toggledownfall", "Starts or stops rain.").run("Toggle Rain", "/toggledownfall"));
         c.add(new Cmd("gamemode", "Change your game mode.")
-            .run("Survival", "/gamemode 0").run("Creative", "/gamemode 1").run("Adventure", "/gamemode 2")
+            .run("Survival", "/gamemode 0").run("Adventure", "/gamemode 2").run("Spectator", "/gamemode 3").run("Creative", "/gamemode 1")
             .fill("For a player...", "/gamemode 1 ", "Type a player's name."));
         c.add(new Cmd("defaultgamemode", "Game mode for new players.")
-            .run("Survival", "/defaultgamemode 0").run("Creative", "/defaultgamemode 1").run("Adventure", "/defaultgamemode 2"));
+            .run("Survival", "/defaultgamemode 0").run("Adventure", "/defaultgamemode 2").run("Creative", "/defaultgamemode 1"));
         c.add(new Cmd("difficulty", "Change the difficulty.")
             .run("Peaceful", "/difficulty 0").run("Easy", "/difficulty 1").run("Normal", "/difficulty 2").run("Hard", "/difficulty 3"));
         Cmd rules = new Cmd("gamerule", "Change how the world works.");
@@ -153,7 +153,8 @@ public final class GuiMcplusCommands {
             {"commandBlockOutput", "Command blocks report in chat."},
             // mcplus rules (McplusCheats), described as on Create World's Game Rules screen
             {McplusCheats.BETA_FOOD, GuiMcplusGameRules.help(McplusCheats.BETA_FOOD)}, {McplusCheats.NO_SPRINTING, GuiMcplusGameRules.help(McplusCheats.NO_SPRINTING)},
-            {McplusCheats.NO_XP, GuiMcplusGameRules.help(McplusCheats.NO_XP)}, {McplusCheats.NO_BLOCKING, GuiMcplusGameRules.help(McplusCheats.NO_BLOCKING)}};
+            {McplusCheats.NO_XP, GuiMcplusGameRules.help(McplusCheats.NO_XP)}, {McplusCheats.NO_BLOCKING, GuiMcplusGameRules.help(McplusCheats.NO_BLOCKING)},
+            {McplusCheats.NO_VILLAGES, GuiMcplusGameRules.help(McplusCheats.NO_VILLAGES)}};
         for (String[] r : gr) {
             List<McplusOption> sub = new ArrayList<McplusOption>();
             sub.add(entry("On", "/gamerule " + r[0] + " true", true, r[1]));
@@ -261,7 +262,7 @@ public final class GuiMcplusCommands {
         Set<String> ok = allowed(mc);
         List<McplusOption> top = new ArrayList<McplusOption>();
         for (Cmd c : all()) {
-            if (ok != null && !ok.contains(c.name)) {
+            if (ok != null ? !ok.contains(c.name) : !McplusRoles.cheats() && McplusRoles.CHEATS.contains(c.name)) {
                 continue;
             }
             top.add(McplusOption.screen("/" + c.shown, s -> list(s, "/" + c.shown, c.entries), c.help));

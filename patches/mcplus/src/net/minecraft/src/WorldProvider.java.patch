@@ -1,23 +1,60 @@
 --- a/src/net/minecraft/src/WorldProvider.java
 +++ b/src/net/minecraft/src/WorldProvider.java
-@@ -33,12 +33,20 @@
-         if (this.worldObj.getWorldInfo().getTerrainType() == WorldType.FLAT) {
+@@ -30,16 +30,36 @@
+     }
+ 
+     protected void registerWorldChunkManager() {
+-        if (this.worldObj.getWorldInfo().getTerrainType() == WorldType.FLAT) {
++        if (this.worldObj.getWorldInfo().getTerrainType().mcplusTerrain() == WorldType.FLAT) {
              FlatGeneratorInfo var1 = FlatGeneratorInfo.createFlatGeneratorFromString(this.worldObj.getWorldInfo().getGeneratorOptions());
              this.worldChunkMgr = new WorldChunkManagerHell(BiomeGenBase.biomeList[var1.getBiome()], 0.5F, 0.5F);
-+        } else if (this.worldObj.getWorldInfo().getTerrainType() == WorldType.MCPLUS_ALPHA) {
++        } else if (this.worldObj.getWorldInfo().getTerrainType().mcplusTerrain() == WorldType.MCPLUS_ALPHA) {
 +            this.worldChunkMgr = new WorldChunkManagerHell(BiomeGenBase.plains, 0.8F, 0.4F); // mcplus: Alpha had no biomes
-+        } else if (this.worldObj.getWorldInfo().getTerrainType() == WorldType.MCPLUS_BETA && this.worldObj instanceof WorldServer) {
-+            this.worldChunkMgr = new McplusBetaChunkManager(this.worldObj.getSeed()); // mcplus
++        } else if (this.worldObj.getWorldInfo().getTerrainType().mcplusTerrain() == WorldType.MCPLUS_BETA && this.worldObj instanceof WorldServer) {
++            this.worldChunkMgr = new McplusBetaChunkManager(this.worldObj.getSeed(), McplusDiverse.of(this.worldObj, 11)); // mcplus
          } else {
              this.worldChunkMgr = new WorldChunkManager(this.worldObj);
          }
      }
  
-     public IChunkProvider createChunkGenerator() {
-+        if (this.terrainType == WorldType.MCPLUS_BETA || this.terrainType == WorldType.MCPLUS_ALPHA) {
-+            return new McplusBetaChunkProvider(this.worldObj, this.worldObj.getSeed(), this.worldObj.getWorldInfo().isMapFeaturesEnabled(),
-+                this.terrainType == WorldType.MCPLUS_ALPHA); // mcplus
++    /** mcplus: a biome source of its own for another thread (the flat ones hold no state: shared). */
++    WorldChunkManager mcplusNewManager() {
++        if (this.worldChunkMgr instanceof McplusBetaChunkManager) {
++            return new McplusBetaChunkManager(this.worldObj.getSeed(), ((McplusBetaChunkManager)this.worldChunkMgr).betaDiverse);
 +        }
-         return this.terrainType == WorldType.FLAT
++        return this.worldChunkMgr instanceof WorldChunkManagerHell ? this.worldChunkMgr : new WorldChunkManager(this.worldObj);
++    }
++
+     public IChunkProvider createChunkGenerator() {
+-        return this.terrainType == WorldType.FLAT
++        if (this.terrainType.mcplusTerrain() == WorldType.MCPLUS_BETA || this.terrainType.mcplusTerrain() == WorldType.MCPLUS_ALPHA) {
++            return new McplusBetaChunkProvider(this.worldObj, this.worldObj.getSeed(), this.worldObj.getWorldInfo().isMapFeaturesEnabled(),
++                this.terrainType.mcplusTerrain() == WorldType.MCPLUS_ALPHA); // mcplus
++        }
++        if (this.terrainType.mcplusModernOld()) {
++            return new McplusModernOldProvider(this.worldObj, this.worldObj.getSeed(), this.worldObj.getWorldInfo().isMapFeaturesEnabled(),
++                this.terrainType.mcplusTerrain() == WorldType.MCPLUS_ALPHA_MODERN); // mcplus
++        }
++        return this.terrainType.mcplusTerrain() == WorldType.FLAT
              ? new ChunkProviderFlat(this.worldObj, this.worldObj.getSeed(), this.worldObj.getWorldInfo().isMapFeaturesEnabled(), this.field_82913_c)
              : new ChunkProviderGenerate(this.worldObj, this.worldObj.getSeed(), this.worldObj.getWorldInfo().isMapFeaturesEnabled());
+     }
+@@ -137,15 +157,15 @@
+     }
+ 
+     public int getAverageGroundLevel() {
+-        return this.terrainType == WorldType.FLAT ? 4 : 64;
++        return this.terrainType.mcplusTerrain() == WorldType.FLAT ? 4 : 64;
+     }
+ 
+     public boolean getWorldHasVoidParticles() {
+-        return this.terrainType != WorldType.FLAT && !this.hasNoSky;
++        return this.terrainType.mcplusTerrain() != WorldType.FLAT && !this.hasNoSky;
+     }
+ 
+     public double getVoidFogYFactor() {
+-        return this.terrainType == WorldType.FLAT ? 1.0 : 0.03125;
++        return this.terrainType.mcplusTerrain() == WorldType.FLAT ? 1.0 : 0.03125;
+     }
+ 
+     public boolean doesXZShowFog(int var1, int var2) {

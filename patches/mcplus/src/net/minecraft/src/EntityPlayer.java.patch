@@ -1,6 +1,14 @@
 --- a/src/net/minecraft/src/EntityPlayer.java
 +++ b/src/net/minecraft/src/EntityPlayer.java
-@@ -199,7 +199,7 @@
+@@ -143,6 +143,7 @@
+             }
+         }
+ 
++        this.mcplusSpectate();
+         super.onUpdate();
+         if (!this.worldObj.isRemote && this.openContainer != null && !this.openContainer.canInteractWith(this)) {
+             this.closeScreen();
+@@ -199,7 +200,7 @@
  
      @Override
      public int getMaxInPortalTime() {
@@ -9,7 +17,16 @@
      }
  
      @Override
-@@ -466,7 +466,9 @@
+@@ -366,7 +367,7 @@
+ 
+         this.cameraYaw = this.cameraYaw + (var2 - this.cameraYaw) * 0.4F;
+         this.cameraPitch = this.cameraPitch + (var3 - this.cameraPitch) * 0.8F;
+-        if (this.getHealth() > 0.0F) {
++        if (this.getHealth() > 0.0F && !this.mcplusSpectator()) {
+             AxisAlignedBB var4 = null;
+             if (this.ridingEntity != null && !this.ridingEntity.isDead) {
+                 var4 = this.boundingBox.func_111270_a(this.ridingEntity.boundingBox).expand(1.0, 0.0, 1.0);
+@@ -466,7 +467,9 @@
              return null;
          }
  
@@ -20,7 +37,7 @@
          var3.delayBeforeCanPickup = 40;
          float var4 = 0.1F;
          if (var2) {
-@@ -491,6 +493,11 @@
+@@ -491,6 +494,11 @@
          this.joinEntityItemWithWorld(var3);
          this.addStat(StatList.dropStat, 1);
          return var3;
@@ -32,7 +49,87 @@
      }
  
      protected void joinEntityItemWithWorld(EntityItem var1) {
-@@ -786,6 +793,7 @@
+@@ -620,8 +628,79 @@
+         this.yOffset = 1.62F;
+     }
+ 
++    /** mcplus: in Spectator mode. Known on the server for everyone, in the game for yourself (others are never sent, or seen faintly). */
++    public boolean mcplusSpectator() {
++        return false;
++    }
++
++    private boolean mcplusSpectated;
++
++    private void mcplusSpectate() {
++        boolean now = this.mcplusSpectator();
++        if (now) {
++            this.noClip = true;
++            this.onGround = false;
++            this.fallDistance = 0.0F;
++            this.capabilities.isFlying = true;
++            if (!this.worldObj.isRemote) {
++                this.setInvisible(true);
++                int x = MathHelper.floor_double(this.posX), y = MathHelper.floor_double(this.boundingBox.minY + 0.5), z = MathHelper.floor_double(this.posZ);
++                int id = this.worldObj.getBlockId(x, y, z);
++                if (id == Block.portal.blockID || id == Block.endPortal.blockID) { // nothing else is touched
++                    Block.blocksList[id].onEntityCollidedWithBlock(this.worldObj, x, y, z, this);
++                }
++            }
++        } else if (this.mcplusSpectated) {
++            this.noClip = false;
++            if (!this.worldObj.isRemote) {
++                this.setInvisible(this.isPotionActive(Potion.invisibility));
++            }
++        }
++        this.preventEntitySpawning = !now;
++        this.mcplusSpectated = now;
++    }
++
++    @Override
++    public boolean canBeCollidedWith() {
++        return !this.mcplusSpectator() && super.canBeCollidedWith();
++    }
++
++    @Override
++    public boolean canBePushed() {
++        return !this.mcplusSpectator() && super.canBePushed();
++    }
++
++    @Override
++    protected void collideWithNearbyEntities() {
++        if (!this.mcplusSpectator()) {
++            super.collideWithNearbyEntities();
++        }
++    }
++
++    @Override
++    public boolean doesEntityNotTriggerPressurePlate() {
++        return this.mcplusSpectator();
++    }
++
++    @Override
++    public boolean handleWaterMovement() {
++        if (this.mcplusSpectator()) {
++            return this.inWater = false;
++        }
++        return super.handleWaterMovement();
++    }
++
++    @Override
++    public boolean handleLavaMovement() {
++        return !this.mcplusSpectator() && super.handleLavaMovement();
++    }
++
+     @Override
+     public boolean attackEntityFrom(DamageSource var1, float var2) {
++        if (this.mcplusSpectator() && var2 < 1000.0F) { // mcplus: only /kill, not the void
++            return false;
++        }
++
+         if (this.isEntityInvulnerable()) {
+             return false;
+         }
+@@ -786,6 +865,7 @@
      }
  
      public void attackTargetEntityWithCurrentItem(Entity var1) {
@@ -40,3 +137,31 @@
          if (var1.canAttackWithItem()) {
              if (!var1.hitByEntity(this)) {
                  float var2 = (float)this.getEntityAttribute(SharedMonsterAttributes.attackDamage).getAttributeValue();
+@@ -902,7 +982,7 @@
+ 
+     @Override
+     public boolean isEntityInsideOpaqueBlock() {
+-        return !this.sleeping && super.isEntityInsideOpaqueBlock();
++        return !this.sleeping && !this.mcplusSpectator() && super.isEntityInsideOpaqueBlock();
+     }
+ 
+     public EnumStatus sleepInBedAt(int var1, int var2, int var3) {
+@@ -1138,7 +1218,8 @@
+         if (this.capabilities.isFlying && this.ridingEntity == null) {
+             double var9 = this.motionY;
+             float var11 = this.jumpMovementFactor;
+-            this.jumpMovementFactor = this.capabilities.getFlySpeed();
++            // mcplus: sprinting doubles the flying speed, like later versions (it did nothing in the air)
++            this.jumpMovementFactor = this.capabilities.getFlySpeed() * (this.isSprinting() ? 2 : 1);
+             super.moveEntityWithHeading(var1, var2);
+             this.motionY = var9 * 0.6;
+             this.jumpMovementFactor = var11;
+@@ -1460,7 +1541,7 @@
+ 
+     @Override
+     public boolean isInvisibleToPlayer(EntityPlayer var1) {
+-        if (!this.isInvisible()) {
++        if (!this.isInvisible() || var1 != null && var1.mcplusSpectator()) {
+             return false;
+         }
+ 

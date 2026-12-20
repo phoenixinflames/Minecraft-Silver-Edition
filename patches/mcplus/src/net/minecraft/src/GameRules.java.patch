@@ -1,6 +1,6 @@
 --- a/src/net/minecraft/src/GameRules.java
 +++ b/src/net/minecraft/src/GameRules.java
-@@ -15,11 +15,19 @@
+@@ -15,11 +15,20 @@
          this.addGameRule("commandBlockOutput", "true");
          this.addGameRule("naturalRegeneration", "true");
          this.addGameRule("doDaylightCycle", "true");
@@ -8,6 +8,7 @@
 +        this.addGameRule(McplusCheats.NO_SPRINTING, "false");
 +        this.addGameRule(McplusCheats.NO_XP, "false");
 +        this.addGameRule(McplusCheats.NO_BLOCKING, "false");
++        this.addGameRule(McplusCheats.NO_VILLAGES, "false");
 +        this.addGameRule(McplusCartSpeed.RULE, "1"); // mcplus: Minecart Speed
      }
  
@@ -20,7 +21,7 @@
  
      public void setOrCreateGameRule(String var1, String var2) {
          GameRuleValue var3 = (GameRuleValue)this.theGameRules.get(var1);
-@@ -28,6 +36,7 @@
+@@ -28,6 +37,7 @@
          } else {
              this.addGameRule(var1, var2);
          }

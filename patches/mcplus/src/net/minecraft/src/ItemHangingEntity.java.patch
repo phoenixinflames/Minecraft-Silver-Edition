@@ -1,0 +1,10 @@
+--- a/src/net/minecraft/src/ItemHangingEntity.java
++++ b/src/net/minecraft/src/ItemHangingEntity.java
+@@ -30,6 +30,7 @@
+                 var3.spawnEntityInWorld(var12);
+             }
+ 
++            McplusPlaceSound.play(var3, var4, var5, var6, Block.soundWoodFootstep); // mcplus
+             var1.stackSize--;
+         }
+ 

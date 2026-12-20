@@ -31,6 +31,8 @@ final class McplusCuller {
     private final int[] mark;
     private final int[] queue;
     private final int[] info;
+    /** Per slot: its place in the queue this frame. */
+    private final int[] at;
     /** Per queue entry: its section's six frustum plane values (a neighbour's are these plus step). */
     private final double[] dist;
     /** Per direction and plane: how much the plane value changes one section that way. */
@@ -69,6 +71,7 @@ final class McplusCuller {
         this.mark = new int[n];
         this.queue = new int[n];
         this.info = new int[n];
+        this.at = new int[n];
         this.dist = new double[n * 6];
         this.visible = new WorldRenderer[n];
         for (int i = 0; i < n; i++) {
@@ -85,7 +88,7 @@ final class McplusCuller {
     void changed(WorldRenderer wr) {
         int s = wr.mcplusSlot;
         long p = key(wr.posX >> 4, wr.posZ >> 4);
-        boolean g = !wr.skipRenderPass[0] || !wr.skipRenderPass[1];
+        boolean g = wr.mcplusDraws();
         if (this.vis[s] != wr.mcplusVis || this.pos[s] != p) {
             this.dirty = true; // the way through it changed, or it moved: walk again
         } else if (this.geometry[s] != g) {
@@ -230,15 +233,17 @@ final class McplusCuller {
         int sx = MathHelper.floor_double(cx) >> 4;
         int sy = MathHelper.floor_double(cy) >> 4;
         int sz = MathHelper.floor_double(cz) >> 4;
-        int start = McplusOptions.caveCulling && !McplusIso.active ? this.slot(sx, sy, sz) : -1;
+        int start = McplusOptions.caveCulling && !McplusIso.active && !McplusSpectator.inSolid(cx, cy, cz) ? this.slot(sx, sy, sz) : -1;
         if (start < 0) {
             this.all = true; // off, or above/below the world
             return false;
         }
         this.all = false;
         int[] q = this.queue;
-        // bits 0-5: directions travelled, bits 8-10: face entered by (7 = start), then the slot's grid position
-        // (x bits 11-17, y bits 18-22, z bits 23-29), so the walk needs no divisions
+        // bits 0-5: directions travelled, bits 6-11: faces entered by (none = start), then the slot's grid position
+        // (x bits 12-18, y bits 19-23, z bits 24-30), so the walk needs no divisions.
+        // Every way into a section comes from sections one step nearer, which all come before it in the queue: later
+        // ways in are added to its faces before its turn. (Keeping only the first one hid the far end of tunnels.)
         int[] in = this.info;
         int[] mk = this.mark;
         long[] ps = this.pos;
@@ -246,7 +251,7 @@ final class McplusCuller {
         int tail = 0;
         mk[start] = reachedMark;
         q[tail] = start;
-        in[tail++] = 7 << 8 | (start % this.w) << 11 | (start / this.w % this.h) << 18 | (start / (this.w * this.h)) << 23;
+        in[tail++] = (start % this.w) << 12 | (start / this.w % this.h) << 19 | (start / (this.w * this.h)) << 24;
         this.prepare(planes, fx, fy, fz);
         double[] ds = this.dist;
         double[] st = this.step;
@@ -269,19 +274,28 @@ final class McplusCuller {
                 this.visible[this.visibleCount++] = wr;
             }
             int dirs = inf & 63;
-            int entered = inf >> 8 & 7;
-            long v = this.vis[s];
+            int entered = inf >> 6 & 63;
+            int open = 63; // the faces that can be seen from where it was entered
+            if (entered != 0) {
+                long v = this.vis[s];
+                open = 0;
+                for (int f = 0; f < 6; f++) {
+                    if ((entered >> f & 1) != 0) {
+                        open |= (int) (v >>> f * 6) & 63;
+                    }
+                }
+            }
             long p = ps[s];
             int x = (int) (p >> 32);
             int z = (int) p;
-            int ix = inf >> 11 & 127;
-            int iy = inf >> 18 & 31;
-            int iz = inf >> 23 & 127;
+            int ix = inf >> 12 & 127;
+            int iy = inf >> 19 & 31;
+            int iz = inf >> 24 & 127;
             for (int dir = 0; dir < 6; dir++) {
                 if ((dirs >> (dir ^ 1) & 1) != 0) {
                     continue; // never back towards the camera
                 }
-                if (entered != 7 && (v >>> (entered * 6 + dir) & 1L) == 0L) {
+                if ((open >> dir & 1) == 0) {
                     continue;
                 }
                 int ny = iy + DY[dir];
@@ -296,6 +310,9 @@ final class McplusCuller {
                 int nx = x + DX[dir];
                 int nz = z + DZ[dir];
                 if (mk[n] >= reachedMark || ps[n] != key(nx, nz)) {
+                    if (mk[n] == reachedMark && ps[n] == key(nx, nz)) {
+                        in[this.at[n]] |= 64 << (dir ^ 1); // another way into it
+                    }
                     continue; // already reached or found off screen, or outside the loaded grid
                 }
                 int sb = dir * 6;
@@ -318,7 +335,8 @@ final class McplusCuller {
                 ds[tb + 4] = d4;
                 ds[tb + 5] = d5;
                 q[tail] = n;
-                in[tail++] = (dirs | 1 << dir) | (dir ^ 1) << 8 | nix << 11 | ny << 18 | niz << 23;
+                this.at[n] = tail;
+                in[tail++] = (dirs | 1 << dir) | 64 << (dir ^ 1) | nix << 12 | ny << 19 | niz << 24;
             }
         }
         this.reached = tail;

@@ -1,0 +1,123 @@
+--- a/src/net/minecraft/src/MapGenStronghold.java
++++ b/src/net/minecraft/src/MapGenStronghold.java
+@@ -49,6 +49,15 @@
+ 
+     @Override
+     protected boolean canSpawnStructureAtCoords(int var1, int var2) {
++        int half = McplusWorldTypes.borderHalf(this.worldObj);
++        if (!this.ranBiomeCheck && half > 0 && (half < 500 || half < 1000 && this.field_82671_h > 10.0)) {
++            // mcplus: the two smallest sizes (and Small with Beta or Alpha terrain, whose strongholds would be outside):
++            // one stronghold near the middle, whatever the biome
++            Random r = new Random(this.worldObj.getSeed() ^ 0x57406L);
++            int span = half / 32;
++            this.structureCoords = new ChunkCoordIntPair[] {new ChunkCoordIntPair(r.nextInt(span * 2) - span, r.nextInt(span * 2) - span)};
++            this.ranBiomeCheck = true;
++        }
+         if (!this.ranBiomeCheck) {
+             Random var3 = new Random();
+             var3.setSeed(this.worldObj.getSeed());
+@@ -78,6 +87,8 @@
+             this.ranBiomeCheck = true;
+         }
+ 
++        this.mcplusOffOldLand();
++
+         for (ChunkCoordIntPair var16 : this.structureCoords) {
+             if (var1 == var16.chunkXPos && var2 == var16.chunkZPos) {
+                 return true;
+@@ -85,6 +96,46 @@
+         }
+ 
+         return false;
++    }
++
++    private boolean mcplusMoved;
++
++    /**
++     * mcplus: after the world's type was changed, strongholds planned for land that was already there (and has none) go
++     * to the nearest new land, further out (inside the wall of a size world), so the End can always be reached.
++     */
++    private void mcplusOffOldLand() {
++        if (this.mcplusMoved) {
++            return;
++        }
++        this.mcplusMoved = true;
++        McplusBlend b = McplusBlend.of(this.worldObj);
++        if (b == null) {
++            return;
++        }
++        int lim = McplusWorldTypes.borderHalf(this.worldObj) / 16 - 7;
++        for (int i = 0; i < this.structureCoords.length; i++) {
++            ChunkCoordIntPair c = this.structureCoords[i];
++            if (this.structureMap.containsKey(ChunkCoordIntPair.chunkXZ2Int(c.chunkXPos, c.chunkZPos)) || !b.oldWithin(c.chunkXPos, c.chunkZPos, 11)) {
++                continue;
++            }
++            double far = Math.max(1.0, Math.sqrt((double)c.chunkXPos * c.chunkXPos + (double)c.chunkZPos * c.chunkZPos));
++            double angle = Math.atan2(c.chunkZPos, c.chunkXPos);
++            find:
++            for (int out = 1; out < 2000; out++) {
++                for (int side = 0; side < 8; side++) { // straight out first, then to the sides
++                    double a = angle + (side % 2 == 0 ? side : -side - 1) * Math.PI / 8.0;
++                    int x = (int)Math.round(Math.cos(a) * (far + out)), z = (int)Math.round(Math.sin(a) * (far + out));
++                    if (McplusWorldTypes.borderHalf(this.worldObj) > 0 && (Math.abs(x) > lim || Math.abs(z) > lim)) {
++                        continue;
++                    }
++                    if (!b.oldWithin(x, z, 11)) {
++                        this.structureCoords[i] = new ChunkCoordIntPair(x, z);
++                        break find;
++                    }
++                }
++            }
++        }
+     }
+ 
+     @Override
+@@ -100,6 +151,36 @@
+         return var1;
+     }
+ 
++    static boolean mcplusReachable(StructureStart s, int half) {
++        if (s.getComponents().isEmpty() || ((ComponentStrongholdStairs2)s.getComponents().get(0)).strongholdPortalRoom == null) {
++            return false;
++        }
++        StructureBoundingBox b = ((ComponentStrongholdStairs2)s.getComponents().get(0)).strongholdPortalRoom.getBoundingBox();
++        int lim = half - 4;
++        return b.minX > -lim && b.maxX < lim && b.minZ > -lim && b.maxZ < lim;
++    }
++
++    /** mcplus: self-test: where this world's strongholds are and whether their portal rooms can be reached. */
++    static String mcplusCheck(World w) {
++        MapGenStronghold g = new MapGenStronghold();
++        WorldType t = w.getWorldInfo().getTerrainType();
++        if (t.mcplusSize() == 3 && t.mcplusTerrain() != WorldType.MCPLUS_ALPHA && t.mcplusTerrain() != WorldType.MCPLUS_BETA) {
++            g.field_82671_h = 10.0; // as ChunkProviderGenerate sets it
++        }
++        g.worldObj = w;
++        int half = McplusWorldTypes.borderHalf(w), n = 0, ok = 0;
++        for (int x = -half >> 4; x < half >> 4; x++) {
++            for (int z = -half >> 4; z < half >> 4; z++) {
++                if (g.canSpawnStructureAtCoords(x, z)) {
++                    n++;
++                    g.rand.setSeed(w.getSeed() ^ x * 341873128712L ^ z * 132897987541L);
++                    ok += mcplusReachable(g.getStructureStart(x, z), half) ? 1 : 0;
++                }
++            }
++        }
++        return (ok > 0 ? "PASS" : "FAIL") + " (" + n + " inside, " + ok + " with a portal room that can be reached)";
++    }
++
+     @Override
+     protected StructureStart getStructureStart(int var1, int var2) {
+         StructureStrongholdStart var3 = new StructureStrongholdStart(this.worldObj, this.rand, var1, var2);
+@@ -107,6 +188,11 @@
+         while (var3.getComponents().isEmpty() || ((ComponentStrongholdStairs2)var3.getComponents().get(0)).strongholdPortalRoom == null) {
+             var3 = new StructureStrongholdStart(this.worldObj, this.rand, var1, var2);
+         }
++        // mcplus: in a world with a wall the End portal room must be inside it
++        int half = McplusWorldTypes.borderHalf(this.worldObj);
++        for (int i = 0; half > 0 && i < 500 && !mcplusReachable(var3, half); i++) {
++            var3 = new StructureStrongholdStart(this.worldObj, this.rand, var1, var2);
++        }
+ 
+         return var3;
+     }

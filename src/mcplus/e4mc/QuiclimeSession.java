@@ -175,6 +175,48 @@ public class QuiclimeSession implements HostSession {
 
     private class ToQuiclimeHandler extends ChannelInboundHandlerAdapter {
         Channel toMinecraft;
+        /** The start of the stream, until we know whether it opens with a newer-Minecraft handshake (E4mc.preface). */
+        ByteBuf head;
+        boolean checked;
+
+        /** The stream's start without the handshake, or null while more is needed. */
+        private ByteBuf skipHandshake(ByteBuf in) {
+            head = head == null ? in : Unpooled.wrappedBuffer(head, in);
+            int n = head.readableBytes();
+            int first = head.getUnsignedByte(head.readerIndex());
+            if (first == 0x02 || first == 0xFE) { // a 1.6.4 login or server list ping: as it is
+                checked = true;
+                return head;
+            }
+            int len = 0, i = 0;
+            while (true) {
+                if (i >= n || i >= 3) {
+                    if (i >= 3) {
+                        checked = true; // not a handshake
+                        return head;
+                    }
+                    return null;
+                }
+                int b = head.getUnsignedByte(head.readerIndex() + i);
+                len |= (b & 0x7F) << 7 * i++;
+                if ((b & 0x80) == 0) {
+                    break;
+                }
+            }
+            if (n < i + 1) {
+                return null;
+            }
+            if (head.getUnsignedByte(head.readerIndex() + i) != 0) {
+                checked = true;
+                return head;
+            }
+            if (n < i + len) {
+                return null;
+            }
+            checked = true;
+            head.skipBytes(i + len);
+            return head;
+        }
 
         @Override
         public void channelActive(final ChannelHandlerContext ctx) {
@@ -198,6 +240,20 @@ public class QuiclimeSession implements HostSession {
 
         @Override
         public void channelRead(final ChannelHandlerContext ctx, Object msg) {
+            if (!checked && msg instanceof ByteBuf) {
+                ByteBuf rest = skipHandshake((ByteBuf) msg);
+                if (rest == null) {
+                    ctx.channel().read(); // wait for the rest of the handshake
+                    return;
+                }
+                head = null;
+                if (!rest.isReadable()) {
+                    rest.release();
+                    ctx.channel().read();
+                    return;
+                }
+                msg = rest;
+            }
             if (toMinecraft.isActive()) {
                 toMinecraft.writeAndFlush(msg).addListener(it -> {
                     if (it.isSuccess()) {
@@ -279,7 +335,7 @@ public class QuiclimeSession implements HostSession {
     }
 
     private BrokerResponse getRelay() throws Exception {
-        if (!E4mc.config.useBroker) {
+        if (!E4mc.config.useBroker && !E4mc.MAIN_BROKER.equals(brokerUrl)) {
             BrokerResponse resp = new BrokerResponse();
             resp.id = "custom";
             resp.host = E4mc.config.relayHost;
@@ -344,7 +400,7 @@ public class QuiclimeSession implements HostSession {
                 .sslContext(context)
                 .sslEngineProvider(it -> context.newEngine(it.alloc(), relay.host, relay.port))
                 .initialMaxStreamsBidirectional(512)
-                .maxIdleTimeout(10, TimeUnit.SECONDS)
+                .maxIdleTimeout(60, TimeUnit.SECONDS) // was 10: a short drop of the internet ended the hosting
                 .initialMaxData(4611686018427387903L)
                 .initialMaxStreamDataBidirectionalRemote(1250000)
                 .initialMaxStreamDataBidirectionalLocal(1250000)
@@ -376,7 +432,7 @@ public class QuiclimeSession implements HostSession {
                         public void channelInactive(ChannelHandlerContext ctx) throws Exception {
                             super.channelInactive(ctx);
                             if (state == State.STARTED) {
-                                E4mc.chat("§eOnline hosting connection closed. Use /e4mc restart to reconnect.");
+                                fail(new java.io.IOException("relay closed the connection"));
                             }
                             state = State.STOPPED;
                         }
@@ -399,7 +455,7 @@ public class QuiclimeSession implements HostSession {
                                         if (msg instanceof DomainAssignmentComplete) {
                                             state = State.STARTED;
                                             domain = ((DomainAssignmentComplete) msg).domain;
-                                            E4mc.onAddressReady(QuiclimeSession.this, domain, false);
+                                            E4mc.onAddressReady(QuiclimeSession.this, domain, E4mc.MAIN_BROKER.equals(brokerUrl));
                                         } else if (msg instanceof RequestMessageBroadcast) {
                                             E4mc.chat(((RequestMessageBroadcast) msg).message);
                                         }

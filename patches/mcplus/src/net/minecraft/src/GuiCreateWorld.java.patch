@@ -10,21 +10,45 @@
      private GuiButton buttonGameMode;
      private GuiButton moreWorldOptions;
      private GuiButton buttonGenerateStructures;
-@@ -76,20 +79,29 @@
+@@ -28,6 +31,11 @@
+     private String seed;
+     private String localizedNewWorldText;
+     private int worldTypeId;
++    private int mcplusSize;
++    private GuiButton mcplusSizeSlider;
++    private GuiButton mcplusDiverseButton;
++    /** mcplus: Diverse Biomes (only for sizes other than Infinite, and terrains that have biomes). */
++    private boolean mcplusDiverse;
+     public String generatorOptionsToUse = "";
+     private static final String[] ILLEGAL_WORLD_NAMES = new String[]{
+         "CON",
+@@ -74,22 +82,36 @@
+         this.buttonList.clear();
+         this.buttonList.add(new GuiButton(0, this.width / 2 - 155, this.height - 28, 150, 20, I18n.getString("selectWorld.create")));
          this.buttonList.add(new GuiButton(1, this.width / 2 + 5, this.height - 28, 150, 20, I18n.getString("gui.cancel")));
-         this.buttonList.add(this.buttonGameMode = new GuiButton(2, this.width / 2 - 75, 115, 150, 20, I18n.getString("selectWorld.gameMode")));
+-        this.buttonList.add(this.buttonGameMode = new GuiButton(2, this.width / 2 - 75, 115, 150, 20, I18n.getString("selectWorld.gameMode")));
++        this.buttonList.add(this.buttonGameMode = new McplusModeSlider(2, this.width / 2 - 75, 115, 150, "Game Mode: ", new String[] {"Survival", "Hardcore", "Creative"},
++            () -> this.gameMode.equals("survival") ? 0 : this.gameMode.equals("creative") ? 2 : 1, i -> this.mcplusSetMode(i == 0 ? "survival" : i == 2 ? "creative" : "hardcore")));
          this.buttonList.add(this.moreWorldOptions = new GuiButton(3, this.width / 2 - 75, 187, 150, 20, I18n.getString("selectWorld.moreWorldOptions")));
+-        this.buttonList.add(this.buttonGenerateStructures = new GuiButton(4, this.width / 2 - 155, 100, 150, 20, I18n.getString("selectWorld.mapFeatures")));
 +        this.buttonList.add(this.mcplusRulesButton = new GuiButton(9, this.width / 2 + 5, 187, 150, 20, "Game Rules...")); // mcplus
-         this.buttonList.add(this.buttonGenerateStructures = new GuiButton(4, this.width / 2 - 155, 100, 150, 20, I18n.getString("selectWorld.mapFeatures")));
++        this.buttonList.add(this.buttonGenerateStructures = new GuiButton(4, this.width / 2 - 155, 97, 150, 20, I18n.getString("selectWorld.mapFeatures")));
          this.buttonGenerateStructures.drawButton = false;
-         this.buttonList.add(this.buttonBonusItems = new GuiButton(7, this.width / 2 + 5, 151, 150, 20, I18n.getString("selectWorld.bonusItems")));
+-        this.buttonList.add(this.buttonBonusItems = new GuiButton(7, this.width / 2 + 5, 151, 150, 20, I18n.getString("selectWorld.bonusItems")));
++        this.buttonList.add(this.buttonBonusItems = new GuiButton(7, this.width / 2 + 5, 141, 150, 20, I18n.getString("selectWorld.bonusItems")));
          this.buttonBonusItems.drawButton = false;
 -        this.buttonList.add(this.buttonWorldType = new GuiButton(5, this.width / 2 + 5, 100, 150, 20, I18n.getString("selectWorld.mapType")));
-+        this.buttonList.add(this.buttonWorldType = new McplusWorldTypeSlider(this.width / 2 + 5, 100)); // mcplus: a slider
++        this.buttonList.add(this.buttonWorldType = new McplusWorldTypeSlider(this.width / 2 + 5, 97)); // mcplus: a slider
          this.buttonWorldType.drawButton = false;
-         this.buttonList.add(this.buttonAllowCommands = new GuiButton(6, this.width / 2 - 155, 151, 150, 20, I18n.getString("selectWorld.allowCommands")));
+-        this.buttonList.add(this.buttonAllowCommands = new GuiButton(6, this.width / 2 - 155, 151, 150, 20, I18n.getString("selectWorld.allowCommands")));
++        this.buttonList.add(this.mcplusSizeSlider = new McplusSizeSlider(this.width / 2 - 155, 119)); // a long bar
++        this.mcplusSizeSlider.drawButton = false;
++        this.buttonList.add(this.mcplusDiverseButton = new GuiButton(11, this.width / 2 - 155, 163, 150, 20, "Diverse Biomes"));
++        this.mcplusDiverseButton.drawButton = false;
++        this.buttonList.add(this.buttonAllowCommands = new GuiButton(6, this.width / 2 - 155, 141, 150, 20, I18n.getString("selectWorld.allowCommands")));
          this.buttonAllowCommands.drawButton = false;
-         this.buttonList.add(this.buttonCustomize = new GuiButton(8, this.width / 2 + 5, 120, 150, 20, I18n.getString("selectWorld.customizeType")));
+-        this.buttonList.add(this.buttonCustomize = new GuiButton(8, this.width / 2 + 5, 120, 150, 20, I18n.getString("selectWorld.customizeType")));
++        this.buttonList.add(this.buttonCustomize = new GuiButton(8, this.width / 2 + 5, 163, 150, 20, I18n.getString("selectWorld.customizeType")));
          this.buttonCustomize.drawButton = false;
 -        this.textboxWorldName = new GuiTextField(this.fontRenderer, this.width / 2 - 100, 60, 200, 20);
 +        // mcplus: Menu Style LCE: the panel and all on it centred in the space above Create / Cancel
@@ -43,7 +67,41 @@
          this.textboxSeed.setText(this.seed);
          this.func_82288_a(this.moreOptions);
          this.makeUseableName();
-@@ -196,6 +208,7 @@
+@@ -111,7 +133,7 @@
+     }
+ 
+     private void updateButtonText() {
+-        this.buttonGameMode.displayString = I18n.getString("selectWorld.gameMode") + " " + I18n.getString("selectWorld.gameMode." + this.gameMode);
++        ((McplusModeSlider) this.buttonGameMode).refresh();
+         this.gameModeDescriptionLine1 = I18n.getString("selectWorld.gameMode." + this.gameMode + ".line1");
+         this.gameModeDescriptionLine2 = I18n.getString("selectWorld.gameMode." + this.gameMode + ".line2");
+         this.buttonGenerateStructures.displayString = I18n.getString("selectWorld.mapFeatures") + " ";
+@@ -131,6 +153,13 @@
+         this.buttonWorldType.displayString = I18n.getString("selectWorld.mapType")
+             + " "
+             + I18n.getString(WorldType.worldTypes[this.worldTypeId].getTranslateName());
++        this.mcplusSizeSlider.displayString = "Size: " + McplusWorldTypes.sizeText(this.mcplusSize);
++        this.mcplusDiverseButton.displayString = "Diverse Biomes: " + (this.mcplusDiverse ? I18n.getString("options.on") : I18n.getString("options.off"));
++        boolean diverseShown = this.moreOptions && this.mcplusCanBeDiverse();
++        if (diverseShown != this.mcplusDiverseButton.drawButton) {
++            this.mcplusDiverseButton.drawButton = diverseShown;
++            McplusController.relayout();
++        }
+         this.buttonAllowCommands.displayString = I18n.getString("selectWorld.allowCommands") + " ";
+         if (this.commandsAllowed && !this.isHardcore) {
+             this.buttonAllowCommands.displayString = this.buttonAllowCommands.displayString + I18n.getString("options.on");
+@@ -186,8 +215,8 @@
+                 }
+ 
+                 EnumGameType var8 = EnumGameType.getByName(this.gameMode);
+-                WorldSettings var6 = new WorldSettings(var2, var8, this.generateStructures, this.isHardcore, WorldType.worldTypes[this.worldTypeId]);
+-                var6.func_82750_a(this.generatorOptionsToUse);
++                WorldSettings var6 = new WorldSettings(var2, var8, this.generateStructures, this.isHardcore, WorldType.mcplusOf(WorldType.worldTypes[this.worldTypeId], this.mcplusSize));
++                var6.func_82750_a(this.mcplusDiverse && this.mcplusCanBeDiverse() ? McplusDiverse.OPTION : this.generatorOptionsToUse);
+                 if (this.bonusItems && !this.isHardcore) {
+                     var6.enableBonusChest();
+                 }
+@@ -196,11 +225,12 @@
                      var6.enableCommands();
                  }
  
@@ -51,7 +109,13 @@
                  this.mc.launchIntegratedServer(this.folderName, this.textboxWorldName.getText().trim(), var6);
                  this.mc.statFileWriter.readStat(StatList.createWorldStat, 1);
              } else if (var1.id == 3) {
-@@ -242,7 +255,7 @@
+                 this.func_82287_i();
+-            } else if (var1.id == 2) {
++            } else if (var1.id == 2 && !(var1 instanceof McplusModeSlider)) {
+                 if (this.gameMode.equals("survival")) {
+                     if (!this.commandsToggled) {
+                         this.commandsAllowed = false;
+@@ -242,7 +272,7 @@
              } else if (var1.id == 7) {
                  this.bonusItems = !this.bonusItems;
                  this.updateButtonText();
@@ -60,16 +124,19 @@
                  this.worldTypeId++;
                  if (this.worldTypeId >= WorldType.worldTypes.length) {
                      this.worldTypeId = 0;
-@@ -262,6 +275,8 @@
+@@ -262,6 +292,11 @@
                  this.commandsToggled = true;
                  this.commandsAllowed = !this.commandsAllowed;
                  this.updateButtonText();
++            } else if (var1.id == 11) {
++                this.mcplusDiverse = !this.mcplusDiverse;
++                this.updateButtonText();
 +            } else if (var1.id == 9) {
 +                this.mc.displayGuiScreen(new GuiMcplusGameRules(this, this.mcplusRules)); // mcplus
              } else if (var1.id == 8) {
                  this.mc.displayGuiScreen(new GuiCreateFlatWorld(this, this.generatorOptionsToUse));
              }
-@@ -273,6 +288,9 @@
+@@ -273,13 +308,21 @@
      }
  
      private void func_82288_a(boolean var1) {
@@ -79,17 +146,19 @@
          this.moreOptions = var1;
          this.buttonGameMode.drawButton = !this.moreOptions;
          this.buttonGenerateStructures.drawButton = this.moreOptions;
-@@ -280,6 +298,9 @@
+         this.buttonBonusItems.drawButton = this.moreOptions;
          this.buttonWorldType.drawButton = this.moreOptions;
++        this.mcplusSizeSlider.drawButton = this.moreOptions;
          this.buttonAllowCommands.drawButton = this.moreOptions;
          this.buttonCustomize.drawButton = this.moreOptions && WorldType.worldTypes[this.worldTypeId] == WorldType.FLAT;
++        this.mcplusDiverseButton.drawButton = this.moreOptions && this.mcplusCanBeDiverse();
 +        // mcplus: More World Options and Game Rules side by side; Done alone in the middle
 +        this.mcplusRulesButton.drawButton = !this.moreOptions;
 +        this.moreWorldOptions.xPosition = this.moreOptions ? this.width / 2 - 75 : this.width / 2 - 155;
          if (this.moreOptions) {
              this.moreWorldOptions.displayString = I18n.getString("gui.done");
          } else {
-@@ -308,6 +329,21 @@
+@@ -308,6 +351,21 @@
      @Override
      protected void mouseClicked(int var1, int var2, int var3) {
          super.mouseClicked(var1, var2, var3);
@@ -111,7 +180,7 @@
          if (this.moreOptions) {
              this.textboxSeed.mouseClicked(var1, var2, var3);
          } else {
-@@ -318,22 +354,40 @@
+@@ -318,29 +376,52 @@
      @Override
      public void drawScreen(int var1, int var2, float var3) {
          this.drawDefaultBackground();
@@ -129,8 +198,6 @@
 -            this.drawString(this.fontRenderer, I18n.getString("selectWorld.allowCommands.info"), this.width / 2 - 150, 172, 10526880);
 +            this.mcplusText(I18n.getString("selectWorld.enterSeed"), this.width / 2 - 100, 47, 10526880);
 +            this.mcplusText(I18n.getString("selectWorld.seedInfo"), this.width / 2 - 100, 85, 10526880);
-+            this.mcplusText(I18n.getString("selectWorld.mapFeatures.info"), this.width / 2 - 150, 122, 10526880);
-+            this.mcplusText(I18n.getString("selectWorld.allowCommands.info"), this.width / 2 - 150, 172, 10526880);
              this.textboxSeed.drawTextBox();
          } else {
 -            this.drawString(this.fontRenderer, I18n.getString("selectWorld.enterName"), this.width / 2 - 100, 47, 10526880);
@@ -140,8 +207,13 @@
              this.textboxWorldName.drawTextBox();
 -            this.drawString(this.fontRenderer, this.gameModeDescriptionLine1, this.width / 2 - 100, 137, 10526880);
 -            this.drawString(this.fontRenderer, this.gameModeDescriptionLine2, this.width / 2 - 100, 149, 10526880);
-+            this.mcplusText(this.gameModeDescriptionLine1, this.width / 2 - 100, 137, 10526880);
-+            this.mcplusText(this.gameModeDescriptionLine2, this.width / 2 - 100, 149, 10526880);
++            // the game mode's description wrapped and centred
++            int ty = 137;
++            for (Object l : this.fontRenderer.listFormattedStringToWidth((this.gameModeDescriptionLine1 + " " + this.gameModeDescriptionLine2).trim(), 260)) {
++                String ls = (String) l;
++                this.mcplusText(ls, this.width / 2 - this.fontRenderer.getStringWidth(ls) / 2, ty, 10526880);
++                ty += 10;
++            }
          }
  
          super.drawScreen(var1, var2, var3);
@@ -161,14 +233,63 @@
      }
  
      public void func_82286_a(WorldInfo var1) {
-@@ -351,4 +405,41 @@
+         this.localizedNewWorldText = I18n.getStringParams("selectWorld.newWorld.copyOf", var1.getWorldName());
+         this.seed = var1.getSeed() + "";
+-        this.worldTypeId = var1.getTerrainType().getWorldTypeID();
+-        this.generatorOptionsToUse = var1.getGeneratorOptions();
++        this.worldTypeId = var1.getTerrainType().mcplusTerrain().getWorldTypeID();
++        this.mcplusSize = var1.getTerrainType().mcplusSize();
++        this.mcplusDiverse = var1.getGeneratorOptions() != null && var1.getGeneratorOptions().contains(McplusDiverse.OPTION);
++        this.generatorOptionsToUse = this.mcplusDiverse ? "" : var1.getGeneratorOptions();
+         this.generateStructures = var1.isMapFeaturesEnabled();
+         this.commandsAllowed = var1.areCommandsAllowed();
+         if (var1.isHardcoreModeEnabled()) {
+@@ -351,4 +432,79 @@
              this.gameMode = "creative";
          }
      }
 +
++    /** mcplus: the Game Mode slider: the same changes the old button made one click at a time. */
++    private void mcplusSetMode(String target) {
++        for (int i = 0; i < 3 && !this.gameMode.equals(target); i++) {
++            this.actionPerformed(new GuiButton(2, 0, 0, ""));
++        }
++    }
++
++    /** mcplus: Diverse Biomes needs a limited size and a terrain with biomes (not Superflat, not Alpha). */
++    private boolean mcplusCanBeDiverse() {
++        WorldType t = WorldType.worldTypes[this.worldTypeId];
++        return this.mcplusSize != 0 && t != WorldType.FLAT && t != WorldType.MCPLUS_ALPHA;
++    }
++
 +    /** mcplus: self-test: the More World Options page. */
 +    void mcplusTestMoreOptions() {
++        this.mcplusSize = 2; // a limited size, so the Diverse Biomes button shows
 +        this.func_82288_a(true);
++        this.updateButtonText();
++    }
++
++    /** mcplus: World Size: Tiny to Large, then Infinite at the end. */
++    private class McplusSizeSlider extends McplusStepSlider {
++        McplusSizeSlider(int x, int y) {
++            super(10, x, y, 310);
++        }
++
++        @Override
++        int choices() {
++            return McplusWorldTypes.SIZE_NAMES.length - 1; // Mini is left out
++        }
++
++        @Override
++        int index() {
++            return GuiCreateWorld.this.mcplusSize == 0 ? this.choices() - 1 : Math.max(2, GuiCreateWorld.this.mcplusSize) - 2;
++        }
++
++        @Override
++        void select(int i) {
++            GuiCreateWorld.this.mcplusSize = i == this.choices() - 1 ? 0 : i + 2;
++            GuiCreateWorld.this.updateButtonText();
++        }
 +    }
 +
 +    /** mcplus: World Type as a slider over the types that can be made. */

@@ -50,7 +50,7 @@
      }
  
      @Override
-@@ -81,73 +73,93 @@
+@@ -81,73 +73,103 @@
          }
      }
  
@@ -92,6 +92,7 @@
 +        }
 +        int head = 0;
 +        int tail = 0;
++        Chunk chunk = null; // the last one read: a lookup per block was an eighth of growing new land
 +        seen[(range * size + range) * size + range] = stamp;
 +        queue[tail++] = range << 10 | range << 5 | range;
 +        for (int depth = 0; depth < range && head < tail; depth++) {
@@ -115,10 +116,19 @@
 +                    int bx = x + nx - range;
 +                    int by = y + ny - range;
 +                    int bz = z + nz - range;
-+                    if (loadedOnly && !w.blockExists(bx, by, bz)) {
-+                        return true;
++                    if (by < 0 || by >= 256) {
++                        if (loadedOnly) {
++                            return true;
++                        }
++                        continue;
 +                    }
-+                    int id = w.getBlockId(bx, by, bz);
++                    if (chunk == null || chunk.xPosition != bx >> 4 || chunk.zPosition != bz >> 4) {
++                        if (loadedOnly && !w.blockExists(bx, by, bz)) {
++                            return true;
++                        }
++                        chunk = w.getChunkFromChunkCoords(bx >> 4, bz >> 4);
++                    }
++                    int id = chunk.getBlockID(bx & 15, by, bz & 15);
 +                    if (id == Block.wood.blockID) {
 +                        return true;
 +                    }

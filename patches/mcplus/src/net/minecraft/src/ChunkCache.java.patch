@@ -204,7 +204,7 @@
          if (var6 < var4) {
              var6 = var4;
          }
-@@ -171,21 +330,156 @@
+@@ -171,21 +330,157 @@
          return var4 == 0 ? Material.air : Block.blocksList[var4].blockMaterial;
      }
  
@@ -289,6 +289,7 @@
 +    /** mcplus: a new world or new colour maps: drop the copies (they hold chunks and computed colours). */
 +    static void mcplusClearBiomeCopies() {
 +        mcplusBiomeCopies.clear();
++        McplusBetaColour.coloursChanged();
 +    }
 +
 +    /** mcplus: one area's biomes and blend grid, valid while the same chunk objects are loaded around it. */
@@ -365,7 +366,7 @@
      }
  
      @Override
-@@ -196,6 +490,12 @@
+@@ -196,6 +491,12 @@
  
      @Override
      public Vec3Pool getWorldVec3Pool() {
@@ -378,7 +379,7 @@
          return this.worldObj.getWorldVec3Pool();
      }
  
-@@ -222,12 +522,18 @@
+@@ -222,12 +523,18 @@
              return 0;
          }
  
@@ -403,7 +404,7 @@
              if (var11 > var10) {
                  var10 = var11;
              }
-@@ -246,6 +552,10 @@
+@@ -246,6 +553,10 @@
  
              return var10;
          } else {
@@ -414,7 +415,7 @@
              int var5 = (var2 >> 4) - this.chunkX;
              int var6 = (var4 >> 4) - this.chunkZ;
              return this.chunkArray[var5][var6].getSavedLightValue(var1, var2 & 15, var3, var4 & 15);
-@@ -262,6 +572,10 @@
+@@ -262,6 +573,10 @@
          }
  
          if (var3 >= 0 && var3 < 256 && var2 >= -30000000 && var4 >= -30000000 && var2 < 30000000 && var4 <= 30000000) {

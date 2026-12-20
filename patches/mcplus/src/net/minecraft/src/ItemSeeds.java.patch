@@ -1,0 +1,10 @@
+--- a/src/net/minecraft/src/ItemSeeds.java
++++ b/src/net/minecraft/src/ItemSeeds.java
+@@ -21,6 +21,7 @@
+             int var11 = var3.getBlockId(var4, var5, var6);
+             if (var11 == this.soilBlockID && var3.isAirBlock(var4, var5 + 1, var6)) {
+                 var3.setBlock(var4, var5 + 1, var6, this.blockType);
++                McplusPlaceSound.play(var3, var4, var5 + 1, var6, this.blockType); // mcplus
+                 var1.stackSize--;
+                 return true;
+             } else {

@@ -12,7 +12,8 @@ import javax.imageio.ImageIO;
  * textures (with the coat, markings and armour layered as 1.6.4 does, so resource packs still work): each side of
  * each new part is copied, stretched to fit, from the matching side of the old part. The newer game's own horse
  * textures don't ship with the game, so they aren't used. A texture that isn't 1.6.4's square layout fails, and
- * that horse is drawn with 1.6.4's model.
+ * that horse is drawn with 1.6.4's model. Newer packs' horses (turned into 1.6.4 packs by McplusModernPack) carry
+ * their own 64x64 picture in the unused corner of the old one (toOld), which is then used as it is.
  */
 final class McplusHorseTexture extends AbstractTexture {
     private static final Map<String, Object[]> MADE = new HashMap<String, Object[]>();
@@ -45,7 +46,7 @@ final class McplusHorseTexture extends AbstractTexture {
     @Override
     public void loadTexture(ResourceManager rm) throws IOException {
         ok = false;
-        BufferedImage old = null;
+        BufferedImage all = null;
         for (String s : layers) {
             if (s == null) {
                 continue;
@@ -53,21 +54,57 @@ final class McplusHorseTexture extends AbstractTexture {
             InputStream in = rm.getResource(new ResourceLocation(s)).getInputStream();
             try {
                 BufferedImage im = ImageIO.read(in);
-                if (old == null) {
-                    old = new BufferedImage(im.getWidth(), im.getHeight(), BufferedImage.TYPE_INT_ARGB);
+                if (im == null || im.getWidth() != im.getHeight() || im.getWidth() < 64) {
+                    throw new IOException("not a 1.6.4 horse texture");
                 }
-                java.awt.Graphics g = old.getGraphics();
-                g.drawImage(im, 0, 0, old.getWidth(), old.getHeight(), null);
-                g.dispose();
+                int w = im.getWidth();
+                BufferedImage now = im.getRGB(0, w - 1) == CARRIES ? im.getSubimage(w / 2, w / 2, w / 2, w / 2) : remap(im);
+                if (all == null || all.getWidth() < now.getWidth()) {
+                    BufferedImage bigger = new BufferedImage(now.getWidth(), now.getHeight(), BufferedImage.TYPE_INT_ARGB);
+                    if (all != null) {
+                        bigger.getGraphics().drawImage(all, 0, 0, now.getWidth(), now.getHeight(), null);
+                    }
+                    all = bigger;
+                }
+                all.getGraphics().drawImage(now, 0, 0, all.getWidth(), all.getHeight(), null);
             } finally {
                 in.close();
             }
         }
-        if (old == null || old.getWidth() != old.getHeight() || old.getWidth() < 64) {
+        if (all == null) {
             throw new IOException("not a 1.6.4 horse texture");
         }
-        TextureUtil.uploadTextureImage(this.getGlTextureId(), remap(old));
+        TextureUtil.uploadTextureImage(this.getGlTextureId(), all);
         ok = true;
+    }
+
+    /** The bottom left pixel of a picture made by toOld. */
+    private static final int CARRIES = 0xFFFE01FD;
+
+    /** A newer 64x64 horse picture laid out 1.6.4's way (for the old model), with the newer one kept in its corner. */
+    static BufferedImage toOld(BufferedImage n) {
+        McplusHorseTexture t = new McplusHorseTexture(new String[0]);
+        int w = n.getWidth() * 4; // twice as fine: parts are stretched
+        BufferedImage o = new BufferedImage(w, w, BufferedImage.TYPE_INT_ARGB);
+        t.src = o;
+        t.dst = n;
+        t.ks = w / 128.0F;
+        t.kd = n.getWidth() / 64.0F;
+        t.back = true;
+        t.parts();
+        t.src = o;
+        t.dst = n;
+        t.others();
+        for (int y = w / 2; y < w; y++) {
+            for (int x = w / 2; x < w; x++) {
+                int c = n.getRGB((x - w / 2) / 2, (y - w / 2) / 2);
+                if (c != 0) {
+                    o.setRGB(x, y, c);
+                }
+            }
+        }
+        o.setRGB(0, w - 1, CARRIES);
+        return o;
     }
 
     // boxes: texture u, v, then size x, y, z (in model units; 1.6.4's are on a 128 grid, the new ones on a 64 grid)
@@ -86,13 +123,20 @@ final class McplusHorseTexture extends AbstractTexture {
 
     private BufferedImage src, dst;
     private float ks, kd;
+    /** The other way round: from the new layout (dst) to the old one (src). */
+    private boolean back;
 
     private BufferedImage remap(BufferedImage old) {
         src = old;
         ks = old.getWidth() / 128.0F;
         int n = Math.max(64, Math.round(64 * ks));
         kd = n / 64.0F;
-        dst = new BufferedImage(n, n, BufferedImage.TYPE_INT_ARGB);
+        BufferedImage made = dst = new BufferedImage(n, n, BufferedImage.TYPE_INT_ARGB);
+        this.parts();
+        return made;
+    }
+
+    private void parts() {
         float six = 6.0F / 11.0F, eight = 8.0F / 11.0F;
         try {
             for (int[][] same : new int[][][] {{O_BODY, N_BODY}, {O_NECK, N_NECK}, {O_HEAD, N_HEAD}, {O_MANE, N_MANE},
@@ -149,14 +193,41 @@ final class McplusHorseTexture extends AbstractTexture {
             copy(part(face(O_HARNESS, RIGHT), 0, 0.25F, 0, 1), face(N_NOSE, RIGHT), false);
             copy(part(face(O_HARNESS, TOP), 0, 1, 0.75F, 1), face(N_NOSE, TOP), false);
             copy(part(face(O_HARNESS, BOTTOM), 0, 1, 0.75F, 1), face(N_NOSE, BOTTOM), false);
-            return dst;
         } finally {
             src = dst = null;
         }
     }
 
+    /** What 1.6.4's model has a picture of its own for, and the newer shares or lacks: the other legs, tail root, second chest, saddle. */
+    private void others() {
+        float six = 6.0F / 11.0F, eight = 8.0F / 11.0F;
+        for (int[] l : new int[][] {{44, 3, 8, 4}, {78, 4, 9, 5}, {96, 4, 9, 5}}) {
+            int[] leg = {l[0], 29, l[1], l[2], l[3]}, shin = {l[0], l[0] == 44 ? 41 : 43, 3, 5, 3}, hoof = {l[0], 51, 4, 3, 4};
+            copy(face(leg, TOP), face(N_LEG, TOP), false);
+            copy(face(hoof, BOTTOM), face(N_LEG, BOTTOM), false);
+            for (int f = LEFT; f <= BACK; f++) {
+                copy(face(leg, f), part(face(N_LEG, f), 0, 1, 0, six), false);
+                copy(face(shin, f), part(face(N_LEG, f), 0, 1, six, eight), false);
+                copy(face(hoof, f), part(face(N_LEG, f), 0, 1, eight, 1), false);
+            }
+        }
+        int[] tail = {44, 0, 2, 2, 3}, chest = {0, 47, 8, 8, 3}, rein = {44, 5, 0, 3, 16}, strap = {80, 0, 1, 6, 1}, stirrup = {74, 4, 1, 2, 2},
+            front = {106, 9, 3, 1, 2}, rear = {80, 9, 8, 1, 2};
+        for (int f = 0; f < 6; f++) {
+            copy(face(tail, f), part(face(N_TAIL, f), 0, 1, 0, f < TOP ? 0.2F : 1), false);
+            copy(face(chest, f), face(N_CHEST, f), false);
+            copy(face(rein, f), face(N_REIN, f), false);
+            copy(face(front, f), part(face(N_SADDLE, TOP), 0.3F, 0.6F, 0, 0.2F), false);
+            copy(face(rear, f), part(face(N_SADDLE, TOP), 0.1F, 0.9F, 0.8F, 1), false);
+        }
+        for (int f = LEFT; f <= BACK; f++) {
+            copy(face(strap, f), part(face(N_SADDLE, LEFT), 4 / 9.0F, 5 / 9.0F, 4 / 9.0F, 7 / 9.0F), false);
+            copy(face(stirrup, f), part(face(N_SADDLE, LEFT), 3 / 9.0F, 6 / 9.0F, 7 / 9.0F, 1), false);
+        }
+    }
+
     /** One side's area: x, y, width, height in model units. */
-    private static float[] face(int[] b, int f) {
+    static float[] face(int[] b, int f) {
         int u = b[0], v = b[1], x = b[2], y = b[3], z = b[4];
         switch (f) {
             case LEFT: return new float[] {u, v + z, z, y};
@@ -169,12 +240,21 @@ final class McplusHorseTexture extends AbstractTexture {
     }
 
     /** A piece of an area, by fractions across and down. */
-    private static float[] part(float[] r, float x0, float x1, float y0, float y1) {
+    static float[] part(float[] r, float x0, float x1, float y0, float y1) {
         return new float[] {r[0] + r[2] * x0, r[1] + r[3] * y0, r[2] * (x1 - x0), r[3] * (y1 - y0)};
     }
 
     /** Copies one area of the old texture onto one of the new, stretched to fit (turned a quarter when "across"). */
     private void copy(float[] s, float[] d, boolean across) {
+        if (this.back) {
+            copy(dst, kd, d, src, ks, s, across, true);
+        } else {
+            copy(src, ks, s, dst, kd, d, across, false);
+        }
+    }
+
+    /** once: only where nothing is yet (one old part goes to several new ones: the first is the best match). */
+    private static void copy(BufferedImage src, float ks, float[] s, BufferedImage dst, float kd, float[] d, boolean across, boolean once) {
         int x0 = Math.round(d[0] * kd), y0 = Math.round(d[1] * kd);
         int x1 = Math.min(dst.getWidth(), Math.round((d[0] + d[2]) * kd)), y1 = Math.min(dst.getHeight(), Math.round((d[1] + d[3]) * kd));
         if (x1 <= x0 || y1 <= y0 || s[2] <= 0 || s[3] <= 0) {
@@ -191,7 +271,9 @@ final class McplusHorseTexture extends AbstractTexture {
                 }
                 int sx = Math.min(sw - 1, (int) ((s[0] + fx * s[2]) * ks));
                 int sy = Math.min(sh - 1, (int) ((s[1] + fy * s[3]) * ks));
-                dst.setRGB(x, y, src.getRGB(sx, sy));
+                if (!once || dst.getRGB(x, y) >>> 24 == 0) {
+                    dst.setRGB(x, y, src.getRGB(sx, sy));
+                }
             }
         }
     }

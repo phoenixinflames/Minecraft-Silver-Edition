@@ -9,7 +9,7 @@ import org.lwjgl.opengl.GL11;
 /**
  * mcplus: resource pack screen with stacking, like newer versions. Two lists: Available on the left, Selected on the
  * right (top of the list wins). Drag a pack between or within the lists to move it; a plain click moves it to the
- * other list. With a controller: hold A on a pack and move to drag it, or tap A. Changes apply on Done.
+ * other list. Menus & HUD says whether packs may change those too. With a controller: hold A on a pack and move to drag it, or tap A. Changes apply on Done.
  */
 public class GuiMcplusResourcePacks extends GuiScreen {
     private static final int ROW = 36;
@@ -19,6 +19,7 @@ public class GuiMcplusResourcePacks extends GuiScreen {
     private final List<ResourcePackRepositoryEntry> selected = new ArrayList<ResourcePackRepositoryEntry>();
     private final float[] scroll = new float[2];
     private int refresh;
+    private boolean face = McplusOptions.packInterface;
     private static ResourceLocation defaultIcon;
     private String defaultDesc = "";
 
@@ -37,9 +38,10 @@ public class GuiMcplusResourcePacks extends GuiScreen {
     @Override
     public void initGui() {
         this.buttonList.clear();
-        int bw = Math.min(150, this.width / 2 - 8);
-        this.buttonList.add(new GuiButton(5, this.width / 2 - bw - 4, this.height - 28, bw, 20, I18n.getString("resourcePack.openFolder")));
-        this.buttonList.add(new GuiButton(200, this.width / 2 + 4, this.height - 28, bw, 20, I18n.getString("gui.done")));
+        int bw = Math.min(150, (this.width - 24) / 3), x = this.width / 2 - bw / 2;
+        this.buttonList.add(new GuiButton(6, x - bw - 4, this.height - 28, bw, 20, this.faceLabel()));
+        this.buttonList.add(new GuiButton(5, x, this.height - 28, bw, 20, bw < 150 ? "Open Folder" : I18n.getString("resourcePack.openFolder")));
+        this.buttonList.add(new GuiButton(200, x + bw + 4, this.height - 28, bw, 20, I18n.getString("gui.done")));
         if (this.selected.isEmpty() && this.available.isEmpty()) {
             ResourcePackRepository repo = this.mc.getResourcePackRepository();
             repo.updateRepositoryEntriesAll();
@@ -59,6 +61,10 @@ public class GuiMcplusResourcePacks extends GuiScreen {
                 // no icon
             }
         }
+    }
+
+    private String faceLabel() {
+        return "Menus & HUD: " + (this.face ? "Pack" : "Default");
     }
 
     /** Matches the lists to the packs folder (files added, removed or changed). */
@@ -306,6 +312,9 @@ public class GuiMcplusResourcePacks extends GuiScreen {
     protected void actionPerformed(GuiButton b) {
         if (b.id == 5) {
             openFolder(this.mc.getResourcePackRepository().getDirResourcepacks());
+        } else if (b.id == 6) {
+            this.face = !this.face;
+            b.displayString = this.faceLabel();
         } else if (b.id == 200) {
             this.done();
         }
@@ -322,8 +331,10 @@ public class GuiMcplusResourcePacks extends GuiScreen {
         for (int i = 0; same && i < stack.size(); i++) {
             same = cur.get(i).equals(stack.get(i));
         }
+        boolean faced = this.face != McplusOptions.packInterface;
+        McplusOptions.packInterface = this.face;
         this.mc.displayGuiScreen(this.parent);
-        if (!same || McplusDlc.packsChanged(this.mc)) { // mcplus: a pack replaced on disk loads again too
+        if (!same || faced || McplusDlc.packsChanged(this.mc)) { // mcplus: a pack replaced on disk loads again too
             repo.mcplusSetEntries(stack, this.mc.gameSettings);
             this.mc.refreshResources();
         }

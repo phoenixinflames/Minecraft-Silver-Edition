@@ -79,12 +79,14 @@
          if (this.vertexCount > 0) {
              ((Buffer)this.intBuffer).clear();
              this.intBuffer.put(this.rawBuffer, 0, this.rawBufferIndex);
-@@ -191,7 +249,13 @@
+@@ -191,7 +249,15 @@
          this.textureV = var3;
      }
  
 +    /** mcplus: the block being drawn glows (coloured light leaves its faces untinted; see McplusColorLight.GLOW). */
 +    public boolean mcplusGlow;
++    /** mcplus: the block being drawn is an ore whose ore pixels glow (McplusOreGlow). */
++    public boolean mcplusOre;
 +
      public void setBrightness(int var1) {
 +        if (this.mcplusGlow) {
@@ -93,7 +95,7 @@
          this.hasBrightness = true;
          this.brightness = var1;
      }
-@@ -208,7 +272,16 @@
+@@ -208,7 +274,19 @@
          this.setColorRGBA(var1, var2, var3, 255);
      }
  
@@ -102,6 +104,9 @@
 +    public float mcplusTintR = 1.0F, mcplusTintG = 1.0F, mcplusTintB = 1.0F;
 +
      public void setColorRGBA(int var1, int var2, int var3, int var4) {
++        if (this.mcplusOre && var4 == 255) {
++            var4 = 254;
++        }
 +        if (this.mcplusTint) {
 +            var1 = (int) (var1 * this.mcplusTintR);
 +            var2 = (int) (var2 * this.mcplusTintG);

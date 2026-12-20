@@ -6,13 +6,16 @@ package net.minecraft.src;
  * this catches the rest: mobs in caves joined to the surface, chests and signs behind a base's walls.
  *
  * Each thing is checked at most every 50 ms (spread out by id) with rays from the camera to its middle and its
- * corners through the blocks; one clear ray means visible. Checks have a time budget per frame, and anything not
- * checked yet counts as visible, so nothing is ever hidden by mistake for long.
+ * corners through the blocks; one clear ray means visible. Checks have a time budget per frame (only the checks count,
+ * not the drawing in between: on a Steam Deck drawing the mobs used it all up, and chests once found hidden stayed
+ * hidden). Anything not checked yet counts as visible, and something hidden is checked twice a second whatever the
+ * budget, so nothing is ever hidden by mistake for long.
  */
 final class McplusOcclusion {
     private static final long RECHECK = 50000000L;
     private static final long BUDGET = 300000L; // per frame
-    private static long frameEnd;
+    private static final long HIDDEN_RECHECK = 500000000L;
+    private static long spent;
     private static double cx;
     private static double cy;
     private static double cz;
@@ -30,17 +33,21 @@ final class McplusOcclusion {
     private McplusOcclusion() {
     }
 
+    /** A spectator's camera inside a block. */
+    private static boolean solid;
+
     static boolean on() {
-        return McplusOptions.entityCulling && !McplusIso.active;
+        return McplusOptions.entityCulling && !McplusIso.active && !solid;
     }
 
     /** Start of the entity pass: where the camera is. */
     static void begin(World w, double x, double y, double z) {
         world = w;
+        solid = McplusSpectator.inSolid(x, y, z);
         cx = x;
         cy = y;
         cz = z;
-        frameEnd = System.nanoTime() + BUDGET;
+        spent = 0L;
         if (!((x - ex) * (x - ex) + (y - ey) * (y - ey) + (z - ez) * (z - ez) < 1.0)) {
             epoch++;
             ex = x;
@@ -49,7 +56,13 @@ final class McplusOcclusion {
         }
         hiddenEntities = 0;
         hiddenTiles = 0;
+        for (long end = System.nanoTime() + testSlow; testSlow > 0L && System.nanoTime() < end;) {
+            // self-test: a slow computer, where drawing the mobs takes this long
+        }
     }
+
+    /** Self-test: nanoseconds every frame's mobs take to draw. */
+    static long testSlow;
 
     /** False if the entity was found fully hidden at its last check. */
     static boolean visible(Entity e) {
@@ -59,10 +72,11 @@ final class McplusOcclusion {
         }
         AxisAlignedBB b = e.boundingBox;
         long now = System.nanoTime();
-        if (due(e.mcplusOccEpoch, e.mcplusOccAt, e.entityId, now)) {
+        if (due(e.mcplusOccEpoch, e.mcplusOccAt, e.entityId, now, e.mcplusOccHidden)) {
             e.mcplusOccAt = now;
             e.mcplusOccEpoch = epoch;
             e.mcplusOccHidden = hidden(b.minX, b.minY, b.minZ, b.maxX, b.maxY, b.maxZ, 2);
+            spent += System.nanoTime() - now;
             checks++;
         }
         if (e.mcplusOccHidden) {
@@ -76,10 +90,11 @@ final class McplusOcclusion {
             return true;
         }
         long now = System.nanoTime();
-        if (due(te.mcplusOccEpoch, te.mcplusOccAt, te.xCoord + te.zCoord, now)) {
+        if (due(te.mcplusOccEpoch, te.mcplusOccAt, te.xCoord + te.zCoord, now, te.mcplusOccHidden)) {
             te.mcplusOccAt = now;
             te.mcplusOccEpoch = epoch;
             te.mcplusOccHidden = hidden(te.xCoord, te.yCoord, te.zCoord, te.xCoord + 1, te.yCoord + 1, te.zCoord + 1, 1);
+            spent += System.nanoTime() - now;
             checks++;
         }
         if (te.mcplusOccHidden) {
@@ -89,8 +104,9 @@ final class McplusOcclusion {
     }
 
     /** Time to check again: the camera moved a block, or the last check is old (spread by salt), and budget is left. */
-    private static boolean due(int lastEpoch, long lastAt, int salt, long now) {
-        return (lastEpoch != epoch || now - lastAt > RECHECK + (salt & 7) * 2000000L) && now < frameEnd;
+    private static boolean due(int lastEpoch, long lastAt, int salt, long now, boolean hidden) {
+        return (lastEpoch != epoch || now - lastAt > RECHECK + (salt & 7) * 2000000L)
+            && (spent < BUDGET || hidden && now - lastAt > HIDDEN_RECHECK);
     }
 
     /**
@@ -148,6 +164,8 @@ final class McplusOcclusion {
         double nx = adx < 1e-9 ? Double.MAX_VALUE : (sx > 0 ? x + 1 - cx : cx - x) * ddx;
         double ny = ady < 1e-9 ? Double.MAX_VALUE : (sy > 0 ? y + 1 - cy : cy - y) * ddy;
         double nz = adz < 1e-9 ? Double.MAX_VALUE : (sz > 0 ? z + 1 - cz : cz - z) * ddz;
+        Chunk chunk = null;
+        int chunkX = 0, chunkZ = 0;
         int steps = Math.abs(ex - x) + Math.abs(ey - y) + Math.abs(ez - z);
         for (int i = 0; i < steps; i++) {
             if (nx < ny && nx < nz) {
@@ -164,7 +182,12 @@ final class McplusOcclusion {
                 return true; // reached the target's own block
             }
             if (y >= 0 && y < 256) {
-                int id = world.getBlockId(x, y, z);
+                if (chunk == null || chunkX != x >> 4 || chunkZ != z >> 4) {
+                    chunkX = x >> 4;
+                    chunkZ = z >> 4;
+                    chunk = world.getChunkFromChunkCoords(chunkX, chunkZ);
+                }
+                int id = chunk.getBlockID(x & 15, y, z & 15);
                 if (Block.opaqueCubeLookup[id] && !(need > 1 && Block.blocksList[id] instanceof BlockLeaves) && --need <= 0) {
                     return false;
                 }

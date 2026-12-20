@@ -1,0 +1,11 @@
+--- a/src/net/minecraft/src/BlockGlass.java
++++ b/src/net/minecraft/src/BlockGlass.java
+@@ -15,7 +15,7 @@
+ 
+     @Override
+     public int getRenderBlockPass() {
+-        return 0;
++        return 2; // mcplus: the glass pass (RenderGlobal.mcplusGlass)
+     }
+ 
+     @Override

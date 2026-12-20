@@ -1,6 +1,6 @@
 --- a/src/net/minecraft/src/ChunkProviderServer.java
 +++ b/src/net/minecraft/src/ChunkProviderServer.java
-@@ -2,18 +2,40 @@
+@@ -2,18 +2,54 @@
  
  import java.io.IOException;
  import java.util.ArrayList;
@@ -35,6 +35,20 @@
      private LongHashMap loadedChunkHashMap = new LongHashMap();
      private List loadedChunks = new ArrayList();
 +
++    /** mcplus: self-test counters: chunks made new, time spent generating them, and in loadChunk altogether (generation, population). */
++    static volatile long mcplusGenNs, mcplusLoadNs;
++    static volatile int mcplusGenCount, mcplusLoadCount, mcplusDiskCount;
++    static volatile long mcplusDiskNs, mcplusRecreateNs;
++
++    IChunkProvider mcplusGenerator() {
++        return this.currentChunkProvider;
++    }
++
++    static String mcplusStats() {
++        return mcplusLoadCount + " chunks loaded (" + mcplusGenCount + " generated in " + mcplusGenNs / 1000000L + " ms, " + mcplusDiskCount + " read from disk in " + mcplusDiskNs / 1000000L
++            + " ms + structures " + mcplusRecreateNs / 1000000L + " ms), loadChunk " + mcplusLoadNs / 1000000L + " ms in all";
++    }
++
 +    /** mcplus: every loaded chunk (McplusLight relights them wherever they are). */
 +    @SuppressWarnings("unchecked")
 +    java.util.List<Chunk> mcplusLoaded() {
@@ -43,7 +57,43 @@
      private WorldServer worldObj;
  
      public ChunkProviderServer(WorldServer var1, IChunkLoader var2, IChunkProvider var3) {
-@@ -25,7 +47,15 @@
+@@ -21,11 +57,51 @@
+         this.worldObj = var1;
+         this.currentChunkLoader = var2;
+         this.currentChunkProvider = var3;
++        this.mcplusPool = new McplusGenPool(var1, var3);
++        this.mcplusLighter = new McplusLightMaker(var1, this);
++    }
++
++    /** mcplus: makes new land on other threads. */
++    final McplusGenPool mcplusPool;
++    /** mcplus: lights new land on other threads. */
++    final McplusLightMaker mcplusLighter;
++
++    /**
++     * mcplus: whether loadChunk would be quick for this chunk: in memory, on disk, or already made. Otherwise it is asked for,
++     * if there is room. With what can't be made elsewhere (Superflat) always yes.
++     */
++    boolean mcplusReady(int x, int z) {
++        if (!this.mcplusPool.usable() || this.chunkExists(x, z)) {
++            return true;
++        }
++        if (!this.mcplusPool.asked(x, z) && this.currentChunkLoader instanceof AnvilChunkLoader && ((AnvilChunkLoader)this.currentChunkLoader).mcplusSaved(x, z)) {
++            return true;
++        }
++        return this.mcplusPool.want(x, z);
++    }
++
++    public void mcplusLight() {
++        this.mcplusLighter.finish();
++    }
++
++    /** mcplus: asks for the next chunks of a list (while the world starts). */
++    public void mcplusAhead(int[][] area, int from) {
++        for (int i = from; i < area.length && i < from + 48 && this.mcplusPool.usable() && this.mcplusPool.room(); i++) {
++            this.mcplusReady(area[i][0], area[i][1]);
++        }
+     }
  
      @Override
      public boolean chunkExists(int var1, int var2) {
@@ -60,7 +110,7 @@
      }
  
      public void unloadChunksIfNotNearSpawn(int var1, int var2) {
-@@ -35,10 +65,10 @@
+@@ -35,10 +111,10 @@
              int var5 = var2 * 16 + 8 - var3.posZ;
              short var6 = 128;
              if (var4 < -var6 || var4 > var6 || var5 < -var6 || var5 > var6) {
@@ -73,16 +123,35 @@
          }
      }
  
-@@ -51,7 +81,7 @@
+@@ -50,8 +126,9 @@
+ 
      @Override
      public Chunk loadChunk(int var1, int var2) {
++        long mcplusT0 = System.nanoTime();
          long var3 = ChunkCoordIntPair.chunkXZ2Int(var1, var2);
 -        this.chunksToUnload.remove(var3);
 +        this.chunksToUnload.remove(new McplusChunkKey(var3));
          Chunk var5 = (Chunk)this.loadedChunkHashMap.getValueByKey(var3);
          if (var5 == null) {
              var5 = this.safeLoadChunk(var1, var2);
-@@ -73,6 +103,9 @@
+@@ -60,7 +137,15 @@
+                     var5 = this.defaultEmptyChunk;
+                 } else {
+                     try {
+-                        var5 = this.currentChunkProvider.provideChunk(var1, var2);
++                        long mcplusG = System.nanoTime();
++                        var5 = this.mcplusPool.take(var1, var2);
++                        if (var5 == null) {
++                            var5 = this.currentChunkProvider.provideChunk(var1, var2);
++                        } else {
++                            ((McplusGenPool.Maker)this.currentChunkProvider).mcplusStarts(var1, var2);
++                        }
++                        mcplusGenNs += System.nanoTime() - mcplusG;
++                        mcplusGenCount++;
+                     } catch (Throwable var9) {
+                         CrashReport var7 = CrashReport.makeCrashReport(var9, "Exception generating new chunk");
+                         CrashReportCategory var8 = var7.makeCategory("Chunk to be generated");
+@@ -73,12 +158,21 @@
              }
  
              this.loadedChunkHashMap.add(var3, var5);
@@ -92,7 +161,19 @@
              this.loadedChunks.add(var5);
              if (var5 != null) {
                  var5.onChunkLoad();
-@@ -86,7 +119,16 @@
+             }
+ 
++            boolean mcplusWas = var5.isTerrainPopulated;
+             var5.populateChunk(this, this, var1, var2);
++            if (mcplusWas) {
++                this.mcplusLighter.around(var1, var2);
++            }
++            mcplusLoadNs += System.nanoTime() - mcplusT0;
++            mcplusLoadCount++;
+         }
+ 
+         return var5;
+@@ -86,7 +180,16 @@
  
      @Override
      public Chunk provideChunk(int var1, int var2) {
@@ -110,7 +191,42 @@
          if (var3 == null) {
              return !this.worldObj.findingSpawnPoint && !this.loadChunkOnProvideRequest ? this.defaultEmptyChunk : this.loadChunk(var1, var2);
          } else {
-@@ -172,6 +214,43 @@
+@@ -100,11 +203,16 @@
+         }
+ 
+         try {
++            long mcplusD = System.nanoTime();
+             Chunk var3 = this.currentChunkLoader.loadChunk(this.worldObj, var1, var2);
+             if (var3 != null) {
++                mcplusDiskNs += System.nanoTime() - mcplusD;
++                mcplusDiskCount++;
+                 var3.lastSaveTime = this.worldObj.getTotalWorldTime();
+                 if (this.currentChunkProvider != null) {
++                    long mcplusR = System.nanoTime();
+                     this.currentChunkProvider.recreateStructures(var1, var2);
++                    mcplusRecreateNs += System.nanoTime() - mcplusR;
+                 }
+             }
+ 
+@@ -144,9 +252,16 @@
+         if (!var4.isTerrainPopulated) {
+             var4.isTerrainPopulated = true;
+             if (this.currentChunkProvider != null) {
+-                this.currentChunkProvider.populate(var1, var2, var3);
++                boolean mcplusQuiet = this.worldObj.mcplusQuietLight;
++                this.worldObj.mcplusQuietLight = McplusLightMaker.on();
++                try {
++                    this.currentChunkProvider.populate(var1, var2, var3);
++                } finally {
++                    this.worldObj.mcplusQuietLight = mcplusQuiet;
++                }
+                 var4.setChunkModified();
+             }
++            this.mcplusLighter.around(var2, var3);
+         }
+     }
+ 
+@@ -172,6 +287,43 @@
          return true;
      }
  
@@ -154,7 +270,7 @@
      @Override
      public void saveExtraData() {
          if (this.currentChunkLoader != null) {
-@@ -184,14 +263,28 @@
+@@ -184,14 +336,28 @@
          if (!this.worldObj.canNotSave) {
              for (int var1 = 0; var1 < 100; var1++) {
                  if (!this.chunksToUnload.isEmpty()) {

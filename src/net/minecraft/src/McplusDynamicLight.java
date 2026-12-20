@@ -34,7 +34,7 @@ final class McplusDynamicLight {
     private static int flashN;
 
     static boolean on() {
-        return McplusOptions.dynamicLights;
+        return McplusOptions.dynamicLights && !McplusColorLight.endWorld;
     }
 
     /** An explosion on the client: a bright flash fading out over half a second. */

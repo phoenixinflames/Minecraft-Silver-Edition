@@ -1,0 +1,20 @@
+--- a/src/net/minecraft/src/StructureVillagePieces.java
++++ b/src/net/minecraft/src/StructureVillagePieces.java
+@@ -142,7 +142,7 @@
+                 int var11 = var8.boundingBox.maxX - var8.boundingBox.minX;
+                 int var12 = var8.boundingBox.maxZ - var8.boundingBox.minZ;
+                 int var13 = var11 > var12 ? var11 : var12;
+-                if (var0.getWorldChunkManager().areBiomesViable(var9, var10, var13 / 2 + 4, MapGenVillage.villageSpawnBiomes)) {
++                if (MapGenVillage.mcplusLenient.get() != null || var0.getWorldChunkManager().areBiomesViable(var9, var10, var13 / 2 + 4, MapGenVillage.villageSpawnBiomes)) {
+                     var1.add(var8);
+                     var0.field_74932_i.add(var8);
+                     return var8;
+@@ -171,7 +171,7 @@
+                 int var12 = var9.boundingBox.maxX - var9.boundingBox.minX;
+                 int var13 = var9.boundingBox.maxZ - var9.boundingBox.minZ;
+                 int var14 = var12 > var13 ? var12 : var13;
+-                if (var0.getWorldChunkManager().areBiomesViable(var10, var11, var14 / 2 + 4, MapGenVillage.villageSpawnBiomes)) {
++                if (MapGenVillage.mcplusLenient.get() != null || var0.getWorldChunkManager().areBiomesViable(var10, var11, var14 / 2 + 4, MapGenVillage.villageSpawnBiomes)) {
+                     var1.add(var9);
+                     var0.field_74930_j.add(var9);
+                     return var9;

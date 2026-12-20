@@ -14,9 +14,9 @@ import org.lwjgl.opengl.GLContext;
  *
  * Vanilla fog fades everything towards one colour, and on most graphics cards it goes by the distance straight
  * ahead rather than the real distance, so at the sides of the screen the edge of the loaded chunks was only half
- * fogged; against a sunset that showed as a hard line. Here, after the terrain, entities and water, one pass over
- * the screen works out each pixel's real distance from the depth buffer, takes vanilla's fog back out and fades the
- * pixel into a fog colour that follows the sunset glow in the direction of that pixel (the same glow the sky has
+ * fogged and the fog changed as you turned; against a sunset that showed as a hard line. Here the card draws no
+ * distance fog at all (defer), and after the terrain, entities and water one pass over the screen works out each
+ * pixel's real distance from the depth buffer and fades it into a fog colour that follows the sunset glow in the direction of that pixel (the same glow the sky has
  * there), so far land melts into the dusk sky. Pixels nothing was drawn on after the sky and the clouds below them
  * (depth unchanged since then) are left alone. With Smooth the fog colour itself no longer takes the glow from the
  * way you face (EntityRenderer.updateFogColor) and the sky's glow continues below the horizon (RenderGlobal).
@@ -35,7 +35,6 @@ public final class McplusSkyFog {
     private static int uRange2;
     private static int uCloudRange;
     private static int uFog;
-    private static int uRange;
     private static int uSun;
     private static int uUp;
     private static int uGlow;
@@ -52,9 +51,35 @@ public final class McplusSkyFog {
 
     /** Smooth fog for this frame: option on, a sky drawn, fog not OFF, and the graphics card can do it. */
     static boolean smooth(Minecraft mc) {
-        return McplusOptions.skyFog && !broken && McplusOptions.fog != 3 && mc.gameSettings.renderDistance < 2
-            && mc.theWorld != null && mc.theWorld.provider.isSurfaceWorld() && mc.displayWidth > 0 && mc.displayHeight > 0
+        return McplusOptions.skyFog && !broken && !McplusOptions.fogOff()
+            && mc.theWorld != null && mc.displayWidth > 0 && mc.displayHeight > 0
             && !mc.gameSettings.anaglyph && !McplusIso.active;
+    }
+
+    /** The world is being drawn and the fog pass is still to come. */
+    private static boolean deferring;
+    /** This frame's fog, noted instead of drawn; none in water and lava or when blind (those stay as they are). */
+    private static boolean noted;
+    private static float start, end;
+
+    static void beginWorld(Minecraft mc) {
+        noted = false;
+        deferring = smooth(mc) && (program != 0 || create());
+    }
+
+    /** EntityRenderer.setupFog has just set linear distance fog: take it over, so nothing is fogged until the pass. */
+    static void defer() {
+        if (deferring) {
+            start = GL11.glGetFloat(GL11.GL_FOG_START);
+            end = GL11.glGetFloat(GL11.GL_FOG_END);
+            noted = true;
+            GL11.glFogf(GL11.GL_FOG_START, 1.0E6F);
+            GL11.glFogf(GL11.GL_FOG_END, 2.0E6F);
+        }
+    }
+
+    static boolean deferred() {
+        return deferring && noted;
     }
 
     /** Right after the sky and the clouds drawn before the terrain: remember the depth (what to leave alone). */
@@ -82,20 +107,24 @@ public final class McplusSkyFog {
         haveSkyColor = true;
     }
 
+    private static boolean world(Minecraft mc) {
+        return mc.theWorld.provider.isSurfaceWorld() && mc.gameSettings.renderDistance < 2;
+    }
+
     /** After the terrain, entities and water: fade them by their real distance into the dusk-aware fog colour. */
     static void apply(Minecraft mc, float farPlane, float fogR, float fogG, float fogB, float partial) {
-        if (!haveSky || !smooth(mc)) {
-            return;
+        boolean ours = deferred();
+        deferring = false;
+        if (!haveSky || !ours || end <= start) {
+            haveSky = false;
+            haveSkyColor = false;
+            return; // in water or lava, or blind
         }
         haveSky = false;
-        if (GL11.glGetInteger(GL11.GL_FOG_MODE) != GL11.GL_LINEAR) {
-            return; // water and lava use another kind of fog
-        }
-        float start = GL11.glGetFloat(GL11.GL_FOG_START);
-        float end = GL11.glGetFloat(GL11.GL_FOG_END);
-        if (end < farPlane * 0.9F || end <= start) {
-            return; // blindness, void fog near bedrock: much nearer fog, leave it as it is
-        }
+        // the land fades into the sky's colours, but nearer fog (the Nether, the End, the void near bedrock) and
+        // short render distances, which have no sky, use the plain fog colour
+        boolean sky = haveSkyColor && world(mc);
+        float open = sky ? Math.max(0.0F, Math.min(1.0F, (end / farPlane - 0.5F) / 0.4F)) : 0.0F;
         MATRIX.clear();
         GL11.glGetFloat(GL11.GL_PROJECTION_MATRIX, MATRIX);
         float[] projM = new float[16];
@@ -139,7 +168,7 @@ public final class McplusSkyFog {
         // and by the land actually there: while far chunks are still arriving the fog pulls in to them, then
         // glides back out, so the last loaded water or land never stops half faded against the sky
         EntityLivingBase cam = mc.renderViewEntity;
-        float found = cam == null ? edge : Math.max(48.0F, mc.renderGlobal.mcplusLoadedEdge(cam.posX, cam.posZ));
+        float found = cam == null || open <= 0.0F ? edge : Math.max(48.0F, mc.renderGlobal.mcplusLoadedEdge(cam.posX, cam.posZ));
         long now = System.nanoTime();
         float dt = lastEdgeNanos == 0L ? 1.0F : Math.min(1.0F, (now - lastEdgeNanos) / 1.0E9F);
         lastEdgeNanos = now;
@@ -152,23 +181,22 @@ public final class McplusSkyFog {
         edge = shownEdge;
         GL20.glUniform2f(uRange2, start * edge / end, edge);
         float reach = McplusOptions.cloudChunks() * 16.0F; // the clouds' own fog (EntityRenderer.renderCloudsCheck)
-        if (reach > farPlane) {
+        if (reach > farPlane && open > 0.0F) {
             GL20.glUniform2f(uCloudRange, reach * McplusOptions.fogStart(), reach);
         } else {
             GL20.glUniform2f(uCloudRange, start, end);
         }
         GL20.glUniform3f(uFog, fogR, fogG, fogB);
-        GL20.glUniform2f(uRange, start, end);
         GL20.glUniform3f(uSun, mv[0] * sunX, mv[1] * sunX, mv[2] * sunX); // view-space direction of world (sunX, 0, 0)
         GL20.glUniform3f(uUp, mv[4], mv[5], mv[6]);                      // and of world up
-        GL20.glUniform1f(uUseSky, haveSkyColor ? 1.0F : 0.0F);
+        GL20.glUniform1f(uUseSky, open);
         if (DEBUG && ++debugFrames % 400 == 0) {
             dump(skyTex, "skyfog-" + debugFrames / 400 + "-sky" + (haveSkyColor ? "" : "-none") + ".png");
             dump(sceneTex, "skyfog-" + debugFrames / 400 + "-scene.png");
         }
         haveSkyColor = false;
-        if (sunset != null) {
-            GL20.glUniform4f(uGlow, sunset[0] * rain, sunset[1] * rain, sunset[2] * rain, sunset[3]);
+        if (sunset != null && world(mc)) {
+            GL20.glUniform4f(uGlow, sunset[0] * rain, sunset[1] * rain, sunset[2] * rain, sunset[3] * open);
         } else {
             GL20.glUniform4f(uGlow, 0.0F, 0.0F, 0.0F, 0.0F);
         }
@@ -286,7 +314,7 @@ public final class McplusSkyFog {
         program = McplusShaders.program(McplusShaders.FULLSCREEN_VS,
             "uniform sampler2D scene; uniform sampler2D depth; uniform sampler2D skyDepth; uniform sampler2D skyCol;\n"
             + "uniform float useSky;\n"
-            + "uniform mat4 invProj; uniform mat4 proj; uniform vec3 fogCol; uniform vec2 range; uniform vec2 range2; uniform vec2 cloudRange;\n"
+            + "uniform mat4 invProj; uniform mat4 proj; uniform vec3 fogCol; uniform vec2 range2; uniform vec2 cloudRange;\n"
             + "uniform vec3 sunDir; uniform vec3 upDir; uniform vec4 glow;\n"
             + "const float LOW = 0.06;\n" // below this height (about 3.4 degrees) the sky copy is not the real sky
             // The sky in direction dir. Near and under the horizon the sky copy shows vanilla's background and lower
@@ -296,9 +324,9 @@ public final class McplusSkyFog {
             + "  float h = clamp(dot(dir, sunDir), 0.0, 1.0);\n"
             + "  float g = glow.a * h * h * (3.0 - 2.0 * h) * clamp(1.0 - abs(dot(dir, upDir)) * 2.5, 0.0, 1.0);\n"
             + "  vec3 guess = mix(fogCol, glow.rgb, g);\n"
-            + "  if (useSky < 0.5) return guess;\n"
+            + "  if (useSky <= 0.0) return guess;\n"
             + "  float e = dot(dir, upDir);\n"
-            + "  if (e >= LOW) return texture2D(skyCol, uv).rgb;\n"
+            + "  if (e >= LOW) return mix(guess, texture2D(skyCol, uv).rgb, useSky);\n"
             + "  vec3 hz = dir - e * upDir;\n"
             + "  float l = length(hz);\n"
             + "  if (l < 0.001) return guess;\n"
@@ -306,7 +334,7 @@ public final class McplusSkyFog {
             + "  vec4 c = proj * vec4(s * 100.0, 1.0);\n"
             + "  if (c.w <= 0.0) return guess;\n"
             + "  vec2 su = clamp(c.xy / c.w * 0.5 + 0.5, vec2(0.001), vec2(0.999));\n"
-            + "  return texture2D(skyCol, su).rgb;\n"
+            + "  return mix(guess, texture2D(skyCol, su).rgb, useSky);\n"
             + "}\n"
             + "void main() {\n"
             + "  vec2 uv = gl_TexCoord[0].st;\n"
@@ -315,10 +343,9 @@ public final class McplusSkyFog {
             + "  vec4 v = invProj * vec4(uv * 2.0 - 1.0, d * 2.0 - 1.0, 1.0);\n"
             + "  vec3 p = v.xyz / v.w;\n"
             + "  vec3 dir = normalize(p);\n"
-            + "  vec2 vr = range;\n" // vanilla's fog on this pixel
             + "  vec2 ours = range2;\n"
             + "  if (d >= texture2D(skyDepth, uv).r) {\n" // nothing drawn here since the sky and clouds
-            + "    if (d < 1.0) { vr = cloudRange; ours = cloudRange; }\n" // a cloud: fade it into the sky too
+            + "    if (d < 1.0) ours = cloudRange;\n" // a cloud: fade it into the sky too
             + "    else {\n"
             + "    if (useSky < 0.5 || dot(dir, upDir) >= LOW) discard;\n" // real sky
             // empty space low down: the sky band, keeping the sun, moon and stars drawn on top since the copy
@@ -327,13 +354,10 @@ public final class McplusSkyFog {
             + "    return;\n"
             + "    }\n"
             + "  }\n"
-            + "  float fp = clamp((-p.z - vr.x) / (vr.y - vr.x), 0.0, 1.0);\n" // vanilla's fog (distance ahead)
             + "  float fr = clamp((length(p) - ours.x) / (ours.y - ours.x), 0.0, 1.0);\n" // the real distance
-            + "  fr = fr * fr * (3.0 - 2.0 * fr);\n" // eased, so the last stretch fades softly
-            + "  fr = max(fr, fp);\n"
+            + "  fr = max(fr, fr * fr * (3.0 - 2.0 * fr));\n" // eased, so the last stretch fades softly
             + "  if (fr <= 0.0) discard;\n"
-            + "  float k = fp < 0.999 ? (1.0 - fr) / (1.0 - fp) : 0.0;\n"
-            + "  vec3 o = (c - fp * fogCol) * k + skyAt(dir, uv) * fr;\n"
+            + "  vec3 o = mix(c, skyAt(dir, uv), fr);\n"
             + "  gl_FragColor = vec4(clamp(o, 0.0, 1.0), 1.0);\n"
             + "}", "Smooth fog");
         if (program == 0) {
@@ -349,7 +373,6 @@ public final class McplusSkyFog {
         uRange2 = GL20.glGetUniformLocation(program, "range2");
         uCloudRange = GL20.glGetUniformLocation(program, "cloudRange");
         uFog = GL20.glGetUniformLocation(program, "fogCol");
-        uRange = GL20.glGetUniformLocation(program, "range");
         uSun = GL20.glGetUniformLocation(program, "sunDir");
         uUp = GL20.glGetUniformLocation(program, "upDir");
         uGlow = GL20.glGetUniformLocation(program, "glow");

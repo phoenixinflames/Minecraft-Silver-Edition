@@ -39,11 +39,23 @@ public class McplusBetaChunkManager extends WorldChunkManager {
     double[] temperature;
     double[] rainfall;
 
-    final long mcplusSeed;
+    final long betaSeed;
+    /** Diverse Biomes (one region per Beta biome), or null. */
+    final McplusDiverse betaDiverse;
+    /** The warmth and wetness that give each Beta biome (by number) in Beta's table, for Diverse Biomes. */
+    private static final double[] REGION_TEMP = {1.0, 0.6, 1.0, 0.8, 0.8, 0.8, 0.4, 1.0, 1.0, 0.05, 0.3};
+    private static final double[] REGION_RAIN = {1.0, 1.0, 0.7, 0.8, 0.1, 0.35, 0.8, 0.05, 0.3, 0.3, 0.3};
+
+    static final boolean[] REGION_COLD = {false, false, false, false, false, false, true, false, false, true, true};
 
     public McplusBetaChunkManager(long seed) {
+        this(seed, null);
+    }
+
+    public McplusBetaChunkManager(long seed, McplusDiverse diverse) {
         super();
-        this.mcplusSeed = seed;
+        this.betaDiverse = diverse;
+        this.betaSeed = seed;
         this.tempNoise = new McplusBetaNoise.SimplexOctaves(new Random(seed * 9871L), 4);
         this.rainNoise = new McplusBetaNoise.SimplexOctaves(new Random(seed * 39811L), 4);
         this.detailNoise = new McplusBetaNoise.SimplexOctaves(new Random(seed * 543321L), 2);
@@ -113,6 +125,25 @@ public class McplusBetaChunkManager extends WorldChunkManager {
             this.temperature[i] = t;
             this.rainfall[i] = r;
             out[i] = LOOKUP[(int) (t * 63.0) + (int) (r * 63.0) * 64];
+        }
+        if (this.betaDiverse != null) {
+            for (int i = 0; i < w; i++) {
+                for (int k = 0; k < d; k++) {
+                    int n = i * d + k;
+                    double past = -this.betaDiverse.landDepth(x + i, z + k);
+                    if (this.betaDiverse.inside(x + i, z + k) || past < 56.0) {
+                        int region = this.betaDiverse.biomeIndexAt(x + i, z + k);
+                        this.temperature[n] = REGION_TEMP[region];
+                        this.rainfall[n] = REGION_RAIN[region];
+                        out[n] = region;
+                    }
+                    // round the island the sea is open: a cold region's ice frays out, and none starts further off
+                    if (past > 0.0 && this.temperature[n] < 0.51 && (past >= 56.0 || !this.betaDiverse.floe(x + i, z + k, past, REGION_COLD))) {
+                        this.temperature[n] = 0.6;
+                        out[n] = betaBiome(0.6F, (float) this.rainfall[n]);
+                    }
+                }
+            }
         }
         return out;
     }

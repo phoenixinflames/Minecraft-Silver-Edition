@@ -1,6 +1,6 @@
 --- a/src/net/minecraft/src/SoundManager.java
 +++ b/src/net/minecraft/src/SoundManager.java
-@@ -19,9 +19,22 @@
+@@ -19,9 +19,24 @@
      private static final String[] field_130084_a = new String[]{"ogg"};
      private SoundSystem sndSystem;
      private boolean loaded;
@@ -19,20 +19,25 @@
 +     * sounds/music/game/nether/*.ogg and end/end.ogg; 1.7 started playing them). The overworld tracks played there.
 +     */
 +    private final SoundPool mcplusNetherMusic, mcplusEndMusic;
++    /** mcplus: the creative tracks, the added tracks (any mode) and the added creative-only ones. */
++    private final SoundPool mcplusCreativeMusic, mcplusNewMusic, mcplusCreativeNew;
 +    private int mcplusMusicDimension;
      private int latestSoundID;
      private final GameSettings options;
      private final File fileAssets;
-@@ -36,6 +49,8 @@
+@@ -36,6 +51,11 @@
          this.soundPoolSounds = new SoundPool(var1, "sound", true);
          this.soundPoolStreaming = new SoundPool(var1, "records", false);
          this.soundPoolMusic = new SoundPool(var1, "music", true);
 +        this.mcplusNetherMusic = new SoundPool(var1, "sounds/music/game/nether", true);
 +        this.mcplusEndMusic = new SoundPool(var1, "sounds/music/game/end", true);
++        this.mcplusCreativeMusic = new SoundPool(var1, "sounds/music/game/creative", true);
++        this.mcplusNewMusic = new SoundPool(var1, "sounds/music/game/new", true);
++        this.mcplusCreativeNew = new SoundPool(var1, "sounds/music/game/creative_new", true);
  
          try {
              SoundSystemConfig.addLibrary(LibraryLWJGLOpenAL.class);
-@@ -51,10 +66,111 @@
+@@ -51,16 +71,127 @@
  
      @Override
      public void onResourceManagerReload(ResourceManager var1) {
@@ -60,6 +65,9 @@
 +        this.soundPoolMusic.mcplusClear();
 +        this.mcplusNetherMusic.mcplusClear();
 +        this.mcplusEndMusic.mcplusClear();
++        this.mcplusCreativeMusic.mcplusClear();
++        this.mcplusNewMusic.mcplusClear();
++        this.mcplusCreativeNew.mcplusClear();
 +        this.loadSounds();
 +        int added = 0;
 +        int events = 0;
@@ -144,26 +152,37 @@
  
      private void loadSounds() {
          if (this.fileAssets.isDirectory()) {
-@@ -62,6 +178,7 @@
+             for (File var3 : FileUtils.listFiles(this.fileAssets, field_130084_a, true)) {
                  this.loadSoundFile(var3);
              }
-         }
++        }
 +        McplusUiSound.register(this); // mcplus: console menu sounds (in the jar)
++        for (String n : new String[] {"beginning.ogg", "excuse.ogg", "kyoto.ogg", "equinoxe.ogg"}) {
++            this.mcplusNewMusic.addSound(n); // the added tracks ship in the jar (volume matched to the game's own)
++        }
++        for (String n : new String[] {"chris.ogg", "door.ogg", "flake.ogg"}) {
++            this.mcplusCreativeNew.addSound(n);
+         }
      }
  
-     private void loadSoundFile(File var1) {
-@@ -76,6 +193,10 @@
+@@ -76,6 +207,16 @@
                  this.addStreaming(var2);
              } else if ("music".equalsIgnoreCase(var4)) {
                  this.addMusic(var2);
 +            } else if ("sounds".equalsIgnoreCase(var4) && var2.startsWith("music/game/nether/")) {
 +                this.mcplusNetherMusic.addSound(var2.substring("music/game/nether/".length()));
++            } else if ("sounds".equalsIgnoreCase(var4) && var2.startsWith("music/game/creative/")) {
++                this.mcplusCreativeMusic.addSound(var2.substring("music/game/creative/".length()));
++            } else if ("sounds".equalsIgnoreCase(var4) && var2.startsWith("music/game/new/")) {
++                this.mcplusNewMusic.addSound(var2.substring("music/game/new/".length()));
++            } else if ("sounds".equalsIgnoreCase(var4) && var2.startsWith("music/game/creative_new/")) {
++                this.mcplusCreativeNew.addSound(var2.substring("music/game/creative_new/".length()));
 +            } else if ("sounds".equalsIgnoreCase(var4) && var2.equals("music/game/end/end.ogg")) {
 +                this.mcplusEndMusic.addSound("end.ogg");
              }
          }
      }
-@@ -89,7 +210,9 @@
+@@ -89,7 +230,9 @@
              this.options.saveOptions();
  
              try {
@@ -174,7 +193,7 @@
                  this.options.soundVolume = var1;
                  this.options.musicVolume = var2;
              } catch (RuntimeException var4) {
-@@ -105,13 +228,12 @@
+@@ -105,13 +248,12 @@
  
      public void onSoundOptionsChanged() {
          if (this.loaded) {
@@ -190,11 +209,11 @@
 +            // mcplus: MC-29321 jukebox records start at the Sound volume; keep following it instead of
 +            // jumping to the Music volume whenever an option changes
 +            // (muted, not stopped: turning the volume back up carries on with the record)
-+            this.sndSystem.setVolume("streaming", 0.5F * this.options.soundVolume);
++            this.sndSystem.setVolume("streaming", 0.5F * this.options.soundVolume * McplusOptions.volRecords);
          }
      }
  
-@@ -134,15 +256,93 @@
+@@ -134,15 +276,159 @@
          this.soundPoolMusic.addSound(var1);
      }
  
@@ -230,6 +249,7 @@
 +     * wait (by Music Frequency) runs from the start.
 +     */
 +    public void mcplusMenuMusic(boolean inMenu) {
++        McplusSounds.tick(this);
 +        if (inMenu != this.mcplusInMenu) {
 +            this.mcplusInMenu = inMenu;
 +            if (this.loaded) {
@@ -238,13 +258,20 @@
 +            this.ticksBeforeMusic = inMenu ? 0 : Math.min(this.rand.nextInt(12000), mcplusMusicDelay()); // in game: first track within 10 min, as vanilla
 +            this.mcplusMenuWait = 0;
 +        }
++        if (inMenu && !McplusOptions.menuMusic) {
++            if (this.loaded && this.sndSystem.playing("BgMusic")) {
++                this.sndSystem.stop("BgMusic");
++            }
++            return;
++        }
 +        if (!inMenu || !this.loaded || this.options.musicVolume == 0.0F) {
 +            return;
 +        }
 +        if (this.mcplusMenuWait > 0) {
 +            this.mcplusMenuWait--; // a track just started: give it time to report itself as playing
 +        } else if (!this.sndSystem.playing("BgMusic") && !this.sndSystem.playing("streaming")) {
-+            SoundPoolEntry e = this.soundPoolMusic.getRandomSound();
++            java.util.List<SoundPoolEntry> own = mcplusMashup(this.soundPoolMusic);
++            SoundPoolEntry e = own.isEmpty() ? this.soundPoolMusic.getRandomSound() : own.get(this.rand.nextInt(own.size()));
 +            if (e != null) {
 +                this.sndSystem.backgroundMusic("BgMusic", e.getSoundUrl(), e.getSoundName(), false);
 +                this.sndSystem.setVolume("BgMusic", this.options.musicVolume);
@@ -254,15 +281,73 @@
 +        }
 +    }
 +
++    /** mcplus: the tracks of a mash-up pack (Downloadable Content) in this pool; empty without one. */
++    private static java.util.List<SoundPoolEntry> mcplusMashup(SoundPool p) {
++        java.util.List<SoundPoolEntry> l = new java.util.ArrayList<SoundPoolEntry>();
++        for (SoundPoolEntry e : p.mcplusAll()) {
++            if (e.getSoundName().startsWith(McplusModernPack.MASHUP)) {
++                l.add(e);
++            }
++        }
++        return l;
++    }
++
 +    /** mcplus: the music for a dimension (the overworld's where a dimension has none). */
 +    private SoundPool mcplusMusicFor(int dimension) {
 +        SoundPool p = dimension == -1 ? this.mcplusNetherMusic : dimension == 1 ? this.mcplusEndMusic : this.soundPoolMusic;
 +        return p.getRandomSound() != null ? p : this.soundPoolMusic;
 +    }
 +
++    /**
++     * mcplus: a track for the game. In the Overworld: the usual tracks, the added ones (New Music), and the creative
++     * ones (only in creative mode with Gamemode Music; the added creative-only ones also need New Music).
++     */
++    private final java.util.List<String> mcplusRecent = new java.util.ArrayList<String>();
++
++    private SoundPoolEntry mcplusMusicPick(int dimension) {
++        SoundPool p = this.mcplusMusicFor(dimension);
++        java.util.List<SoundPoolEntry> own = mcplusMashup(p);
++        if (p != this.soundPoolMusic) {
++            return own.isEmpty() ? p.getRandomSound() : own.get(this.rand.nextInt(own.size()));
++        }
++        Minecraft mc = Minecraft.getMinecraft();
++        boolean creative = mc != null && mc.playerController != null && mc.playerController.isInCreativeMode();
++        java.util.List<SoundPoolEntry> all = new java.util.ArrayList<SoundPoolEntry>(this.soundPoolMusic.mcplusAll());
++        if (!own.isEmpty()) {
++            all = own; // the pack's music instead of the game's
++        } else if (McplusOptions.newMusic) {
++            all.addAll(this.mcplusNewMusic.mcplusAll());
++        }
++        if (own.isEmpty() && (creative || !McplusOptions.gamemodeMusic)) {
++            all.addAll(this.mcplusCreativeMusic.mcplusAll());
++            if (McplusOptions.newMusic) {
++                all.addAll(this.mcplusCreativeNew.mcplusAll());
++            }
++        }
++        if (all.isEmpty()) {
++            return null;
++        }
++        // no track again until about half of the others have played (the list is longer with New Music)
++        java.util.List<SoundPoolEntry> fresh = new java.util.ArrayList<SoundPoolEntry>();
++        for (SoundPoolEntry e : all) {
++            if (!this.mcplusRecent.contains(e.getSoundName())) {
++                fresh.add(e);
++            }
++        }
++        if (fresh.isEmpty()) {
++            fresh = all;
++        }
++        SoundPoolEntry pick = fresh.get(this.rand.nextInt(fresh.size()));
++        this.mcplusRecent.add(pick.getSoundName());
++        while (this.mcplusRecent.size() > Math.max(1, all.size() / 2)) {
++            this.mcplusRecent.remove(0);
++        }
++        return pick;
++    }
++
 +    /** mcplus self-test: a track that would play in this dimension. */
 +    String mcplusMusicSample(int dimension) {
-+        SoundPoolEntry e = this.mcplusMusicFor(dimension).getRandomSound();
++        SoundPoolEntry e = this.mcplusMusicPick(dimension);
 +        return e == null ? "none" : e.getSoundName();
 +    }
 +
@@ -284,14 +369,14 @@
                      this.ticksBeforeMusic--;
                  } else {
 -                    SoundPoolEntry var1 = this.soundPoolMusic.getRandomSound();
-+                    SoundPoolEntry var1 = this.mcplusMusicFor(this.mcplusMusicDimension).getRandomSound();
++                    SoundPoolEntry var1 = this.mcplusMusicPick(this.mcplusMusicDimension);
                      if (var1 != null) {
 -                        this.ticksBeforeMusic = this.rand.nextInt(12000) + 12000;
 +                        this.ticksBeforeMusic = mcplusMusicDelay();
                          this.sndSystem.backgroundMusic("BgMusic", var1.getSoundUrl(), var1.getSoundName(), false);
                          this.sndSystem.setVolume("BgMusic", this.options.musicVolume);
                          this.sndSystem.play("BgMusic");
-@@ -168,6 +368,7 @@
+@@ -168,6 +454,7 @@
              float var17 = 1.0F;
              float var18 = 0.0F;
              this.sndSystem.setListenerPosition((float)var5, (float)var7, (float)var9);
@@ -299,10 +384,64 @@
              this.sndSystem.setListenerOrientation(var13, var14, var15, var16, var17, var18);
          }
      }
-@@ -321,18 +522,28 @@
+@@ -197,7 +484,7 @@
+                     }
+ 
+                     this.sndSystem.newStreamingSource(true, var5, var6.getSoundUrl(), var6.getSoundName(), false, var2, var3, var4, 2, 64.0F);
+-                    this.sndSystem.setVolume(var5, 0.5F * this.options.soundVolume);
++                    this.sndSystem.setVolume(var5, 0.5F * this.options.soundVolume * McplusOptions.volRecords);
+                     this.sndSystem.play(var5);
+                 }
+             }
+@@ -246,7 +533,7 @@
+         if (var1 != null && this.loaded && this.options.soundVolume != 0.0F) {
+             String var3 = "entity_" + var1.entityId;
+             if (this.sndSystem.playing(var3)) {
+-                this.sndSystem.setVolume(var3, var2 * this.options.soundVolume);
++                this.sndSystem.setVolume(var3, var2 * this.options.soundVolume * McplusOptions.volBlocks); // mcplus: only minecarts use these
+             }
          }
      }
+@@ -288,7 +575,7 @@
+                             var3 = 1.0F;
+                         }
  
+-                        this.sndSystem.setVolume(var6, var3 * this.options.soundVolume);
++                        this.sndSystem.setVolume(var6, var3 * this.options.soundVolume * McplusOptions.volBlocks);
+                         this.sndSystem.setVelocity(var6, (float)var2.motionX, (float)var2.motionY, (float)var2.motionZ);
+                         this.sndSystem.play(var6);
+                         this.playingSounds.add(var6);
+@@ -299,9 +586,10 @@
+     }
+ 
+     public void playSound(String var1, float var2, float var3, float var4, float var5, float var6) {
+-        if (this.loaded && this.options.soundVolume != 0.0F) {
++        float mcplusVol = McplusSounds.volume(var1);
++        if (this.loaded && this.options.soundVolume != 0.0F && mcplusVol > 0.0F) {
+             SoundPoolEntry var7 = this.soundPoolSounds.getRandomSoundFromSoundPool(var1);
+-            if (var7 != null && var5 > 0.0F) {
++            if (var7 != null && var5 > 0.0F && !var7.mcplusEmpty()) {
+                 this.latestSoundID = (this.latestSoundID + 1) % 256;
+                 String var8 = "sound_" + this.latestSoundID;
+                 float var9 = 16.0F;
+@@ -309,32 +597,60 @@
+                     var9 *= var5;
+                 }
+ 
++                this.sndSystem.removeSource(var8); // mcplus: if the file can't be read, play() played the last sound that had this name
+                 this.sndSystem.newSource(var5 > 1.0F, var8, var7.getSoundUrl(), var7.getSoundName(), false, var2, var3, var4, 2, var9);
+                 if (var5 > 1.0F) {
+                     var5 = 1.0F;
+                 }
+ 
+                 this.sndSystem.setPitch(var8, var6);
+-                this.sndSystem.setVolume(var8, var5 * this.options.soundVolume);
++                this.sndSystem.setVolume(var8, var5 * this.options.soundVolume * mcplusVol);
+                 this.sndSystem.play(var8);
+             }
++        }
++    }
++
 +    /** mcplus: self-test, a sound name is known. */
 +    boolean mcplusHas(String name) {
 +        return this.soundPoolSounds.getRandomSoundFromSoundPool(name) != null;
@@ -311,14 +450,32 @@
 +    /** mcplus: where the listener is (menu sounds are played there). */
 +    private float[] mcplusEar = new float[3];
 +
++    /** mcplus: a short sound at the listener, as loud as its kind is set (Sound Settings). */
++    void mcplusSample(String name) {
++        this.playSoundFX(name, 1.0F, 1.0F);
++    }
++
++    /** mcplus: everything louder or quieter (Mute in Background). */
++    void mcplusMaster(float v) {
++        if (this.loaded) {
++            this.sndSystem.setMasterVolume(v);
+         }
+     }
+ 
      public void playSoundFX(String var1, float var2, float var3) {
          if (this.loaded && this.options.soundVolume != 0.0F) {
++            float mcplusVol = McplusSounds.screenVolume(var1);
++            if (mcplusVol <= 0.0F) {
++                return;
++            }
 +            var1 = McplusUiSound.click(var1); // mcplus: console press sound when on
              SoundPoolEntry var4 = this.soundPoolSounds.getRandomSoundFromSoundPool(var1);
-             if (var4 != null && var2 > 0.0F) {
+-            if (var4 != null && var2 > 0.0F) {
++            if (var4 != null && var2 > 0.0F && !var4.mcplusEmpty()) {
                  this.latestSoundID = (this.latestSoundID + 1) % 256;
                  String var5 = "sound_" + this.latestSoundID;
 -                this.sndSystem.newSource(false, var5, var4.getSoundUrl(), var4.getSoundName(), false, 0.0F, 0.0F, 0.0F, 0, 0.0F);
++                this.sndSystem.removeSource(var5);
 +                // mcplus: at the listener, so it's in both ears (at 0,0,0 a one-channel sound came from that side)
 +                this.sndSystem.newSource(false, var5, var4.getSoundUrl(), var4.getSoundName(), false, this.mcplusEar[0], this.mcplusEar[1], this.mcplusEar[2], 0, 0.0F);
                  if (var2 > 1.0F) {
@@ -328,9 +485,12 @@
 -                var2 *= 0.25F;
 +                var2 *= var1.startsWith("mcplus.") ? 0.4F : 0.25F; // mcplus: console menu sounds a bit louder than the click
                  this.sndSystem.setPitch(var5, var3);
-                 this.sndSystem.setVolume(var5, var2 * this.options.soundVolume);
+-                this.sndSystem.setVolume(var5, var2 * this.options.soundVolume);
++                this.sndSystem.setVolume(var5, var2 * this.options.soundVolume * mcplusVol);
                  this.sndSystem.play(var5);
-@@ -373,6 +584,9 @@
+             }
+         }
+@@ -373,6 +689,9 @@
  
      // $VF: synthetic method
      static SoundSystem func_130080_a(SoundManager var0, SoundSystem var1) {

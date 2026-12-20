@@ -1,6 +1,14 @@
 --- a/src/net/minecraft/src/RenderGlobal.java
 +++ b/src/net/minecraft/src/RenderGlobal.java
-@@ -67,8 +67,8 @@
+@@ -57,7 +57,6 @@
+     private int renderersSkippingRenderPass;
+     private int dummyRenderInt;
+     private int worldRenderersCheckIndex;
+-    private List glRenderLists = new ArrayList();
+     private RenderList[] allRenderLists = new RenderList[]{new RenderList(), new RenderList(), new RenderList(), new RenderList()};
+     double prevSortX = -9999.0;
+     double prevSortY = -9999.0;
+@@ -67,8 +66,8 @@
      public RenderGlobal(Minecraft var1) {
          this.mc = var1;
          this.renderEngine = var1.getTextureManager();
@@ -11,7 +19,7 @@
          this.glRenderListBase = GLAllocation.generateDisplayLists(var2 * var2 * var3 * 3);
          this.occlusionEnabled = OpenGlCapsChecker.checkARBOcclusion();
          if (this.occlusionEnabled) {
-@@ -181,6 +181,7 @@
+@@ -181,6 +180,7 @@
          this.prevSortX = -9999.0;
          this.prevSortY = -9999.0;
          this.prevSortZ = -9999.0;
@@ -19,10 +27,27 @@
          RenderManager.instance.set(var1);
          this.theWorld = var1;
          this.globalRenderBlocks = new RenderBlocks(var1);
-@@ -191,26 +192,29 @@
+@@ -190,27 +190,46 @@
+         }
      }
  
++    /** mcplus: with this draw distance the bigger grid left by isometric screenshots stays (making it again drops every chunk's mesh). */
++    int mcplusKeepFor = -1;
++
++    int mcplusGridRadius() {
++        return this.renderDistance;
++    }
++
++    /** mcplus: makes every section with blocks from this height up again; the old ones are shown until then. */
++    void mcplusRemakeAbove(int y) {
++        int[] g = this.mcplusGridChunks();
++        if (g != null) {
++            this.markBlocksForUpdate(g[0] << 4, Math.max(0, y), g[1] << 4, (g[2] << 4) + 15, 255, (g[3] << 4) + 15);
++        }
++    }
++
      public void loadRenderers() {
++        this.mcplusKeepFor = -1;
 +        McplusChunkFade.holdFades(); // mcplus: the first view appears at once
 +        McplusChunkBuilder.cancelAll(); // mcplus: results for the old renderers are dropped
 +        McplusChunkFade.reset(); // mcplus: the new renderers get the original display lists back
@@ -55,7 +80,7 @@
              int var3 = 0;
              this.minBlockX = 0;
              this.minBlockY = 0;
-@@ -220,10 +224,16 @@
+@@ -220,10 +239,16 @@
              this.maxBlockZ = this.renderChunksDeep;
  
              for (int var4 = 0; var4 < this.worldRenderersToUpdate.size(); var4++) {
@@ -73,7 +98,7 @@
              this.tileEntities.clear();
  
              for (int var8 = 0; var8 < this.renderChunksWide; var8++) {
-@@ -253,6 +263,7 @@
+@@ -253,11 +278,12 @@
                  }
              }
  
@@ -81,7 +106,13 @@
              if (this.theWorld != null) {
                  EntityLivingBase var9 = this.mc.renderViewEntity;
                  if (var9 != null) {
-@@ -295,6 +306,8 @@
+                     this.markRenderersForNewPosition(MathHelper.floor_double(var9.posX), MathHelper.floor_double(var9.posY), MathHelper.floor_double(var9.posZ));
+-                    Arrays.sort(this.sortedWorldRenderers, new EntitySorter(var9));
++                    McplusSectionOrder.sort(this.worldRenderers, this.sortedWorldRenderers, this.renderChunksWide, this.renderChunksTall, this.renderChunksDeep, var9); // mcplus
+                 }
+             }
+ 
+@@ -295,6 +321,8 @@
              this.theWorld.theProfiler.endStartSection("global");
              List var5 = this.theWorld.getLoadedEntityList();
              this.countEntitiesTotal = var5.size();
@@ -90,7 +121,7 @@
  
              for (int var6 = 0; var6 < this.theWorld.weatherEffects.size(); var6++) {
                  Entity var7 = (Entity)this.theWorld.weatherEffects.get(var6);
-@@ -309,7 +322,8 @@
+@@ -309,7 +337,8 @@
              for (int var11 = 0; var11 < var5.size(); var11++) {
                  Entity var13 = (Entity)var5.get(var11);
                  boolean var8 = var13.isInRangeToRenderVec3D(var1)
@@ -100,7 +131,15 @@
                  if (!var8 && var13 instanceof EntityLiving) {
                      EntityLiving var9 = (EntityLiving)var13;
                      if (var9.getLeashed() && var9.getLeashedToEntity() != null) {
-@@ -325,15 +339,20 @@
+@@ -319,21 +348,27 @@
+                 }
+ 
+                 if (var8
+-                    && (var13 != this.mc.renderViewEntity || this.mc.gameSettings.thirdPersonView != 0 || this.mc.renderViewEntity.isPlayerSleeping())
++                    && (var13 != this.mc.renderViewEntity || this.mc.gameSettings.thirdPersonView != 0) // mcplus: not from inside your own head in bed
++                    && !McplusSpectator.hides(var13)
+                     && this.theWorld.blockExists(MathHelper.floor_double(var13.posX), 0, MathHelper.floor_double(var13.posZ))) {
+                     this.countEntitiesRendered++;
                      RenderManager.instance.renderEntity(var13, var3);
                  }
              }
@@ -118,11 +157,21 @@
              }
  
              this.mc.entityRenderer.disableLightmap(var3);
-+            McplusBubbles.locate(var3); // mcplus: speech bubbles, drawn with the HUD
++            McplusBubbles.locate(var3); // mcplus: speech bubbles, drawn after the fog
              this.theWorld.theProfiler.endSection();
          }
      }
-@@ -430,8 +449,56 @@
+@@ -361,6 +396,9 @@
+             + ", I: "
+             + (this.countEntitiesTotal - this.countEntitiesHidden - this.countEntitiesRendered);
+     }
++
++    private int[] mcplusGridAt;
++    private WorldRenderer[] mcplusGridOf;
+ 
+     private void markRenderersForNewPosition(int var1, int var2, int var3) {
+         var1 -= 8;
+@@ -430,18 +468,67 @@
          }
      }
  
@@ -179,16 +228,34 @@
  
          for (int var5 = 0; var5 < 10; var5++) {
              this.worldRenderersCheckIndex = (this.worldRenderersCheckIndex + 1) % this.worldRenderers.length;
-@@ -441,7 +508,7 @@
+             WorldRenderer var6 = this.worldRenderers[this.worldRenderersCheckIndex];
+-            if (var6.needsUpdate && !this.worldRenderersToUpdate.contains(var6)) {
++            // mcplus: searching a list of tens of thousands took up to 250 ms a frame; the ranking drops what is in it twice
++            if (var6.needsUpdate && (McplusChunkBuilder.enabled() ? var6.mcplusRankStamp != this.mcplusRankStamp : !this.worldRenderersToUpdate.contains(var6))) {
+                 this.worldRenderersToUpdate.add(var6);
              }
          }
  
 -        if (this.mc.gameSettings.renderDistance != this.renderDistance) {
-+        if (this.mc.gameSettings.mcplusRenderChunks != this.renderDistance) {
++        if (this.mc.gameSettings.mcplusRenderChunks != this.renderDistance && this.mc.gameSettings.mcplusRenderChunks != this.mcplusKeepFor) {
              this.loadRenderers();
          }
  
-@@ -469,8 +536,16 @@
+@@ -464,13 +551,28 @@
+             this.prevSortX = var1.posX;
+             this.prevSortY = var1.posY;
+             this.prevSortZ = var1.posZ;
+-            this.markRenderersForNewPosition(MathHelper.floor_double(var1.posX), MathHelper.floor_double(var1.posY), MathHelper.floor_double(var1.posZ));
+-            Arrays.sort(this.sortedWorldRenderers, new EntitySorter(var1));
++            // mcplus: the grid moves when the player passes the middle of a section, the order changes when they enter one
++            int bx = MathHelper.floor_double(var1.posX), by = MathHelper.floor_double(var1.posY), bz = MathHelper.floor_double(var1.posZ);
++            int[] at = {bx + 7 >> 4, bz + 7 >> 4, bx >> 4, by >> 4, bz >> 4};
++            if (this.mcplusGridOf != this.worldRenderers || !java.util.Arrays.equals(at, this.mcplusGridAt)) {
++                this.mcplusGridOf = this.worldRenderers;
++                this.mcplusGridAt = at;
++                this.markRenderersForNewPosition(bx, by, bz);
++                McplusSectionOrder.sort(this.worldRenderers, this.sortedWorldRenderers, this.renderChunksWide, this.renderChunksTall, this.renderChunksDeep, var1); // mcplus
++            }
          }
  
          RenderHelper.disableStandardItemLighting();
@@ -206,7 +273,7 @@
              int var18 = 0;
              int var19 = 16;
              this.checkOcclusionQueryResult(var18, var19);
-@@ -583,30 +658,187 @@
+@@ -583,75 +685,295 @@
          }
      }
  
@@ -352,13 +419,88 @@
 +        return this.worldRenderers;
 +    }
 +
++    /**
++     * mcplus: glass, after the solid blocks and mobs and before the water, blended. Cut out like leaves (1.6.4), far
++     * glass was a grid of holes on solid colour that crawled in wavy patterns; its smaller mipmaps are a faint tint,
++     * which needs blending. The water comes after it, so glass under water shows.
++     */
++    void mcplusGlass(EntityLivingBase view, double partial) {
++        GL11.glEnable(GL11.GL_BLEND);
++        GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
++        GL11.glEnable(GL11.GL_CULL_FACE);
++        GL11.glEnable(GL11.GL_ALPHA_TEST);
++        GL11.glAlphaFunc(GL11.GL_GREATER, 0.02F);
++        GL11.glDepthMask(true);
++        McplusMipmaps.smoothFar(true);
++        this.sortAndRender(view, 2, partial);
++        McplusMipmaps.smoothFar(false);
++        GL11.glAlphaFunc(GL11.GL_GREATER, 0.1F);
++        GL11.glDisable(GL11.GL_BLEND);
++    }
++
 +    private final java.util.List<WorldRenderer> mcplusFading = new java.util.ArrayList<WorldRenderer>();
 +
      private int renderSortedRenderers(int var1, int var2, int var3, double var4) {
-         this.glRenderLists.clear();
+-        this.glRenderLists.clear();
+-        int var6 = 0;
+-
+-        for (int var7 = var1; var7 < var2; var7++) {
+-            if (var3 == 0) {
+-                this.renderersLoaded++;
+-                if (this.sortedWorldRenderers[var7].skipRenderPass[var3]) {
+-                    this.renderersSkippingRenderPass++;
+-                } else if (!this.sortedWorldRenderers[var7].isInFrustum) {
+-                    this.renderersBeingClipped++;
+-                } else if (this.occlusionEnabled && !this.sortedWorldRenderers[var7].isVisible) {
+-                    this.renderersBeingOccluded++;
+-                } else {
+-                    this.renderersBeingRendered++;
+-                }
+-            }
+-
+-            if (!this.sortedWorldRenderers[var7].skipRenderPass[var3]
+-                && this.sortedWorldRenderers[var7].isInFrustum
+-                && (!this.occlusionEnabled || this.sortedWorldRenderers[var7].isVisible)) {
+-                int var8 = this.sortedWorldRenderers[var7].getGLCallListForPass(var3);
+-                if (var8 >= 0) {
+-                    this.glRenderLists.add(this.sortedWorldRenderers[var7]);
+-                    var6++;
+-                }
+-            }
+-        }
+-
 +        this.mcplusFading.clear();
++        // mcplus: each section goes straight to its render list (it was looked up twice a frame, through a second list)
+         EntityLivingBase var19 = this.mc.renderViewEntity;
+         double var20 = var19.lastTickPosX + (var19.posX - var19.lastTickPosX) * var4;
+         double var10 = var19.lastTickPosY + (var19.posY - var19.lastTickPosY) * var4;
+         double var12 = var19.lastTickPosZ + (var19.posZ - var19.lastTickPosZ) * var4;
++        McplusChunkVbo.camera(var20 + ActiveRenderInfo.objectX, var10 + ActiveRenderInfo.objectY, var12 + ActiveRenderInfo.objectZ);
+         int var14 = 0;
+-
++        RenderList mcplusLast = null;
+         for (int var15 = 0; var15 < this.allRenderLists.length; var15++) {
+             this.allRenderLists[var15].func_78421_b();
+         }
+ 
+-        for (int var21 = 0; var21 < this.glRenderLists.size(); var21++) {
+-            WorldRenderer var16 = (WorldRenderer)this.glRenderLists.get(var21);
+-            int var17 = -1;
+-
+-            for (int var18 = 0; var18 < var14; var18++) {
+-                if (this.allRenderLists[var18].func_78418_a(var16.posXMinus, var16.posYMinus, var16.posZMinus)) {
+-                    var17 = var18;
+-                }
+-            }
+-
+-            if (var17 < 0) {
+-                var17 = var14++;
+-                this.allRenderLists[var17].func_78422_a(var16.posXMinus, var16.posYMinus, var16.posZMinus, var20, var10, var12);
+-            }
+-
+-            this.allRenderLists[var17].func_78420_a(var16.getGLCallListForPass(var3));
 +        boolean mcplusGhosts = var1 == 0 && McplusChunkFade.hasGhosts(); // fading-out chunks: once per pass
-         int var6 = 0;
++        int var6 = 0;
 +        WorldRenderer[] mcplusSrc = this.sortedWorldRenderers;
 +        if (this.mcplusCulling()) {
 +            // mcplus: only the sections the cave culling walk reached, near to far
@@ -366,43 +508,48 @@
 +            var1 = 0;
 +            var2 = this.mcplusCuller.visibleCount;
 +        }
- 
-         for (int var7 = var1; var7 < var2; var7++) {
-             if (var3 == 0) {
-                 this.renderersLoaded++;
--                if (this.sortedWorldRenderers[var7].skipRenderPass[var3]) {
++
++        for (int var7 = var1; var7 < var2; var7++) {
++            if (var3 == 0) {
++                this.renderersLoaded++;
 +                if (mcplusSrc[var7].skipRenderPass[var3]) {
-                     this.renderersSkippingRenderPass++;
--                } else if (!this.sortedWorldRenderers[var7].isInFrustum) {
++                    this.renderersSkippingRenderPass++;
 +                } else if (!mcplusSrc[var7].isInFrustum) {
-                     this.renderersBeingClipped++;
--                } else if (this.occlusionEnabled && !this.sortedWorldRenderers[var7].isVisible) {
++                    this.renderersBeingClipped++;
 +                } else if (this.occlusionEnabled && !mcplusSrc[var7].isVisible) {
-                     this.renderersBeingOccluded++;
-                 } else {
-                     this.renderersBeingRendered++;
-                 }
-             }
- 
--            if (!this.sortedWorldRenderers[var7].skipRenderPass[var3]
--                && this.sortedWorldRenderers[var7].isInFrustum
--                && (!this.occlusionEnabled || this.sortedWorldRenderers[var7].isVisible)) {
--                int var8 = this.sortedWorldRenderers[var7].getGLCallListForPass(var3);
++                    this.renderersBeingOccluded++;
++                } else {
++                    this.renderersBeingRendered++;
++                }
++            }
++
 +            if (!mcplusSrc[var7].skipRenderPass[var3]
 +                && mcplusSrc[var7].isInFrustum
++                && (!McplusIso.active || McplusIso.inside(mcplusSrc[var7]))
 +                && (!this.occlusionEnabled || mcplusSrc[var7].isVisible)) {
 +                int var8 = mcplusSrc[var7].getGLCallListForPass(var3);
-                 if (var8 >= 0) {
--                    this.glRenderLists.add(this.sortedWorldRenderers[var7]);
++                if (var8 >= 0) {
 +                    if (mcplusSrc[var7].mcplusFade() < 1.0F) {
 +                        this.mcplusFading.add(mcplusSrc[var7]); // mcplus: drawn last, faded
 +                    } else {
-+                        this.glRenderLists.add(mcplusSrc[var7]);
++                        WorldRenderer var16 = mcplusSrc[var7];
++                        if (mcplusLast == null || !mcplusLast.func_78418_a(var16.posXMinus, var16.posYMinus, var16.posZMinus)) {
++                            mcplusLast = null;
++                            for (int var18 = 0; var18 < var14 && mcplusLast == null; var18++) {
++                                if (this.allRenderLists[var18].func_78418_a(var16.posXMinus, var16.posYMinus, var16.posZMinus)) {
++                                    mcplusLast = this.allRenderLists[var18];
++                                }
++                            }
++                            if (mcplusLast == null) {
++                                mcplusLast = this.allRenderLists[var14++];
++                                mcplusLast.func_78422_a(var16.posXMinus, var16.posYMinus, var16.posZMinus, var20, var10, var12);
++                            }
++                        }
++                        mcplusLast.func_78420_a(var8);
 +                    }
-                     var6++;
-                 }
-             }
-@@ -641,17 +873,64 @@
++                    var6++;
++                }
++            }
          }
  
          this.renderAllRenderLists(var3, var4);
@@ -469,7 +616,7 @@
      }
  
      public void updateClouds() {
-@@ -735,7 +1014,9 @@
+@@ -735,7 +1057,9 @@
              GL11.glDepthMask(false);
              GL11.glEnable(2912);
              GL11.glColor3f(var3, var4, var5);
@@ -480,7 +627,7 @@
              GL11.glDisable(2912);
              GL11.glDisable(3008);
              GL11.glEnable(3042);
-@@ -775,10 +1056,24 @@
+@@ -775,10 +1099,24 @@
                  }
  
                  var23.draw();
@@ -505,7 +652,7 @@
              GL11.glEnable(3553);
              GL11.glBlendFunc(770, 1);
              GL11.glPushMatrix();
-@@ -790,7 +1085,7 @@
+@@ -790,7 +1128,7 @@
              GL11.glTranslatef(var28, var29, var32);
              GL11.glRotatef(-90.0F, 0.0F, 1.0F, 0.0F);
              GL11.glRotatef(this.theWorld.getCelestialAngle(var1) * 360.0F, 1.0F, 0.0F, 0.0F);
@@ -514,7 +661,7 @@
              this.renderEngine.bindTexture(locationSunPng);
              var23.startDrawingQuads();
              var23.addVertexWithUV(-var35, 100.0, -var35, 0.0, 0.0);
-@@ -798,7 +1093,7 @@
+@@ -798,7 +1136,7 @@
              var23.addVertexWithUV(var35, 100.0, var35, 1.0, 1.0);
              var23.addVertexWithUV(-var35, 100.0, var35, 0.0, 1.0);
              var23.draw();
@@ -523,7 +670,7 @@
              this.renderEngine.bindTexture(locationMoonPhasesPng);
              int var39 = this.theWorld.getMoonPhase();
              int var41 = var39 % 4;
-@@ -815,7 +1110,7 @@
+@@ -815,7 +1153,7 @@
              var23.draw();
              GL11.glDisable(3553);
              float var20 = this.theWorld.getStarBrightness(var1) * var26;
@@ -532,7 +679,7 @@
                  GL11.glColor4f(var20, var20, var20, var20);
                  GL11.glCallList(this.starGLCallList);
              }
-@@ -868,24 +1163,94 @@
+@@ -868,24 +1206,94 @@
                  GL11.glColor3f(var3, var4, var5);
              }
  
@@ -633,7 +780,7 @@
                  Tessellator var5 = Tessellator.instance;
                  this.renderEngine.bindTexture(locationCloudsPng);
                  GL11.glEnable(3042);
-@@ -915,14 +1280,16 @@
+@@ -915,14 +1323,16 @@
                  float var20 = (float)(var13 * var24);
                  float var21 = (float)(var15 * var24);
                  var5.startDrawingQuads();
@@ -655,7 +802,16 @@
                      }
                  }
  
-@@ -976,10 +1343,198 @@
+@@ -937,6 +1347,8 @@
+     public boolean hasCloudFog(double var1, double var3, double var5, float var7) {
+         return false;
+     }
++
++    private long mcplusCloudBuilt;
+ 
+     public void renderCloudsFancy(float var1) {
+         GL11.glDisable(2884);
+@@ -976,10 +1388,203 @@
          float var22 = (float)(var8 - MathHelper.floor_double(var8));
          float var23 = (float)(var10 - MathHelper.floor_double(var10));
          byte var24 = 8;
@@ -700,7 +856,12 @@
 +        if (this.mcplusCloudList < 0) {
 +            this.mcplusCloudList = GLAllocation.generateDisplayLists(1);
 +        }
-+        if (!java.util.Arrays.equals(mcplusKey, this.mcplusCloudKey)) {
++        // while tiles fade (always, flying fast) a new list every frame was a tenth of the frame: 20 a second will do
++        int[] mcplusOld = this.mcplusCloudKey;
++        boolean mcplusMoved = mcplusOld == null || mcplusOld.length != mcplusKey.length || mcplusOld[0] != mcplusKey[0] || mcplusOld[1] != mcplusKey[1]
++            || mcplusOld[2] != mcplusKey[2] || mcplusOld[5] != mcplusKey[5];
++        if (mcplusMoved || mcplusNow - this.mcplusCloudBuilt >= 50L && !java.util.Arrays.equals(mcplusKey, mcplusOld)) {
++            this.mcplusCloudBuilt = mcplusNow;
 +            this.mcplusCloudKey = mcplusKey;
 +            float mcplusY0 = 0.0F;
 +            GL11.glNewList(this.mcplusCloudList, GL11.GL_COMPILE);
@@ -856,7 +1017,7 @@
          for (int var27 = 0; var27 < 2; var27++) {
              if (var27 == 0) {
                  GL11.glColorMask(false, false, false, false);
-@@ -992,155 +1547,271 @@
+@@ -992,155 +1597,269 @@
              } else {
                  GL11.glColorMask(true, true, true, true);
              }
@@ -1023,9 +1184,7 @@
 +
 +    /** mcplus: a chunk whose background build failed goes back in the queue. */
 +    void mcplusRequeue(WorldRenderer wr) {
-+        if (!this.worldRenderersToUpdate.contains(wr)) {
-+            this.worldRenderersToUpdate.add(wr);
-+        }
++        this.worldRenderersToUpdate.add(wr); // the ranking drops doubles
 +    }
 +
 +    private WorldRenderer[] mcplusFar = new WorldRenderer[0];
@@ -1270,7 +1429,7 @@
          byte var3 = 2;
          RenderSorter var4 = new RenderSorter(var1);
          WorldRenderer[] var5 = new WorldRenderer[var3];
-@@ -1368,7 +2039,29 @@
+@@ -1368,7 +2087,29 @@
          var2.draw();
      }
  
@@ -1300,7 +1459,7 @@
          int var7 = MathHelper.bucketInt(var1, 16);
          int var8 = MathHelper.bucketInt(var2, 16);
          int var9 = MathHelper.bucketInt(var3, 16);
-@@ -1421,10 +2114,16 @@
+@@ -1421,10 +2162,16 @@
      }
  
      public void clipRenderersByFrustum(ICamera var1, float var2) {
@@ -1317,7 +1476,7 @@
          }
  
          this.frustumCheckOffset++;
-@@ -1462,6 +2161,9 @@
+@@ -1462,6 +2209,9 @@
      }
  
      public EntityFX doSpawnParticle(String var1, double var2, double var4, double var6, double var8, double var10, double var12) {
@@ -1327,7 +1486,7 @@
          if (this.mc != null && this.mc.renderViewEntity != null && this.mc.effectRenderer != null) {
              int var14 = this.mc.gameSettings.particleSetting;
              if (var14 == 1 && this.theWorld.rand.nextInt(3) == 0) {
-@@ -1606,6 +2308,7 @@
+@@ -1606,6 +2356,7 @@
  
      public void deleteAllDisplayLists() {
          GLAllocation.deleteDisplayLists(this.glRenderListBase);

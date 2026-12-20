@@ -24,11 +24,14 @@ import net.minecraft.server.MinecraftServer;
  */
 final class McplusRoles {
     static final String CHANNEL = "MCPLUS|Roles";
+    /** Commands nobody has with cheats off, admins included. */
+    static final Set<String> CHEATS = new HashSet<String>(java.util.Arrays.asList("tp", "gamemode", "defaultgamemode", "spreadplayers", "ride"));
 
     /** What the server last told this client; only valid for the connection it came on. */
     private static NetClientHandler from;
     private static String host = "";
     private static boolean allCheats;
+    private static boolean cheats;
     private static Set<String> admins = new HashSet<String>();
 
     private McplusRoles() {}
@@ -126,6 +129,7 @@ final class McplusRoles {
             for (String n : ops) {
                 o.writeUTF(n);
             }
+            o.writeBoolean(m.mcplusCheats()); // versions before 1.10 don't look this far
         } catch (IOException e) {
             return;
         }
@@ -169,6 +173,7 @@ final class McplusRoles {
             for (int i = in.readShort(); i > 0; i--) {
                 ops.add(in.readUTF().toLowerCase());
             }
+            cheats = in.available() == 0 || in.readBoolean();
             host = hostName;
             allCheats = all;
             admins = ops;
@@ -192,8 +197,14 @@ final class McplusRoles {
         return known() && admins.contains(name.trim().toLowerCase());
     }
 
-    /** Whether this player may use commands (host, admin, or cheats for everyone). */
+    /** Whether cheats are on in the world being played (someone else's server: unknown, so yes). */
+    static boolean cheats() {
+        MinecraftServer s = hosted();
+        return s != null ? s.getConfigurationManager().mcplusCheats() : !known() || cheats;
+    }
+
+    /** Whether this player may use commands (host with cheats on, admin, or cheats for everyone). */
     static boolean mayUseCommands(String name) {
-        return known() && (allCheats || name.equalsIgnoreCase(host) || admin(name));
+        return known() && (allCheats || cheats && name.equalsIgnoreCase(host) || admin(name));
     }
 }

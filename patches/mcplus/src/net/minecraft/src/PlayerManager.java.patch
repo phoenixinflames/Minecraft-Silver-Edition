@@ -15,7 +15,7 @@
              throw new IllegalArgumentException("Too big view radius!");
          }
  
-@@ -26,11 +26,98 @@
+@@ -26,11 +26,103 @@
          this.theWorldServer = var1;
      }
  
@@ -43,6 +43,7 @@
 +    }
 +
 +    private void mcplusLoadQueued(long budgetNanos) {
++        this.theWorldServer.theChunkProviderServer.mcplusPool.tick();
 +        List<PlayerInstance> q = this.mcplusToLoad;
 +        if (q.isEmpty()) {
 +            return;
@@ -62,8 +63,7 @@
 +        if (n == 0) {
 +            return;
 +        }
-+        final double[] dist = new double[n];
-+        Integer[] order = new Integer[n];
++        long[] order = new long[n]; // distance (in quarter blocks, so it sorts as a whole number) and place in the list
 +        for (int i = 0; i < n; i++) {
 +            ChunkCoordIntPair c = PlayerInstance.getChunkLocation(q.get(i));
 +            double best = Double.MAX_VALUE;
@@ -73,21 +73,22 @@
 +                double dz = c.chunkZPos * 16 + 8 - p.posZ;
 +                best = Math.min(best, dx * dx + dz * dz);
 +            }
-+            dist[i] = best;
-+            order[i] = i;
++            order[i] = (long)Math.min(best * 4.0, 1.0E12) << 20 | i;
 +        }
-+        java.util.Arrays.sort(order, new java.util.Comparator<Integer>() {
-+            @Override
-+            public int compare(Integer a, Integer b) {
-+                return Double.compare(dist[a], dist[b]);
-+            }
-+        });
++        java.util.Arrays.sort(order);
++        // land that has to be made is made on other threads (McplusGenPool): here only what is ready gets loaded
++        ChunkProviderServer cp = this.theWorldServer.theChunkProviderServer;
 +        long end = System.nanoTime() + budgetNanos;
 +        boolean[] done = new boolean[n];
-+        for (int k = 0; k < n; k++) {
-+            int i = order[k];
++        int notReady = 0;
++        for (int k = 0; k < n && notReady < 96; k++) {
++            int i = (int)(order[k] & 0xFFFFFL);
 +            ChunkCoordIntPair c = PlayerInstance.getChunkLocation(q.get(i));
-+            this.theWorldServer.theChunkProviderServer.loadChunk(c.chunkXPos, c.chunkZPos);
++            if (!cp.mcplusReady(c.chunkXPos, c.chunkZPos)) {
++                notReady++;
++                continue;
++            }
++            cp.loadChunk(c.chunkXPos, c.chunkZPos);
 +            done[i] = true;
 +            mcplusQueuedLoads++;
 +            if (System.nanoTime() > end) {
@@ -105,6 +106,10 @@
 +        }
 +    }
 +
++    int mcplusViewRadius() {
++        return this.playerViewRadius;
++    }
++
      public WorldServer getWorldServer() {
          return this.theWorldServer;
      }
@@ -114,7 +119,7 @@
          long var1 = this.theWorldServer.getTotalWorldTime();
          if (var1 - this.previousTotalWorldTime > 8000L) {
              this.previousTotalWorldTime = var1;
-@@ -53,6 +140,14 @@
+@@ -53,6 +145,14 @@
              if (!var6.canRespawnHere()) {
                  this.theWorldServer.theChunkProviderServer.unloadAllChunks();
              }
@@ -125,11 +130,11 @@
 +    public void mcplusResendChunk(int var1, int var2) {
 +        PlayerInstance pi = this.getOrCreateChunkWatcher(var1, var2, false);
 +        if (pi != null) {
-+            pi.sendToAllPlayersWatchingChunk(new Packet51MapChunk(this.theWorldServer.getChunkFromChunkCoords(var1, var2), false, 0xFFFF));
++            pi.mcplusResend();
          }
      }
  
-@@ -94,6 +189,10 @@
+@@ -94,6 +194,10 @@
      }
  
      public void filterChunkLoadQueue(EntityPlayerMP var1) {
@@ -140,7 +145,7 @@
          ArrayList var2 = new ArrayList(var1.loadedChunks);
          int var3 = 0;
          int var4 = this.playerViewRadius;
-@@ -148,6 +247,44 @@
+@@ -148,6 +252,44 @@
          }
  
          this.players.remove(var1);

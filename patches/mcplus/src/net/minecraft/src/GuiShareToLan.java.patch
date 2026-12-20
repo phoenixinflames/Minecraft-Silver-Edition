@@ -1,6 +1,6 @@
 --- a/src/net/minecraft/src/GuiShareToLan.java
 +++ b/src/net/minecraft/src/GuiShareToLan.java
-@@ -9,15 +9,24 @@
+@@ -9,20 +9,30 @@
  
      public GuiShareToLan(GuiScreen var1) {
          this.parentScreen = var1;
@@ -21,7 +21,8 @@
 -        this.buttonList.add(this.buttonAllowCommandsToggle = new GuiButton(103, this.width / 2 + 5, 100, 150, 20, I18n.getString("selectWorld.allowCommands")));
 +        int y = this.mcplusTop(); // mcplus: centred instead of pinned to the top and bottom edges
 +        boolean vert = McplusOptions.verticalMenus; // Misc > Vertical Menus: one column of long buttons
-+        this.buttonList.add(this.buttonGameMode = new GuiButton(104, vert ? this.width / 2 - 100 : this.width / 2 - 155, y + 46, vert ? 200 : 150, 20, I18n.getString("selectWorld.gameMode")));
++        this.buttonList.add(this.buttonGameMode = new McplusModeSlider(104, vert ? this.width / 2 - 100 : this.width / 2 - 155, y + 46, vert ? 200 : 150, "Game Mode: ", McplusModeSlider.MODES,
++            () -> Math.max(0, McplusModeSlider.place(EnumGameType.getByName(this.gameMode).getID())), i -> this.gameMode = EnumGameType.getByID(McplusModeSlider.mode(i)).getName()));
 +        this.buttonList.add(this.buttonAllowCommandsToggle = new GuiButton(103, vert ? this.width / 2 - 100 : this.width / 2 + 5, vert ? y + 70 : y + 46, vert ? 200 : 150, 20, I18n.getString("selectWorld.allowCommands")));
 +        this.buttonList.add(new GuiButton(101, this.width / 2 - 100, vert ? y + 94 : y + 74, I18n.getString("lanServer.start")));
 +        // mcplus: Cancel last, a little apart, like Save and Quit in the pause menu
@@ -29,7 +30,23 @@
          this.func_74088_g();
      }
  
-@@ -50,10 +59,12 @@
+     private void func_74088_g() {
+-        this.buttonGameMode.displayString = I18n.getString("selectWorld.gameMode") + " " + I18n.getString("selectWorld.gameMode." + this.gameMode);
++        ((McplusModeSlider) this.buttonGameMode).refresh();
+         this.buttonAllowCommandsToggle.displayString = I18n.getString("selectWorld.allowCommands") + " ";
+         if (this.allowCommands) {
+             this.buttonAllowCommandsToggle.displayString = this.buttonAllowCommandsToggle.displayString + I18n.getString("options.on");
+@@ -36,6 +46,9 @@
+         if (var1.id == 102) {
+             this.mc.displayGuiScreen(this.parentScreen);
+         } else if (var1.id == 104) {
++            if (var1 instanceof McplusModeSlider) {
++                return;
++            }
+             if (this.gameMode.equals("survival")) {
+                 this.gameMode = "creative";
+             } else if (this.gameMode.equals("creative")) {
+@@ -50,10 +63,12 @@
              this.func_74088_g();
          } else if (var1.id == 101) {
              this.mc.displayGuiScreen(null);
@@ -43,7 +60,7 @@
              } else {
                  var3 = ChatMessageComponent.createFromText("commands.publish.failed");
              }
-@@ -62,11 +73,15 @@
+@@ -62,11 +77,15 @@
          }
      }
  

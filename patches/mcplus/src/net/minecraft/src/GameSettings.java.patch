@@ -12,29 +12,20 @@
      public int limitFramerate = 1;
      public boolean fancyGraphics = true;
      public int ambientOcclusion = 2;
-@@ -42,7 +47,7 @@
-     public boolean chatColours = true;
-     public boolean chatLinks = true;
-     public boolean chatLinksPrompt = true;
--    public float chatOpacity = 1.0F;
-+    public float chatOpacity = 0.89735097F; // mcplus: 90% (was 100%)
-     public boolean serverTextures = true;
-     public boolean snooperEnabled = true;
-     public boolean fullScreen;
-@@ -56,8 +61,10 @@
+@@ -56,8 +61,11 @@
      public int overrideHeight;
      public boolean heldItemTooltips = true;
      public float chatScale = 1.0F;
 -    public float chatWidth = 1.0F;
--    public float chatHeightUnfocused = 0.44366196F;
-+    public float chatWidth = 1.0F; // mcplus: 40 to 640 px (vanilla stopped at 320); 640 by default (was 320)
-+    public float chatHeightUnfocused = 0.19205298F; // mcplus: shorter closed chat (was 0.44)
-+    /** mcplus: which chat defaults this file has had (1: 1.7's wider, shorter, 90% chat). */
++    public float chatWidth = MCPLUS_CHAT_320; // mcplus: 40 to 640 px (vanilla stopped at 320, which is the default)
+     public float chatHeightUnfocused = 0.44366196F;
++    private static final float MCPLUS_CHAT_320 = 280.0F / 600.0F;
++    /** mcplus: which chat defaults this file has had (1: 1.7's wider, shorter, 90% chat; 2: back to 1.6.4's). */
 +    int mcplusChatDefaults;
      public float chatHeightFocused = 1.0F;
      public KeyBinding keyBindForward = new KeyBinding("key.forward", 17);
      public KeyBinding keyBindLeft = new KeyBinding("key.left", 30);
-@@ -71,8 +78,27 @@
+@@ -71,8 +79,27 @@
      public KeyBinding keyBindAttack = new KeyBinding("key.attack", -100);
      public KeyBinding keyBindUseItem = new KeyBinding("key.use", -99);
      public KeyBinding keyBindPlayerList = new KeyBinding("key.playerlist", 15);
@@ -62,7 +53,7 @@
      public KeyBinding[] keyBindings = new KeyBinding[]{
          this.keyBindAttack,
          this.keyBindUseItem,
-@@ -84,10 +110,26 @@
+@@ -84,10 +111,26 @@
          this.keyBindSneak,
          this.keyBindDrop,
          this.keyBindInventory,
@@ -90,7 +81,7 @@
      };
      protected Minecraft mc;
      private File optionsFile;
-@@ -112,6 +154,21 @@
+@@ -112,6 +155,21 @@
          this.mc = var1;
          this.optionsFile = new File(var2, "options.txt");
          this.loadOptions();
@@ -112,7 +103,7 @@
      }
  
      public GameSettings() {
-@@ -162,6 +219,11 @@
+@@ -162,6 +220,11 @@
              this.gammaSetting = var2;
          }
  
@@ -124,7 +115,7 @@
          if (var1 == EnumOptions.CHAT_OPACITY) {
              this.chatOpacity = var2;
              this.mc.ingameGUI.getChatGUI().func_96132_b();
-@@ -211,6 +273,11 @@
+@@ -211,6 +274,11 @@
  
          if (var1 == EnumOptions.RENDER_CLOUDS) {
              this.clouds = !this.clouds;
@@ -136,7 +127,7 @@
          }
  
          if (var1 == EnumOptions.ADVANCED_OPENGL) {
-@@ -288,7 +355,16 @@
+@@ -288,7 +356,16 @@
          this.saveOptions();
      }
  
@@ -153,7 +144,7 @@
          if (var1 == EnumOptions.FOV) {
              return this.fovSetting;
          } else if (var1 == EnumOptions.GAMMA) {
-@@ -359,6 +435,9 @@
+@@ -359,6 +436,9 @@
          String var2 = I18n.getString(var1.getEnumString()) + ": ";
          if (var1.getEnumFloat()) {
              float var5 = this.getOptionFloatValue(var1);
@@ -163,7 +154,7 @@
              if (var1 == EnumOptions.SENSITIVITY) {
                  if (var5 == 0.0F) {
                      return var2 + I18n.getString("options.sensitivity.min");
-@@ -398,6 +477,11 @@
+@@ -398,6 +478,11 @@
                  return var2 + getTranslation(RENDER_DISTANCES, this.renderDistance);
              }
  
@@ -175,19 +166,25 @@
              if (var1 == EnumOptions.DIFFICULTY) {
                  return var2 + getTranslation(DIFFICULTIES, this.difficulty);
              }
-@@ -436,6 +520,24 @@
+@@ -436,6 +521,30 @@
      }
  
      public void loadOptions() {
 +        this.mcplusLoadOptions();
-+        if (this.mcplusChatDefaults < 1) {
-+            // mcplus: 1.7's chat defaults reach players updating too
-+            this.chatOpacity = 0.89735097F;
-+            this.chatWidth = 1.0F;
-+            this.chatHeightUnfocused = 0.19205298F;
-+            this.chatHeightFocused = 1.0F;
-+            this.chatScale = 1.0F;
-+            this.mcplusChatDefaults = 1;
++        if (this.mcplusChatDefaults < 2) {
++            // mcplus: 1.6.4's chat again for those still on 1.7's defaults; anything the player set stays
++            if (this.mcplusChatDefaults == 1) {
++                if (Math.abs(this.chatOpacity - 0.89735097F) < 0.005F) {
++                    this.chatOpacity = 1.0F;
++                }
++                if (this.chatWidth > 0.995F) {
++                    this.chatWidth = MCPLUS_CHAT_320;
++                }
++                if (Math.abs(this.chatHeightUnfocused - 0.19205298F) < 0.005F) {
++                    this.chatHeightUnfocused = 0.44366196F;
++                }
++            }
++            this.mcplusChatDefaults = 2;
 +        }
 +        if (System.getProperty("mcplus.autotest") != null && System.getProperty("mcplus.autotest.keepvolume") == null) {
 +            // mcplus: self-tests run silently (keepvolume: the sliders stay, the master volume is still 0) (bench.ps1 restores options.txt afterwards)
@@ -200,12 +197,10 @@
          try {
              if (!this.optionsFile.exists()) {
                  return;
-@@ -489,6 +591,18 @@
- 
-                     if (var3[0].equals("anaglyph3d")) {
+@@ -491,8 +600,20 @@
                          this.anaglyph = var3[1].equals("true");
-+                    }
-+
+                     }
+ 
 +                    if (var3[0].equals("mcplusRenderChunks")) {
 +                        this.mcplusRenderChunks = MathHelper.clamp_int(Integer.parseInt(var3[1]), 2, 32);
 +                    }
@@ -216,10 +211,15 @@
 +
 +                    if (var3[0].equals("mcplusBorderless")) {
 +                        this.mcplusBorderless = var3[1].equals("true");
++                    }
++
+                     if (var3[0].equals("advancedOpengl")) {
+-                        this.advancedOpengl = var3[1].equals("true");
++                        this.advancedOpengl = false; // mcplus: removed (its display list is the glass pass now)
                      }
  
-                     if (var3[0].equals("advancedOpengl")) {
-@@ -614,7 +728,16 @@
+                     if (var3[0].equals("fpsLimit")) {
+@@ -614,7 +735,16 @@
                      }
  
                      if (var3[0].equals("chatWidth")) {
@@ -236,7 +236,7 @@
                      }
  
                      for (int var4 = 0; var4 < this.keyBindings.length; var4++) {
-@@ -644,6 +767,7 @@
+@@ -644,6 +774,7 @@
      }
  
      public void saveOptions() {
@@ -244,7 +244,7 @@
          try {
              PrintWriter var1 = new PrintWriter(new FileWriter(this.optionsFile));
              var1.println("music:" + this.musicVolume);
-@@ -658,6 +782,8 @@
+@@ -658,6 +789,8 @@
              var1.println("bobView:" + this.viewBobbing);
              var1.println("anaglyph3d:" + this.anaglyph);
              var1.println("advancedOpengl:" + this.advancedOpengl);
@@ -253,7 +253,7 @@
              var1.println("fpsLimit:" + this.limitFramerate);
              var1.println("difficulty:" + this.difficulty);
              var1.println("fancyGraphics:" + this.fancyGraphics);
-@@ -686,7 +812,9 @@
+@@ -686,7 +819,9 @@
              var1.println("chatHeightFocused:" + this.chatHeightFocused);
              var1.println("chatHeightUnfocused:" + this.chatHeightUnfocused);
              var1.println("chatScale:" + this.chatScale);
@@ -264,7 +264,7 @@
  
              for (int var2 = 0; var2 < this.keyBindings.length; var2++) {
                  var1.println("key_" + this.keyBindings[var2].keyDescription + ":" + this.keyBindings[var2].keyCode);
-@@ -713,6 +841,6 @@
+@@ -713,6 +848,6 @@
      }
  
      public boolean shouldRenderClouds() {

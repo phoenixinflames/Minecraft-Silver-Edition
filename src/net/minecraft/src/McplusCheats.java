@@ -12,6 +12,7 @@ final class McplusCheats {
     static final String NO_SPRINTING = "noSprinting";
     static final String NO_XP = "noExperience";
     static final String NO_BLOCKING = "noBlocking";
+    static final String NO_VILLAGES = "noVillages";
 
     /** Rules picked on Create World, put on the new world when its server starts (then cleared). */
     static Map<String, String> pending;
@@ -56,6 +57,10 @@ final class McplusCheats {
 
     static boolean noBlocking() {
         return on(NO_BLOCKING);
+    }
+
+    static boolean noVillages() {
+        return on(NO_VILLAGES);
     }
 
     static boolean noXp() {

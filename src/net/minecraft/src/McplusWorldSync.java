@@ -50,7 +50,7 @@ final class McplusWorldSync {
     static final String GROUP = "224.0.2.60";
     static final int PROTOCOL = 2;
     private static final String MAGIC = "MCSE-SYNC";
-    private static final long PEER_TIMEOUT = 8000L;
+    private static final long PEER_TIMEOUT = 15000L;
     private static final int MAX_FILES = 200000;
 
     private McplusWorldSync() {}
@@ -122,6 +122,8 @@ final class McplusWorldSync {
         volatile boolean busy;
         /** Its Receive World screen is open: it takes worlds sent to it. */
         volatile boolean receiving;
+        /** Its game can carry on a transfer after a lost connection. */
+        volatile boolean resumes;
 
         Peer(String id) {
             this.id = id;
@@ -138,6 +140,8 @@ final class McplusWorldSync {
         volatile boolean finished;
         volatile boolean ok;
         volatile boolean cancel;
+        /** The connection was lost and may come back. */
+        volatile boolean waiting;
         volatile String message = "";
         /** Folder the world ended up in (incoming). */
         volatile String folder;
@@ -450,20 +454,47 @@ final class McplusWorldSync {
             this.udp.setBroadcast(true);
             this.udp.setTimeToLive(2);
             InetAddress group = InetAddress.getByName(GROUP);
-            boolean joined = false;
-            for (NetworkInterface ni : interfaces()) {
+            this.cachedNis = interfaces();
+            this.join(this.cachedNis, true);
+            if (this.joined.isEmpty()) {
                 try {
-                    this.udp.joinGroup(new InetSocketAddress(group, UDP_PORT), ni);
-                    joined = true;
+                    this.udp.joinGroup(group);
                 } catch (IOException ignored) {
+                    // no network yet: joined when it comes up
                 }
-            }
-            if (!joined) {
-                this.udp.joinGroup(group);
             }
             this.thread("World Sync server", this::acceptLoop);
             this.thread("World Sync listen", this::listenLoop);
             this.thread("World Sync announce", this::announceLoop);
+        }
+
+        /** Interfaces listened on, with the addresses they had then. */
+        private final Map<String, String> joined = new java.util.HashMap<String, String>();
+
+        /**
+         * Listens for other devices on these interfaces. One that went away and came back (Wi-Fi lost, the computer
+         * slept, another network) has quietly stopped listening, so it is joined again; that used to need a restart.
+         */
+        private void join(List<NetworkInterface> nis, boolean all) throws IOException {
+            InetSocketAddress group = new InetSocketAddress(InetAddress.getByName(GROUP), UDP_PORT);
+            Map<String, String> now = new java.util.HashMap<String, String>();
+            for (NetworkInterface ni : nis) {
+                String at = ni.getInterfaceAddresses().toString();
+                if (all || !at.equals(this.joined.get(ni.getName()))) {
+                    try {
+                        this.udp.leaveGroup(group, ni);
+                    } catch (IOException ignored) {
+                    }
+                    try {
+                        this.udp.joinGroup(group, ni);
+                    } catch (IOException e) {
+                        continue;
+                    }
+                }
+                now.put(ni.getName(), at);
+            }
+            this.joined.clear();
+            this.joined.putAll(now);
         }
 
         void stop() {
@@ -532,13 +563,20 @@ final class McplusWorldSync {
 
         private void announceLoop() {
             int round = 0;
+            long last = System.currentTimeMillis();
             while (this.running) {
                 try {
+                    boolean slept = System.currentTimeMillis() - last > 15000L; // the computer was asleep
+                    last = System.currentTimeMillis();
+                    if (slept || round % 5 == 0) {
+                        this.cachedNis = interfaces();
+                        this.join(this.cachedNis, slept);
+                    }
+                    round++;
                     String msg = MAGIC + "\n" + PROTOCOL + "\n" + this.id + "\n" + this.server.getLocalPort() + "\n" + (this.receiving ? "R" : "-") + "\n" + this.name;
                     byte[] b = msg.getBytes(StandardCharsets.UTF_8);
                     InetAddress group = InetAddress.getByName(GROUP);
-                    // the interface list can change (Wi-Fi coming back): look again every 15 rounds
-                    List<NetworkInterface> nis = round++ % 15 == 0 || cachedNis == null ? (cachedNis = interfaces()) : cachedNis;
+                    List<NetworkInterface> nis = this.cachedNis;
                     for (NetworkInterface ni : nis) {
                         try {
                             this.udp.setNetworkInterface(ni);
@@ -552,6 +590,13 @@ final class McplusWorldSync {
                                 } catch (IOException ignored) {
                                 }
                             }
+                        }
+                    }
+                    // straight to the devices already known too: some routers drop messages meant for everyone
+                    for (Peer p : this.peers.values()) {
+                        try {
+                            this.udp.send(new DatagramPacket(b, b.length, p.addr, UDP_PORT));
+                        } catch (IOException ignored) {
                         }
                     }
                     long now = System.currentTimeMillis();
@@ -620,9 +665,17 @@ final class McplusWorldSync {
                     peer.seen = System.currentTimeMillis();
                     if (fresh) {
                         this.peers.put(peer.id, peer);
+                        synchronized (this.wake) {
+                            this.wake.notifyAll(); // answer a new device at once
+                        }
                     }
                 } catch (Exception e) {
                     if (!this.running) {
+                        return;
+                    }
+                    try {
+                        Thread.sleep(200L);
+                    } catch (InterruptedException e1) {
                         return;
                     }
                 }
@@ -716,8 +769,365 @@ final class McplusWorldSync {
             }
         }
 
+        // -- carrying on after a lost connection
+
+        /** A transfer that can carry on: the files that arrived whole, and the id both devices know it by. */
+        private static final class Partial {
+            final Transfer t;
+            File dir;
+            final Map<String, long[]> have = new java.util.LinkedHashMap<String, long[]>(); // path -> length, checksum
+            String answer; // the final answer, once the world is in place
+            long touched = System.currentTimeMillis();
+            boolean running;
+
+            Partial(Transfer t) {
+                this.t = t;
+            }
+
+            void drop() {
+                if (this.dir != null) {
+                    READ.remove(this.dir.getAbsolutePath());
+                    deleteTree(this.dir);
+                    this.dir = null;
+                }
+                this.have.clear();
+            }
+        }
+
+        /** Seconds a broken transfer is kept for the other device to carry on with. */
+        private static final long KEEP = 90000L;
+        private final Map<String, Partial> partials = new ConcurrentHashMap<String, Partial>();
+        /** Self-test: the sending side cuts the connection once, after this many bytes (0: off). */
+        static volatile long testCut;
+
+        /** Whether a device's game can carry transfers on (games before this one can't). */
+        private boolean resumes(Peer p) throws IOException {
+            if (p.resumes) {
+                return true;
+            }
+            Socket s = this.connect(p);
+            try {
+                DataOutputStream o = out(s);
+                this.hello(o, "CAPS");
+                o.flush();
+                s.setSoTimeout(8000);
+                p.resumes = in(s).readInt() >= 1;
+            } catch (java.io.EOFException e) {
+                return false; // an older game closes the connection
+            } catch (SocketException e) {
+                return false;
+            } finally {
+                s.close();
+            }
+            return p.resumes;
+        }
+
+        /** One go at a transfer. True when it ended, well or not; throws when the connection was lost. */
+        private interface Go {
+            boolean run() throws IOException;
+        }
+
+        /** Tries again after lost connections, for as long as something still arrives now and then. */
+        private void keepTrying(Peer p, Transfer t, Go go) {
+            int fails = 0;
+            long best = 0L;
+            while (true) {
+                try {
+                    go.run();
+                    return;
+                } catch (IOException e) {
+                    if (t.cancel || !this.running) {
+                        t.finish(false, "Cancelled.");
+                        return;
+                    }
+                    if (t.done > best) {
+                        best = t.done;
+                        fails = 0;
+                    }
+                    if (++fails > (best > 0L ? 8 : 3)) {
+                        t.finish(false, failText(p, e));
+                        return;
+                    }
+                    System.out.println("[mcplus] World Sync: trying again (" + e + ")");
+                    t.message = "Connection lost. Trying again...";
+                    t.waiting = true;
+                }
+                try {
+                    for (int k = 0; k < Math.min(8, fails * 2) * 10 && !t.cancel; k++) {
+                        Thread.sleep(100L);
+                    }
+                } catch (InterruptedException e) {
+                    t.finish(false, "Cancelled.");
+                    return;
+                }
+            }
+        }
+
+        /** Tells the other device a transfer was cancelled here, so it doesn't wait for it to carry on. */
+        private void tellCancelled(Peer p, String token) {
+            try {
+                Socket s = this.connect(p);
+                try {
+                    DataOutputStream o = out(s);
+                    this.hello(o, "DROP");
+                    o.writeUTF(token);
+                    o.flush();
+                    s.setSoTimeout(5000);
+                    s.getInputStream().read(); // until it is done
+                } finally {
+                    s.close();
+                }
+            } catch (IOException e) {
+                // it gives up by itself after a while
+            }
+        }
+
+        private void serveDrop(String token, String from) {
+            Partial part = this.partials.remove(token);
+            if (part == null) {
+                return;
+            }
+            try {
+                take(part, null);
+            } catch (IOException e) {
+                return;
+            }
+            part.drop();
+            if (!part.t.finished) {
+                part.t.finish(false, from + " cancelled it.");
+            }
+            synchronized (part) {
+                part.running = false;
+                part.notifyAll();
+            }
+        }
+
+        private static void writeHave(DataOutputStream o, Partial part) throws IOException {
+            o.writeInt(part.have.size());
+            for (Map.Entry<String, long[]> e : part.have.entrySet()) {
+                o.writeUTF(e.getKey());
+                o.writeLong(e.getValue()[0]);
+                o.writeLong(e.getValue()[1]);
+            }
+        }
+
+        private static Map<String, long[]> readHave(DataInputStream i) throws IOException {
+            int n = i.readInt();
+            if (n < 0 || n > MAX_FILES) {
+                throw new IOException("bad list");
+            }
+            Map<String, long[]> out = new java.util.HashMap<String, long[]>();
+            for (int k = 0; k < n; k++) {
+                out.put(i.readUTF(), new long[] {i.readLong(), i.readLong()});
+            }
+            return out;
+        }
+
+        /** Gives up on broken transfers nobody came back for. */
+        private void expire(String key, Partial part) {
+            daemon("World Sync wait", () -> {
+                try {
+                    while (true) {
+                        Thread.sleep(1000L);
+                        synchronized (part) {
+                            if (part.running || this.partials.get(key) != part) {
+                                return;
+                            }
+                            if (part.t.cancel || !this.running || System.currentTimeMillis() - part.touched > KEEP) {
+                                part.drop();
+                                if (!part.t.finished) {
+                                    part.t.finish(false, part.t.cancel ? "Cancelled." : "The connection was lost.");
+                                }
+                                if (!part.t.cancel) {
+                                    this.partials.remove(key);
+                                }
+                                return;
+                            }
+                        }
+                    }
+                } catch (InterruptedException e) {
+                    part.drop();
+                }
+            });
+        }
+
+        /** Waits for a broken go at this transfer to let go of it, then marks it as running. */
+        private static void take(Partial part, Socket s) throws IOException {
+            Socket old = part.t.socket;
+            if (old != null && old != s) {
+                try {
+                    old.close();
+                } catch (IOException ignored) {
+                }
+            }
+            synchronized (part) {
+                long end = System.currentTimeMillis() + 20000L;
+                while (part.running) {
+                    if (System.currentTimeMillis() > end) {
+                        throw new IOException("still busy");
+                    }
+                    try {
+                        part.wait(500L);
+                    } catch (InterruptedException e) {
+                        throw new IOException("interrupted");
+                    }
+                }
+                part.running = true;
+                part.t.socket = s;
+                part.t.waiting = false;
+                part.t.message = "";
+            }
+        }
+
+        private void release(String key, Partial part, boolean lost) {
+            synchronized (part) {
+                part.running = false;
+                part.touched = System.currentTimeMillis();
+                if (lost && !part.t.cancel) {
+                    part.t.message = "Connection lost. Waiting for " + part.t.device + "...";
+                    part.t.waiting = true;
+                }
+                part.notifyAll();
+            }
+            if (lost) {
+                this.expire(key, part);
+            }
+        }
+
         /** Sends a world from here to a device (blocking; run it on its own thread). */
         void push(Peer p, String folder, Transfer t) {
+            boolean can;
+            try {
+                can = this.resumes(p);
+            } catch (IOException e) {
+                t.finish(false, t.cancel ? "Cancelled." : failText(p, e));
+                return;
+            }
+            if (!can) {
+                this.pushOld(p, folder, t);
+                return;
+            }
+            File dir = new File(this.host.saves(), folder);
+            String token = this.id + "-" + Long.toHexString(System.nanoTime());
+            this.keepTrying(p, t, () -> {
+                World w = readWorld(dir);
+                if (w == null) {
+                    t.finish(false, "That world could not be read.");
+                    return true;
+                }
+                if (this.host.isOpen(folder)) {
+                    t.finish(false, "Close the world before sending it.");
+                    return true;
+                }
+                Socket s = this.connect(p);
+                t.socket = s;
+                try {
+                    if (t.cancel) {
+                        throw new IOException("cancelled");
+                    }
+                    DataOutputStream o = out(s);
+                    DataInputStream i = in(s);
+                    this.hello(o, "PUSH2");
+                    o.writeUTF(token);
+                    List<String> fs = new ArrayList<String>();
+                    w.size = filesAndSize(dir, fs);
+                    writeMeta(o, w);
+                    o.flush();
+                    if (t.done == 0L) {
+                        t.message = "Waiting for " + p.name + " to accept...";
+                    }
+                    s.setSoTimeout(130000); // the other player has two minutes to answer
+                    int answer = i.readByte();
+                    if (answer != 1) {
+                        t.finish(answer == 2, i.readUTF()); // 2: it had arrived, only the answer was lost
+                        return true;
+                    }
+                    Map<String, long[]> have = readHave(i);
+                    s.setSoTimeout(30000);
+                    t.message = "";
+                    t.waiting = false;
+                    t.total = w.size;
+                    t.done = 0L;
+                    sendFiles(dir, fs, o, t, have);
+                    o.flush();
+                    s.setSoTimeout(120000); // the receiver moves folders and checks before answering
+                    boolean ok = i.readBoolean();
+                    t.finish(ok, i.readUTF());
+                    return true;
+                } finally {
+                    s.close();
+                }
+            });
+            if (t.cancel) {
+                this.tellCancelled(p, token);
+            }
+        }
+
+        /** Fetches a world from a device (blocking; run it on its own thread). */
+        void pull(Peer p, String folder, Transfer t) {
+            boolean can;
+            try {
+                can = this.resumes(p);
+            } catch (IOException e) {
+                t.finish(false, t.cancel ? "Cancelled." : failText(p, e));
+                return;
+            }
+            if (!can) {
+                this.pullOld(p, folder, t);
+                return;
+            }
+            String token = this.id + "-" + Long.toHexString(System.nanoTime());
+            Partial part = new Partial(t);
+            this.arriving.add(folder);
+            try {
+                this.keepTrying(p, t, () -> {
+                    if (this.host.isOpen(folder)) {
+                        t.finish(false, "Close the world here first.");
+                        return true;
+                    }
+                    Socket s = this.connect(p);
+                    t.socket = s;
+                    try {
+                        if (t.cancel) {
+                            throw new IOException("cancelled");
+                        }
+                        DataOutputStream o = out(s);
+                        DataInputStream i = in(s);
+                        this.hello(o, "PULL2");
+                        o.writeUTF(token);
+                        o.writeUTF(folder);
+                        writeHave(o, part);
+                        o.flush();
+                        if (i.readByte() != 1) {
+                            t.finish(false, i.readUTF());
+                            return true;
+                        }
+                        World w = readMeta(i);
+                        if (!w.folder.equals(folder)) {
+                            t.finish(false, "The other device sent a different world.");
+                            return true;
+                        }
+                        t.message = "";
+                        t.waiting = false;
+                        s.setSoTimeout(20000);
+                        String msg = this.receive(w, i, part);
+                        t.finish(msg == null, msg == null ? this.arrived(w, t) : msg);
+                        return true;
+                    } finally {
+                        s.close();
+                    }
+                });
+            } finally {
+                part.drop();
+                this.arriving.remove(folder);
+            }
+            if (t.cancel) {
+                this.tellCancelled(p, token);
+            }
+        }
+
+        /** push to a game from before transfers could carry on. */
+        private void pushOld(Peer p, String folder, Transfer t) {
             File dir = new File(this.host.saves(), folder);
             World w = readWorld(dir);
             if (w == null) {
@@ -748,7 +1158,7 @@ final class McplusWorldSync {
                     s.setSoTimeout(30000);
                     t.message = "";
                     t.total = w.size;
-                    sendFiles(dir, fs, o, t);
+                    sendFiles(dir, fs, o, t, null);
                     o.flush();
                     s.setSoTimeout(120000); // the receiver moves folders and checks before answering
                     boolean ok = i.readBoolean();
@@ -769,8 +1179,8 @@ final class McplusWorldSync {
             return "The connection was lost (" + e.getMessage() + ").";
         }
 
-        /** Fetches a world from a device (blocking; run it on its own thread). */
-        void pull(Peer p, String folder, Transfer t) {
+        /** pull from a game from before transfers could carry on. */
+        private void pullOld(Peer p, String folder, Transfer t) {
             if (this.host.isOpen(folder)) {
                 t.finish(false, "Close the world here first.");
                 return;
@@ -800,7 +1210,7 @@ final class McplusWorldSync {
                         t.finish(false, "The other device sent a different world.");
                         return;
                     }
-                    String msg = this.receive(w, p.name, i, t);
+                    String msg = this.receiveOnce(w, i, t);
                     t.finish(msg == null, msg == null ? this.arrived(w, t) : msg);
                 } finally {
                     s.close();
@@ -833,6 +1243,11 @@ final class McplusWorldSync {
                     if (!this.running) {
                         return;
                     }
+                    try {
+                        Thread.sleep(200L);
+                    } catch (InterruptedException e1) {
+                        return;
+                    }
                 }
             }
         }
@@ -851,7 +1266,16 @@ final class McplusWorldSync {
                 if (from.length() > 40) {
                     from = from.substring(0, 40);
                 }
-                if (cmd.equals("LIST")) {
+                if (cmd.equals("CAPS")) {
+                    o.writeInt(1);
+                    o.flush();
+                } else if (cmd.equals("DROP")) {
+                    this.serveDrop(i.readUTF(), from);
+                } else if (cmd.equals("PUSH2")) {
+                    this.servePush2(s, i, o, from);
+                } else if (cmd.equals("PULL2")) {
+                    this.servePull2(s, i, o, from);
+                } else if (cmd.equals("LIST")) {
                     List<World> ws = listWorlds(this.host.saves(), this.host);
                     o.writeInt(ws.size());
                     for (World w : ws) {
@@ -871,6 +1295,134 @@ final class McplusWorldSync {
                 } catch (IOException ignored) {
                 }
             }
+        }
+
+        private void servePush2(Socket s, DataInputStream i, DataOutputStream o, String from) throws IOException {
+            String token = i.readUTF();
+            World w = readMeta(i);
+            Partial part = this.partials.get(token);
+            if (part != null && part.t.cancel) {
+                no2(o, 0, this.name + " cancelled it.");
+                return;
+            }
+            if (!safeName(w.folder)) {
+                no2(o, 0, "That world's folder name isn't allowed here.");
+                return;
+            }
+            if (part == null || part.answer == null) {
+                if (this.host.isOpen(w.folder)) {
+                    no2(o, 0, "That world is open on " + this.name + ". Leave it there first.");
+                    return;
+                }
+            }
+            if (part == null) {
+                if (!this.receiving) {
+                    no2(o, 0, this.name + " isn't ready to receive. On " + this.name + ", open Singleplayer > Receive World.");
+                    return;
+                }
+                World here = readWorld(new File(this.host.saves(), w.folder));
+                Offer offer = new Offer(from, w, here != null && here.seed == w.seed, here != null && here.seed != w.seed);
+                this.host.offered(offer);
+                boolean yes;
+                try {
+                    yes = offer.await();
+                } catch (InterruptedException e) {
+                    yes = false;
+                }
+                if (!yes) {
+                    no2(o, 0, this.name + " said no.");
+                    return;
+                }
+                if (this.host.isOpen(w.folder)) {
+                    no2(o, 0, "That world was opened on " + this.name + " meanwhile.");
+                    return;
+                }
+                part = new Partial(new Transfer(w.name, from, true));
+                this.partials.put(token, part);
+                this.host.started(part.t);
+            }
+            take(part, s);
+            boolean lost = true;
+            this.arriving.add(w.folder);
+            try {
+                if (part.answer != null) {
+                    lost = false;
+                    no2(o, 2, part.answer);
+                    return;
+                }
+                o.writeByte(1);
+                writeHave(o, part);
+                o.flush();
+                s.setSoTimeout(20000);
+                Transfer t = part.t;
+                String msg = this.receive(w, i, part);
+                t.finish(msg == null, msg == null ? this.arrived(w, t) : msg);
+                lost = false;
+                if (msg == null) {
+                    part.answer = t.folder.equals(w.folder) ? "The world is now on " + this.name + "."
+                        : "The world is now on " + this.name + " as \"" + t.folder + "\" (a different world there had that folder name).";
+                } else {
+                    part.drop();
+                    if (!t.cancel) {
+                        this.partials.remove(token);
+                    }
+                }
+                o.writeBoolean(msg == null);
+                o.writeUTF(msg == null ? part.answer : msg);
+                o.flush();
+            } finally {
+                this.arriving.remove(w.folder);
+                this.release(token, part, lost);
+            }
+        }
+
+        private void servePull2(Socket s, DataInputStream i, DataOutputStream o, String from) throws IOException {
+            String token = i.readUTF();
+            String folder = i.readUTF();
+            Map<String, long[]> have = readHave(i);
+            File dir = new File(this.host.saves(), folder);
+            World w = safeName(folder) ? readWorld(dir) : null;
+            if (w == null) {
+                no2(o, 0, "That world isn't on " + this.name + " any more.");
+                return;
+            }
+            if (this.host.isOpen(folder)) {
+                no2(o, 0, "That world is being played on " + this.name + " right now.");
+                return;
+            }
+            Partial part = this.partials.get(token);
+            if (part != null && part.t.cancel) {
+                no2(o, 0, this.name + " cancelled it.");
+                return;
+            }
+            if (part == null) {
+                part = new Partial(new Transfer(w.name, from, false));
+                this.partials.put(token, part);
+                this.host.started(part.t);
+            }
+            take(part, s);
+            boolean lost = true;
+            try {
+                List<String> fs = new ArrayList<String>();
+                w.size = filesAndSize(dir, fs);
+                Transfer t = part.t;
+                t.total = w.size;
+                t.done = 0L;
+                o.writeByte(1);
+                writeMeta(o, w);
+                sendFiles(dir, fs, o, t, have);
+                o.flush();
+                t.finish(true, "Sent to " + from + ".");
+                lost = false;
+            } finally {
+                this.release(token, part, lost);
+            }
+        }
+
+        private static void no2(DataOutputStream o, int how, String why) throws IOException {
+            o.writeByte(how);
+            o.writeUTF(why);
+            o.flush();
         }
 
         private void servePush(Socket s, DataInputStream i, DataOutputStream o, String from) throws IOException {
@@ -912,8 +1464,11 @@ final class McplusWorldSync {
                 o.flush();
                 t.socket = s;
                 this.host.started(t);
-                msg = this.receive(w, from, i, t);
+                msg = this.receiveOnce(w, i, t);
                 t.finish(msg == null, msg == null ? this.arrived(w, t) : msg);
+            } catch (IOException e) {
+                t.finish(false, t.cancel ? "Cancelled." : "The connection was lost.");
+                throw e;
             } finally {
                 this.arriving.remove(w.folder);
             }
@@ -943,7 +1498,7 @@ final class McplusWorldSync {
             t.total = w.size;
             this.host.started(t);
             try {
-                sendFiles(dir, fs, o, t);
+                sendFiles(dir, fs, o, t, null);
                 o.flush();
                 t.finish(true, "Sent to " + from + ".");
             } catch (IOException e) {
@@ -960,7 +1515,22 @@ final class McplusWorldSync {
 
         // -- files
 
-        private static void sendFiles(File dir, List<String> fs, DataOutputStream o, Transfer t) throws IOException {
+        private static long checksum(File f, byte[] buf) throws IOException {
+            CRC32 crc = new CRC32();
+            InputStream in = new FileInputStream(f);
+            try {
+                int n;
+                while ((n = in.read(buf)) > 0) {
+                    crc.update(buf, 0, n);
+                }
+            } finally {
+                in.close();
+            }
+            return crc.getValue();
+        }
+
+        /** Sends a world's files. `have`: what the other side got before the connection broke (null: an older game). */
+        private static void sendFiles(File dir, List<String> fs, DataOutputStream o, Transfer t, Map<String, long[]> have) throws IOException {
             byte[] buf = new byte[65536];
             CRC32 crc = new CRC32();
             for (String f : fs) {
@@ -969,8 +1539,14 @@ final class McplusWorldSync {
                 }
                 File file = new File(dir, f);
                 long len = file.length();
+                long[] got = have == null ? null : have.get(f);
                 o.writeBoolean(true);
                 o.writeUTF(f);
+                if (got != null && got[0] == len && checksum(file, buf) == got[1]) {
+                    o.writeLong(-1L); // it has this one
+                    t.done += len;
+                    continue;
+                }
                 o.writeLong(len);
                 crc.reset();
                 long left = len;
@@ -987,6 +1563,10 @@ final class McplusWorldSync {
                         crc.update(buf, 0, n);
                         left -= n;
                         t.done += n;
+                        if (testCut > 0L && t.done > testCut) {
+                            testCut = 0L;
+                            t.socket.close();
+                        }
                     }
                 } finally {
                     in.close();
@@ -998,24 +1578,34 @@ final class McplusWorldSync {
 
         /**
          * Reads a world's files into a hidden folder in saves, then puts it in place (the old copy of the same
-         * world moved to backups first). Returns null when it worked, else why not.
+         * world moved to backups first). Returns null when it worked, else why not; throws when the connection was
+         * lost, with the files that came through kept in `part` for the next go.
          */
-        private String receive(World w, String from, DataInputStream i, Transfer t) throws IOException {
+        private String receive(World w, DataInputStream i, Partial part) throws IOException {
+            Transfer t = part.t;
             if (!safeName(w.folder)) {
                 return "That world's folder name isn't allowed.";
             }
             File saves = this.host.saves();
             saves.mkdirs();
-            File tmp = new File(saves, ".mcse-incoming-" + Long.toHexString(System.nanoTime()));
-            if (!tmp.mkdirs()) {
-                return "Couldn't make a folder in saves.";
+            if (part.dir == null) {
+                File d = new File(saves, ".mcse-incoming-" + Long.toHexString(System.nanoTime()));
+                if (!d.mkdirs()) {
+                    return "Couldn't make a folder in saves.";
+                }
+                part.dir = d;
+                if (saves.getUsableSpace() > 0L && saves.getUsableSpace() < w.size + 50000000L) {
+                    return "There isn't enough free space for this world (" + sizeText(w.size) + ").";
+                }
             }
+            File tmp = part.dir;
+            Set<String> listed = new HashSet<String>();
+            t.done = 0L;
             String root = tmp.getCanonicalPath() + File.separator;
             t.total = w.size;
             byte[] buf = new byte[65536];
             CRC32 crc = new CRC32();
-            boolean done = false;
-            try {
+            {
                 int count = 0;
                 while (i.readBoolean()) {
                     if (++count > MAX_FILES) {
@@ -1024,6 +1614,12 @@ final class McplusWorldSync {
                     String rel = i.readUTF();
                     long len = i.readLong();
                     File f = new File(tmp, rel.replace('/', File.separatorChar));
+                    listed.add(rel);
+                    if (len == -1L && part.have.containsKey(rel)) {
+                        t.done += part.have.get(rel)[0];
+                        continue;
+                    }
+                    part.have.remove(rel);
                     if (!safePath(rel) || !f.getCanonicalPath().startsWith(root) || len < 0) {
                         return "The other device sent a file name that isn't allowed (" + rel + ").";
                     }
@@ -1038,9 +1634,13 @@ final class McplusWorldSync {
                             }
                             int n = i.read(buf, 0, (int) Math.min(buf.length, left));
                             if (n < 0) {
-                                return "The connection was lost.";
+                                throw new java.io.EOFException("the connection closed");
                             }
-                            out.write(buf, 0, n);
+                            try {
+                                out.write(buf, 0, n);
+                            } catch (IOException e) {
+                                return "Couldn't save the world here (" + e.getMessage() + ").";
+                            }
                             crc.update(buf, 0, n);
                             left -= n;
                             t.done += n;
@@ -1049,20 +1649,35 @@ final class McplusWorldSync {
                         out.close();
                     }
                     if (i.readLong() != crc.getValue()) {
-                        return "A file arrived damaged (" + rel + "). Try again.";
+                        throw new IOException("a file arrived damaged: " + rel); // the next go fetches it again
+                    }
+                    part.have.put(rel, new long[] {len, crc.getValue()});
+                }
+                for (String old : new ArrayList<String>(part.have.keySet())) {
+                    if (!listed.contains(old)) { // gone there since the first go
+                        new File(tmp, old.replace('/', File.separatorChar)).delete();
                     }
                 }
                 if (readWorld(tmp) == null) {
                     return "What arrived isn't a world.";
                 }
-                String msg = this.install(tmp, w, t);
-                done = msg == null;
-                return msg;
-            } finally {
                 READ.remove(tmp.getAbsolutePath());
-                if (!done) {
-                    deleteTree(tmp);
+                String msg = this.install(tmp, w, t);
+                if (msg == null) {
+                    part.dir = null;
+                    part.have.clear();
                 }
+                return msg;
+            }
+        }
+
+        /** receive without carrying on. */
+        private String receiveOnce(World w, DataInputStream i, Transfer t) throws IOException {
+            Partial part = new Partial(t);
+            try {
+                return this.receive(w, i, part);
+            } finally {
+                part.drop();
             }
         }
 

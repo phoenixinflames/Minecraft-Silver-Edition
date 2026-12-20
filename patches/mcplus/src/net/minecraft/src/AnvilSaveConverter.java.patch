@@ -1,0 +1,11 @@
+--- a/src/net/minecraft/src/AnvilSaveConverter.java
++++ b/src/net/minecraft/src/AnvilSaveConverter.java
+@@ -91,7 +91,7 @@
+         MinecraftServer.getServer().getLogAgent().logInfo("Total conversion count is " + var9);
+         WorldInfo var10 = this.getWorldInfo(var1);
+         WorldChunkManager var11 = null;
+-        if (var10.getTerrainType() == WorldType.FLAT) {
++        if (var10.getTerrainType().mcplusTerrain() == WorldType.FLAT) {
+             var11 = new WorldChunkManagerHell(BiomeGenBase.plains, 0.5F, 0.5F);
+         } else {
+             var11 = new WorldChunkManager(var10.getSeed(), var10.getTerrainType());

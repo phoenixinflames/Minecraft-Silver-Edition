@@ -1,0 +1,17 @@
+--- a/src/net/minecraft/src/TextureManager.java
++++ b/src/net/minecraft/src/TextureManager.java
+@@ -73,6 +73,14 @@
+         return var3;
+     }
+ 
++    /** mcplus: a picture that won't be drawn again: gone from the graphics card too. */
++    void mcplusForget(ResourceLocation var1) {
++        TextureObject t = (TextureObject)this.mapTextureObjects.remove(var1);
++        if (t != null && t != TextureUtil.missingTexture) {
++            org.lwjgl.opengl.GL11.glDeleteTextures(t.getGlTextureId());
++        }
++    }
++
+     public TextureObject getTexture(ResourceLocation var1) {
+         return (TextureObject)this.mapTextureObjects.get(var1);
+     }

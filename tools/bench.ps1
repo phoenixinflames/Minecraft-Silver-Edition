@@ -1,6 +1,7 @@
 # Developer self-test / benchmark. Usage: powershell -File tools\bench.ps1 [-Seconds 60] [-Rd 0] [-Jfr name] [-E4mc] [-Extra "-D..."]
-# The game window is minimised without taking keyboard focus, so it does not get in the way.
-param([int]$Seconds = 60, [int]$Rd = 0, [string]$Jfr = "", [switch]$E4mc, [string]$Extra = "")
+# The game window is minimised without taking keyboard focus, so it does not get in the way
+# (-Visible leaves it on screen: minimised reads about 17% too many FPS).
+param([int]$Seconds = 60, [int]$Rd = 0, [string]$Jfr = "", [switch]$E4mc, [switch]$Visible, [string]$Extra = "")
 $root = Split-Path -Parent $PSScriptRoot
 & "$root\build.bat" | Out-Host
 if ($LASTEXITCODE -ne 0) { exit 1 }
@@ -14,8 +15,8 @@ Remove-Item "$root\run\autotest-result.txt" -ErrorAction SilentlyContinue
 $winlog = "$root\run\window.log"
 Remove-Item $winlog -ErrorAction SilentlyContinue
 # Watcher: as soon as the game window appears, minimise it without activating it (SW_SHOWMINNOACTIVE).
-$watcher = Start-Job -ArgumentList $winlog -ScriptBlock {
-    param($log)
+$watcher = Start-Job -ArgumentList $winlog, $Visible.IsPresent -ScriptBlock {
+    param($log, $visible)
     Add-Type -Namespace W -Name U -MemberDefinition '[DllImport("user32.dll")] public static extern bool ShowWindow(System.IntPtr h, int c); [DllImport("user32.dll")] public static extern bool IsIconic(System.IntPtr h); [DllImport("user32.dll")] public static extern int GetWindowLong(System.IntPtr h, int i); [DllImport("user32.dll")] public static extern bool GetWindowPlacement(System.IntPtr h, int[] p);'
     $last = ""
     $until = (Get-Date).AddMinutes(15)
@@ -31,7 +32,7 @@ $watcher = Start-Job -ArgumentList $winlog -ScriptBlock {
                 $st = [W.U]::GetWindowLong($h, -16)
                 $line = "style=0x{0:X8} caption={1} thickframe={2} rect={3},{4},{5},{6}" -f $st, (($st -band 0xC00000) -eq 0xC00000), (($st -band 0x40000) -ne 0), $pl[7], $pl[8], $pl[9], $pl[10]
                 if ($line -ne $last) { Add-Content $log ("{0} {1}" -f [DateTimeOffset]::Now.ToUnixTimeMilliseconds(), $line); $last = $line }
-                if (-not [W.U]::IsIconic($h)) { [W.U]::ShowWindow($h, 7) | Out-Null }
+                if (-not $visible -and -not [W.U]::IsIconic($h)) { [W.U]::ShowWindow($h, 7) | Out-Null }
             }
         } elseif ($seen) { break }
         Start-Sleep -Milliseconds 100

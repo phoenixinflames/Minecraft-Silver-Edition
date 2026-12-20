@@ -38,7 +38,7 @@ Launcher gets Minecraft for your signed-in account and the game patches it in me
   - Coloured lighting: torches, lava, redstone, portals and other lights glow in their own colours, with a Colour
     Intensity slider. Mobs, items, your hand and particles take the colour too.
   - Dynamic lights: torches and other glowing items light up the area when held or dropped, and so do burning mobs,
-    fireballs, primed TNT and explosions.
+    fireballs, primed TNT and explosions. With Dynamic Ore Lighting, ores glow in their own colour.
   - Biome blend, Better Grass, chunk fade-in, and fancy clouds with a cloud distance setting.
   - Sky and fog options, including Smooth fog that fades distant land into the sunset or sunrise behind it.
 - **Automatic updates:** the title screen tells you when a new version is out, shows what's new, and installs it into
@@ -62,8 +62,16 @@ Launcher gets Minecraft for your signed-in account and the game patches it in me
   - Game Rules when creating a world, with presets (Default, Ultra Easy, Beta) and extra rules: Beta Food, No Sprinting,
     No Experience, No Blocking and Minecart Speed (up to 4 times faster).
   - Newer commands (/summon, /locate, /item, @e and more).
+  - Spectator mode: fly through blocks unseen, scroll to change speed, and look through a mob's or player's eyes.
+  - Sound Settings with a volume for each kind of sound, and how often music plays.
+  - Import World (a folder or .zip) and Edit World (name, game mode, cheats, world type).
+- **Worlds:** World Size from Tiny to Infinite for every world type, each small world still with a village, a
+  stronghold and a Nether fortress; Diverse Biomes islands with every biome; Modern Alpha and Modern Beta terrain with
+  today's caves and biomes; and changing an existing world's type, with new land blending into the old.
+- **Change Skin:** the console's skin selector, with Legacy Console skin packs and your own.
 - **Texture packs:** Modern Textures (newer Minecraft textures) built in, and Downloadable Content on the title screen
-  that fetches Golden Days and Golden Days Alpha and converts them for 1.6.4 on your computer.
+  that fetches Golden Days, Golden Days Alpha and console-style packs and converts them for 1.6.4 on your computer.
+  Newer packs put straight in the resource pack folder work too.
 - **Isometric screenshots:** a camera mode from the pause menu (or the I key) that shows your world from above in
   isometric or top-down view, for screenshots up to 4 times your screen size. Rotate in 45° steps or freely, zoom,
   move around, set the time of day and fog, cut away the ceiling over your head (Layer), and keep the game running or

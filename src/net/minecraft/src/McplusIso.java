@@ -59,10 +59,12 @@ final class McplusIso {
     private static int tiles = 1;
     private static int oldPerspective;
     private static IntBuffer pixels;
-    /** Black walls: x0, z0, x1, z1, top per column side. */
+    /** The edge's sides: x0, z0, x1, z1, bottom, top, 1 for water. */
     private static float[] walls = new float[0];
     private static int wallCount;
     private static int wallsAge = 1000;
+    /** The colour of the sea's sides. */
+    private static int sea;
 
     private McplusIso() {
     }
@@ -73,10 +75,71 @@ final class McplusIso {
         }
         active = true;
         oldPerspective = mc.gameSettings.thirdPersonView;
+        cover(mc);
         reset(mc);
+        int half = McplusWorldTypes.borderHalf(mc.theWorld);
+        if (half > 0) {
+            zoom = Math.min(maxZoom(mc), half * 0.8F); // the whole island in view
+        }
+        layerOn = false;
+        cut(mc, open(mc));
         time = -1L;
         wallsAge = 1000;
         applyPlayer(mc);
+    }
+
+    /** True while the player has been moved to the middle of a size world for the screenshot (only when it can't all be seen from where they are). */
+    static boolean moved;
+    private static double[] backPos;
+    private static int oldChunks;
+    /** Sea shown round a size world, in blocks. */
+    private static final int SEA = 32;
+
+    /**
+     * Size worlds: enough of the world loaded to show all of it. The player stays put and the draw distance only goes
+     * up if it has to, so nothing that is loaded is thrown away (leaving keeps the bigger grid, see RenderGlobal.mcplusKeepFor).
+     */
+    private static void cover(Minecraft mc) {
+        int half = McplusWorldTypes.borderHalf(mc.theWorld);
+        oldChunks = mc.gameSettings.mcplusRenderChunks;
+        IntegratedServer server = mc.getIntegratedServer();
+        if (half <= 0 || server == null || server.getConfigurationManager().playerEntityList.isEmpty()) {
+            return;
+        }
+        double off = Math.max(Math.abs(mc.thePlayer.posX), Math.abs(mc.thePlayer.posZ));
+        int need = (int) Math.ceil((half + SEA + off) / 16.0) + 1;
+        if (need > 32 && off > 16.0) {
+            EntityPlayerMP sp = (EntityPlayerMP) server.getConfigurationManager().playerEntityList.get(0);
+            WorldServer ws = server.worldServerForDimension(sp.dimension);
+            backPos = new double[] {sp.posX, sp.posY, sp.posZ};
+            double y = sp.dimension == -1 ? sp.posY : ws.getTopSolidOrLiquidBlock(0, 0) + 1.0;
+            sp.playerNetServerHandler.setPlayerLocation(0.5, y, 0.5, sp.rotationYaw, sp.rotationPitch);
+            mc.thePlayer.setPosition(0.5, y, 0.5);
+            moved = true;
+            need = (int) Math.ceil((half + SEA) / 16.0) + 1;
+        }
+        if (need > oldChunks) {
+            mc.gameSettings.mcplusRenderChunks = Math.max(Math.min(32, need), Math.min(32, mc.renderGlobal.mcplusGridRadius()));
+        }
+    }
+
+    private static void uncover(Minecraft mc) {
+        if (mc.gameSettings.mcplusRenderChunks != oldChunks) {
+            mc.gameSettings.mcplusRenderChunks = oldChunks;
+            if (mc.renderGlobal.mcplusGridRadius() <= 16) { // a bigger one costs more than loading again
+                mc.renderGlobal.mcplusKeepFor = oldChunks;
+            }
+        }
+        if (!moved) {
+            return;
+        }
+        moved = false;
+        IntegratedServer server = mc.getIntegratedServer();
+        if (server != null && !server.getConfigurationManager().playerEntityList.isEmpty()) {
+            EntityPlayerMP sp = (EntityPlayerMP) server.getConfigurationManager().playerEntityList.get(0);
+            sp.playerNetServerHandler.setPlayerLocation(backPos[0], backPos[1], backPos[2], sp.rotationYaw, sp.rotationPitch);
+            mc.thePlayer.setPosition(backPos[0], backPos[1], backPos[2]);
+        }
     }
 
     static void exit(Minecraft mc) {
@@ -84,22 +147,41 @@ final class McplusIso {
             return;
         }
         active = false;
+        uncover(mc);
         time = -1L;
         relight = true;
         captureWanted = false;
         mc.gameSettings.thirdPersonView = oldPerspective;
-        if (cutY != Integer.MAX_VALUE) {
-            cutY = Integer.MAX_VALUE;
-            mc.renderGlobal.loadRenderers(); // the cut-away blocks back
+        layerOn = false;
+        cut(mc, Integer.MAX_VALUE); // the cut-away blocks back
+    }
+
+    /** The Layer button is on (cutY can be set without it in the Nether). */
+    private static boolean layerOn;
+    /** The Nether's roof of netherrack starts about here: left out, so the whole Nether can be seen. */
+    static final int NETHER_ROOF = 83;
+
+    /** Where blocks are left out from with Layer off. */
+    private static int open(Minecraft mc) {
+        return mc.theWorld != null && mc.theWorld.provider.dimensionId == -1 ? NETHER_ROOF : Integer.MAX_VALUE;
+    }
+
+    private static void cut(Minecraft mc, int y) {
+        if (y != cutY) {
+            int from = Math.min(y, cutY) - 1;
+            cutY = y;
+            wallsAge = 1000;
+            mc.renderGlobal.mcplusRemakeAbove(from); // only the sections that change, and they stay until they're remade
         }
     }
 
     /** Centred on the player, facing the way they look (nearest diagonal), isometric, default zoom. */
     static void reset(Minecraft mc) {
         EntityLivingBase e = mc.thePlayer;
-        cx = e.posX;
-        cy = e.posY;
-        cz = e.posZ;
+        boolean whole = McplusWorldTypes.borderHalf(mc.theWorld) > 0;
+        cx = whole ? 0.0 : e.posX;
+        cy = whole && mc.theWorld.provider.dimensionId == 0 ? 64.0 : e.posY;
+        cz = whole ? 0.0 : e.posZ;
         float y = Math.round((e.rotationYaw - 45.0F) / 90.0F) * 90.0F + 45.0F;
         yaw = targetYaw = y;
         pitch = targetPitch = ISO_TILT;
@@ -111,19 +193,18 @@ final class McplusIso {
     }
 
     static boolean layer() {
-        return cutY != Integer.MAX_VALUE;
+        return layerOn;
     }
 
     /** Layer on: cut from the ceiling over the player's head (in the open: nothing). */
     static void setLayer(Minecraft mc, boolean on) {
-        int cut = Integer.MAX_VALUE;
+        int cut = open(mc);
         if (on) {
             EntityLivingBase e = mc.thePlayer;
             int x = MathHelper.floor_double(e.posX);
             int z = MathHelper.floor_double(e.posZ);
             int feet = MathHelper.floor_double(e.boundingBox.minY);
-            cut = Integer.MAX_VALUE; // nothing over the player's head: nothing cut
-            for (int y = feet + 1; y < Math.min(256, feet + 40); y++) {
+            for (int y = feet + 1; y < Math.min(cut, feet + 40); y++) { // nothing over the player's head: nothing cut
                 Block b = Block.blocksList[mc.theWorld.getBlockId(x, y, z)];
                 if (b != null && b.blockMaterial.blocksMovement() && b.blockMaterial != Material.leaves) {
                     cut = y;
@@ -131,11 +212,8 @@ final class McplusIso {
                 }
             }
         }
-        if (cut != cutY) {
-            cutY = cut;
-            wallsAge = 1000;
-            mc.renderGlobal.loadRenderers(); // remake the chunk meshes without the cut blocks
-        }
+        layerOn = cut != open(mc);
+        cut(mc, cut);
     }
 
     /** Blocks from the player to the edge of the loaded world. */
@@ -163,13 +241,15 @@ final class McplusIso {
         cz += -Math.sin(r) * right * s + fz * ahead;
         // stay over the loaded world
         EntityLivingBase e = mc.thePlayer;
-        double lim = radius(mc) - 8.0;
-        double dx = cx - e.posX;
-        double dz = cz - e.posZ;
+        int half = McplusWorldTypes.borderHalf(mc.theWorld);
+        double mx = half > 0 ? 0.0 : e.posX, mz = half > 0 ? 0.0 : e.posZ;
+        double lim = half > 0 ? half * 1.4 : radius(mc) - 8.0;
+        double dx = cx - mx;
+        double dz = cz - mz;
         double d = Math.sqrt(dx * dx + dz * dz);
         if (d > lim) {
-            cx = e.posX + dx * lim / d;
-            cz = e.posZ + dz * lim / d;
+            cx = mx + dx * lim / d;
+            cz = mz + dz * lim / d;
         }
     }
 
@@ -198,7 +278,8 @@ final class McplusIso {
 
     /** Instead of EntityRenderer's perspective camera. */
     static void camera(Minecraft mc, float partial) {
-        dist = radius(mc) + 320.0;
+        double away = Math.max(Math.abs(cx - mc.renderViewEntity.posX), Math.abs(cz - mc.renderViewEntity.posZ));
+        dist = radius(mc) + away + 320.0;
         GL11.glMatrixMode(GL11.GL_PROJECTION);
         GL11.glLoadIdentity();
         double h = zoom;
@@ -228,7 +309,13 @@ final class McplusIso {
         double ez = e.lastTickPosZ + (e.posZ - e.lastTickPosZ) * partial;
         GL11.glTranslated(ex - cx, ey - cy, ez - cz);
         mc.renderGlobal.mcplusShowAll();
-        if (layer()) { // mobs, chests, particles above the cut too (the chunk meshes leave the blocks out)
+        if (wallCount > 0) { // nothing outside the clean edge: mobs, chests (the chunks are left out by inside())
+            plane(GL11.GL_CLIP_PLANE0 + 1, 1.0, 0.0, ex - cropX0 * 16 + 0.02);
+            plane(GL11.GL_CLIP_PLANE0 + 2, -1.0, 0.0, cropX1 * 16 + 16 - ex + 0.02);
+            plane(GL11.GL_CLIP_PLANE0 + 3, 0.0, 1.0, ez - cropZ0 * 16 + 0.02);
+            plane(GL11.GL_CLIP_PLANE0 + 4, 0.0, -1.0, cropZ1 * 16 + 16 - ez + 0.02);
+        }
+        if (cutY != Integer.MAX_VALUE) { // mobs, chests, particles above the cut too (the chunk meshes leave the blocks out)
             java.nio.DoubleBuffer plane = BufferUtils.createDoubleBuffer(4);
             plane.put(0.0).put(-1.0).put(0.0).put(cutY - ey).flip();
             GL11.glClipPlane(GL11.GL_CLIP_PLANE0, plane);
@@ -238,7 +325,62 @@ final class McplusIso {
 
     /** End of the world pass (before the fog pass and the GUI). */
     static void endWorld() {
-        GL11.glDisable(GL11.GL_CLIP_PLANE0);
+        for (int i = 0; i < 5; i++) {
+            GL11.glDisable(GL11.GL_CLIP_PLANE0 + i);
+        }
+    }
+
+    private static void plane(int which, double x, double z, double d) {
+        java.nio.DoubleBuffer b = BufferUtils.createDoubleBuffer(4);
+        b.put(x).put(0.0).put(z).put(d).flip();
+        GL11.glClipPlane(which, b);
+        GL11.glEnable(which);
+    }
+
+    /** The chunks shown (first and last, both ways): a clean square without the ragged edge where chunks are still missing. */
+    private static int cropX0 = Integer.MIN_VALUE, cropZ0 = Integer.MIN_VALUE, cropX1 = Integer.MAX_VALUE, cropZ1 = Integer.MAX_VALUE;
+
+    /** Whether a chunk section is in the part shown. */
+    static boolean inside(WorldRenderer r) {
+        int x = r.posX >> 4, z = r.posZ >> 4;
+        return x >= cropX0 && x <= cropX1 && z >= cropZ0 && z <= cropZ1;
+    }
+
+    private static boolean loaded(WorldClient w, int x, int z) {
+        return !w.getChunkFromChunkCoords(x, z).isEmpty();
+    }
+
+    private static boolean line(WorldClient w, int x0, int z0, int x1, int z1) {
+        for (int x = x0; x <= x1; x++) {
+            for (int z = z0; z <= z1; z++) {
+                if (!loaded(w, x, z)) {
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
+
+    private static void crop(Minecraft mc, int[] grid) {
+        WorldClient w = mc.theWorld;
+        // a chunk at the very edge isn't built until the ones round it are there
+        int x0 = grid[0] + 1, z0 = grid[1] + 1, x1 = grid[2] - 1, z1 = grid[3] - 1;
+        int px = MathHelper.floor_double(mc.thePlayer.posX) >> 4, pz = MathHelper.floor_double(mc.thePlayer.posZ) >> 4, r = mc.gameSettings.mcplusRenderChunks - 1;
+        int half = McplusWorldTypes.borderHalf(w), n = half > 0 ? (half + SEA) / 16 : 1 << 20;
+        x0 = Math.max(x0, Math.max(px - r, -n));
+        z0 = Math.max(z0, Math.max(pz - r, -n));
+        x1 = Math.min(x1, Math.min(px + r, n - 1));
+        z1 = Math.min(z1, Math.min(pz + r, n - 1));
+        for (int i = 0; i < 4 && x1 - x0 > 4 && z1 - z0 > 4; i++) { // rows that aren't all there
+            x0 += line(w, x0, z0, x0, z1) ? 0 : 1;
+            x1 -= line(w, x1, z0, x1, z1) ? 0 : 1;
+            z0 += line(w, x0, z0, x1, z0) ? 0 : 1;
+            z1 -= line(w, x0, z1, x1, z1) ? 0 : 1;
+        }
+        cropX0 = x0;
+        cropZ0 = z0;
+        cropX1 = x1;
+        cropZ1 = z1;
     }
 
     /** At the end of EntityRenderer.setupFog: no GL fog (the fog pass does it, from the middle of the view). */
@@ -252,28 +394,70 @@ final class McplusIso {
         }
     }
 
-    /** Chunk sections the renderer has around the player (chunk x0, z0, x1, z1), or null. */
-    private static boolean shown(WorldClient w, int[] grid, int x, int z) {
-        return x >= grid[0] && z >= grid[1] && x <= grid[2] && z <= grid[3] && !w.getChunkFromChunkCoords(x, z).isEmpty();
+    private static boolean shown(WorldClient w, int x, int z) {
+        return x >= cropX0 && z >= cropZ0 && x <= cropX1 && z <= cropZ1 && loaded(w, x, z);
     }
 
-    private static int wallTop(WorldClient w, int x, int z) {
-        return Math.min(w.getTopSolidOrLiquidBlock(x, z) - 1, cutY == Integer.MAX_VALUE ? 256 : cutY - 1);
+    /** One block's side of the edge: black up to the top of the ground, the colour of water from there to the sea's surface. */
+    private static void side(WorldClient w, int x, int z, float x0, float z0, float x1, float z1) {
+        Chunk c = w.getChunkFromChunkCoords(x >> 4, z >> 4);
+        int y = Math.min(255, Math.min(c.getTopFilledSegment() + 15, cutY == Integer.MAX_VALUE ? 255 : cutY - 1));
+        Material m = null;
+        for (; y > 0; y--) {
+            Block b = Block.blocksList[c.getBlockID(x & 15, y, z & 15)];
+            m = b == null ? Material.air : b.blockMaterial;
+            if (m.isLiquid() || m.blocksMovement() && m != Material.leaves && m != Material.wood) {
+                break;
+            }
+        }
+        float top = y;
+        if (m == Material.water) {
+            top = y + 0.86F;
+            while (y > 0 && w.getBlockMaterial(x, y, z) == Material.water) {
+                y--;
+            }
+            addWall(x0, z0, x1, z1, y + 1.0F, top, true);
+            top = y + 1.0F;
+        }
+        addWall(x0, z0, x1, z1, 0.0F, top, false);
     }
 
-    private static void addWall(float x0, float z0, float x1, float z1, int top) {
-        if (top <= 0) {
+    private static void addWall(float x0, float z0, float x1, float z1, float bottom, float top, boolean water) {
+        if (top <= bottom) {
             return;
         }
-        if (wallCount * 5 + 5 > walls.length) {
-            walls = java.util.Arrays.copyOf(walls, Math.max(1024, walls.length * 2));
+        if (wallCount * 7 + 7 > walls.length) {
+            walls = java.util.Arrays.copyOf(walls, Math.max(1792, walls.length * 2));
         }
-        int i = wallCount++ * 5;
+        int i = wallCount++ * 7;
         walls[i] = x0;
         walls[i + 1] = z0;
         walls[i + 2] = x1;
         walls[i + 3] = z1;
-        walls[i + 4] = top;
+        walls[i + 4] = bottom;
+        walls[i + 5] = top;
+        walls[i + 6] = water ? 1.0F : 0.0F;
+    }
+
+    /** Deep water as seen from above: the water picture's average colour, darker, by the light of the day. */
+    private static int seaColour(Minecraft mc) {
+        long r = 0L, g = 0L, b = 0L;
+        int n = 0;
+        try {
+            for (int c : ((TextureAtlasSprite) Block.waterStill.getIcon(1, 0)).getFrameTextureData(0)) {
+                r += c >> 16 & 255;
+                g += c >> 8 & 255;
+                b += c & 255;
+                n++;
+            }
+        } catch (RuntimeException e) {
+            n = 0; // no picture to ask
+        }
+        if (n == 0) {
+            return 0x2032B2;
+        }
+        float k = 0.73F * mc.theWorld.getSunBrightness(1.0F) / n;
+        return (int) (r * k) << 16 | (int) (g * k) << 8 | (int) (b * k);
     }
 
     /** The loaded area's edge: a black wall over every column side facing unloaded land, up to under the top block. */
@@ -284,11 +468,13 @@ final class McplusIso {
         if (grid == null) {
             return;
         }
+        crop(mc, grid);
+        sea = seaColour(mc);
         int ax0 = Integer.MAX_VALUE, az0 = Integer.MAX_VALUE, ax1 = Integer.MIN_VALUE, az1 = Integer.MIN_VALUE;
         final float e = 0.004F;
         for (int x = grid[0]; x <= grid[2]; x++) {
             for (int z = grid[1]; z <= grid[3]; z++) {
-                if (!shown(w, grid, x, z)) {
+                if (!shown(w, x, z)) {
                     continue;
                 }
                 ax0 = Math.min(ax0, x * 16);
@@ -298,17 +484,17 @@ final class McplusIso {
                 int bx = x * 16;
                 int bz = z * 16;
                 for (int i = 0; i < 16; i++) {
-                    if (!shown(w, grid, x - 1, z)) {
-                        addWall(bx - e, bz + i, bx - e, bz + i + 1, wallTop(w, bx, bz + i));
+                    if (!shown(w, x - 1, z)) {
+                        side(w, bx, bz + i, bx - e, bz + i, bx - e, bz + i + 1);
                     }
-                    if (!shown(w, grid, x + 1, z)) {
-                        addWall(bx + 16 + e, bz + i, bx + 16 + e, bz + i + 1, wallTop(w, bx + 15, bz + i));
+                    if (!shown(w, x + 1, z)) {
+                        side(w, bx + 15, bz + i, bx + 16 + e, bz + i, bx + 16 + e, bz + i + 1);
                     }
-                    if (!shown(w, grid, x, z - 1)) {
-                        addWall(bx + i, bz - e, bx + i + 1, bz - e, wallTop(w, bx + i, bz));
+                    if (!shown(w, x, z - 1)) {
+                        side(w, bx + i, bz, bx + i, bz - e, bx + i + 1, bz - e);
                     }
-                    if (!shown(w, grid, x, z + 1)) {
-                        addWall(bx + i, bz + 16 + e, bx + i + 1, bz + 16 + e, wallTop(w, bx + i, bz + 15));
+                    if (!shown(w, x, z + 1)) {
+                        side(w, bx + i, bz + 15, bx + i, bz + 16 + e, bx + i + 1, bz + 16 + e);
                     }
                 }
             }
@@ -339,15 +525,18 @@ final class McplusIso {
         GL11.glDisable(GL11.GL_BLEND);
         Tessellator t = Tessellator.instance;
         t.startDrawingQuads();
-        t.setColorOpaque_I(0);
+        int deep = (sea >> 16 & 255) / 4 << 16 | (sea >> 8 & 255) / 4 << 8 | (sea & 255) / 4; // the far side, seen through the water: dark like the sea floor
+        double lookX = -Math.sin(Math.toRadians(yaw)), lookZ = Math.cos(Math.toRadians(yaw));
         for (int i = 0; i < wallCount; i++) {
-            int k = i * 5;
+            int k = i * 7;
+            boolean far = walls[k] == walls[k + 2] ? walls[k] * 2.0F > areaX0 + areaX1 == lookX > 0.0 : walls[k + 1] * 2.0F > areaZ0 + areaZ1 == lookZ > 0.0;
+            t.setColorOpaque_I(walls[k + 6] == 0.0F ? 0 : far ? deep : sea);
             double x0 = walls[k] - ex;
             double z0 = walls[k + 1] - ez;
             double x1 = walls[k + 2] - ex;
             double z1 = walls[k + 3] - ez;
-            double y0 = -ey;
-            double y1 = walls[k + 4] - ey;
+            double y0 = walls[k + 4] - ey;
+            double y1 = walls[k + 5] - ey;
             t.addVertex(x0, y0, z0);
             t.addVertex(x1, y0, z1);
             t.addVertex(x1, y1, z1);

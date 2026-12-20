@@ -1,0 +1,153 @@
+--- a/src/net/minecraft/src/MapGenVillage.java
++++ b/src/net/minecraft/src/MapGenVillage.java
+@@ -7,7 +7,7 @@
+ import java.util.Map.Entry;
+ 
+ public class MapGenVillage extends MapGenStructure {
+-    public static final List villageSpawnBiomes = Arrays.asList(BiomeGenBase.plains, BiomeGenBase.desert);
++    public static final List villageSpawnBiomes = Arrays.asList(BiomeGenBase.plains, BiomeGenBase.desert, BiomeGenBase.taiga, BiomeGenBase.icePlains); // mcplus: taiga and snowy plains, as in newer versions
+     private int terrainType;
+     private int field_82665_g = 32;
+     private int field_82666_h = 8;
+@@ -34,6 +34,117 @@
+ 
+     @Override
+     protected boolean canSpawnStructureAtCoords(int var1, int var2) {
++        if (McplusCheats.noVillages()) { // mcplus: No Villages rule
++            return false;
++        }
++        int half = McplusWorldTypes.borderHalf(this.worldObj);
++        if (half > 0) {
++            if (!this.mcplusPicked) {
++                this.mcplusPicked = true;
++                this.mcplusForced = this.mcplusPick(half);
++            }
++            if (this.mcplusForced != null && var1 == this.mcplusForced.chunkXPos && var2 == this.mcplusForced.chunkZPos) {
++                return true;
++            }
++        }
++        return this.mcplusNatural(var1, var2);
++    }
++
++    /** mcplus: the chunk of a size world where a village is made on purpose (null when the world has a natural one). */
++    /** mcplus: set while the village made on purpose is planned: its buildings need no plains or desert around them. */
++    static final ThreadLocal<Boolean> mcplusLenient = new ThreadLocal<Boolean>();
++    private ChunkCoordIntPair mcplusForced;
++    private boolean mcplusPicked;
++
++    /** mcplus: self-test: chunk of the first complete village found by mcplusCheck. */
++    static volatile int[] mcplusCheckedAt;
++
++    /** mcplus: self-test: where the village of this world is, and whether it is complete and inside the wall. */
++    String mcplusCheck(World w) {
++        MapGenVillage g = this;
++        g.worldObj = w;
++        int half = McplusWorldTypes.borderHalf(w), n = 0, ok = 0;
++        for (int x = -half >> 4; x < half >> 4; x++) {
++            for (int z = -half >> 4; z < half >> 4; z++) {
++                if (g.canSpawnStructureAtCoords(x, z) && (g.mcplusDry == null || g.mcplusDry.ok(x, z))) {
++                    n++;
++                    boolean good = g.mcplusValid(x, z, half, g.mcplusForced != null && x == g.mcplusForced.chunkXPos && z == g.mcplusForced.chunkZPos);
++                    ok += good ? 1 : 0;
++                    if (good && mcplusCheckedAt == null) {
++                        mcplusCheckedAt = new int[] {x, z};
++                    }
++                }
++            }
++        }
++        return (ok > 0 ? "PASS" : "FAIL") + " (" + n + " start inside, " + ok + " complete villages inside the wall" + (g.mcplusForced != null ? ", made on purpose at chunk " + g.mcplusForced.chunkXPos + "," + g.mcplusForced.chunkZPos : "") + ")";
++    }
++
++    /** mcplus: true if the village that would start in this chunk has more than two buildings and lies inside the wall. */
++    private boolean mcplusValid(int cx, int cz, int half, boolean lenient) {
++        Random r = new Random();
++        r.setSeed(this.worldObj.getSeed()); // as MapGenBase.generate seeds it for this chunk
++        long a = r.nextLong(), b = r.nextLong();
++        r.setSeed(cx * a ^ cz * b ^ this.worldObj.getSeed());
++        r.nextInt();
++        StructureVillageStart s;
++        if (lenient) {
++            mcplusLenient.set(Boolean.TRUE);
++        }
++        try {
++            s = new StructureVillageStart(this.worldObj, r, cx, cz, this.terrainType);
++        } finally {
++            mcplusLenient.remove();
++        }
++        StructureBoundingBox bb = s.getBoundingBox();
++        return s.isSizeableStructure() && bb.minX >= -half && bb.maxX <= half && bb.minZ >= -half && bb.maxZ <= half;
++    }
++
++    /** mcplus: where the village made on purpose may stand; the seed decides which is tried first (plains most often). */
++    private static final BiomeGenBase[] MCPLUS_HOMES = {BiomeGenBase.plains, BiomeGenBase.plains, BiomeGenBase.forest, BiomeGenBase.taiga,
++        BiomeGenBase.icePlains, BiomeGenBase.desert};
++
++    /**
++     * mcplus: every size must hold a village (a small island may have no plains or desert, or its one village may reach
++     * over the wall and be thrown away). If none comes up naturally, the one nearest the middle that fits is made on
++     * purpose: in a biome picked by the seed, else another that suits, else on any land.
++     */
++    private ChunkCoordIntPair mcplusPick(int half) {
++        int lim = Math.max(1, (half - 96) >> 4);
++        for (int x = -half >> 4; x < half >> 4; x++) {
++            for (int z = -half >> 4; z < half >> 4; z++) {
++                if (this.mcplusNatural(x, z) && (this.mcplusDry == null || this.mcplusDry.ok(x, z)) && this.mcplusValid(x, z, half, false)) {
++                    return null;
++                }
++            }
++        }
++        List<BiomeGenBase> homes = new java.util.ArrayList<BiomeGenBase>(Arrays.asList(MCPLUS_HOMES));
++        java.util.Collections.shuffle(homes, new Random(this.worldObj.getSeed() ^ 0x71174E5L));
++        WorldChunkManager biomes = this.worldObj.getWorldChunkManager();
++        for (int pass = 0; pass < homes.size() + 2; pass++) {
++            BiomeGenBase home = pass < homes.size() ? homes.get(pass) : null;
++            for (int r = 0; r <= lim; r++) {
++                for (int dx = -r; dx <= r; dx++) {
++                    for (int dz = -r; dz <= r; dz++) {
++                        if (Math.max(Math.abs(dx), Math.abs(dz)) != r) {
++                            continue;
++                        }
++                        int x = dx * 16 + 8, z = dz * 16 + 8;
++                        BiomeGenBase b = biomes.getBiomeGenAt(x, z);
++                        boolean fine = home == null ? pass > homes.size() || b.minHeight > 0.0F
++                            : b == home && biomes.getBiomeGenAt(x - 20, z) == home && biomes.getBiomeGenAt(x + 20, z) == home
++                                && biomes.getBiomeGenAt(x, z - 20) == home && biomes.getBiomeGenAt(x, z + 20) == home;
++                        if (fine && (this.mcplusDry == null || this.mcplusDry.ok(dx, dz)) && this.mcplusValid(dx, dz, half, true)) {
++                            return new ChunkCoordIntPair(dx, dz);
++                        }
++                    }
++                }
++            }
++        }
++        return null;
++    }
++
++    /** The way vanilla decides (one chance in each square of the grid, if the biomes are right). */
++    private boolean mcplusNatural(int var1, int var2) {
+         int var3 = var1;
+         int var4 = var2;
+         if (var1 < 0) {
+@@ -46,7 +157,7 @@
+ 
+         int var5 = var1 / this.field_82665_g;
+         int var6 = var2 / this.field_82665_g;
+-        Random var7 = this.worldObj.setRandomSeed(var5, var6, 10387312);
++        Random var7 = new Random(var5 * 341873128712L + var6 * 132897987541L + this.worldObj.getSeed() + 10387312); // as World.setRandomSeed, but not the world's shared Random: the self-test calls this from another thread
+         var5 *= this.field_82665_g;
+         var6 *= this.field_82665_g;
+         var5 += var7.nextInt(this.field_82665_g - this.field_82666_h);
+@@ -65,6 +176,14 @@
+ 
+     @Override
+     protected StructureStart getStructureStart(int var1, int var2) {
++        if (this.mcplusForced != null && var1 == this.mcplusForced.chunkXPos && var2 == this.mcplusForced.chunkZPos) {
++            mcplusLenient.set(Boolean.TRUE);
++            try {
++                return new StructureVillageStart(this.worldObj, this.rand, var1, var2, this.terrainType);
++            } finally {
++                mcplusLenient.remove();
++            }
++        }
+         return new StructureVillageStart(this.worldObj, this.rand, var1, var2, this.terrainType);
+     }
+ }

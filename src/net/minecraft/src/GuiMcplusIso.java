@@ -36,6 +36,9 @@ public class GuiMcplusIso extends GuiScreen {
     @Override
     public void initGui() {
         McplusIso.enter(this.mc);
+        if (McplusIso.moved) {
+            this.running = true; // the chunks need loading
+        }
         this.buttonList.clear();
         int px = this.width - 152;
         int y = 2;

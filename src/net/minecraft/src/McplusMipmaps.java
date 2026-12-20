@@ -149,6 +149,14 @@ public final class McplusMipmaps {
         }
     }
 
+    /** Glass (the atlas must be bound): blends neighbouring texels where the texture is shrunk; close up it stays sharp. */
+    static void smoothFar(boolean on) {
+        if (allocatedLevels > 0) {
+            GL11.glTexParameteri(3553, 10241, on ? GL11.GL_LINEAR_MIPMAP_LINEAR
+                : McplusOptions.mipmapLinear() ? GL_NEAREST_MIPMAP_LINEAR : GL_NEAREST_MIPMAP_NEAREST);
+        }
+    }
+
     /** Options changed: a new level count needs the atlas rebuilt; filters apply at once. */
     public static void apply() {
         Minecraft mc = Minecraft.getMinecraft();

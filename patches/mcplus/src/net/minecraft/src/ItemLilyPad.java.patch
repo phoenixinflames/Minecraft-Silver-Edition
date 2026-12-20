@@ -1,0 +1,10 @@
+--- a/src/net/minecraft/src/ItemLilyPad.java
++++ b/src/net/minecraft/src/ItemLilyPad.java
+@@ -28,6 +28,7 @@
+                 && var2.getBlockMetadata(var5, var6, var7) == 0
+                 && var2.isAirBlock(var5, var6 + 1, var7)) {
+                 var2.setBlock(var5, var6 + 1, var7, Block.waterlily.blockID);
++                McplusPlaceSound.play(var2, var5, var6 + 1, var7, Block.waterlily.blockID); // mcplus
+                 if (!var3.capabilities.isCreativeMode) {
+                     var1.stackSize--;
+                 }

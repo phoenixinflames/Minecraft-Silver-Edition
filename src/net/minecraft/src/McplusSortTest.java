@@ -51,6 +51,13 @@ final class McplusSortTest {
             }
             p.inventory.setItemStack(null);
         }
+        // brick blocks, stairs and slabs next to each other, not spread out by id
+        int[][] want = {{5, 0}, {53, 0}, {126, 0}, {5, 1}, {134, 0}, {126, 1}, {45, 0}, {108, 0}, {44, 4}, {24, 0}, {128, 0}, {44, 1}, {278, 0}, {257, 0}, {276, 0}, {364, 0}, {2256, 0}};
+        for (int i = 0; i + 1 < want.length; i++) {
+            if (McplusInventorySorter.compare(new ItemStack(want[i][0], 1, want[i][1]), new ItemStack(want[i + 1][0], 1, want[i + 1][1])) >= 0) {
+                failures++;
+            }
+        }
         String msg = "inventory sort self-test: " + (failures == 0 ? "PASS (50 random chests)" : "FAIL " + failures + "/50");
         System.out.println("[autotest] " + msg);
         report.append(msg).append('\n');

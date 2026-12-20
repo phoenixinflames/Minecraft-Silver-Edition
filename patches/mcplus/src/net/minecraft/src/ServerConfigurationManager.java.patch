@@ -1,23 +1,25 @@
 --- a/src/net/minecraft/src/ServerConfigurationManager.java
 +++ b/src/net/minecraft/src/ServerConfigurationManager.java
-@@ -179,6 +179,8 @@
+@@ -179,6 +179,9 @@
              EntityPlayerMP var4 = (EntityPlayerMP)this.playerEntityList.get(var3);
              var1.playerNetServerHandler.sendPacketToPlayer(new Packet201PlayerInfo(var4.getCommandSenderName(), true, var4.ping));
          }
 +        McplusRoles.send(var1); // mcplus: who is host and admin
 +        McplusPlayerColors.playersChanged(this); // mcplus: player colours
++        McplusSkins.joined(var1); // mcplus: skins chosen in Change Skin
      }
  
      public void serverUpdateMountedMovingPlayer(EntityPlayerMP var1) {
-@@ -197,6 +199,7 @@
+@@ -197,6 +200,8 @@
          var2.getPlayerManager().removePlayer(var1);
          this.playerEntityList.remove(var1);
          this.sendPacketToAllPlayers(new Packet201PlayerInfo(var1.getCommandSenderName(), false, 9999));
 +        McplusPlayerColors.playersChanged(this); // mcplus
++        McplusSkins.left(var1); // mcplus
      }
  
      public String allowUserToConnect(SocketAddress var1, String var2) {
-@@ -389,11 +392,15 @@
+@@ -389,11 +394,15 @@
              var3.theProfiler.startSection("placing");
              var5 = MathHelper.clamp_int((int)var5, -29999872, 29999872);
              var7 = MathHelper.clamp_int((int)var7, -29999872, 29999872);
@@ -35,7 +37,16 @@
              }
  
              var3.theProfiler.endSection();
-@@ -462,10 +469,12 @@
+@@ -409,7 +418,7 @@
+ 
+         if (this.playerPingIndex < this.playerEntityList.size()) {
+             EntityPlayerMP var1 = (EntityPlayerMP)this.playerEntityList.get(this.playerPingIndex);
+-            this.sendPacketToAllPlayers(new Packet201PlayerInfo(var1.getCommandSenderName(), true, var1.ping));
++            this.sendPacketToAllPlayers(new Packet201PlayerInfo(var1.getCommandSenderName(), true, var1.playerNetServerHandler.mcplusPing()));
+         }
+     }
+ 
+@@ -462,10 +471,12 @@
  
      public void addOp(String var1) {
          this.ops.add(var1.toLowerCase());
@@ -48,7 +59,7 @@
      }
  
      public boolean isAllowedToLogin(String var1) {
-@@ -478,7 +487,8 @@
+@@ -478,7 +489,8 @@
              || this.mcServer.isSinglePlayer()
                  && this.mcServer.worldServers[0].getWorldInfo().areCommandsAllowed()
                  && this.mcServer.getServerOwner().equalsIgnoreCase(var1)
@@ -58,7 +69,7 @@
      }
  
      public EntityPlayerMP getPlayerForUsername(String var1) {
-@@ -637,6 +647,9 @@
+@@ -637,6 +649,9 @@
          if (var2.isRaining()) {
              var1.playerNetServerHandler.sendPacketToPlayer(new Packet70GameEvent(1, 0));
          }
@@ -68,11 +79,16 @@
      }
  
      public void syncPlayerInventory(EntityPlayerMP var1) {
-@@ -705,6 +718,12 @@
+@@ -705,6 +720,17 @@
  
      public void setCommandsAllowedForAll(boolean var1) {
          this.commandsAllowedForAll = var1;
 +        McplusRoles.send(null); // mcplus
++    }
++
++    /** mcplus: cheats are on in this world (for it, or while it is hosted). */
++    boolean mcplusCheats() {
++        return this.commandsAllowedForAll || this.mcServer.worldServers[0].getWorldInfo().areCommandsAllowed();
 +    }
 +
 +    /** mcplus: cheats for everyone. Hosted worlds never give them to everyone (Allow Cheats is for the host). */

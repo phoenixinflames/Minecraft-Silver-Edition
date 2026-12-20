@@ -171,7 +171,7 @@ public class GuiMcplusOptions extends GuiScreen {
                 continue;
             }
             // sliders always: their text changes while dragging and the layout must not jump
-            boolean wide = b.opt.wide || b.opt.isSlider() && !this.slidersHalf || this.fontRenderer.getStringWidth(b.displayString) > 140;
+            boolean wide = b.opt.wide || b.opt.isSlider() && !this.slidersHalf || !b.opt.isSlider() && this.fontRenderer.getStringWidth(b.displayString) > 140; // a slider's width never depends on its text
             if (pending >= 0 && (b.opt.newRow || wide && i == n - 1)) {
                 row[pending] = r++; // alone: a long bar (only before a forced break or a last wide entry like Reset)
                 col[pending] = 2;
@@ -446,14 +446,17 @@ public class GuiMcplusOptions extends GuiScreen {
                 super.drawButton(mc, mx, my);
                 return;
             }
-            String text = this.displayString;
+            // the label is blanked while the button is drawn; dragging a slider (mouseDragged, called from inside) must not put it back
+            this.blanking = true;
             this.displayString = "";
             super.drawButton(mc, mx, my);
-            this.displayString = text;
+            this.blanking = false;
+            this.displayString = this.opt.text(mc);
+            String text = this.displayString;
             boolean hover = mx >= this.xPosition && my >= this.yPosition && mx < this.xPosition + this.width && my < this.yPosition + this.height;
             int color = !this.enabled ? 0xA0A0A0 : hover && !this.opt.isSlider() ? 0xFFFFA0 : 0xE0E0E0;
             int tw = mc.fontRenderer.getStringWidth(text);
-            float sc = (this.width - 8) / (float) tw;
+            float sc = Math.min(1.0F, (this.width - 8) / (float) tw);
             GL11.glPushMatrix();
             GL11.glTranslatef(this.xPosition + this.width / 2.0F, this.yPosition + 10.0F, 0.0F);
             GL11.glScalef(sc, sc, 1.0F);
@@ -464,8 +467,12 @@ public class GuiMcplusOptions extends GuiScreen {
         private void setFromMouse(Minecraft mc, int mx) {
             float v = (float) (mx - (this.xPosition + 4)) / (this.width - 8);
             this.opt.setSlider(mc, Math.max(0.0F, Math.min(1.0F, v)));
-            this.displayString = this.opt.text(mc);
+            if (!this.blanking) {
+                this.displayString = this.opt.text(mc);
+            }
         }
+
+        private boolean blanking;
 
         @Override
         protected void mouseDragged(Minecraft mc, int mx, int my) {

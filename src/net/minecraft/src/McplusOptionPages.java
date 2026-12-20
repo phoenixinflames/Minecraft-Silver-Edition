@@ -35,6 +35,17 @@ public final class McplusOptionPages {
         };
     }
 
+    /** A page with its entries in the given order (indexes into the list below), pairs of related settings side by side. */
+    private static GuiMcplusOptions ordered(GuiScreen parent, String title, boolean slidersHalf, int[] order, McplusOption... o) {
+        List<McplusOption> l = new ArrayList<McplusOption>();
+        for (int i : order) {
+            l.add(o[i]);
+        }
+        GuiMcplusOptions g = new GuiMcplusOptions(parent, title, l);
+        g.slidersHalf = slidersHalf;
+        return g;
+    }
+
     public static List<McplusOption> video() {
         List<McplusOption> o = new ArrayList<McplusOption>();
         o.add(McplusOption.slider("Graphics Preset", () -> (pendingPreset >= 0 ? pendingPreset : currentPreset() + 1) / 4.0F,
@@ -47,8 +58,7 @@ public final class McplusOptionPages {
         o.add(McplusOption.page("Graphics", McplusOptionPages::graphics, "How blocks look: graphics level, lighting, textures, smoothing."));
         o.add(McplusOption.page("Sky & Effects", McplusOptionPages::effects, "Sky, clouds, fog, weather, particles and chunk fade-in."));
         o.add(McplusOption.page("Performance", McplusOptionPages::performance, "Render and simulation distance, chunk loading, culling, autosave."));
-        o.add(McplusOption.page("Misc Settings", McplusOptionPages::misc, "Menu background, paperdoll, hotbar and vertical menus."));
-        o.add(action("Reset Video Settings", McplusOptionPages::resetVideo, "Every video setting back to default, graphics on the Default preset.", "Window mode, resolution and GUI scale are kept."));
+        o.add(action("Reset Video Settings", McplusOptionPages::resetVideo, "Every video setting back to default, graphics on the Default preset.", "Window mode, resolution and GUI scale are kept.").wide());
         return o;
     }
 
@@ -73,7 +83,7 @@ public final class McplusOptionPages {
     }
 
     public static GuiScreen misc(GuiScreen parent) {
-        return new GuiMcplusOptions(parent, "Misc Settings",
+        return ordered(parent, "Misc Settings", false, new int[] {11, 0, 13, 10, 5, 6, 1, 7, 2, 4, 3, 14, 8, 9, 12},
             McplusOption.cycle("Menu Background", new String[] {"Classic", "Console"}, () -> McplusOptions.panorama, v -> McplusOptions.panorama = v, null,
                 "Classic: the spinning, blurred panorama.", "Console: a wide picture slowly scrolling past, like the console", "editions (a different one each time the menu opens)."),
             McplusOption.toggle("Fading Hotbar", () -> McplusOptions.hotbarFade, v -> McplusOptions.hotbarFade = v, null,
@@ -88,8 +98,9 @@ public final class McplusOptionPages {
                 "Horses, donkeys and mules have the newer shape from", "Minecraft 1.15 on: straight legs, a longer head and a hanging", "tail. Off: 1.6.4's own horse."),
             McplusOption.cycle("Paperdoll", new String[] {"OFF", "Auto", "Always"}, () -> McplusOptions.paperdoll, v -> McplusOptions.paperdoll = v, null,
                 "A small model of you in the top left, like the console editions.", "Auto: while you sprint, sneak, fly, jump, ride, eat or get hurt."),
-            McplusOption.cycle("Hotbar Height", new String[] {"Bottom", "Raised", "Console"}, () -> McplusOptions.hotbarHeight, v -> McplusOptions.hotbarHeight = Math.max(0, Math.min(2, v)), null,
-                "Lifts the hotbar, health and chat off the bottom edge.", "Bottom: at the edge like vanilla. Raised: a little.", "Console: high up like the console editions."),
+            McplusOption.slider("Hotbar Height", () -> McplusOptions.hotbarHeight / 8.0F, v -> McplusOptions.hotbarHeight = Math.round(v * 8),
+                () -> McplusOptions.hotbarHeight == 0 ? "Bottom" : McplusOptions.hotbarHeight == 8 ? "Console" : String.valueOf(McplusOptions.hotbarHeight), null,
+                "Lifts the hotbar, health and chat off the bottom edge.", "Bottom: at the edge like vanilla. Console: high up like the", "console editions.").steps(8),
             McplusOption.cycle("Name Tags", new String[] {"Vanilla", "Console"}, () -> McplusOptions.consoleNameTags ? 1 : 0, v -> McplusOptions.consoleNameTags = v == 1, null,
                 "How the names above other players look.", "Console: framed in each player's colour, the same colour", "as their arrow on maps. Vanilla: the plain dark box."),
             McplusOption.toggle("Beta Grass Colours", () -> McplusOptions.betaColours, v -> McplusOptions.betaColours = v, McplusOptionPages::reloadChunks,
@@ -108,7 +119,10 @@ public final class McplusOptionPages {
                 "World or Receive World. While both games are open, a newer copy of a world", "on the other device is offered on the title screen."),
             McplusOption.toggle("Vertical Menus", () -> McplusOptions.verticalMenus, v -> McplusOptions.verticalMenus = v, null,
                 "Every options page as one column of long buttons, like", "the console editions, instead of two columns.",
-                "Long pages scroll with the mouse wheel or right stick."));
+                "Long pages scroll with the mouse wheel or right stick."),
+            McplusOption.toggle("Dynamic Ore Lighting", () -> McplusOptions.oreLighting, v -> McplusOptions.oreLighting = v,
+                () -> { McplusColorLight.oresChanged(); reloadChunks(); },
+                "The ore in ore blocks glows in its own colour, and with", "Coloured Lighting it lights the stone round it.", "Needs Dynamic Lights (Graphics)."));
     }
 
     public static GuiScreen controller(GuiScreen parent) {
@@ -152,7 +166,7 @@ public final class McplusOptionPages {
     }
 
     public static GuiScreen display(GuiScreen parent) {
-        return new GuiMcplusOptions(parent, "Display Settings",
+        return ordered(parent, "Display Settings", true, new int[] {5, 4, 0, 1, 6, 8, 2, 3, 7, 9, 10},
             McplusOption.slider("Max Framerate", () -> fpsToSlider(McplusOptions.maxFps), v -> {
                 McplusOptions.maxFps = sliderToFps(v);
                 McplusOptions.applyMaxFps(mc().gameSettings, true);
@@ -167,7 +181,7 @@ public final class McplusOptionPages {
             McplusOption.slider("Resolution", () -> resolutionIndex() / (float) Math.max(1, Minecraft.mcplusResolutions().size() - 1),
                 v -> pendingResolution = Math.round(v * (Minecraft.mcplusResolutions().size() - 1)), McplusOptionPages::resolutionText,
                 McplusOptionPages::applyResolution,
-                "Fullscreen: the screen's mode (lower is faster but blurrier).", "Windowed: the window's size. Borderless always uses", "the screen's own. Changes when you let go of the slider."),
+                "Fullscreen: the screen's mode (lower is faster but blurrier).", "Windowed: the window's size. Borderless always uses", "the screen's own. Changes when you let go of the slider.").wide(),
             McplusOption.slider("Window", () -> windowShown() / 2.0F, v -> pendingWindow = Math.round(v * 2),
                 () -> WINDOW_NAMES[windowShown()], McplusOptionPages::applyWindow,
                 "Borderless covers the screen like Fullscreen but alt-tabs instantly", "and is just as fast on Windows 10/11. Fullscreen changes the", "monitor's mode, which makes the screen blink for a moment.", "F11 switches between windowed and your fullscreen choice.", "Changes when you let go of the slider.").steps(2).wide(),
@@ -185,7 +199,7 @@ public final class McplusOptionPages {
     }
 
     public static GuiScreen graphics(GuiScreen parent) {
-        return new GuiMcplusOptions(parent, "Graphics Settings",
+        return ordered(parent, "Graphics Settings", true, new int[] {1, 0, 8, 9, 10, 7, 2, 3, 4, 5, 6, 11},
             McplusOption.slider("Smooth Lighting", () -> mc().gameSettings.ambientOcclusion == 0 ? 0.0F : McplusOptions.aoLevel, v -> {
                 int step = Math.round(v * 10);
                 mc().gameSettings.ambientOcclusion = step == 0 ? 0 : 2;
@@ -213,7 +227,8 @@ public final class McplusOptionPages {
             McplusOption.slider("Colour Intensity", () -> McplusOptions.colourIntensity / 2.0F, v -> McplusOptions.colourIntensity = Math.round(v * 20) / 10.0F,
                 () -> Math.round(McplusOptions.colourIntensity * 100) + "%", null,
                 "How strong the colours of Coloured Lighting are.", "0% is white light, 100% normal, 200% twice as colourful.").steps(20),
-            McplusOption.toggle("Dynamic Lights", () -> McplusOptions.dynamicLights, v -> McplusOptions.dynamicLights = v, null,
+            McplusOption.toggle("Dynamic Lights", () -> McplusOptions.dynamicLights, v -> McplusOptions.dynamicLights = v,
+                () -> { McplusColorLight.oresChanged(); reloadChunks(); },
                 "Torches and other glowing items light up their", "surroundings when held or dropped, as do burning mobs,",
                 "fireballs, lit TNT and explosions. Needs Vertex Buffers."),
             McplusOption.cycle("Mob Distance", new String[] {"Vanilla", "2x", "3x", "4x"}, () -> McplusOptions.mobDistance - 1, v -> McplusOptions.mobDistance = v + 1, null,
@@ -222,20 +237,25 @@ public final class McplusOptionPages {
     }
 
     public static GuiScreen effects(GuiScreen parent) {
-        return new GuiMcplusOptions(parent, "Sky & Effects",
+        return ordered(parent, "Sky & Effects", true, new int[] {0, 4, 1, 2, 3, 5, 6, 7, 8},
             McplusOption.cycle("Sky", new String[] {"Full", "Plain", "OFF"}, () -> McplusOptions.sky, v -> McplusOptions.sky = v, null,
                 "Plain hides the sun, moon and stars. OFF also hides the sky gradient."),
             McplusOption.cycle("Clouds", new String[] {"Fancy", "Fast", "OFF"}, () -> McplusOptions.clouds, v -> McplusOptions.clouds = v, null),
-            McplusOption.toggle("Clouds Match Render Distance", () -> McplusOptions.cloudsFollowRender, v -> McplusOptions.cloudsFollowRender = v, null,
-                "Clouds reach as far as your render distance. Off: set Cloud Distance yourself."),
-            McplusOption.slider("Cloud Distance", () -> (McplusOptions.cloudDistance - 8) / 56.0F,
-                v -> McplusOptions.cloudDistance = 8 + Math.round(v * 14) * 4,
-                () -> McplusOptions.cloudsFollowRender ? McplusOptions.cloudChunks() + " chunks (render)" : McplusOptions.cloudDistance + " chunks", null,
-                "How far away clouds are drawn. They fade out at the edge.").steps(14),
-            McplusOption.cycle("Fog", new String[] {"Near", "Normal", "Far", "OFF"}, () -> McplusOptions.fog, v -> McplusOptions.fog = v, null,
-                "Where distance fog starts. OFF removes it (not underwater or in lava)."),
+            McplusOption.slider("Cloud Distance", () -> McplusOptions.cloudsFollowRender ? 0.0F : (1 + Math.round((McplusOptions.cloudDistance - 8) / 4.0F)) / 15.0F,
+                v -> {
+                    int s = Math.round(v * 15);
+                    McplusOptions.cloudsFollowRender = s == 0;
+                    if (s > 0) {
+                        McplusOptions.cloudDistance = 8 + (s - 1) * 4;
+                    }
+                },
+                () -> McplusOptions.cloudsFollowRender ? "Render Distance" : McplusOptions.cloudDistance + " chunks", null,
+                "How far away clouds are drawn. They fade out at the edge.", "All the way down: as far as your render distance.").steps(15),
+            McplusOption.slider("Fog Start", () -> McplusOptions.fogStartAt / 100.0F, v -> McplusOptions.fogStartAt = Math.round(v * 20) * 5,
+                () -> McplusOptions.fogOff() ? "No Fog" : McplusOptions.fogStartAt + "%", null,
+                "How far out fog begins, as a share of your render distance (normally 25%).", "All the way up turns distance fog off (not underwater, in lava or in the Nether).").steps(20),
             McplusOption.cycle("Fog Style", new String[] {"Classic", "Smooth"}, () -> McplusOptions.skyFog ? 1 : 0, v -> McplusOptions.skyFog = v == 1, null,
-                "Smooth: fog by the real distance, coloured by the sunset glow in", "each direction, so far land melts into the dusk sky. Classic: vanilla's fog and sunset."),
+                "Smooth: round fog that stays put when you look around, coloured by the sunset glow in", "each direction, so far land melts into the dusk sky. Classic: vanilla's fog and sunset."),
             McplusOption.cycle("Weather", new String[] {"Fancy", "Fast", "OFF"}, () -> McplusOptions.weather, v -> McplusOptions.weather = v, null,
                 "How falling rain and snow is drawn. OFF only hides it; it still rains."),
             McplusOption.vanilla(EnumOptions.PARTICLES, "How many particles are shown."),
@@ -246,7 +266,7 @@ public final class McplusOptionPages {
     }
 
     public static GuiScreen performance(GuiScreen parent) {
-        return new GuiMcplusOptions(parent, "Performance Settings",
+        return ordered(parent, "Performance Settings", true, new int[] {0, 1, 3, 2, 4, 7, 6, 5, 8},
             McplusOption.vanilla(EnumOptions.MCPLUS_RENDER_CHUNKS, "How far you can see, in chunks (16 blocks each).", "Over 16 needs a fast PC and loads a lot of world."),
             McplusOption.slider("Simulation Distance", () -> McplusOptions.simDistance <= 0 ? 1.0F : (McplusOptions.simDistance - 5) / 28.0F,
                 v -> { int n = 5 + Math.round(v * 28); McplusOptions.simDistance = n > 32 ? 0 : n; },
@@ -275,16 +295,16 @@ public final class McplusOptionPages {
     private static int pendingPreset = -1;
     //                                 fancy  ao  blend grass natural mip  aa  anim  sky clouds fog weather particles ambient fade render
     private static final int[][] PRESET_VALUES = {
-        {0, 0, 0, 0, 0, 0, 0, 0, 1, 2, 1, 1, 2, 0, 0, 6, 0, 0},
-        {1, 2, 5, 0, 0, 1, -1, 1, 0, 0, 1, 0, 0, 1, 2, 12, 0, 0},
-        {1, 2, 5, 0, 0, 2, -2, 1, 0, 0, 1, 0, 0, 1, 2, 12, 1, 1}, // Default: Normal with mipmaps 2, SMAA, coloured and dynamic light
-        {1, 2, 7, 0, 1, 3, -2, 1, 0, 0, 2, 0, 0, 1, 2, 16, 1, 1}}; // Better Grass off in every preset; aa -1 FXAA, -2 SMAA; coloured and dynamic light in Default and Fancy
+        {0, 0, 0, 0, 0, 0, 0, 0, 1, 2, 25, 1, 2, 0, 0, 6, 0, 0},
+        {1, 2, 5, 0, 0, 1, -1, 1, 0, 0, 25, 0, 0, 1, 2, 12, 0, 0},
+        {1, 2, 5, 0, 0, 2, -2, 1, 0, 0, 25, 0, 0, 1, 2, 12, 1, 1}, // Default: Normal with mipmaps 2, SMAA, coloured and dynamic light
+        {1, 2, 7, 0, 1, 3, -2, 1, 0, 0, 25, 0, 0, 1, 2, 16, 1, 1}}; // Better Grass off in every preset; aa -1 FXAA, -2 SMAA; coloured and dynamic light in Default and Fancy
 
     private static int[] presetNow() {
         GameSettings g = mc().gameSettings;
         return new int[] {g.fancyGraphics ? 1 : 0, g.ambientOcclusion, g.mcplusBiomeBlend, McplusOptions.betterGrass, McplusOptions.naturalTextures ? 1 : 0,
             McplusOptions.mipmaps, McplusOptions.antialiasing, McplusOptions.animatedTextures ? 1 : 0, McplusOptions.sky, McplusOptions.clouds,
-            McplusOptions.fog, McplusOptions.weather, g.particleSetting, McplusOptions.ambientParticles ? 1 : 0, McplusOptions.chunkFade, g.mcplusRenderChunks,
+            McplusOptions.fogStartAt, McplusOptions.weather, g.particleSetting, McplusOptions.ambientParticles ? 1 : 0, McplusOptions.chunkFade, g.mcplusRenderChunks,
             McplusOptions.colouredLight ? 1 : 0, McplusOptions.dynamicLights ? 1 : 0};
     }
 
@@ -325,7 +345,7 @@ public final class McplusOptionPages {
         McplusOptions.animatedTextures = v[7] == 1;
         McplusOptions.sky = v[8];
         McplusOptions.clouds = v[9];
-        McplusOptions.fog = v[10];
+        McplusOptions.fogStartAt = v[10];
         McplusOptions.weather = v[11];
         g.particleSetting = v[12];
         McplusOptions.ambientParticles = v[13] == 1;
@@ -335,6 +355,7 @@ public final class McplusOptionPages {
         McplusOptions.colouredLight = v[16] == 1;
         McplusOptions.dynamicLights = v[17] == 1;
         McplusColorLight.update();
+        McplusColorLight.oresChanged();
         g.saveOptions();
         McplusOptions.save();
         McplusMipmaps.apply();
@@ -376,9 +397,6 @@ public final class McplusOptionPages {
         java.util.List<org.lwjgl.opengl.DisplayMode> l = Minecraft.mcplusResolutions();
         int i = Math.max(0, Math.min(l.size() - 1, resolutionIndex()));
         org.lwjgl.opengl.DisplayMode m = l.get(i);
-        if (McplusOptions.windowMode == 2) {
-            return "Screen's own (Borderless)";
-        }
         return m.getWidth() + "x" + m.getHeight() + (i == l.size() - 1 ? " (native)" : "");
     }
 

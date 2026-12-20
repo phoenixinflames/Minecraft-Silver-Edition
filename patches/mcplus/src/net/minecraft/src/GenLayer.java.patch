@@ -1,10 +1,54 @@
 --- a/src/net/minecraft/src/GenLayer.java
 +++ b/src/net/minecraft/src/GenLayer.java
-@@ -22,6 +22,7 @@
-         if (var2 == WorldType.LARGE_BIOMES) {
+@@ -19,8 +19,13 @@
+         GenLayerAddIsland var17 = new GenLayerAddIsland(4L, var16);
+         GenLayerAddMushroomIsland var18 = new GenLayerAddMushroomIsland(5L, var17);
+         byte var4 = 4;
+-        if (var2 == WorldType.LARGE_BIOMES) {
++        if (var2 != null && var2.mcplusTerrain() == WorldType.LARGE_BIOMES) {
              var4 = 6;
-         }
++        }
 +        var4 = (byte) McplusWorldTypes.biomeZoom(var2, var4); // mcplus
++
++        if (var2 != null && var2.mcplusModernOld()) {
++            return mcplusLandBiomes(var0, var2, var4);
+         }
  
          GenLayer var5 = var18;
-         var5 = GenLayerZoom.magnify(1000L, var5, 0);
+@@ -57,6 +62,36 @@
+         var6.initWorldGenSeed(var0);
+         var8.initWorldGenSeed(var0);
+         return new GenLayer[]{var6, var8, var30};
++    }
++
++    /** mcplus: the normal biomes with no oceans or rivers: for Alpha's and Beta's land, which has its own seas. */
++    private static GenLayer[] mcplusLandBiomes(long seed, WorldType type, int zoom) {
++        GenLayer g = new GenLayer(1L) {
++            @Override
++            public int[] getInts(int x, int z, int w, int d) {
++                int[] out = IntCache.getIntCache(w * d);
++                java.util.Arrays.fill(out, 0, w * d, 1);
++                return out;
++            }
++        };
++        g = new GenLayerAddSnow(2L, g);
++        g = new GenLayerZoom(2002L, g);
++        g = new GenLayerZoom(2003L, g);
++        // no mushroom land: its islands are put in the sea (McplusMushroomIsles)
++        g = new GenLayerBiome(200L, g, type);
++        g = GenLayerZoom.magnify(1000L, g, 2);
++        g = new GenLayerHills(1000L, g);
++        for (int i = 0; i < zoom; i++) {
++            g = new GenLayerZoom(1000 + i, g);
++            if (i == 1) {
++                g = new GenLayerShore(1000L, g);
++            }
++        }
++        g = new GenLayerSmooth(1000L, g);
++        GenLayer fine = new GenLayerVoronoiZoom(10L, g);
++        g.initWorldGenSeed(seed);
++        fine.initWorldGenSeed(seed);
++        return new GenLayer[] {g, fine, g};
+     }
+ 
+     public GenLayer(long var1) {

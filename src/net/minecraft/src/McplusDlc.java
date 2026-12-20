@@ -24,7 +24,7 @@ final class McplusDlc {
     enum State { NOT_INSTALLED, WORKING, INSTALLED, OUTDATED, FAILED }
 
     /** Raised when the translation gets better (sounds added: 2), so packs made before offer an update. */
-    static final int CONVERTER = 3; // 3: the pack's whole sound list translated
+    static final int CONVERTER = 6; // 3: the pack's whole sound list translated; 4: every mob, paintings, redstone; 5: particles, clean redstone; 6: magma cube, all of the old horse model
 
     static final class Entry {
         final String title;
@@ -35,7 +35,7 @@ final class McplusDlc {
         final String file;
         /** Another entry it goes on top of (installed with it), or null. */
         final Entry needs;
-        /** A PNG of its icon from the maker's own page (fetched when the menu opens, never shipped). */
+        /** A PNG of its icon from the maker's own page (fetched when the menu opens, never shipped); null: the one on Modrinth. */
         final String icon;
         volatile State state = State.NOT_INSTALLED;
         volatile String status = "";
@@ -59,9 +59,29 @@ final class McplusDlc {
     static {
         add(new Entry("Golden Days Alpha", "PoeticRainbow", "Alpha textures",
             "golden-days-alpha", "Golden Days Alpha.zip", GOLDEN_DAYS, GITHUB + "golden-days-alpha/pack.png"));
+        // the console editions' packs, brought to newer versions by BrandonItaly
+        console("Halloween Mash-up", "halloween-mash-up", "Console Edition's Halloween");
+        console("Natural Texture Pack", "natural-texture-pack", "Softer, more lifelike blocks");
+        console("Plastic Texture Pack", "plastic-texture-pack", "Bright toy bricks");
+        console("Festive Mash-up", "festive-mash-up", "Console Edition's Christmas");
+        console("Fantasy Texture Pack", "fantasy-texture-pack", "Castles and magic");
+        console("City Texture Pack", "city-texture-pack", "Modern buildings");
+        console("Greek Mythology Mash-up", "greek-mythology-mash-up", "Temples, heroes and gods");
+        console("Candy Texture Pack", "candy-texture-pack", "A world made of sweets");
+        console("Chinese Mythology Mash-up", "chinese-mythology-mash-up", "Legends of old China");
+        console("Cartoon Texture Pack", "cartoon-texture-pack", "Bold lines and faces");
+        console("Norse Mythology Mash-up", "norse-mythology-mash-up", "Vikings and their gods");
+        console("Super Cute Texture Pack", "super-cute", "Pastels and smiles");
+        console("Pattern Texture Pack", "pattern-texture-pack", "Patterns on everything");
+        console("Steampunk Texture Pack", "steampunk-texture-pack", "Brass, cogs and pipes");
+        console("Egyptian Mythology Mash-up", "egyptian-mythology-mash-up", "Pharaohs and pyramids");
     }
 
     private McplusDlc() {}
+
+    private static void console(String title, String slug, String about) {
+        add(new Entry(title, "BrandonItaly", about, slug, title + ".zip", null, null));
+    }
 
     private static Entry add(Entry e) {
         ENTRIES.add(e);
@@ -170,6 +190,11 @@ final class McplusDlc {
             loaded.put(r.getResourcePackName(), f.lastModified());
             r.closeResourcePack();
         }
+        for (Entry e : ENTRIES) { // packs in use that an older version made are made again by themselves
+            if (!McplusAutoTest.ENABLED && e.state != State.FAILED && packFile(mc, e).exists() && builtWith(mc, e) < CONVERTER && inUse(mc, e)) {
+                install(mc, e);
+            }
+        }
     }
 
     /** Whether a pack in use was replaced on disk since it was loaded. */
@@ -201,12 +226,12 @@ final class McplusDlc {
         Thread th = new Thread(() -> {
             for (Entry e : ENTRIES) {
                 File f = iconFile(mc, e);
-                if (f.exists() || e.icon == null) {
+                if (f.exists()) {
                     continue;
                 }
                 f.getParentFile().mkdirs();
                 File part = new File(f.getPath() + ".part");
-                try (InputStream in = open(e.icon); OutputStream out = new FileOutputStream(part)) {
+                try (InputStream in = open(e.icon != null ? e.icon : modrinthIcon(e)); OutputStream out = new FileOutputStream(part)) {
                     byte[] b = new byte[16384];
                     for (int n; (n = in.read(b)) > 0;) {
                         out.write(b, 0, n);
@@ -216,11 +241,30 @@ final class McplusDlc {
                     part.delete();
                     continue;
                 }
+                try {
+                    if (javax.imageio.ImageIO.read(part) == null) {
+                        part.delete(); // not a kind of picture Java reads
+                        continue;
+                    }
+                } catch (Exception ex) {
+                    part.delete();
+                    continue;
+                }
                 part.renameTo(f);
             }
         }, "DLC icons");
         th.setDaemon(true);
         th.start();
+    }
+
+    private static String modrinthIcon(Entry e) throws Exception {
+        try (InputStreamReader r = new InputStreamReader(open("https://api.modrinth.com/v2/project/" + e.slug), "UTF-8")) {
+            String url = new JsonParser().parse(r).getAsJsonObject().get("icon_url").getAsString();
+            if (!url.startsWith("https://cdn.modrinth.com/")) {
+                throw new Exception("unexpected icon address");
+            }
+            return url;
+        }
     }
 
     /** Download and build (with what it needs); the player switches it on in Resource Packs. */

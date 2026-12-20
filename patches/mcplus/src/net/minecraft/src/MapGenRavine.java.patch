@@ -1,0 +1,11 @@
+--- a/src/net/minecraft/src/MapGenRavine.java
++++ b/src/net/minecraft/src/MapGenRavine.java
+@@ -148,7 +148,7 @@
+                                                 } else {
+                                                     var5[var47] = 0;
+                                                     if (var48 && var5[var47 - 1] == Block.dirt.blockID) {
+-                                                        var5[var47 - 1] = this.worldObj.getBiomeGenForCoords(var64 + var3 * 16, var66 + var4 * 16).topBlock;
++                                                        var5[var47 - 1] = this.mcplusTop(var64, var66, var3, var4);
+                                                     }
+                                                 }
+                                             }

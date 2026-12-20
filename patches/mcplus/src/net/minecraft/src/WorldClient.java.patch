@@ -43,7 +43,7 @@
          this.mapStorage = var1.mapStorage;
 +        McplusClientLight.clear(); // mcplus
 +        McplusColorLight.clear();
-+        McplusColorLight.worldStarted();
++        McplusColorLight.worldStarted(this);
 +        ChunkCache.mcplusClearBiomeCopies(); // mcplus
      }
  

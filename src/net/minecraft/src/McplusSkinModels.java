@@ -32,12 +32,32 @@ final class McplusSkinModels {
     }
 
     private static final Map<String, Pixels> PIXELS = new java.util.concurrent.ConcurrentHashMap<String, Pixels>();
+    /** LCE skins with boxes or movements of their own, by the same name. */
+    private static final Map<String, McplusSkinShape> SHAPES = new java.util.concurrent.ConcurrentHashMap<String, McplusSkinShape>();
     private static final Map<String, Object[]> MODELS = new HashMap<String, Object[]>();
 
     /** Download thread: a player's skin arrived. */
     static void skinLoaded(String name, int[] argb, int w, int h) {
         if (name != null) {
             PIXELS.put(name, new Pixels(argb.clone(), w, h));
+        }
+    }
+
+    /** Before the skin is first drawn. */
+    static void shape(String name, McplusSkinShape s) {
+        if (s != null) {
+            SHAPES.put(name, s);
+        }
+    }
+
+    /** A skin no longer used: its pixels and models go. */
+    static void forget(String name) {
+        PIXELS.remove(name);
+        SHAPES.remove(name);
+        Object[] e = MODELS.remove(name);
+        if (e != null) {
+            free(e[2]);
+            free(e[3]);
         }
     }
 
@@ -63,12 +83,19 @@ final class McplusSkinModels {
         }
         int i = voxels ? 3 : 2;
         if (e[i] == null) {
-            e[i] = build(p, slim, voxels, depth / 8.0F);
+            e[i] = build(p, SHAPES.get(name), slim, voxels, depth / 8.0F);
             if (voxels) {
                 e[4] = depth;
             }
         }
         return (ModelBiped) e[i];
+    }
+
+    /** Whether the bound texture is a square (64x64, modern) skin rather than an old 64x32 one. */
+    static boolean boundSkinSquare() {
+        int w = org.lwjgl.opengl.GL11.glGetTexLevelParameteri(org.lwjgl.opengl.GL11.GL_TEXTURE_2D, 0, org.lwjgl.opengl.GL11.GL_TEXTURE_WIDTH);
+        int h = org.lwjgl.opengl.GL11.glGetTexLevelParameteri(org.lwjgl.opengl.GL11.GL_TEXTURE_2D, 0, org.lwjgl.opengl.GL11.GL_TEXTURE_HEIGHT);
+        return w > 0 && w == h;
     }
 
     /** Frees a model's display lists (it is being replaced). */
@@ -81,9 +108,18 @@ final class McplusSkinModels {
     }
 
     /** depth: how far the 3D layers stand out, in pixels (3D Skin Depth). */
-    private static ModelBiped build(Pixels p, boolean slim, boolean voxels, float depth) {
+    private static ModelBiped build(Pixels p, McplusSkinShape shape, boolean slim, boolean voxels, float depth) {
+        if (shape == null) {
+            return fill(new ModelBiped(0.0F, 0.0F, 64, p.h >= 64 ? 64 : 32), p, slim, voxels, depth);
+        }
+        McplusSkinShape.Body b = new McplusSkinShape.Body(shape, p.h >= 64 ? 64 : 32);
+        fill(b, p, slim, voxels && (shape.anim & McplusSkinShape.NO_HAT) == 0, depth);
+        b.finish();
+        return b;
+    }
+
+    private static ModelBiped fill(ModelBiped m, Pixels p, boolean slim, boolean voxels, float depth) {
         boolean modern = p.h >= 64;
-        ModelBiped m = new ModelBiped(0.0F, 0.0F, 64, modern ? 64 : 32);
         int arm = slim ? 3 : 4;
         float armY = slim ? 2.5F : 2.0F;
         m.bipedRightArm = new ModelRenderer(m, 40, 16);

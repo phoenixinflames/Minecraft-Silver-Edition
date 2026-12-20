@@ -47,8 +47,8 @@ public final class McplusChunkFade {
     private static final List<Integer> FREE = new ArrayList<Integer>();
 
     /** A renderer moves away from a chunk it was showing: its lists become a fading ghost; returns its new lists. */
-    static int ghost(int base, int x, int y, int z, boolean solid, boolean translucent) {
-        GHOSTS.add(new Ghost(base, x, y, z, new boolean[] {solid, translucent}));
+    static int ghost(int base, int x, int y, int z, boolean solid, boolean translucent, boolean glass) {
+        GHOSTS.add(new Ghost(base, x, y, z, new boolean[] {solid, translucent, glass}));
         if (FREE.isEmpty()) {
             int b = GLAllocation.generateDisplayLists(3);
             EXTRA.add(b);
@@ -64,7 +64,7 @@ public final class McplusChunkFade {
         FREE.addAll(EXTRA);
     }
 
-    private static void drawOne(int list, int x, int y, int z, float a, double vx, double vy, double vz) {
+    private static void alpha(float a) {
         COLOR.clear();
         COLOR.put(1.0F).put(1.0F).put(1.0F).put(a).flip();
         GL11.glTexEnv(GL11.GL_TEXTURE_ENV, GL11.GL_TEXTURE_ENV_COLOR, COLOR);
@@ -72,6 +72,10 @@ public final class McplusChunkFade {
         // until the fade is nearly done and then pop in
         GL11.glAlphaFunc(GL11.GL_GREATER, 0.1F * a);
         McplusColorLight.fade(a);
+    }
+
+    private static void drawOne(int list, int x, int y, int z, float a, double vx, double vy, double vz) {
+        alpha(a);
         GL11.glPushMatrix();
         GL11.glTranslatef((float) (x - vx), (float) (y - vy), (float) (z - vz));
         McplusChunkVbo.draw(list);
@@ -83,7 +87,71 @@ public final class McplusChunkFade {
         return a * a * (3.0F - 2.0F * a);
     }
 
+    /** Solid chunks equally far into their fade, in one go (one by one they cost a tenth of a frame when flying). */
+    private static final class Batch {
+        int x, y, z, level, n;
+        int[] ids = new int[64];
+    }
+
+    /** Steps a fade is drawn in. */
+    private static final int LEVELS = 32;
+    private static final List<Batch> BATCHES = new ArrayList<Batch>();
+    private static int batches;
+
+    private static void batch(int list, int x, int y, int z, float a) {
+        int level = Math.max(1, Math.round(a * LEVELS));
+        Batch b = null;
+        for (int i = 0; i < batches && b == null; i++) {
+            Batch c = BATCHES.get(i);
+            if (c.level == level && c.x == x && c.y == y && c.z == z) {
+                b = c;
+            }
+        }
+        if (b == null) {
+            if (batches == BATCHES.size()) {
+                BATCHES.add(new Batch());
+            }
+            b = BATCHES.get(batches++);
+            b.x = x;
+            b.y = y;
+            b.z = z;
+            b.level = level;
+            b.n = 0;
+        }
+        if (b.n == b.ids.length) {
+            b.ids = java.util.Arrays.copyOf(b.ids, b.n * 2);
+        }
+        b.ids[b.n++] = list;
+    }
+
+    private static void drawSolid(List<WorldRenderer> fading, boolean ghosts, double vx, double vy, double vz, boolean faded) {
+        batches = 0;
+        for (WorldRenderer wr : fading) {
+            int list = wr.getGLCallListForPass(0);
+            if (list >= 0) {
+                batch(list, wr.posXMinus, wr.posYMinus, wr.posZMinus, faded ? ease(wr.mcplusFade()) : 1.0F);
+            }
+        }
+        for (Ghost g : ghosts ? GHOSTS : java.util.Collections.<Ghost>emptyList()) {
+            if (g.has[0]) {
+                batch(g.base, g.x, g.y, g.z, faded ? ease(g.alpha()) : 1.0F);
+            }
+        }
+        for (int i = 0; i < batches; i++) {
+            Batch b = BATCHES.get(i);
+            alpha(b.level / (float) LEVELS);
+            GL11.glPushMatrix();
+            GL11.glTranslatef((float) (b.x - vx), (float) (b.y - vy), (float) (b.z - vz));
+            McplusChunkVbo.drawAll(java.nio.IntBuffer.wrap(b.ids), 0, b.n);
+            GL11.glPopMatrix();
+        }
+    }
+
     private static void drawAll(List<WorldRenderer> fading, boolean ghosts, int pass, double vx, double vy, double vz, boolean faded) {
+        if (pass == 0) {
+            drawSolid(fading, ghosts, vx, vy, vz, faded);
+            return;
+        }
         for (WorldRenderer wr : fading) {
             int list = wr.getGLCallListForPass(pass);
             if (list >= 0) {
@@ -138,7 +206,7 @@ public final class McplusChunkFade {
         return McplusOptions.chunkFade == 0 ? 0L : McplusOptions.chunkFade == 1 ? 300L : 750L;
     }
 
-    /** Draws the chunks that are still fading in, for one render pass (0 solid, 1 translucent). */
+    /** Draws the chunks that are still fading in, for one render pass (0 solid, 1 translucent, 2 glass). */
     static void draw(Minecraft mc, List<WorldRenderer> fading, boolean ghosts, int pass, double partial, double vx, double vy, double vz) {
         mc.entityRenderer.enableLightmap(partial);
         OpenGlHelper.setActiveTexture(OpenGlHelper.lightmapTexUnit);

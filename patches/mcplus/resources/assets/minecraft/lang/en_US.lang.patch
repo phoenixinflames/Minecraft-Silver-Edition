@@ -9,19 +9,29 @@
  
  selectWorld.title=Select World
  selectWorld.empty=empty
-@@ -109,6 +109,11 @@
+@@ -79,6 +79,7 @@
+ gameMode.survival=Survival Mode
+ gameMode.creative=Creative Mode
+ gameMode.adventure=Adventure Mode
++gameMode.spectator=Spectator Mode
+ gameMode.hardcore=Hardcore Mode!
+ gameMode.changed=Your game mode has been updated
+ 
+@@ -109,6 +110,13 @@
  generator.default=Default
  generator.flat=Superflat
  generator.largeBiomes=Large Biomes
 +generator.alpha112=Alpha 1.1.2
 +generator.beta173=Beta 1.7.3
++generator.alphaModern=Modern Alpha
++generator.betaModern=Modern Beta
 +generator.lceSmall=Small Island
 +generator.lceMedium=Medium Island
 +generator.lceLarge=Large Island
  
  selectServer.title=Select Server
  selectServer.empty=empty
-@@ -128,9 +133,9 @@
+@@ -128,9 +136,9 @@
  addServer.enterIp=Server Address
  addServer.add=Done
  addServer.hideAddress=Hide Address
@@ -33,7 +43,7 @@
  lanServer.otherPlayers=Settings for Other Players
  mcoServer.title=Minecraft Online World
  
-@@ -293,9 +298,33 @@
+@@ -293,9 +301,33 @@
  key.fog=Toggle Fog
  key.sneak=Sneak
  key.playerlist=List Players

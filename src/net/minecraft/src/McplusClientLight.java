@@ -199,7 +199,7 @@ public final class McplusClientLight {
                 int cx = (int) (k >> 32);
                 int cz = (int) k;
                 Chunk c = loaded(w, cx, cz);
-                if (c == null) {
+                if (c == null || c.mcplusLightFixed) {
                     it.remove();
                     continue;
                 }

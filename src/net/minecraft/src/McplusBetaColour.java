@@ -31,21 +31,32 @@ final class McplusBetaColour {
     private static volatile int mode;
     private static volatile McplusBetaChunkManager colourClimate;
 
+    /** The land of the world on screen that was made with another type (it keeps the normal colours), or null. */
+    private static volatile McplusBlend before;
+
+    private static McplusBlend serverBlend() {
+        net.minecraft.server.MinecraftServer s = net.minecraft.server.MinecraftServer.getServer();
+        return s == null || s.worldServers == null || s.worldServers.length == 0 ? null : McplusBlend.of(s.worldServers[0]);
+    }
+
     private static int mode(Minecraft mc) {
         Object world = mc == null ? null : mc.theWorld;
         if (world != modeFor) {
             int m = 0;
             McplusBetaChunkManager server = betaWorld();
-            if (world != null && mc.theWorld.getWorldInfo().getTerrainType() == WorldType.MCPLUS_ALPHA && mc.theWorld.provider.dimensionId == 0) {
+            if (world != null && mc.theWorld.getWorldInfo().getTerrainType().mcplusTerrain() == WorldType.MCPLUS_ALPHA && mc.theWorld.provider.dimensionId == 0) {
                 m = 1;
             } else if (world != null && server != null) {
                 // our own copy of the climate: the server's is locked while it makes chunks, and chunk drawing waited for it
-                if (colourClimate == null || colourClimate.mcplusSeed != server.mcplusSeed) {
-                    colourClimate = new McplusBetaChunkManager(server.mcplusSeed);
+                if (colourClimate == null || colourClimate.betaSeed != server.betaSeed || colourClimate.betaDiverse != server.betaDiverse) {
+                    colourClimate = new McplusBetaChunkManager(server.betaSeed, server.betaDiverse);
                     climate.clear();
+                    coloursChanged();
                 }
                 m = 2;
             }
+            McplusBlend b = server == null && m != 1 ? null : serverBlend();
+            before = b != null && b.sameTerrain(mc.theWorld.getWorldInfo().getTerrainType()) ? null : b;
             mode = m;
             modeFor = world;
         }
@@ -58,6 +69,10 @@ final class McplusBetaColour {
             return -1;
         }
         int m = mode(Minecraft.getMinecraft());
+        McplusBlend b4 = before;
+        if (m != 0 && b4 != null && b4.isOld(x >> 4, z >> 4)) {
+            return -1;
+        }
         if (m == 1) {
             return colour(type, 0.95, 0.8); // Alpha 1.1.2: one fresh green everywhere, as Alpha had no biome colours
         }
@@ -68,21 +83,91 @@ final class McplusBetaColour {
         if (b == BiomeGenBase.hell || b == BiomeGenBase.sky) {
             return -1;
         }
-        long key = (long) (x >> 4) << 32 | (z >> 4) & 0xFFFFFFFFL;
+        int r = McplusBiomeBlend.radius();
+        if (r > 0) {
+            return blended(x, z, type, r);
+        }
+        float[] c = climateOf(x >> 4, z >> 4);
+        int i = (x & 15) + (z & 15) * 16;
+        return colour(type, clamp(c[i]), clamp(c[256 + i]));
+    }
+
+    /** Biome Blend's colours per chunk: grass at 0, leaves at 1. Thrown away when the size or the colour maps change. */
+    @SuppressWarnings("unchecked")
+    private static final ConcurrentHashMap<Long, int[]>[] blurred = new ConcurrentHashMap[] {new ConcurrentHashMap<Long, int[]>(), new ConcurrentHashMap<Long, int[]>()};
+    private static volatile int blurredRadius = -1;
+
+    static void coloursChanged() {
+        blurred[0].clear();
+        blurred[1].clear();
+    }
+
+    /** The average over the blend's square, for a whole chunk at once (rows, then columns). */
+    private static int blended(int x, int z, int type, int r) {
+        if (r != blurredRadius) {
+            coloursChanged();
+            blurredRadius = r;
+        }
+        int cx = x >> 4, cz = z >> 4;
+        long key = (long) cx << 32 | cz & 0xFFFFFFFFL;
+        int[] out = blurred[type].get(key);
+        if (out == null) {
+            int full = 16 + 2 * r, d = 2 * r + 1;
+            int[] raw = new int[full * full];
+            for (int k = 0; k < full; k++) {
+                int bz = cz * 16 - r + k;
+                for (int i = 0; i < full; i++) {
+                    int bx = cx * 16 - r + i;
+                    float[] c = climateOf(bx >> 4, bz >> 4);
+                    int n = (bx & 15) + (bz & 15) * 16;
+                    raw[k * full + i] = colour(type, clamp(c[n]), clamp(c[256 + n]));
+                }
+            }
+            out = new int[256];
+            for (int shift = 0; shift < 24; shift += 8) {
+                int[] rows = new int[full * 16];
+                for (int k = 0; k < full; k++) {
+                    for (int i = 0; i < 16; i++) {
+                        int s = 0;
+                        for (int n = 0; n < d; n++) {
+                            s += raw[k * full + i + n] >> shift & 255;
+                        }
+                        rows[k * 16 + i] = s;
+                    }
+                }
+                for (int k = 0; k < 16; k++) {
+                    for (int i = 0; i < 16; i++) {
+                        int s = 0;
+                        for (int n = 0; n < d; n++) {
+                            s += rows[(k + n) * 16 + i];
+                        }
+                        out[k * 16 + i] |= s / (d * d) << shift;
+                    }
+                }
+            }
+            if (blurred[type].size() > 8192) {
+                blurred[type].clear();
+            }
+            blurred[type].put(key, out);
+        }
+        return out[(z & 15) * 16 + (x & 15)];
+    }
+
+    private static float[] climateOf(int cx, int cz) {
+        long key = (long) cx << 32 | cz & 0xFFFFFFFFL;
         float[] c = climate.get(key);
         if (c == null) {
             if (climate.size() > 4096) {
                 climate.clear();
             }
-            float[] t = colourClimate.getTemperatures(null, x & ~15, z & ~15, 16, 16);
-            float[] r = colourClimate.getRainfall(null, x & ~15, z & ~15, 16, 16);
+            float[] t = colourClimate.getTemperatures(null, cx * 16, cz * 16, 16, 16);
+            float[] r = colourClimate.getRainfall(null, cx * 16, cz * 16, 16, 16);
             c = new float[512];
             System.arraycopy(t, 0, c, 0, 256);
             System.arraycopy(r, 0, c, 256, 256);
             climate.put(key, c);
         }
-        int i = (x & 15) + (z & 15) * 16;
-        return colour(type, clamp(c[i]), clamp(c[256 + i]));
+        return c;
     }
 
     private static int colour(int type, double temp, double wet) {

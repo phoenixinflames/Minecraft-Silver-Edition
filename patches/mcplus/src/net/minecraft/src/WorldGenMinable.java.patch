@@ -1,6 +1,6 @@
 --- a/src/net/minecraft/src/WorldGenMinable.java
 +++ b/src/net/minecraft/src/WorldGenMinable.java
-@@ -26,6 +26,10 @@
+@@ -26,6 +26,26 @@
          double var13 = var5 + 8 - MathHelper.cos(var6) * this.numberOfBlocks / 8.0F;
          double var15 = var4 + var2.nextInt(3) - 2;
          double var17 = var4 + var2.nextInt(3) - 2;
@@ -8,29 +8,105 @@
 +        Chunk chunk = null;
 +        int chunkX = 0;
 +        int chunkZ = 0;
++        // mcplus: stone to ore changes no light, height or neighbour, so it goes straight into the chunk (gravel that would fall doesn't)
++        boolean falls = Block.blocksList[this.minableBlockId] instanceof BlockSand;
++        double[] across = new double[this.numberOfBlocks + 8];
++        boolean quick = var1.mcplusQuietLight
++            && Block.lightOpacity[this.minableBlockId] == Block.lightOpacity[this.blockToReplace]
++            && Block.lightValue[this.minableBlockId] == Block.lightValue[this.blockToReplace];
++
++        // mcplus: a vein is a row of balls that mostly cover each other. Their blocks are gathered first, a bit along z
++        // for each x and y, so each block is looked up once. shortcut: 64 bits hold veins of up to 160 blocks
++        int r = this.numberOfBlocks * 3 / 16;
++        int rY = this.numberOfBlocks / 16;
++        int baseX = var3 + 6 - r;
++        int baseY = var4 - 4 - rY;
++        int baseZ = var5 + 6 - r;
++        int high = 2 * rY + 6;
++        long[] rows = new long[(2 * r + 4) * high];
  
          for (int var19 = 0; var19 <= this.numberOfBlocks; var19++) {
              double var20 = var7 + (var9 - var7) * var19 / this.numberOfBlocks;
-@@ -49,7 +53,21 @@
-                         if (var39 * var39 + var42 * var42 < 1.0) {
-                             for (int var44 = var34; var44 <= var37; var44++) {
-                                 double var45 = (var44 + 0.5 - var24) / (var28 / 2.0);
+@@ -33,32 +53,71 @@
+             double var24 = var11 + (var13 - var11) * var19 / this.numberOfBlocks;
+             double var26 = var2.nextDouble() * this.numberOfBlocks / 16.0;
+             double var28 = (MathHelper.sin(var19 * (float) Math.PI / this.numberOfBlocks) + 1.0F) * var26 + 1.0;
+-            double var30 = (MathHelper.sin(var19 * (float) Math.PI / this.numberOfBlocks) + 1.0F) * var26 + 1.0;
+             int var32 = MathHelper.floor_double(var20 - var28 / 2.0);
+-            int var33 = MathHelper.floor_double(var22 - var30 / 2.0);
++            int var33 = MathHelper.floor_double(var22 - var28 / 2.0);
+             int var34 = MathHelper.floor_double(var24 - var28 / 2.0);
+             int var35 = MathHelper.floor_double(var20 + var28 / 2.0);
+-            int var36 = MathHelper.floor_double(var22 + var30 / 2.0);
++            int var36 = MathHelper.floor_double(var22 + var28 / 2.0);
+             int var37 = MathHelper.floor_double(var24 + var28 / 2.0);
++
++            for (int z = var34; z <= var37; z++) {
++                double d = (z + 0.5 - var24) / (var28 / 2.0);
++                across[z - var34] = d * d;
++            }
+ 
+             for (int var38 = var32; var38 <= var35; var38++) {
+                 double var39 = (var38 + 0.5 - var20) / (var28 / 2.0);
+                 if (var39 * var39 < 1.0) {
+                     for (int var41 = var33; var41 <= var36; var41++) {
+-                        double var42 = (var41 + 0.5 - var22) / (var30 / 2.0);
+-                        if (var39 * var39 + var42 * var42 < 1.0) {
+-                            for (int var44 = var34; var44 <= var37; var44++) {
+-                                double var45 = (var44 + 0.5 - var24) / (var28 / 2.0);
 -                                if (var39 * var39 + var42 * var42 + var45 * var45 < 1.0 && var1.getBlockId(var38, var41, var44) == this.blockToReplace) {
-+                                if (var39 * var39 + var42 * var42 + var45 * var45 < 1.0) {
-+                                    int id;
-+                                    if (var41 < 0 || var41 >= 256 || World.mcplusVanillaLight) {
-+                                        id = var1.getBlockId(var38, var41, var44);
-+                                    } else {
-+                                        if (chunk == null || chunkX != var38 >> 4 || chunkZ != var44 >> 4) {
-+                                            chunkX = var38 >> 4;
-+                                            chunkZ = var44 >> 4;
-+                                            chunk = var1.getChunkFromChunkCoords(chunkX, chunkZ);
-+                                        }
-+                                        id = chunk.getBlockID(var38 & 15, var41, var44 & 15);
-+                                    }
-+                                    if (id != this.blockToReplace) {
-+                                        continue;
-+                                    }
-                                     var1.setBlock(var38, var41, var44, this.minableBlockId, 0, 2);
-                                 }
-                             }
+-                                    var1.setBlock(var38, var41, var44, this.minableBlockId, 0, 2);
+-                                }
+-                            }
++                        double var42 = (var41 + 0.5 - var22) / (var28 / 2.0);
++                        double var43 = var39 * var39 + var42 * var42;
++                        int from = 0;
++                        int to = var37 - var34;
++                        while (from <= to && !(var43 + across[from] < 1.0)) {
++                            from++;
++                        }
++                        while (from <= to && !(var43 + across[to] < 1.0)) {
++                            to--;
++                        }
++                        if (from <= to) {
++                            rows[(var38 - baseX) * high + var41 - baseY] |= -1L >>> 63 - (to - from) << from + var34 - baseZ;
+                         }
+                     }
+                 }
+             }
+         }
+ 
++        for (int row = 0; row < rows.length; row++) {
++            int x = baseX + row / high;
++            int y = baseY + row % high;
++            for (long left = rows[row]; left != 0L; left &= left - 1L) {
++                int z = baseZ + Long.numberOfTrailingZeros(left);
++                int id;
++                if (y < 0 || y >= 256 || World.mcplusVanillaLight) {
++                    id = var1.getBlockId(x, y, z);
++                } else {
++                    if (chunk == null || chunkX != x >> 4 || chunkZ != z >> 4) {
++                        chunkX = x >> 4;
++                        chunkZ = z >> 4;
++                        chunk = var1.getChunkFromChunkCoords(chunkX, chunkZ);
++                    }
++                    id = chunk.getBlockID(x & 15, y, z & 15);
++                }
++                if (id != this.blockToReplace) {
++                    continue;
++                }
++                if (quick && chunk != null && y >= 0 && y < 256 && !(falls && BlockSand.canFallBelow(var1, x, y - 1, z))) {
++                    ExtendedBlockStorage s = chunk.getBlockStorageArray()[y >> 4];
++                    s.setExtBlockID(x & 15, y & 15, z & 15, this.minableBlockId);
++                    s.setExtBlockMetadata(x & 15, y & 15, z & 15, 0);
++                    chunk.isModified = true;
++                    var1.markBlockForUpdate(x, y, z);
++                    continue;
++                }
++                var1.setBlock(x, y, z, this.minableBlockId, 0, 2);
++            }
++        }
++
+         return true;
+     }
+ }

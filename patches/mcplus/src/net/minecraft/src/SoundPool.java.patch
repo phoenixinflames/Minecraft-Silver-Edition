@@ -1,6 +1,6 @@
 --- a/src/net/minecraft/src/SoundPool.java
 +++ b/src/net/minecraft/src/SoundPool.java
-@@ -22,7 +22,54 @@
+@@ -22,7 +22,63 @@
          this.isGetRandomSound = var3;
      }
  
@@ -17,6 +17,15 @@
 +    List mcplusEntries(String name) {
 +        List l = (List)this.nameToSoundPoolEntriesMapping.get(name);
 +        return l == null ? new ArrayList() : l;
++    }
++
++    /** mcplus: every track in this pool. */
++    java.util.List<SoundPoolEntry> mcplusAll() {
++        java.util.List<SoundPoolEntry> l = new ArrayList<SoundPoolEntry>();
++        for (Object v : this.nameToSoundPoolEntriesMapping.values()) {
++            l.addAll((List<SoundPoolEntry>)v);
++        }
++        return l;
 +    }
 +
 +    boolean mcplusHas(String file) {

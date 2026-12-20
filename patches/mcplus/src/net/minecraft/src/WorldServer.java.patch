@@ -11,34 +11,42 @@
          if (this.pendingTickListEntriesHashSet == null) {
              this.pendingTickListEntriesHashSet = new HashSet();
          }
-@@ -192,6 +196,7 @@
-         super.tickBlocksAndAmbiance();
-         int var1 = 0;
-         int var2 = 0;
-+        int mcplusRelightBudget = 4;
+@@ -122,11 +126,14 @@
  
-         for (ChunkCoordIntPair var4 : (Iterable<ChunkCoordIntPair>)this.activeChunkSet) {
-             int var5 = var4.chunkXPos * 16;
-@@ -200,6 +205,9 @@
-             Chunk var7 = this.getChunkFromChunkCoords(var4.chunkXPos, var4.chunkZPos);
-             this.moodSoundAndLightCheck(var5, var6, var7);
-             this.theProfiler.endStartSection("tickChunk");
-+            if (mcplusRelightBudget > 0 && McplusLight.needsRelight(this, var7)) {
-+                mcplusRelightBudget--;
+     @Override
+     public void updateAllPlayersSleepingFlag() {
+-        this.allPlayersSleeping = !this.playerEntities.isEmpty();
++        this.allPlayersSleeping = false;
+ 
+         for (EntityPlayer var2 : (Iterable<EntityPlayer>)this.playerEntities) {
+-            if (!var2.isPlayerSleeping()) {
+-                this.allPlayersSleeping = false;
++            if (var2.mcplusSpectator()) {
++                continue; // mcplus: the others can sleep without them
 +            }
-             var7.updateSkylight();
-             this.theProfiler.endStartSection("thunder");
-             if (this.rand.nextInt(100000) == 0 && this.isRaining() && this.isThundering()) {
-@@ -262,6 +270,8 @@
++            this.allPlayersSleeping = var2.isPlayerSleeping();
++            if (!this.allPlayersSleeping) {
+                 break;
+             }
+         }
+@@ -154,7 +161,7 @@
+     public boolean areAllPlayersAsleep() {
+         if (this.allPlayersSleeping && !this.isRemote) {
+             for (EntityPlayer var2 : (Iterable<EntityPlayer>)this.playerEntities) {
+-                if (!var2.isPlayerFullyAsleep()) {
++                if (!var2.isPlayerFullyAsleep() && !var2.mcplusSpectator()) {
+                     return false;
+                 }
+             }
+@@ -262,6 +269,7 @@
  
              this.theProfiler.endSection();
          }
-+        McplusLight.relightLoaded(this, this.theChunkProviderServer.mcplusLoaded());
-+        McplusLight.flush(this);
++        this.theChunkProviderServer.mcplusLighter.finish(); // mcplus
      }
  
      @Override
-@@ -306,6 +316,7 @@
+@@ -306,6 +314,7 @@
              if (!this.pendingTickListEntriesHashSet.contains(var7)) {
                  this.pendingTickListEntriesHashSet.add(var7);
                  this.pendingTickListEntriesTreeSet.add(var7);
@@ -46,7 +54,7 @@
              }
          }
      }
-@@ -321,6 +332,7 @@
+@@ -321,6 +330,7 @@
          if (!this.pendingTickListEntriesHashSet.contains(var7)) {
              this.pendingTickListEntriesHashSet.add(var7);
              this.pendingTickListEntriesTreeSet.add(var7);
@@ -54,7 +62,7 @@
          }
      }
  
-@@ -341,8 +353,52 @@
+@@ -341,8 +351,52 @@
          this.updateEntityTick = 0;
      }
  
@@ -107,7 +115,7 @@
          int var2 = this.pendingTickListEntriesTreeSet.size();
          if (var2 != this.pendingTickListEntriesHashSet.size()) {
              throw new IllegalStateException("TickNextTick list out of synch");
-@@ -362,6 +418,7 @@
+@@ -362,6 +416,7 @@
  
              this.pendingTickListEntriesTreeSet.remove(var4);
              this.pendingTickListEntriesHashSet.remove(var4);
@@ -115,7 +123,7 @@
              this.pendingTickListEntriesThisTick.add(var4);
          }
  
-@@ -405,6 +462,36 @@
+@@ -405,6 +460,36 @@
          return !this.pendingTickListEntriesTreeSet.isEmpty();
      }
  
@@ -152,7 +160,7 @@
      @Override
      public List getPendingBlockUpdates(Chunk var1, boolean var2) {
          ArrayList var3 = null;
-@@ -414,31 +501,50 @@
+@@ -414,31 +499,50 @@
          int var7 = (var4.chunkZPos << 4) - 2;
          int var8 = var7 + 16 + 2;
  
@@ -227,7 +235,7 @@
              }
          }
  
-@@ -487,6 +593,10 @@
+@@ -487,6 +591,10 @@
      protected void initialize(WorldSettings var1) {
          if (this.entityIdMap == null) {
              this.entityIdMap = new IntHashMap();
@@ -238,16 +246,36 @@
          }
  
          if (this.pendingTickListEntriesHashSet == null) {
-@@ -525,6 +635,8 @@
+@@ -509,7 +617,13 @@
+             WorldChunkManager var2 = this.provider.worldChunkMgr;
+             List var3 = var2.getBiomesToSpawnIn();
+             Random var4 = new Random(this.getSeed());
+-            ChunkPosition var5 = var2.findBiomePosition(0, 0, 256, var3, var4);
++            // mcplus: Tiny and Small worlds start you near the middle of the island (vanilla picks anywhere within 256 blocks)
++            int mcplusSz = this.worldInfo.getTerrainType().mcplusSize();
++            boolean mcplusSmall = mcplusSz >= 1 && mcplusSz <= 3;
++            ChunkPosition var5 = mcplusSmall ? var2.findBiomePosition(0, 0, 48, var3, new Random(this.getSeed())) : null;
++            if (var5 == null) {
++                var5 = var2.findBiomePosition(0, 0, 256, var3, var4);
++            }
+             int var6 = 0;
+             int var7 = this.provider.getAverageGroundLevel();
+             int var8 = 0;
+@@ -523,8 +637,11 @@
+             int var9 = 0;
+ 
              while (!this.provider.canCoordinateBeSpawn(var6, var8)) {
-                 var6 += var4.nextInt(64) - var4.nextInt(64);
-                 var8 += var4.nextInt(64) - var4.nextInt(64);
+-                var6 += var4.nextInt(64) - var4.nextInt(64);
+-                var8 += var4.nextInt(64) - var4.nextInt(64);
++                int mcplusStep = mcplusSmall ? 12 : 64;
++                var6 += var4.nextInt(mcplusStep) - var4.nextInt(mcplusStep);
++                var8 += var4.nextInt(mcplusStep) - var4.nextInt(mcplusStep);
 +                var6 = McplusWorldTypes.clampInside(this, var6, 48); // mcplus: stay on the island
 +                var8 = McplusWorldTypes.clampInside(this, var8, 48);
                  if (++var9 == 1000) {
                      break;
                  }
-@@ -567,6 +679,20 @@
+@@ -567,6 +684,20 @@
              }
  
              this.chunkProvider.saveChunks(var1, var2);
@@ -268,7 +296,7 @@
          }
      }
  
-@@ -700,7 +826,13 @@
+@@ -700,7 +831,13 @@
      @Override
      protected void updateWeather() {
          boolean var1 = this.isRaining();

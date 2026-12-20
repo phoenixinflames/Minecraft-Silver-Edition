@@ -1,5 +1,14 @@
 --- a/src/net/minecraft/src/TcpConnection.java
 +++ b/src/net/minecraft/src/TcpConnection.java
+@@ -60,7 +60,7 @@
+         this.theNetHandler = var4;
+ 
+         try {
+-            var2.setSoTimeout(30000);
++            var2.setSoTimeout(MCPLUS_WAIT * 50); // mcplus: vanilla gave up after 30 seconds
+             var2.setTrafficClass(24);
+         } catch (SocketException var7) {
+             System.err.println(var7.getMessage());
 @@ -151,6 +151,7 @@
              while (!var3.isEmpty() && var2 == null) {
                  var2 = (Packet)var3.remove(0);
@@ -8,7 +17,7 @@
                  if (this.func_74454_a(var2, var1)) {
                      var2 = null;
                  }
-@@ -261,7 +262,9 @@
+@@ -261,12 +262,14 @@
  
      @Override
      public void processReadPackets() {
@@ -19,10 +28,24 @@
              this.networkShutdown("disconnect.overflow");
          }
  
-@@ -286,6 +289,40 @@
+         if (this.readPackets.isEmpty()) {
+-            if (this.field_74490_x++ == 1200) {
++            if (this.field_74490_x++ == MCPLUS_WAIT) {
+                 this.networkShutdown("disconnect.timeout");
+             }
+         } else {
+@@ -286,6 +289,48 @@
          if (this.isTerminating && this.readPackets.isEmpty()) {
              this.theNetHandler.handleErrorMessage(this.terminationReason, this.shutdownDescription);
          }
++    }
++
++    /** mcplus: ticks without a word before a connection counts as lost (2 minutes; vanilla 1): a lagging player is waited for. */
++    static final int MCPLUS_WAIT = 2400;
++
++    /** mcplus: ticks since the last packet came. */
++    int mcplusSilentTicks() {
++        return this.field_74490_x;
 +    }
 +
 +    static final boolean MCPLUS_VANILLA_SEND = Boolean.getBoolean("mcplus.vanillasend");

@@ -13,3 +13,11 @@
              }
          }
      }
+@@ -156,6 +160,7 @@
+             int var7 = this.width;
+             int var8 = this.width;
+             this.height = this.width;
++            var3 = var3.mcplusOnly(var6); // mcplus: one frame too many made the whole picture pink and black
+             if (var3.getFrameCount() > 0) {
+                 for (int var10 : (Iterable<Integer>)var3.getFrameIndexSet()) {
+                     if (var10 >= var6) {

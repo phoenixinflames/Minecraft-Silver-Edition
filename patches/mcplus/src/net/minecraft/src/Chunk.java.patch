@@ -31,7 +31,27 @@
                      }
                  }
              }
-@@ -153,6 +158,18 @@
+@@ -116,7 +121,7 @@
+             for (int var3 = 0; var3 < 16; var3++) {
+                 this.precipitationHeightMap[var2 + (var3 << 4)] = -999;
+ 
+-                for (int var4 = var1 + 16 - 1; var4 > 0; var4--) {
++                for (int var4 = var1 + 16; var4 > 0; var4--) {
+                     if (this.getBlockLightOpacity(var2, var4 - 1, var3) != 0) {
+                         this.heightMap[var3 << 4 | var2] = var4;
+                         if (var4 < this.heightMapMinimum) {
+@@ -136,7 +141,9 @@
+                             ExtendedBlockStorage var6 = this.storageArrays[var5 >> 4];
+                             if (var6 != null) {
+                                 var6.setExtSkylightValue(var2, var5 & 15, var3, var9);
+-                                this.worldObj.markBlockForRenderUpdate((this.xPosition << 4) + var2, var5, (this.zPosition << 4) + var3);
++                                if (this.worldObj.isRemote) { // mcplus: means nothing on a server, and land is made on other threads
++                                    this.worldObj.markBlockForRenderUpdate((this.xPosition << 4) + var2, var5, (this.zPosition << 4) + var3);
++                                }
+                             }
+                         }
+ 
+@@ -153,6 +160,35 @@
          for (int var7 = 0; var7 < 16; var7++) {
              for (int var8 = 0; var8 < 16; var8++) {
                  this.propagateSkylightOcclusion(var7, var8);
@@ -41,6 +61,23 @@
 +
 +    /** mcplus: true once the one-time relight after generation has run (saved with the chunk). */
 +    public boolean mcplusLightFixed;
++    /** mcplus: its light is being worked out (McplusLightMaker). */
++    boolean mcplusLighting;
++    /** mcplus: how many light jobs read this chunk now, and the block changes since the first of them that can change light (y << 8 | z << 4 | x). */
++    int mcplusLightJobs;
++    int mcplusLightEdits;
++    int[] mcplusLightEdited;
++    /** mcplus: when a player first had to wait for this chunk's light (world time; 0 = not yet). */
++    long mcplusHeldSince;
++
++    /** mcplus: the light is right and whole: nothing left to check. */
++    void mcplusLightDone() {
++        this.mcplusLightFixed = true;
++        this.queuedLightChecks = 4096;
++        Arrays.fill(this.updateSkylightColumns, false);
++        this.isGapLightingUpdated = false;
++        this.isModified = true;
++    }
 +
 +    /** mcplus: queue a sky-light gap check for every column of this chunk. */
 +    public void mcplusFlagAllGaps() {
@@ -50,7 +87,33 @@
              }
          }
      }
-@@ -790,7 +807,15 @@
+@@ -213,7 +249,7 @@
+     }
+ 
+     private void updateSkylightNeighborHeight(int var1, int var2, int var3, int var4) {
+-        if (var4 > var3 && this.worldObj.doChunksNearChunkExist(var1, 0, var2, 16)) {
++        if (var4 > var3 && !this.worldObj.mcplusQuietLight && this.worldObj.doChunksNearChunkExist(var1, 0, var2, 16)) {
+             for (int var5 = var3; var5 < var4; var5++) {
+                 this.worldObj.updateLightByType(EnumSkyBlock.Sky, var1, var5, var2);
+             }
+@@ -355,6 +391,16 @@
+         }
+ 
+         var10.setExtBlockID(var1, var2 & 15, var3, var4);
++        if (Block.lightOpacity[var8] != Block.lightOpacity[var4 & 4095] || Block.lightValue[var8] != Block.lightValue[var4 & 4095]) {
++            if (this.mcplusLightJobs > 0) {
++                if (this.mcplusLightEdited == null) {
++                    this.mcplusLightEdited = new int[64];
++                } else if (this.mcplusLightEdits == this.mcplusLightEdited.length) {
++                    this.mcplusLightEdited = Arrays.copyOf(this.mcplusLightEdited, this.mcplusLightEdits * 2);
++                }
++                this.mcplusLightEdited[this.mcplusLightEdits++] = var2 << 8 | var3 << 4 | var1;
++            }
++        }
+         if (var8 != 0) {
+             if (!this.worldObj.isRemote) {
+                 Block.blocksList[var8].breakBlock(this.worldObj, var12, var2, var13, var8, var9);
+@@ -790,7 +836,15 @@
          this.storageArrays = var1;
      }
  
@@ -66,13 +129,17 @@
          int var5 = 0;
          boolean var6 = !this.worldObj.provider.hasNoSky;
  
-@@ -893,6 +918,18 @@
+@@ -893,6 +947,22 @@
          this.queuedLightChecks = 0;
      }
  
 +    /** mcplus: no light checks needed (the server lit this chunk fully). */
 +    void mcplusSkipRelightChecks() {
 +        this.queuedLightChecks = 4096;
++    }
++
++    boolean mcplusRelightChecksLeft() {
++        return this.queuedLightChecks < 4096;
 +    }
 +
 +    /** mcplus: runs all of this chunk's remaining light checks now. */

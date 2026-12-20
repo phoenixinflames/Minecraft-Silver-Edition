@@ -36,6 +36,9 @@ public final class McplusOptions {
     /** Smooth lighting shadow strength 0.1..1 (vanilla 1); OFF is the vanilla ambientOcclusion setting. */
     public static float aoLevel = 1.0F;
     /** 0 near, 1 normal, 2 far, 3 off. */
+    /** Fog Start, percent of the render distance (vanilla 25); 100 = no distance fog. */
+    public static int fogStartAt = 25;
+    /** Before 1.10: Near, Normal, Far, OFF. Only read to carry an old file over (upgrade 5). */
     public static int fog = 1;
     /** 0 fancy, 1 fast, 2 off. */
     public static int clouds = 0;
@@ -104,6 +107,8 @@ public final class McplusOptions {
     /** How far coloured light is from white: 0 white, 1 normal, 2 twice as much. */
     public static float colourIntensity = 1.0F;
     public static boolean dynamicLights = true;
+    /** Misc: ores glow in their own colour while Dynamic Lights are on (McplusOreGlow, McplusColorLight). */
+    public static boolean oreLighting = true;
     /**
      * Mobs are sent (when we host) and drawn this many times as far as vanilla (1-4): vanilla sends them within
      * 80 blocks and draws a pig within about 57, so at high render distances they popped in close by.
@@ -116,7 +121,7 @@ public final class McplusOptions {
     public static boolean padMouse = false;
     public static boolean padGamePrompts = false; // (was padGameHints, on: renamed so it starts off)
     /** Hotbar, bars and chat off the bottom edge: 0 at the edge (vanilla), 1 a little, 2 high like the console editions. */
-    public static int hotbarHeight = 1;
+    public static int hotbarHeight = 1; // 0 (bottom) to 8 (console)
     /** Misc: the first-person arm keeps its normal pose while riding (vanilla showed it raised). */
     public static boolean ridingHandFix = true;
     /** Look for a newer release on GitHub when the game starts (title screen, top left). */
@@ -139,9 +144,15 @@ public final class McplusOptions {
     public static boolean hotbarFade = false;
     /** Multiplayer: other players' faces on a bar in place of the experience bar (McplusLocatorBar). */
     public static boolean locatorBar = false;
+    /** Host World's online service (mcplus.e4mc.E4mc.SERVICE_*): 0 Auto, 1 Cloudflare, 2 e4mc, 3 e4mc Retro. */
+    public static int hostService = 0;
     /** Words over speakers' heads, the sound sent with your own messages (McplusBubbles.SOUNDS), and the two chat choices. */
     public static boolean speechBubbles = true;
     public static int chatSound = 2;
+    /** The hotbar and bars drawn over the chat instead of under it. */
+    public static boolean hudOverChat = true;
+    /** How dark the bar behind the chat text is (0-1; 1 = vanilla). */
+    public static float chatBgOpacity = 1.0F;
     public static boolean hearChatSounds = true;
     /** How loud other players' chat sounds are (0-1). */
     public static float chatSoundVolume = 1.0F;
@@ -155,6 +166,11 @@ public final class McplusOptions {
     public static float screenGamma = 0.5F;
     /** Resource pack stack, bottom first, names split by |. Empty = the one in options.txt (skin). */
     public static String resourcePacks = "";
+    /** Resource packs change menus and the HUD too (Resource Packs screen). */
+    public static boolean packInterface = false;
+    /** Change Skin: the pack skin worn ("Pack/Skin", URL-encoded; empty = the account's own) and the favourites. */
+    public static String skin = "";
+    public static String favouriteSkins = "";
     /** Modern Textures was made and put on (once; taking it off later is kept). */
     public static boolean modernPackBuilt = false;
     /** 0 auto, 1 Xbox, 2 PlayStation. */
@@ -186,6 +202,23 @@ public final class McplusOptions {
     // ---- sound ----
     /** Time between music tracks: 0 default (10-20 min), 1 frequent (2.5-5 min), 2 constant. */
     public static int musicFrequency = 0;
+    /** Music on the title screen and menus (in game it follows the frequency). */
+    public static boolean menuMusic = true;
+    /** Plays the unused tracks added to the game (run/assets/sounds/music/game/new, creative_new). */
+    public static boolean newMusic = true;
+    /** Creative-mode tracks play only in creative mode (off: in every game mode). */
+    public static boolean gamemodeMusic = true;
+    /** Silent while another window is in front. */
+    public static boolean muteInBackground = false;
+    /** How loud each kind of sound is (0-1), on top of the Sound slider. See McplusSounds. */
+    public static float volRecords = 1.0F;
+    public static float volWeather = 1.0F;
+    public static float volBlocks = 1.0F;
+    public static float volHostile = 1.0F;
+    public static float volFriendly = 1.0F;
+    public static float volPlayers = 1.0F;
+    public static float volAmbient = 1.0F;
+    public static float volMenu = 1.0F;
     /** Index into AUTOSAVE_TICKS. */
     public static int autosave = 0;
     public static final int[] AUTOSAVE_TICKS = {900, 2400, 6000, 12000};
@@ -215,7 +248,11 @@ public final class McplusOptions {
     }
 
     public static float fogStart() {
-        return fog == 0 ? 0.05F : fog == 2 ? 0.6F : 0.25F;
+        return Math.min(95, fogStartAt) / 100.0F;
+    }
+
+    public static boolean fogOff() {
+        return fogStartAt >= 100;
     }
 
     public static long chunkBudgetNanos(boolean standingStill) {
@@ -243,7 +280,7 @@ public final class McplusOptions {
 
     /** Kept by Reset Video Settings: the window, its size, GUI scale halves, packs and the menu picture rotation. */
     private static final java.util.Set<String> KEEP_ON_RESET = new java.util.HashSet<String>(java.util.Arrays.asList(
-        "windowMode", "lastFullMode", "resolutionW", "resolutionH", "guiScaleHalf", "resourcePacks", "modernPackBuilt", "lastPanorama", "settingsVersion"));
+        "windowMode", "lastFullMode", "resolutionW", "resolutionH", "guiScaleHalf", "resourcePacks", "packInterface", "modernPackBuilt", "lastPanorama", "settingsVersion"));
 
     /** Back to defaults (window, resolution and GUI scale are left alone). */
     public static void resetDefaults() {
@@ -353,7 +390,7 @@ public final class McplusOptions {
      * below turns them on once. New files start at SETTINGS_VERSION (the defaults already have them).
      */
     public static int settingsVersion = 0;
-    private static final int SETTINGS_VERSION = 4;
+    private static final int SETTINGS_VERSION = 7;
 
     private static void upgrade(boolean fresh) {
         if (fresh) {
@@ -380,6 +417,18 @@ public final class McplusOptions {
             // 1.9: Background Chunk Building and Low Latency VSync on for everyone
             threadedChunks = true;
             vsyncLowLatency = true;
+        }
+        if (settingsVersion < 5) {
+            fogStartAt = fog == 0 ? 5 : fog == 2 ? 60 : fog == 3 ? 100 : 25; // the Fog Start slider took over from Fog
+        }
+        if (settingsVersion < 7) {
+            fogStartAt = 25; // the default Fog Start
+            if (hotbarHeight >= 2) {
+                hotbarHeight = 8; // Hotbar Height became a slider: the old Console step
+            }
+        }
+        if (settingsVersion < 6) {
+            hudOverChat = true; // HUD Over Chat on by default
         }
         if (settingsVersion != SETTINGS_VERSION) {
             settingsVersion = SETTINGS_VERSION;

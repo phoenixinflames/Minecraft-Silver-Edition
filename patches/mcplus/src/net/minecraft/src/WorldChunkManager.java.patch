@@ -1,67 +1,94 @@
 --- a/src/net/minecraft/src/WorldChunkManager.java
 +++ b/src/net/minecraft/src/WorldChunkManager.java
-@@ -9,6 +9,8 @@
+@@ -9,6 +9,11 @@
      private GenLayer biomeIndexLayer;
      private BiomeCache biomeCache = new BiomeCache(this);
      private List biomesToSpawnIn = new ArrayList();
 +    /** mcplus: half the island width for the limited world types (0 = unlimited): ocean outside. */
 +    private int mcplusIslandHalf;
++    private long mcplusSeed;
++    /** mcplus: Diverse Biomes (null = the usual biome layers). */
++    private McplusDiverse mcplusDiverse;
  
      protected WorldChunkManager() {
          this.biomesToSpawnIn.add(BiomeGenBase.forest);
-@@ -25,6 +27,7 @@
+@@ -25,10 +30,31 @@
          GenLayer[] var4 = GenLayer.initializeAllBiomeGenerators(var1, var3);
          this.genBiomes = var4[0];
          this.biomeIndexLayer = var4[1];
 +        this.mcplusIslandHalf = McplusWorldTypes.islandHalf(var3);
++        this.mcplusSeed = var1;
      }
  
      public WorldChunkManager(World var1) {
-@@ -46,6 +49,7 @@
+         this(var1.getSeed(), var1.getWorldInfo().getTerrainType());
++        this.mcplusDiverse = McplusDiverse.of(var1, McplusDiverse.vanillaBiomes().length);
++    }
++
++    /** mcplus: Diverse Biomes inside the island, then ocean outside it (ids are at 1 or 1/4 block resolution, shift 0 or 2). */
++    private void mcplusFix(int[] ids, int x, int z, int w, int d, int shift) {
++        if (this.mcplusDiverse != null && this.mcplusIslandHalf > 0) {
++            int c = shift > 0 ? 1 << shift - 1 : 0;
++            for (int k = 0; k < d; k++) {
++                int bz = (z + k << shift) + c;
++                for (int i = 0; i < w; i++) {
++                    int bx = (x + i << shift) + c;
++                    int mcplusReach = this.mcplusIslandHalf + 64; // a little past the wall: the ice there frays out (oceanOutside)
++                    if (bx >= -mcplusReach && bx < mcplusReach && bz >= -mcplusReach && bz < mcplusReach) {
++                        ids[i + k * w] = this.mcplusDiverse.biomeIdAt(bx, bz);
++                    }
++                }
++            }
++        }
++        McplusWorldTypes.oceanOutside(this.mcplusIslandHalf, this.mcplusSeed, ids, x, z, w, d, shift, this.mcplusDiverse);
+     }
+ 
+     public List getBiomesToSpawnIn() {
+@@ -46,6 +72,7 @@
          }
  
          int[] var6 = this.biomeIndexLayer.getInts(var2, var3, var4, var5);
-+        McplusWorldTypes.oceanOutside(this.mcplusIslandHalf, var6, var2, var3, var4, var5, 0);
++        this.mcplusFix(var6, var2, var3, var4, var5, 0);
  
          for (int var7 = 0; var7 < var4 * var5; var7++) {
              float var8 = BiomeGenBase.biomeList[var6[var7]].getIntRainfall() / 65536.0F;
-@@ -70,6 +74,7 @@
+@@ -70,6 +97,7 @@
          }
  
          int[] var6 = this.biomeIndexLayer.getInts(var2, var3, var4, var5);
-+        McplusWorldTypes.oceanOutside(this.mcplusIslandHalf, var6, var2, var3, var4, var5, 0);
++        this.mcplusFix(var6, var2, var3, var4, var5, 0);
  
          for (int var7 = 0; var7 < var4 * var5; var7++) {
              float var8 = BiomeGenBase.biomeList[var6[var7]].getIntTemperature() / 65536.0F;
-@@ -90,6 +95,7 @@
+@@ -90,6 +118,7 @@
          }
  
          int[] var6 = this.genBiomes.getInts(var2, var3, var4, var5);
-+        McplusWorldTypes.oceanOutside(this.mcplusIslandHalf, var6, var2, var3, var4, var5, 2);
++        this.mcplusFix(var6, var2, var3, var4, var5, 2);
  
          for (int var7 = 0; var7 < var4 * var5; var7++) {
              var1[var7] = BiomeGenBase.biomeList[var6[var7]];
-@@ -115,6 +121,7 @@
+@@ -115,6 +144,7 @@
          }
  
          int[] var7 = this.biomeIndexLayer.getInts(var2, var3, var4, var5);
-+        McplusWorldTypes.oceanOutside(this.mcplusIslandHalf, var7, var2, var3, var4, var5, 0);
++        this.mcplusFix(var7, var2, var3, var4, var5, 0);
  
          for (int var8 = 0; var8 < var4 * var5; var8++) {
              var1[var8] = BiomeGenBase.biomeList[var7[var8]];
-@@ -132,6 +139,7 @@
+@@ -132,6 +162,7 @@
          int var9 = var7 - var5 + 1;
          int var10 = var8 - var6 + 1;
          int[] var11 = this.genBiomes.getInts(var5, var6, var9, var10);
-+        McplusWorldTypes.oceanOutside(this.mcplusIslandHalf, var11, var5, var6, var9, var10, 2);
++        this.mcplusFix(var11, var5, var6, var9, var10, 2);
  
          for (int var12 = 0; var12 < var9 * var10; var12++) {
              BiomeGenBase var13 = BiomeGenBase.biomeList[var11[var12]];
-@@ -152,6 +160,7 @@
+@@ -152,6 +183,7 @@
          int var10 = var8 - var6 + 1;
          int var11 = var9 - var7 + 1;
          int[] var12 = this.genBiomes.getInts(var6, var7, var10, var11);
-+        McplusWorldTypes.oceanOutside(this.mcplusIslandHalf, var12, var6, var7, var10, var11, 2);
++        this.mcplusFix(var12, var6, var7, var10, var11, 2);
          ChunkPosition var13 = null;
          int var14 = 0;
  

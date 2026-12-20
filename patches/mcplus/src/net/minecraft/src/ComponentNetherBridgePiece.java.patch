@@ -1,0 +1,23 @@
+--- a/src/net/minecraft/src/ComponentNetherBridgePiece.java
++++ b/src/net/minecraft/src/ComponentNetherBridgePiece.java
+@@ -4,6 +4,9 @@
+ import java.util.Random;
+ 
+ abstract class ComponentNetherBridgePiece extends StructureComponent {
++    /** mcplus: when above 0, no piece is started further than this from the middle of the world (a fortress made to fit a small Nether). */
++    static final ThreadLocal<Integer> mcplusReach = new ThreadLocal<Integer>();
++
+     protected static final WeightedRandomChestContent[] field_111019_a = new WeightedRandomChestContent[]{
+         new WeightedRandomChestContent(Item.diamond.itemID, 0, 1, 3, 5),
+         new WeightedRandomChestContent(Item.ingotIron.itemID, 0, 1, 5, 5),
+@@ -86,6 +89,10 @@
+     private StructureComponent getNextComponent(
+         ComponentNetherBridgeStartPiece var1, List var2, Random var3, int var4, int var5, int var6, int var7, int var8, boolean var9
+     ) {
++        Integer mcplusLimit = mcplusReach.get();
++        if (mcplusLimit != null && (Math.abs(var4) > mcplusLimit || Math.abs(var6) > mcplusLimit)) {
++            return null;
++        }
+         if (Math.abs(var4 - var1.getBoundingBox().minX) <= 112 && Math.abs(var6 - var1.getBoundingBox().minZ) <= 112) {
+             List var10 = var1.primaryWeights;
+             if (var9) {

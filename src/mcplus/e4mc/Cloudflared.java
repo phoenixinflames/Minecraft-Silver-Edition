@@ -153,8 +153,27 @@ public final class Cloudflared {
         t.start();
     }
 
+    /** Whether a name can be looked up (tries for up to `ms`). */
+    private static boolean resolves(String host, long ms) throws InterruptedException {
+        long end = System.currentTimeMillis() + ms;
+        while (true) {
+            try {
+                java.net.InetAddress.getAllByName(host);
+                return true;
+            } catch (java.net.UnknownHostException e) {
+                if (System.currentTimeMillis() >= end) {
+                    return false;
+                }
+                Thread.sleep(2000L);
+            }
+        }
+    }
+
     /** A failure in a few plain words, for chat. */
     private static String reason(Throwable e) {
+        if (e instanceof IllegalStateException && String.valueOf(e.getMessage()).contains("doesn't exist")) {
+            return "Cloudflare's address didn't work";
+        }
         if (e instanceof java.net.UnknownHostException || e instanceof java.net.ConnectException
                 || e instanceof java.net.SocketTimeoutException) {
             return "couldn't download the Cloudflare helper, check your internet";
@@ -196,19 +215,33 @@ public final class Cloudflared {
                         return;
                     }
                     proc = pb.start();
+                    final String[] found = new String[1];
                     drain(proc, Pattern.compile("https://([a-zA-Z0-9-]+\\.trycloudflare\\.com)"), host -> {
-                        if (address == null) {
-                            address = PREFIX + host;
-                            state = State.STARTED;
-                            E4mc.onAddressReady(this, address, true);
+                        if (found[0] == null) {
+                            found[0] = host;
                         }
                     }, "cloudflared-host");
-                    if (!proc.waitFor(40, TimeUnit.SECONDS) && address == null) {
-                        throw new IllegalStateException("cloudflared gave no address within 40 s");
+                    long end = System.currentTimeMillis() + 40000L;
+                    while (found[0] == null && proc.isAlive() && System.currentTimeMillis() < end) {
+                        Thread.sleep(100L);
                     }
-                    if (address == null && state == State.STARTING) {
-                        throw new IllegalStateException("cloudflared exited with code " + proc.exitValue());
+                    if (found[0] == null) {
+                        if (state != State.STARTING) {
+                            return;
+                        }
+                        throw new IllegalStateException(proc.isAlive() ? "cloudflared gave no address within 40 s"
+                            : "cloudflared exited with code " + proc.exitValue());
                     }
+                    // Cloudflare sometimes hands out a name it never puts in DNS: nobody could join, so don't show it
+                    if (!resolves(found[0], 30000L)) {
+                        throw new IllegalStateException("Cloudflare's address " + found[0] + " doesn't exist on the internet");
+                    }
+                    if (state != State.STARTING) {
+                        return;
+                    }
+                    address = PREFIX + found[0];
+                    state = State.STARTED;
+                    E4mc.onAddressReady(this, address, true);
                 } catch (Throwable e) {
                     E4mc.log("cloudflared host failed: " + e);
                     E4mc.failReason = reason(e);
@@ -216,6 +249,10 @@ public final class Cloudflared {
                         kill(proc);
                         state = State.UNHEALTHY;
                         E4mc.onSessionFailed(this, false);
+                    }
+                } finally {
+                    if (state != State.STARTED) {
+                        kill(proc); // stopped while the program was starting: stop() had nothing to end yet, and it ran on
                     }
                 }
             }, "cloudflared-start");

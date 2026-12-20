@@ -1,0 +1,131 @@
+--- a/src/net/minecraft/src/ChunkProviderHell.java
++++ b/src/net/minecraft/src/ChunkProviderHell.java
+@@ -3,7 +3,7 @@
+ import java.util.List;
+ import java.util.Random;
+ 
+-public class ChunkProviderHell implements IChunkProvider {
++public class ChunkProviderHell implements IChunkProvider, McplusGenPool.Maker {
+     private Random hellRNG;
+     private NoiseGeneratorOctaves netherNoiseGen1;
+     private NoiseGeneratorOctaves netherNoiseGen2;
+@@ -44,6 +44,10 @@
+         byte var7 = 17;
+         int var8 = var4 + 1;
+         this.noiseField = this.initializeNoiseField(this.noiseField, var1 * var4, 0, var2 * var4, var6, var7, var8);
++        double[] mcplusMuch = new double[256]; // how rough each column is
++        for (int i = 0; i < 256; i++) {
++            mcplusMuch[i] = 0.8 + 1.6 * McplusWorldTypes.valueNoise(this.worldObj.getSeed(), var1 * 16 + (i >> 4), var2 * 16 + (i & 15), 37.0, 41);
++        }
+ 
+         for (int var9 = 0; var9 < var4; var9++) {
+             for (int var10 = 0; var10 < var4; var10++) {
+@@ -58,6 +62,12 @@
+                     double var26 = (this.noiseField[((var9 + 1) * var8 + var10 + 0) * var7 + var11 + 1] - var18) * var12;
+                     double var28 = (this.noiseField[((var9 + 1) * var8 + var10 + 1) * var7 + var11 + 1] - var20) * var12;
+ 
++                    // mcplus: how fast this piece's density changes a block, and (in a byte) how far from zero it can be
++                    double mcplusUp = (var22 + var24 + var26 + var28) * 0.25;
++                    double mcplusX = (var18 + var20 - var14 - var16 + 4.0 * (var26 + var28 - var22 - var24)) * 0.125;
++                    double mcplusZ = (var16 + var20 - var14 - var18 + 4.0 * (var24 + var28 - var22 - var26)) * 0.125;
++                    double mcplusSteep = Math.sqrt(mcplusUp * mcplusUp + mcplusX * mcplusX + mcplusZ * mcplusZ);
++
+                     for (int var30 = 0; var30 < 8; var30++) {
+                         double var31 = 0.25;
+                         double var33 = var14;
+@@ -78,7 +88,7 @@
+                                     var51 = Block.lavaStill.blockID;
+                                 }
+ 
+-                                if (var46 > 0.0) {
++                                if (var46 + this.mcplusRough(mcplusSteep, mcplusMuch[(var9 * 4 + var41) * 16 + var10 * 4 + var50], var46, var1 * 16 + var9 * 4 + var41, var11 * 8 + var30, var2 * 16 + var10 * 4 + var50) > 0.0) {
+                                     var51 = Block.netherrack.blockID;
+                                 }
+ 
+@@ -99,6 +109,19 @@
+                 }
+             }
+         }
++    }
++
++    /**
++     * mcplus: floors, walls and ceilings between two points of the (4 x 8 x 4 blocks) density grid came out perfectly
++     * smooth. This moves the surface in or out by up to about 3 blocks, more in some places than others.
++     */
++    private double mcplusRough(double steep, double much, double density, int x, int y, int z) {
++        if (Math.abs(density) > steep * 3.2 || y < 4 || y > 122) {
++            return 0.0; // too deep inside to matter
++        }
++        long seed = this.worldObj.getSeed();
++        double n = McplusWorldTypes.valueNoise3(seed, x / 6.5, y / 5.0, z / 6.5, 42) * 1.4 + McplusWorldTypes.valueNoise3(seed, x / 2.7, y / 2.7, z / 2.7, 43) * 0.6 - 1.0;
++        return n * much * 1.35 * steep;
+     }
+ 
+     public void replaceBlocksForBiome(int var1, int var2, byte[] var3) {
+@@ -179,12 +202,27 @@
+ 
+     @Override
+     public Chunk provideChunk(int var1, int var2) {
++        Chunk c = this.mcplusMake(var1, var2); // mcplus: in two parts, see McplusGenPool
++        this.mcplusStarts(var1, var2);
++        return c;
++    }
++
++    @Override
++    public void mcplusOwn(WorldChunkManager m) {
++    }
++
++    @Override
++    public void mcplusStarts(int var1, int var2) {
++        this.genNetherBridge.generate(this, this.worldObj, var1, var2, null);
++    }
++
++    @Override
++    public Chunk mcplusMake(int var1, int var2) {
+         this.hellRNG.setSeed(var1 * 341873128712L + var2 * 132897987541L);
+         byte[] var3 = new byte[32768];
+         this.generateNetherTerrain(var1, var2, var3);
+         this.replaceBlocksForBiome(var1, var2, var3);
+         this.netherCaveGenerator.generate(this, this.worldObj, var1, var2, var3);
+-        this.genNetherBridge.generate(this, this.worldObj, var1, var2, var3);
+         Chunk var4 = new Chunk(this.worldObj, var3, var1, var2);
+         BiomeGenBase[] var5 = this.worldObj.getWorldChunkManager().loadBlockGeneratorData(null, var1 * 16, var2 * 16, 16, 16);
+         byte[] var6 = var4.getBiomeArray();
+@@ -227,8 +265,20 @@
+             }
+         }
+ 
++        boolean mcplusIsland = McplusWorldTypes.netherIsland(this.worldObj);
++        int mcplusLand = mcplusIsland ? McplusWorldTypes.netherIslandLand(this.worldObj) : 0;
+         for (int var36 = 0; var36 < var5; var36++) {
+             for (int var38 = 0; var38 < var7; var38++) {
++                // mcplus: Tiny's Nether is an island: away from the middle the netherrack slopes down into a lava sea (below y 32)
++                double mcplusEdge = 0.0, mcplusFloor = 36.0;
++                if (mcplusIsland) {
++                    double ex = (var2 + var36) * 4.0, ez = (var4 + var38) * 4.0;
++                    long sd = this.worldObj.getSeed();
++                    double rr = Math.sqrt(ex * ex + ez * ez) + (McplusWorldTypes.valueNoise(sd, ex, ez, 30.0, 31) - 0.5) * 12.0 + (McplusWorldTypes.valueNoise(sd, ex, ez, 11.0, 32) - 0.5) * 4.0;
++                    double t = Math.max(0.0, Math.min(1.0, (rr - mcplusLand) / 24.0));
++                    mcplusEdge = t * t * (3.0 - 2.0 * t); // slopes away smoothly
++                    mcplusFloor += (McplusWorldTypes.valueNoise(sd, ex, ez, 21.0, 33) - 0.35) * 12.0; // low hills, not one level
++                }
+                 double var17 = (this.noiseData4[var13] + 256.0) / 512.0;
+                 if (var17 > 1.0) {
+                     var17 = 1.0;
+@@ -295,6 +345,16 @@
+                         var24 = var24 * (1.0 - var47) + -10.0 * var47;
+                     }
+ 
++                    if (mcplusIsland && mcplusEdge < 1.0) {
++                        // a floor of netherrack around y 30 to 42 on the island, whatever the noise says there (some seeds have a lava lake in the middle)
++                        var24 = Math.max(var24, 3.0 * (1.0 - mcplusEdge) * Math.max(0.0, 1.0 - Math.abs(var23 * 8.0 - mcplusFloor) / 8.0) - 0.6); // thins out down the slope
++                    }
++
++                    if (mcplusEdge > 0.0) {
++                        double w = mcplusEdge * Math.max(0.0, Math.min(1.0, (104.0 - var23 * 8.0) / 24.0)); // the roof (from about y 104) stays
++                        var24 = var24 * (1.0 - w) + -10.0 * w;
++                    }
++
+                     var1[var12] = var24;
+                     var12++;
+                 }

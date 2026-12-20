@@ -1,36 +1,154 @@
 --- a/src/net/minecraft/src/ChunkProviderGenerate.java
 +++ b/src/net/minecraft/src/ChunkProviderGenerate.java
-@@ -42,7 +42,16 @@
+@@ -3,7 +3,7 @@
+ import java.util.List;
+ import java.util.Random;
+ 
+-public class ChunkProviderGenerate implements IChunkProvider {
++public class ChunkProviderGenerate implements IChunkProvider, McplusGenPool.Maker {
+     private Random rand;
+     private NoiseGeneratorOctaves noiseGen1;
+     private NoiseGeneratorOctaves noiseGen2;
+@@ -42,17 +42,64 @@
          this.noiseGen5 = new NoiseGeneratorOctaves(this.rand, 10);
          this.noiseGen6 = new NoiseGeneratorOctaves(this.rand, 16);
          this.mobSpawnerNoise = new NoiseGeneratorOctaves(this.rand, 8);
--    }
 +        // mcplus: limited island world types
 +        this.mcplusIslandHalf = var1 != null && var1.getWorldInfo() != null ? McplusWorldTypes.islandHalf(var1.getWorldInfo().getTerrainType()) : 0;
 +        if (this.mcplusIslandHalf > 0 && this.mcplusIslandHalf < 1000) {
 +            java.util.HashMap<String, String> m = new java.util.HashMap<String, String>();
 +            m.put("distance", "10"); // strongholds within reach on a small island
 +            this.strongholdGenerator = new MapGenStronghold(m);
++            if (this.mcplusIslandHalf < 500) { // Tiny, Extra Small: room for villages and temples where the biomes allow them
++                m.put("distance", "10");
++                this.villageGenerator = new MapGenVillage(m);
++                this.scatteredFeatureGenerator = new MapGenScatteredFeature(m);
++            }
 +        }
 +    }
 +
 +    private int mcplusIslandHalf;
++    /** mcplus: the biome source of a copy on another thread (null: the world's). */
++    private WorldChunkManager mcplusOwnManager;
++
++    private WorldChunkManager mcplusManager() {
++        return this.mcplusOwnManager != null ? this.mcplusOwnManager : this.worldObj.getWorldChunkManager();
++    }
++
++    @Override
++    public void mcplusOwn(WorldChunkManager m) {
++        this.mcplusOwnManager = m;
++    }
++
++    /** mcplus: the first y above the sea (63; 64 in a world that was Alpha or Beta terrain before). */
++    protected int mcplusSea() {
++        return McplusBlend.sea(this.worldObj, 63);
++    }
++
++    /** mcplus: for the Modern Alpha/Beta types: after the surface, and before the normal caves. */
++    protected void mcplusSurfaceDone(int cx, int cz, byte[] blocks, BiomeGenBase[] biomes) {
++    }
++
++    protected void mcplusCaves(int cx, int cz, byte[] blocks) {
++    }
++
++    /** mcplus: villages and temples only start in chunks this says yes to. */
++    protected void mcplusKeepOffWater(MapGenStructure.Where dry) {
++        this.villageGenerator.mcplusDry = dry;
++        this.scatteredFeatureGenerator.mcplusDry = dry;
++    }
++
++    /** mcplus: self-test: the village of a size world. */
++    String mcplusVillageCheck() {
++        return this.villageGenerator.mcplusCheck(this.worldObj);
+     }
  
      public void generateTerrain(int var1, int var2, byte[] var3) {
          byte var4 = 4;
-@@ -202,6 +211,11 @@
-         return var4;
+         byte var5 = 16;
+-        byte var6 = 63;
++        int var6 = this.mcplusSea();
+         int var7 = var4 + 1;
+         byte var8 = 17;
+         int var9 = var4 + 1;
+-        this.biomesForGeneration = this.worldObj
+-            .getWorldChunkManager()
++        this.biomesForGeneration = this.mcplusManager()
+             .getBiomesForGeneration(this.biomesForGeneration, var1 * 4 - 2, var2 * 4 - 2, var7 + 5, var9 + 5);
+         this.noiseArray = this.initializeNoiseField(this.noiseArray, var1 * var4, 0, var2 * var4, var7, var8, var9);
+ 
+@@ -110,7 +157,7 @@
      }
  
+     public void replaceBlocksForBiome(int var1, int var2, byte[] var3, BiomeGenBase[] var4) {
+-        byte var5 = 63;
++        int var5 = this.mcplusSea();
+         double var6 = 0.03125;
+         this.stoneNoise = this.noiseGen4.generateNoiseOctaves(this.stoneNoise, var1 * 16, var2 * 16, 0, 16, 16, 1, var6 * 2.0, var6 * 2.0, var6 * 2.0);
+ 
+@@ -177,20 +224,39 @@
+ 
+     @Override
+     public Chunk provideChunk(int var1, int var2) {
++        Chunk c = this.mcplusMake(var1, var2); // mcplus: in two parts, see McplusGenPool
++        this.mcplusStarts(var1, var2);
++        return c;
++    }
++
++    @Override
++    public void mcplusStarts(int var1, int var2) {
++        if (this.mapFeaturesEnabled) {
++            this.mineshaftGenerator.generate(this, this.worldObj, var1, var2, null);
++            this.villageGenerator.generate(this, this.worldObj, var1, var2, null);
++            this.strongholdGenerator.generate(this, this.worldObj, var1, var2, null);
++            this.scatteredFeatureGenerator.generate(this, this.worldObj, var1, var2, null);
++        }
++    }
++
++    @Override
++    public Chunk mcplusMake(int var1, int var2) {
+         this.rand.setSeed(var1 * 341873128712L + var2 * 132897987541L);
+         byte[] var3 = new byte[32768];
+         this.generateTerrain(var1, var2, var3);
+-        this.biomesForGeneration = this.worldObj.getWorldChunkManager().loadBlockGeneratorData(this.biomesForGeneration, var1 * 16, var2 * 16, 16, 16);
++        this.biomesForGeneration = this.mcplusManager().loadBlockGeneratorData(this.biomesForGeneration, var1 * 16, var2 * 16, 16, 16);
+         this.replaceBlocksForBiome(var1, var2, var3, this.biomesForGeneration);
+-        this.caveGenerator.generate(this, this.worldObj, var1, var2, var3);
+-        this.ravineGenerator.generate(this, this.worldObj, var1, var2, var3);
+-        if (this.mapFeaturesEnabled) {
+-            this.mineshaftGenerator.generate(this, this.worldObj, var1, var2, var3);
+-            this.villageGenerator.generate(this, this.worldObj, var1, var2, var3);
+-            this.strongholdGenerator.generate(this, this.worldObj, var1, var2, var3);
+-            this.scatteredFeatureGenerator.generate(this, this.worldObj, var1, var2, var3);
+-        }
+-
++        this.mcplusSurfaceDone(var1, var2, var3, this.biomesForGeneration); // mcplus
++        McplusBlend mcplusBlend = McplusBlend.of(this.worldObj);
++        if (mcplusBlend != null) {
++            mcplusBlend.apply(this.worldObj, var1, var2, var3, this.biomesForGeneration, this.mcplusSea(), false);
++        }
++        if (mcplusBlend == null || !mcplusBlend.noCaves(var1, var2, var3)) {
++            this.mcplusCaves(var1, var2, var3);
++            this.caveGenerator.mcplusBiomes = this.ravineGenerator.mcplusBiomes = this.biomesForGeneration;
++            this.caveGenerator.generate(this, this.worldObj, var1, var2, var3);
++            this.ravineGenerator.generate(this, this.worldObj, var1, var2, var3);
++        }
+         Chunk var4 = new Chunk(this.worldObj, var3, var1, var2);
+         byte[] var5 = var4.getBiomeArray();
+ 
+@@ -201,6 +267,11 @@
+         var4.generateSkylightMap();
+         return var4;
+     }
++
 +    /** mcplus: true = compute both terrain noises everywhere like vanilla (for the world-gen self-test). */
 +    static volatile boolean mcplusVanillaNoise;
 +    private boolean[] mcplusNeed1;
 +    private boolean[] mcplusNeed2;
-+
+ 
      private double[] initializeNoiseField(double[] var1, int var2, int var3, int var4, int var5, int var6, int var7) {
          if (var1 == null) {
-             var1 = new double[var5 * var6 * var7];
-@@ -223,8 +237,25 @@
+@@ -223,8 +294,25 @@
          this.noise5 = this.noiseGen5.generateNoiseOctaves(this.noise5, var2, var4, var5, var7, 1.121, 1.121, 0.5);
          this.noise6 = this.noiseGen6.generateNoiseOctaves(this.noise6, var2, var4, var5, var7, 200.0, 200.0, 0.5);
          this.noise3 = this.noiseGen3.generateNoiseOctaves(this.noise3, var2, var3, var4, var5, var6, var7, var44 / 80.0, var45 / 160.0, var44 / 80.0);
@@ -58,12 +176,23 @@
          boolean var43 = false;
          boolean var42 = false;
          int var12 = 0;
-@@ -304,6 +335,9 @@
+@@ -280,6 +368,7 @@
+ 
+                 var13++;
+ 
++                double mcplusTop = this.mcplusIslandHalf > 0 ? McplusWorldTypes.seaFloor(this.mcplusIslandHalf, this.worldObj.getSeed(), (var2 + var14) * 4, (var4 + var15) * 4) : 256.0;
+                 for (int var55 = 0; var55 < var6; var55++) {
+                     double var56 = var17;
+                     double var26 = var16;
+@@ -304,6 +393,12 @@
                      }
  
                      var30 -= var32;
 +                    if (this.mcplusIslandHalf > 0) {
-+                        var30 -= McplusWorldTypes.falloff(this.mcplusIslandHalf, (var2 + var14) * 4, (var4 + var15) * 4); // mcplus
++                        var30 -= McplusWorldTypes.falloff(this.mcplusIslandHalf, this.worldObj.getSeed(), (var2 + var14) * 4, (var4 + var15) * 4); // mcplus
++                        if (mcplusTop < 256.0) {
++                            var30 = Math.min(var30, (mcplusTop - var55 * 8) * 1.5);
++                        }
 +                    }
                      if (var55 > var6 - 4) {
                          double var40 = (var55 - (var6 - 4)) / 3.0F;

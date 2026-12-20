@@ -1,0 +1,123 @@
+--- a/src/net/minecraft/src/MapGenNetherBridge.java
++++ b/src/net/minecraft/src/MapGenNetherBridge.java
+@@ -24,6 +24,48 @@
+ 
+     @Override
+     protected boolean canSpawnStructureAtCoords(int var1, int var2) {
++        // mcplus: worlds with a wall get a fortress inside it: without one there are no blaze rods, so no End.
++        // In the Small world's Nether vanilla's starting places are all outside; in the bigger ones all four near the
++        // middle can come up empty.
++        int half = McplusWorldTypes.borderHalf(this.worldObj);
++        if (half > 0) {
++            int pick = new java.util.Random(this.worldObj.getSeed() ^ 0x5F0B7E55L).nextInt(4);
++            int px = (pick & 1) - 1;
++            int pz = (pick >> 1) - 1;
++            if (half < 192) {
++                return var1 == px && var2 == pz;
++            }
++            boolean any = false;
++            for (int k = 0; k < 4; k++) {
++                any |= mcplusRegion(this.worldObj.getSeed(), (k & 1) - 1, (k >> 1) - 1);
++            }
++            if (!any && var1 == (px << 4) + 8 && var2 == (pz << 4) + 8) {
++                return true;
++            }
++        }
++        return this.mcplusVanilla(var1, var2);
++    }
++
++    private static boolean mcplusRegion(long seed, int rx, int rz) {
++        java.util.Random r = new java.util.Random(rx ^ rz << 4 ^ seed);
++        r.nextInt();
++        return r.nextInt(3) == 0;
++    }
++
++    /** mcplus: self-test, how many fortresses start inside the wall. */
++    static int mcplusInside(World w) {
++        MapGenNetherBridge g = new MapGenNetherBridge();
++        g.worldObj = w;
++        int c = McplusWorldTypes.borderHalf(w) >> 4, n = 0;
++        for (int x = -c; x < c; x++) {
++            for (int z = -c; z < c; z++) {
++                n += g.canSpawnStructureAtCoords(x, z) ? 1 : 0;
++            }
++        }
++        return n;
++    }
++
++    private boolean mcplusVanilla(int var1, int var2) {
+         int var3 = var1 >> 4;
+         int var4 = var2 >> 4;
+         this.rand.setSeed(var3 ^ var4 << 4 ^ this.worldObj.getSeed());
+@@ -37,6 +79,70 @@
+ 
+     @Override
+     protected StructureStart getStructureStart(int var1, int var2) {
+-        return new StructureNetherBridgeStart(this.worldObj, this.rand, var1, var2);
++        StructureNetherBridgeStart s = new StructureNetherBridgeStart(this.worldObj, this.rand, var1, var2);
++        // mcplus: in a world with a wall the fortress must have its blaze spawner room (the "throne", not every fortress has one)
++        // and lie inside the wall (a fortress that crosses it is thrown away, see MapGenStructure)
++        int half = McplusWorldTypes.borderHalf(this.worldObj);
++        try {
++            for (int i = 0; half > 0 && i < 3000 && !mcplusGood(s, half); i++) {
++                if (i == 30) {
++                    // the usual shapes are too big for this wall: build them closer to the middle (pieces end up to about 20 blocks past their start)
++                    ComponentNetherBridgePiece.mcplusReach.set(Math.max(8, half - 28));
++                }
++                s = new StructureNetherBridgeStart(this.worldObj, this.rand, var1, var2);
++            }
++        } finally {
++            ComponentNetherBridgePiece.mcplusReach.remove();
++        }
++        return s;
++    }
++
++    /** mcplus: a fortress with a blaze spawner room that lies inside the wall. */
++    static boolean mcplusGood(StructureStart s, int half) {
++        boolean throne = false;
++        for (Object c : s.getComponents()) {
++            throne |= c instanceof ComponentNetherBridgeThrone;
++        }
++        StructureBoundingBox b = s.getBoundingBox();
++        return throne && b.minX >= -half && b.maxX <= half && b.minZ >= -half && b.maxZ <= half;
++    }
++
++    /** mcplus: self-test: fortresses that start inside the wall, and how many of them are usable (blaze spawner room, inside the wall). */
++    static String mcplusCheck(World w) {
++        MapGenNetherBridge g = new MapGenNetherBridge();
++        g.worldObj = w;
++        int half = McplusWorldTypes.borderHalf(w), n = 0, ok = 0;
++        for (int x = -half >> 4; x < half >> 4; x++) {
++            for (int z = -half >> 4; z < half >> 4; z++) {
++                if (g.canSpawnStructureAtCoords(x, z)) {
++                    n++;
++                    g.rand.setSeed(w.getSeed());
++                    long a = g.rand.nextLong(), b = g.rand.nextLong();
++                    g.rand.setSeed(x * a ^ z * b ^ w.getSeed()); // as MapGenBase.generate seeds it for this chunk
++                    g.rand.nextInt();
++                    ok += mcplusGood(g.getStructureStart(x, z), half) ? 1 : 0;
++                }
++            }
++        }
++        return (ok > 0 ? "PASS" : "FAIL") + " (" + n + " start inside, " + ok + " with a blaze spawner room inside the wall)";
++    }
++
++    /** mcplus: self-test: of 300 fortress shapes, how many are usable in a wall this wide. */
++    static String mcplusFit(World w) {
++        MapGenNetherBridge g = new MapGenNetherBridge();
++        g.worldObj = w;
++        int half = McplusWorldTypes.borderHalf(w), fit = 0, throne = 0;
++        java.util.Random r = new java.util.Random(11L);
++        for (int i = 0; i < 300; i++) {
++            StructureNetherBridgeStart s = new StructureNetherBridgeStart(w, r, r.nextInt(8) - 4, r.nextInt(8) - 4);
++            fit += mcplusGood(s, half) ? 1 : 0;
++            for (Object c : s.getComponents()) {
++                if (c instanceof ComponentNetherBridgeThrone) {
++                    throne++;
++                    break;
++                }
++            }
++        }
++        return fit + " of 300 shapes usable, " + throne + " have a throne room (wall half " + half + ")";
+     }
+ }

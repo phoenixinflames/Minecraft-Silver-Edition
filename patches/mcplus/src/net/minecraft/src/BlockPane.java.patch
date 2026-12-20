@@ -1,0 +1,14 @@
+--- a/src/net/minecraft/src/BlockPane.java
++++ b/src/net/minecraft/src/BlockPane.java
+@@ -15,6 +15,11 @@
+         this.canDropItself = var5;
+         this.field_94402_c = var2;
+         this.setCreativeTab(CreativeTabs.tabDecorations);
++    }
++
++    @Override
++    public int getRenderBlockPass() {
++        return this.blockMaterial == Material.glass ? 2 : 0; // mcplus: the glass pass (RenderGlobal.mcplusGlass)
+     }
+ 
+     @Override

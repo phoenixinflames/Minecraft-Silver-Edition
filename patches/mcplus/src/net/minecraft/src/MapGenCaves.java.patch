@@ -1,0 +1,11 @@
+--- a/src/net/minecraft/src/MapGenCaves.java
++++ b/src/net/minecraft/src/MapGenCaves.java
+@@ -180,7 +180,7 @@
+                                                 } else {
+                                                     var5[var48] = 0;
+                                                     if (var49 && var5[var48 - 1] == Block.dirt.blockID) {
+-                                                        var5[var48 - 1] = this.worldObj.getBiomeGenForCoords(var62 + var3 * 16, var64 + var4 * 16).topBlock;
++                                                        var5[var48 - 1] = this.mcplusTop(var62, var64, var3, var4);
+                                                     }
+                                                 }
+                                             }

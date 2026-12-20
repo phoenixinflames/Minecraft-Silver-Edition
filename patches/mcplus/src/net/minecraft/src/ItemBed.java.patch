@@ -1,0 +1,11 @@
+--- a/src/net/minecraft/src/ItemBed.java
++++ b/src/net/minecraft/src/ItemBed.java
+@@ -48,6 +48,8 @@
+             var3.setBlock(var4, var5, var6, var11.blockID, var12, 3);
+             if (var3.getBlockId(var4, var5, var6) == var11.blockID) {
+                 var3.setBlock(var4 + var13, var5, var6 + var14, var11.blockID, var12 + 8, 3);
++                // mcplus: 1.6.4 placed beds in silence
++                var3.playSoundEffect(var4 + 0.5F, var5 + 0.5F, var6 + 0.5F, var11.stepSound.getPlaceSound(), (var11.stepSound.getVolume() + 1.0F) / 2.0F, var11.stepSound.getPitch() * 0.8F);
+             }
+ 
+             var1.stackSize--;

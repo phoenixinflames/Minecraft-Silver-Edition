@@ -79,3 +79,11 @@
          super.drawScreen(var1, var2, var3);
          if (this.lagTooltip != null) {
              this.func_74007_a(this.lagTooltip, var1, var2);
+@@ -244,6 +283,7 @@
+             var2.setTcpNoDelay(true);
+             var2.setTrafficClass(18);
+             var2.connect(new InetSocketAddress(var1.getIP(), var1.getPort()), 3000);
++            mcplus.e4mc.E4mc.preface(var2, var1.getIP(), var1.getPort()); // mcplus: worlds hosted on e4mc.link
+             var3 = new DataInputStream(var2.getInputStream());
+             var4 = new DataOutputStream(var2.getOutputStream());
+             Packet254ServerPing var5 = new Packet254ServerPing(78, var1.getIP(), var1.getPort());

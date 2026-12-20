@@ -1,0 +1,11 @@
+--- a/src/net/minecraft/src/GuiSleepMP.java
++++ b/src/net/minecraft/src/GuiSleepMP.java
+@@ -4,7 +4,7 @@
+     @Override
+     public void initGui() {
+         super.initGui();
+-        this.buttonList.add(new GuiButton(1, this.width / 2 - 100, this.height - 40, I18n.getString("multiplayer.stopSleeping")));
++        this.buttonList.add(new GuiButton(1, this.width / 2 - 100, this.height - GuiIngame.hudRaise() - 84, I18n.getString("multiplayer.stopSleeping")));
+     }
+ 
+     @Override

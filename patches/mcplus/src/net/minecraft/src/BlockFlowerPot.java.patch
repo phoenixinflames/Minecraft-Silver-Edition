@@ -1,0 +1,10 @@
+--- a/src/net/minecraft/src/BlockFlowerPot.java
++++ b/src/net/minecraft/src/BlockFlowerPot.java
+@@ -44,6 +44,7 @@
+         int var11 = getMetaForPlant(var10);
+         if (var11 > 0) {
+             var1.setBlockMetadataWithNotify(var2, var3, var4, var11, 2);
++            McplusPlaceSound.play(var1, var2, var3, var4, soundGrassFootstep); // mcplus
+             if (!var5.capabilities.isCreativeMode && --var10.stackSize <= 0) {
+                 var5.inventory.setInventorySlotContents(var5.inventory.currentItem, null);
+             }

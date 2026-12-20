@@ -1,6 +1,18 @@
 --- a/src/net/minecraft/src/PlayerControllerMP.java
 +++ b/src/net/minecraft/src/PlayerControllerMP.java
-@@ -188,7 +188,7 @@
+@@ -31,6 +31,11 @@
+ 
+     public boolean enableEverythingIsScrewedUpMode() {
+         return false;
++    }
++
++    /** mcplus: Spectator mode. */
++    public boolean mcplusSpectator() {
++        return this.currentGameType == EnumGameType.SPECTATOR;
+     }
+ 
+     public void setGameType(EnumGameType var1) {
+@@ -188,7 +193,7 @@
  
      public void updateController() {
          this.syncCurrentPlayItem();
@@ -9,7 +21,7 @@
      }
  
      private boolean sameToolAndBlock(int var1, int var2, int var3) {
-@@ -250,6 +250,12 @@
+@@ -250,6 +255,12 @@
  
      public boolean sendUseItem(EntityPlayer var1, World var2, ItemStack var3) {
          this.syncCurrentPlayItem();
@@ -22,7 +34,7 @@
          this.netClientHandler.addToSendQueue(new Packet15Place(-1, -1, -1, 255, var1.inventory.getCurrentItem(), 0.0F, 0.0F, 0.0F));
          int var4 = var3.stackSize;
          ItemStack var5 = var3.useItemRightClick(var2, var1);
-@@ -271,6 +277,9 @@
+@@ -271,6 +282,9 @@
  
      public void attackEntity(EntityPlayer var1, Entity var2) {
          this.syncCurrentPlayItem();
@@ -32,3 +44,12 @@
          this.netClientHandler.addToSendQueue(new Packet7UseEntity(var1.entityId, var2.entityId, 1));
          var1.attackTargetEntityWithCurrentItem(var2);
      }
+@@ -323,7 +337,7 @@
+     }
+ 
+     public boolean extendedReach() {
+-        return this.currentGameType.isCreative();
++        return this.currentGameType.isCreative() || this.mcplusSpectator();
+     }
+ 
+     public boolean func_110738_j() {

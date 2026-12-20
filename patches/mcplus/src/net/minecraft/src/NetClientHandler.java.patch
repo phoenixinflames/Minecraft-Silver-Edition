@@ -1,8 +1,35 @@
 --- a/src/net/minecraft/src/NetClientHandler.java
 +++ b/src/net/minecraft/src/NetClientHandler.java
-@@ -65,9 +65,11 @@
+@@ -39,6 +39,7 @@
+     public NetClientHandler(Minecraft var1, String var2, int var3) throws IOException {
+         this.mc = var1;
+         Socket var4 = new Socket(InetAddress.getByName(var2), var3);
++        mcplus.e4mc.E4mc.preface(var4, var2, var3); // mcplus: worlds hosted on e4mc.link
+         this.netManager = new TcpConnection(var1.getLogAgent(), var4, "Client", this);
      }
  
+@@ -46,6 +47,7 @@
+         this.mc = var1;
+         this.field_98183_l = var4;
+         Socket var5 = new Socket(InetAddress.getByName(var2), var3);
++        mcplus.e4mc.E4mc.preface(var5, var2, var3); // mcplus: worlds hosted on e4mc.link
+         this.netManager = new TcpConnection(var1.getLogAgent(), var5, "Client", this);
+     }
+ 
+@@ -64,10 +66,22 @@
+         this.worldClient = null;
+     }
+ 
++    /** mcplus: ticks since anything came from the server (0 in a world of one's own). */
++    int mcplusSilentTicks() {
++        return !this.disconnected && this.netManager instanceof TcpConnection ? ((TcpConnection)this.netManager).mcplusSilentTicks() : 0;
++    }
++
++    /** mcplus: the player list entry of this name, or null. */
++    GuiPlayerInfo mcplusInfo(String var1) {
++        return (GuiPlayerInfo)this.playerInfoMap.get(var1);
++    }
++
      public void processReadPackets() {
 +        long mcplusT = McplusBenchmark.begin();
          if (!this.disconnected && this.netManager != null) {
@@ -12,7 +39,7 @@
  
          if (this.netManager != null) {
              this.netManager.wakeThreads();
-@@ -143,6 +145,11 @@
+@@ -143,6 +157,11 @@
          double var2 = var1.xPosition / 32.0;
          double var4 = var1.yPosition / 32.0;
          double var6 = var1.zPosition / 32.0;
@@ -24,7 +51,7 @@
          Entity var8 = null;
          if (var1.type == 10) {
              var8 = EntityMinecart.createMinecart(this.worldClient, var2, var4, var6, var1.throwerEntityId);
-@@ -216,6 +223,9 @@
+@@ -216,6 +235,9 @@
  
              var8.entityId = var1.entityId;
              this.worldClient.addEntityToWorld(var1.entityId, var8);
@@ -34,7 +61,7 @@
              if (var1.throwerEntityId > 0) {
                  if (var1.type == 60) {
                      Entity var13 = this.getEntityByID(var1.throwerEntityId);
-@@ -272,8 +282,11 @@
+@@ -272,8 +294,11 @@
      @Override
      public void handleEntityVelocity(Packet28EntityVelocity var1) {
          Entity var2 = this.getEntityByID(var1.entityId);
@@ -47,7 +74,7 @@
          }
      }
  
-@@ -321,9 +334,14 @@
+@@ -321,9 +346,14 @@
              double var3 = var2.serverPosX / 32.0;
              double var5 = var2.serverPosY / 32.0 + 0.015625;
              double var7 = var2.serverPosZ / 32.0;
@@ -63,7 +90,7 @@
          }
      }
  
-@@ -344,9 +362,14 @@
+@@ -344,9 +374,14 @@
              double var3 = var2.serverPosX / 32.0;
              double var5 = var2.serverPosY / 32.0;
              double var7 = var2.serverPosZ / 32.0;
@@ -79,7 +106,7 @@
          }
      }
  
-@@ -355,13 +378,21 @@
+@@ -355,13 +390,21 @@
          Entity var2 = this.getEntityByID(var1.entityId);
          if (var2 != null) {
              float var3 = var1.headRotationYaw * 360 / 256.0F;
@@ -102,10 +129,11 @@
              this.worldClient.removeEntityFromWorld(var1.entityId[var2]);
          }
      }
-@@ -445,8 +476,12 @@
+@@ -445,8 +488,13 @@
  
          if (var2 != null) {
              var2.fillChunk(var1.getCompressedChunkData(), var1.yChMin, var1.yChMax, var1.includeInitialize);
++            var2.mcplusLightFixed = var1.mcplusLit; // mcplus: nothing to mend then
 +            McplusClientLight.chunkReceived(var1.xCh, var1.zCh); // mcplus
 +            McplusColorLight.chunkFilled(this.worldClient, var2); // mcplus
              this.worldClient.markBlockRangeForRenderUpdate(var1.xCh << 4, 0, var1.zCh << 4, (var1.xCh << 4) + 15, 256, (var1.zCh << 4) + 15);
@@ -116,7 +144,7 @@
                  var2.resetRelightChecks();
              }
          }
-@@ -454,6 +489,9 @@
+@@ -454,6 +502,9 @@
  
      @Override
      public void handleBlockChange(Packet53BlockChange var1) {
@@ -126,7 +154,7 @@
          this.worldClient.setBlockAndMetadataAndInvalidate(var1.xPosition, var1.yPosition, var1.zPosition, var1.type, var1.metadata);
      }
  
-@@ -520,7 +558,12 @@
+@@ -520,7 +571,12 @@
  
      @Override
      public void handleChat(Packet3Chat var1) {
@@ -140,7 +168,7 @@
      }
  
      @Override
-@@ -569,6 +612,11 @@
+@@ -569,6 +625,11 @@
          double var2 = var1.xPosition / 32.0;
          double var4 = var1.yPosition / 32.0;
          double var6 = var1.zPosition / 32.0;
@@ -152,7 +180,7 @@
          float var8 = var1.yaw * 360 / 256.0F;
          float var9 = var1.pitch * 360 / 256.0F;
          EntityLivingBase var10 = (EntityLivingBase)EntityList.createEntityByID(var1.type, this.mc.theWorld);
-@@ -697,6 +745,7 @@
+@@ -697,6 +758,7 @@
          Explosion var2 = new Explosion(this.mc.theWorld, null, var1.explosionX, var1.explosionY, var1.explosionZ, var1.explosionSize);
          var2.affectedBlockPositions = var1.chunkPositionRecords;
          var2.doExplosionB(true);
@@ -160,10 +188,11 @@
          this.mc.thePlayer.motionX = this.mc.thePlayer.motionX + var1.getPlayerVelocityX();
          this.mc.thePlayer.motionY = this.mc.thePlayer.motionY + var1.getPlayerVelocityY();
          this.mc.thePlayer.motionZ = this.mc.thePlayer.motionZ + var1.getPlayerVelocityZ();
-@@ -952,8 +1001,12 @@
+@@ -952,8 +1014,13 @@
  
              if (var5 != null) {
                  var5.fillChunk(var1.getChunkCompressedData(var2), var1.field_73590_a[var2], var1.field_73588_b[var2], true);
++                var5.mcplusLightFixed = var1.mcplusLit != null && var1.mcplusLit[var2]; // mcplus: nothing to mend then
 +                McplusClientLight.chunkReceived(var3, var4); // mcplus
 +                McplusColorLight.chunkFilled(this.worldClient, var5); // mcplus
                  this.worldClient.markBlockRangeForRenderUpdate(var3 << 4, 0, var4 << 4, (var3 << 4) + 15, 256, (var4 << 4) + 15);
@@ -174,7 +203,7 @@
                      var5.resetRelightChecks();
                  }
              }
-@@ -980,6 +1033,8 @@
+@@ -980,6 +1047,8 @@
          } else if (var3 == 2) {
              this.worldClient.getWorldInfo().setRaining(false);
              this.worldClient.setRainStrength(1.0F);
@@ -183,7 +212,7 @@
          } else if (var3 == 3) {
              this.mc.playerController.setGameType(EnumGameType.getByID(var4));
          } else if (var3 == 4) {
-@@ -1104,8 +1159,40 @@
+@@ -1104,8 +1173,44 @@
          this.mc.theWorld.playSound(var1.getEffectX(), var1.getEffectY(), var1.getEffectZ(), var1.getSoundName(), var1.getVolume(), var1.getPitch(), false);
      }
  
@@ -211,6 +240,10 @@
 +        }
 +        if (McplusBubbles.SAY.equals(var1.channel) && var1.data != null) {
 +            McplusBubbles.receive(this.mc, var1.data); // mcplus: speech bubbles
++            return;
++        }
++        if (McplusSkins.CHANNEL.equals(var1.channel)) {
++            McplusSkins.receive(this.mc, this, var1.data); // mcplus: the skins others chose
 +            return;
 +        }
 +        if (McplusNotes.CHANNEL.equals(var1.channel) && var1.data != null) {

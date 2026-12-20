@@ -53,3 +53,42 @@
          this.increaseInhabitedTime(
              PlayerManager.getWorldServer(this.thePlayerManager).getChunkFromChunkCoords(this.chunkLocation.chunkXPos, this.chunkLocation.chunkZPos)
          );
+@@ -87,6 +105,15 @@
+             }
+ 
+             this.locationOfBlockChange[this.numberOfTilesToUpdate++] = var4;
++        }
++    }
++
++    /** mcplus: the whole chunk again, to those who have it already. */
++    void mcplusResend() {
++        if (this.mcplusOut()) {
++            McplusLightMaker.sentAgain.incrementAndGet();
++            this.sendToAllPlayersWatchingChunk(new Packet51MapChunk(
++                PlayerManager.getWorldServer(this.thePlayerManager).getChunkFromChunkCoords(this.chunkLocation.chunkXPos, this.chunkLocation.chunkZPos), false, 0xFFFF));
+         }
+     }
+ 
+@@ -99,9 +126,21 @@
+         }
+     }
+ 
++    /** mcplus: false while every player here still waits for the chunk itself, which brings the changes with it. */
++    private boolean mcplusOut() {
++        for (int i = 0; i < this.playersInChunk.size(); i++) {
++            if (!((EntityPlayerMP)this.playersInChunk.get(i)).loadedChunks.contains(this.chunkLocation)) {
++                return true;
++            }
++        }
++        return false;
++    }
++
+     public void sendChunkUpdate() {
+         if (this.numberOfTilesToUpdate != 0) {
+-            if (this.numberOfTilesToUpdate == 1) {
++            if (!this.mcplusOut()) {
++                // nobody to tell
++            } else if (this.numberOfTilesToUpdate == 1) {
+                 int var1 = this.chunkLocation.chunkXPos * 16 + (this.locationOfBlockChange[0] >> 12 & 15);
+                 int var2 = this.locationOfBlockChange[0] & 255;
+                 int var3 = this.chunkLocation.chunkZPos * 16 + (this.locationOfBlockChange[0] >> 8 & 15);

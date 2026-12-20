@@ -184,6 +184,10 @@ public class GuiMcplusPlayers extends GuiScreen {
                 return ((AbstractClientPlayer) o).getLocationSkin();
             }
         }
+        McplusSkins.Look look = McplusSkins.of(name);
+        if (look != null) {
+            return look.skin;
+        }
         ResourceLocation r = AbstractClientPlayer.getLocationSkin(name);
         if (asked.add(name)) {
             AbstractClientPlayer.getDownloadImageSkin(r, name);
@@ -202,12 +206,14 @@ public class GuiMcplusPlayers extends GuiScreen {
         GL11.glEnable(GL11.GL_BLEND);
         GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
         Tessellator t = Tessellator.instance;
+        double texH = McplusSkinModels.boundSkinSquare() ? 64.0 : 32.0; // modern skins are 64x64
         for (int layer = 0; layer < 2; layer++) {
             double u = (layer == 0 ? 8 : 40) / 64.0;
-            double v = 8 / 32.0;
+            double v = 8 / texH;
+            double dv = 8 / texH;
             t.startDrawingQuads();
-            t.addVertexWithUV(x, y + size, 0.0, u, v + 0.25);
-            t.addVertexWithUV(x + size, y + size, 0.0, u + 0.125, v + 0.25);
+            t.addVertexWithUV(x, y + size, 0.0, u, v + dv);
+            t.addVertexWithUV(x + size, y + size, 0.0, u + 0.125, v + dv);
             t.addVertexWithUV(x + size, y, 0.0, u + 0.125, v);
             t.addVertexWithUV(x, y, 0.0, u, v);
             t.draw();
@@ -247,6 +253,10 @@ public class GuiMcplusPlayers extends GuiScreen {
                 }
             }
             int bars = ping < 0 ? 5 : ping < 150 ? 0 : ping < 300 ? 1 : ping < 600 ? 2 : ping < 1000 ? 3 : 4;
+            if (McplusLag.lagging(ping)) {
+                McplusLag.icon(this.xPosition + this.width - 16, ty);
+                return;
+            }
             mc.getTextureManager().bindTexture(Gui.icons);
             GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
             this.zLevel = 100.0F;

@@ -24,7 +24,7 @@
 -                                int var16 = -var9 * 9;
 -                                drawRect(var15, var16 - 9, var15 + var8 + 4, var16, var14 / 2 << 24);
 +                                int var16 = -(var3 ? var9 : mcplusRow++) * 9;
-+                                drawRect(mcplusLeft, var16 - 9, var15 + var8 + 4, var16, var14 / 2 << 24);
++                                drawRect(mcplusLeft, var16 - 9, var15 + var8 + 4, var16, (int)(var14 / 2 * McplusOptions.chatBgOpacity) << 24);
                                  GL11.glEnable(3042);
                                  String var17 = var10.getChatLineString();
                                  if (!this.mc.gameSettings.chatColours) {

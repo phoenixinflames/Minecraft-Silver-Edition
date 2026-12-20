@@ -21,6 +21,7 @@ public class GuiMcplusGameRules extends GuiScreen {
         {McplusCheats.NO_SPRINTING, "No Sprinting", "Nobody can sprint."},
         {McplusCheats.NO_XP, "No Experience", "No experience orbs, no experience or locator bar."},
         {McplusCheats.NO_BLOCKING, "No Blocking", "Swords can't block."},
+        {McplusCheats.NO_VILLAGES, "No Villages", "New villages don't generate (ones already there stay)."},
     };
     /** Presets: name, then the rules that differ from a new world's. */
     private static final String[][] PRESETS = {
