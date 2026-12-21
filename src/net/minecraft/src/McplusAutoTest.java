@@ -599,6 +599,7 @@ public final class McplusAutoTest {
             check("locate stronghold", run(p, "/locate stronghold"), true);
             check("locate temple", run(p, "/locate temple"), true);
             check("locate mineshaft", run(p, "/locate mineshaft"), true);
+            check("locate monolith refused outside Alpha", "ran", run(p, "/locate monolith").equals("REFUSED"));
         } else if (step == 8) {
             check("locatebiome plains", run(p, "/locatebiome plains"), true);
             check("time query", run(p, "/time query day"), true);
@@ -5450,19 +5451,26 @@ public final class McplusAutoTest {
         }
     }
 
-    /** .worlds=1: a look over the spawn area, then for island worlds the edge and a push against the wall. */
+    /** .worlds=1: a look over the spawn area (or .lookx/.lookz, .looky; low down: looking level), then for island worlds the edge and a push against the wall. */
     private static void worldShots(Minecraft mc) {
         int i = shotStep++;
         EntityClientPlayerMP p = mc.thePlayer;
         int half = McplusWorldTypes.borderHalf(mc.theWorld);
-        int sx = mc.theWorld.getWorldInfo().getSpawnX();
-        int sz = mc.theWorld.getWorldInfo().getSpawnZ();
+        int sx = Integer.getInteger("mcplus.autotest.lookx", mc.theWorld.getWorldInfo().getSpawnX());
+        int sz = Integer.getInteger("mcplus.autotest.lookz", mc.theWorld.getWorldInfo().getSpawnZ());
         p.capabilities.isFlying = true;
         switch (i) {
             case 0: {
                 WorldServer ws = mc.getIntegratedServer().worldServerForDimension(0);
                 line("world type " + ws.getWorldInfo().getTerrainType().getWorldTypeName() + ", generator " + ws.provider.createChunkGenerator().makeString() + ", spawn " + sx + "," + sz
                     + " biome " + ws.getBiomeGenForCoords(sx, sz).biomeName + ", border half " + half);
+                if (ws.getWorldInfo().getTerrainType().mcplusModernOld()) {
+                    try {
+                        line("map: " + McplusModernOldProvider.mcplusMap(ws, new java.io.File(mc.mcDataDir, "screenshots/modernmap-" + ws.getWorldInfo().getTerrainType().getWorldTypeName() + ".png")));
+                    } catch (Exception e) {
+                        line("map FAIL " + e);
+                    }
+                }
                 if (half > 0) {
                     WorldServer nether = mc.getIntegratedServer().worldServerForDimension(-1);
                     line("stronghold inside the wall: " + MapGenStronghold.mcplusCheck(mc.getIntegratedServer().worldServerForDimension(0)));
@@ -5488,11 +5496,12 @@ public final class McplusAutoTest {
                 }
                 p.sendChatMessage("/gamerule doDaylightCycle false");
                 p.sendChatMessage("/time set 6000");
-                p.sendChatMessage("/tp " + sx + " 110 " + sz);
+                p.sendChatMessage("/locate monolith"); // shows in the picture
+                p.sendChatMessage("/tp " + sx + " " + Integer.getInteger("mcplus.autotest.looky", 110) + " " + sz);
                 return;
             }
             case 1:
-                p.rotationPitch = 35.0F;
+                p.rotationPitch = Integer.getInteger("mcplus.autotest.looky", 110) < 100 ? 0.0F : 35.0F;
                 p.rotationYaw = 0.0F;
                 return;
             case 2:

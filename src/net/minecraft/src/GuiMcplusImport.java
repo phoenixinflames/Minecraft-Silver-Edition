@@ -37,7 +37,6 @@ public class GuiMcplusImport {
     private volatile McplusWorldImport running;
     private volatile String current;
     private volatile String error;
-    private boolean opened;
 
     public GuiMcplusImport(Minecraft mc) {
         this.mc = mc;

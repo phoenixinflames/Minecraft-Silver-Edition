@@ -9,3 +9,12 @@
                                                      }
                                                  }
                                              }
+@@ -171,7 +171,7 @@
+ 
+     @Override
+     protected void recursiveGenerate(World var1, int var2, int var3, int var4, int var5, byte[] var6) {
+-        if (this.rand.nextInt(50) == 0) {
++        if (this.rand.nextInt(50) == 0 && (this.mcplusOld == null || !this.mcplusOld.ok(var2, var3))) { // mcplus
+             double var7 = var2 * 16 + this.rand.nextInt(16);
+             double var9 = this.rand.nextInt(this.rand.nextInt(40) + 8) + 20;
+             double var11 = var3 * 16 + this.rand.nextInt(16);

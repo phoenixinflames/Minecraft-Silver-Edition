@@ -237,7 +237,7 @@ public final class McplusOptionPages {
     }
 
     public static GuiScreen effects(GuiScreen parent) {
-        return ordered(parent, "Sky & Effects", true, new int[] {0, 4, 1, 2, 3, 5, 6, 7, 8},
+        return ordered(parent, "Sky & Effects", true, new int[] {0, 5, 1, 2, 3, 4, 6, 7, 8, 9},
             McplusOption.cycle("Sky", new String[] {"Full", "Plain", "OFF"}, () -> McplusOptions.sky, v -> McplusOptions.sky = v, null,
                 "Plain hides the sun, moon and stars. OFF also hides the sky gradient."),
             McplusOption.cycle("Clouds", new String[] {"Fancy", "Fast", "OFF"}, () -> McplusOptions.clouds, v -> McplusOptions.clouds = v, null),
@@ -251,6 +251,9 @@ public final class McplusOptionPages {
                 },
                 () -> McplusOptions.cloudsFollowRender ? "Render Distance" : McplusOptions.cloudDistance + " chunks", null,
                 "How far away clouds are drawn. They fade out at the edge.", "All the way down: as far as your render distance.").steps(15),
+            McplusOption.slider("Cloud Height", () -> (McplusOptions.cloudHeight - 64) / 256.0F, v -> McplusOptions.cloudHeight = 64 + Math.round(v * 32) * 8,
+                () -> McplusOptions.cloudHeight == 128 ? "128 (Vanilla)" : String.valueOf(McplusOptions.cloudHeight), null,
+                "How high up the clouds are, in blocks. 128 is normal for 1.6.4,", "newer versions have them at 192.").steps(32),
             McplusOption.slider("Fog Start", () -> McplusOptions.fogStartAt / 100.0F, v -> McplusOptions.fogStartAt = Math.round(v * 20) * 5,
                 () -> McplusOptions.fogOff() ? "No Fog" : McplusOptions.fogStartAt + "%", null,
                 "How far out fog begins, as a share of your render distance (normally 25%).", "All the way up turns distance fog off (not underwater, in lava or in the Nether).").steps(20),

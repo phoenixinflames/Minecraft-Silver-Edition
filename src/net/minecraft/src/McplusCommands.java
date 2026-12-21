@@ -292,11 +292,11 @@ final class McplusCommands {
             "The nearest " + what + " is at \u00a7nx " + x + ", z " + z + "\u00a7r (" + (int) Math.sqrt(dx * dx + dz * dz) + " blocks away)"));
     }
 
-    private static final String[] STRUCTURES = {"village", "stronghold", "temple", "mineshaft", "fortress"};
+    private static final String[] STRUCTURES = {"village", "stronghold", "temple", "mineshaft", "fortress", "monolith"};
 
     private static final class Locate extends Base {
         Locate() {
-            super("locate", "/locate <village|stronghold|temple|mineshaft|fortress>");
+            super("locate", "/locate <village|stronghold|temple|mineshaft|fortress|monolith>");
         }
 
         @Override
@@ -309,12 +309,21 @@ final class McplusCommands {
             if (what.equals("fortress") != (w.provider.dimensionId == -1) || w.provider.dimensionId == 1) {
                 throw new CommandException(what.equals("fortress") ? "Fortresses are only in the Nether" : "That is only in the Overworld");
             }
-            if (!w.getWorldInfo().isMapFeaturesEnabled() && !what.equals("fortress")) {
+            boolean monolith = what.equals("monolith"); // land, not a structure
+            if (!w.getWorldInfo().isMapFeaturesEnabled() && !what.equals("fortress") && !monolith) {
                 throw new CommandException("This world was made without structures");
             }
             ChunkCoordinates c = s.getPlayerCoordinates();
             ChunkPosition p;
-            if (what.equals("stronghold")) {
+            if (monolith) {
+                IChunkProvider g = ((WorldServer) w).theChunkProviderServer.mcplusGenerator();
+                McplusBetaChunkProvider land = g instanceof McplusModernOldProvider ? ((McplusModernOldProvider) g).shape
+                    : g instanceof McplusBetaChunkProvider ? (McplusBetaChunkProvider) g : null;
+                if (land == null || !land.alpha) {
+                    throw new CommandException("Monoliths are only in Alpha 1.1.2 and Modern Alpha worlds");
+                }
+                p = land.mcplusNearestMonolith(c.posX, c.posZ);
+            } else if (what.equals("stronghold")) {
                 p = ((WorldServer) w).getChunkProvider().findClosestStructure(w, "Stronghold", c.posX, c.posY, c.posZ);
             } else {
                 MapGenStructure gen = what.equals("village") ? new MapGenVillage() : what.equals("temple") ? new MapGenScatteredFeature()

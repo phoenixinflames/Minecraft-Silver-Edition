@@ -9,7 +9,7 @@
      private Random rand;
      private NoiseGeneratorOctaves noiseGen1;
      private NoiseGeneratorOctaves noiseGen2;
-@@ -42,17 +42,64 @@
+@@ -42,17 +42,71 @@
          this.noiseGen5 = new NoiseGeneratorOctaves(this.rand, 10);
          this.noiseGen6 = new NoiseGeneratorOctaves(this.rand, 16);
          this.mobSpawnerNoise = new NoiseGeneratorOctaves(this.rand, 8);
@@ -31,7 +31,7 @@
 +    /** mcplus: the biome source of a copy on another thread (null: the world's). */
 +    private WorldChunkManager mcplusOwnManager;
 +
-+    private WorldChunkManager mcplusManager() {
++    WorldChunkManager mcplusManager() {
 +        return this.mcplusOwnManager != null ? this.mcplusOwnManager : this.worldObj.getWorldChunkManager();
 +    }
 +
@@ -49,7 +49,14 @@
 +    protected void mcplusSurfaceDone(int cx, int cz, byte[] blocks, BiomeGenBase[] biomes) {
 +    }
 +
-+    protected void mcplusCaves(int cx, int cz, byte[] blocks) {
++    /** mcplus: Modern Alpha/Beta: decorates this chunk the old way instead (true), or leaves it to its biome. */
++    protected boolean mcplusOldDecorate(int cx, int cz, BiomeGenBase biome) {
++        return false;
++    }
++
++    /** mcplus: no ravines or extra wide tunnels start in chunks this says yes to. */
++    protected void mcplusOldCaves(MapGenStructure.Where old) {
++        this.caveGenerator.mcplusOld = this.ravineGenerator.mcplusOld = old;
 +    }
 +
 +    /** mcplus: villages and temples only start in chunks this says yes to. */
@@ -77,7 +84,7 @@
              .getBiomesForGeneration(this.biomesForGeneration, var1 * 4 - 2, var2 * 4 - 2, var7 + 5, var9 + 5);
          this.noiseArray = this.initializeNoiseField(this.noiseArray, var1 * var4, 0, var2 * var4, var7, var8, var9);
  
-@@ -110,7 +157,7 @@
+@@ -110,7 +164,7 @@
      }
  
      public void replaceBlocksForBiome(int var1, int var2, byte[] var3, BiomeGenBase[] var4) {
@@ -86,7 +93,7 @@
          double var6 = 0.03125;
          this.stoneNoise = this.noiseGen4.generateNoiseOctaves(this.stoneNoise, var1 * 16, var2 * 16, 0, 16, 16, 1, var6 * 2.0, var6 * 2.0, var6 * 2.0);
  
-@@ -177,20 +224,39 @@
+@@ -177,20 +231,38 @@
  
      @Override
      public Chunk provideChunk(int var1, int var2) {
@@ -128,7 +135,6 @@
 +            mcplusBlend.apply(this.worldObj, var1, var2, var3, this.biomesForGeneration, this.mcplusSea(), false);
 +        }
 +        if (mcplusBlend == null || !mcplusBlend.noCaves(var1, var2, var3)) {
-+            this.mcplusCaves(var1, var2, var3);
 +            this.caveGenerator.mcplusBiomes = this.ravineGenerator.mcplusBiomes = this.biomesForGeneration;
 +            this.caveGenerator.generate(this, this.worldObj, var1, var2, var3);
 +            this.ravineGenerator.generate(this, this.worldObj, var1, var2, var3);
@@ -136,7 +142,7 @@
          Chunk var4 = new Chunk(this.worldObj, var3, var1, var2);
          byte[] var5 = var4.getBiomeArray();
  
-@@ -201,6 +267,11 @@
+@@ -201,6 +273,11 @@
          var4.generateSkylightMap();
          return var4;
      }
@@ -148,7 +154,7 @@
  
      private double[] initializeNoiseField(double[] var1, int var2, int var3, int var4, int var5, int var6, int var7) {
          if (var1 == null) {
-@@ -223,8 +294,25 @@
+@@ -223,8 +300,25 @@
          this.noise5 = this.noiseGen5.generateNoiseOctaves(this.noise5, var2, var4, var5, var7, 1.121, 1.121, 0.5);
          this.noise6 = this.noiseGen6.generateNoiseOctaves(this.noise6, var2, var4, var5, var7, 200.0, 200.0, 0.5);
          this.noise3 = this.noiseGen3.generateNoiseOctaves(this.noise3, var2, var3, var4, var5, var6, var7, var44 / 80.0, var45 / 160.0, var44 / 80.0);
@@ -176,7 +182,7 @@
          boolean var43 = false;
          boolean var42 = false;
          int var12 = 0;
-@@ -280,6 +368,7 @@
+@@ -280,6 +374,7 @@
  
                  var13++;
  
@@ -184,7 +190,7 @@
                  for (int var55 = 0; var55 < var6; var55++) {
                      double var56 = var17;
                      double var26 = var16;
-@@ -304,6 +393,12 @@
+@@ -304,6 +399,12 @@
                      }
  
                      var30 -= var32;
@@ -197,3 +203,14 @@
                      if (var55 > var6 - 4) {
                          double var40 = (var55 - (var6 - 4)) / 3.0F;
                          var30 = var30 * (1.0 - var40) + -10.0 * var40;
+@@ -364,7 +465,9 @@
+             new WorldGenDungeons().generate(this.worldObj, this.rand, var22, var25, var15);
+         }
+ 
+-        var6.decorate(this.worldObj, this.rand, var4, var5);
++        if (!this.mcplusOldDecorate(var2, var3, var6)) { // mcplus
++            var6.decorate(this.worldObj, this.rand, var4, var5);
++        }
+         SpawnerAnimals.performWorldGenSpawning(this.worldObj, var6, var4 + 8, var5 + 8, 16, 16, this.rand);
+         var4 += 8;
+         var5 += 8;

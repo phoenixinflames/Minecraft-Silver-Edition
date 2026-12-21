@@ -39,7 +39,7 @@ Launcher gets Minecraft for your signed-in account and the game patches it in me
     Intensity slider. Mobs, items, your hand and particles take the colour too.
   - Dynamic lights: torches and other glowing items light up the area when held or dropped, and so do burning mobs,
     fireballs, primed TNT and explosions. With Dynamic Ore Lighting, ores glow in their own colour.
-  - Biome blend, Better Grass, chunk fade-in, and fancy clouds with a cloud distance setting.
+  - Biome blend, Better Grass, chunk fade-in, and fancy clouds with cloud distance and height settings.
   - Sky and fog options, including Smooth fog that fades distant land into the sunset or sunrise behind it.
 - **Automatic updates:** the title screen tells you when a new version is out, shows what's new, and installs it into
   your Prism instance for you, keeping your worlds and settings.
@@ -66,8 +66,9 @@ Launcher gets Minecraft for your signed-in account and the game patches it in me
   - Sound Settings with a volume for each kind of sound, and how often music plays.
   - Import World (a folder or .zip) and Edit World (name, game mode, cheats, world type).
 - **Worlds:** World Size from Tiny to Infinite for every world type, each small world still with a village, a
-  stronghold and a Nether fortress; Diverse Biomes islands with every biome; Modern Alpha and Modern Beta terrain with
-  today's caves and biomes; and changing an existing world's type, with new land blending into the old.
+  stronghold and a Nether fortress; Diverse Biomes islands with every biome; Modern Alpha and Modern Beta: the old
+  terrain made bolder (with Alpha's monoliths), with 1.6.4's caves and a mix of 1.6.4's and the original biomes; and
+  changing an existing world's type, with new land blending into the old.
 - **Change Skin:** the console's skin selector, with Legacy Console skin packs and your own.
 - **Texture packs:** Modern Textures (newer Minecraft textures) built in, and Downloadable Content on the title screen
   that fetches Golden Days, Golden Days Alpha and console-style packs and converts them for 1.6.4 on your computer.

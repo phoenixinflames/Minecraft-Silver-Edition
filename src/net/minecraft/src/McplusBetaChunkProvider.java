@@ -47,7 +47,7 @@ public class McplusBetaChunkProvider implements IChunkProvider, McplusGenPool.Ma
     private double[] rains;
     /** Alpha 1.1.2_01 instead: no climate (one biome, no ice or snow, no deserts), Alpha's terrain shape with its
      * monoliths (tall pillars where the scale noise goes negative), Alpha's trees and plants. */
-    private final boolean alpha;
+    final boolean alpha;
 
     public McplusBetaChunkProvider(World world, long seed, boolean mapFeatures) {
         this(world, seed, mapFeatures, false);
@@ -57,6 +57,7 @@ public class McplusBetaChunkProvider implements IChunkProvider, McplusGenPool.Ma
         this.alpha = alpha;
         this.world = world;
         this.mapFeatures = mapFeatures;
+        this.bold = world.getWorldInfo() != null && world.getWorldInfo().getTerrainType().mcplusBold();
         this.rand = new Random(seed);
         this.minLimit = new McplusBetaNoise.Octaves(this.rand, 16);
         this.maxLimit = new McplusBetaNoise.Octaves(this.rand, 16);
@@ -95,6 +96,9 @@ public class McplusBetaChunkProvider implements IChunkProvider, McplusGenPool.Ma
         }
     }
 
+    /** Modern Alpha/Beta: wild regions, with more of what these versions' land is known for. */
+    private final boolean bold;
+
     /** For Modern Alpha/Beta: only this type's stone and water, without ice. */
     synchronized void mcplusShape(int cx, int cz, byte[] blocks, int sea) {
         if (this.alpha) {
@@ -103,6 +107,24 @@ public class McplusBetaChunkProvider implements IChunkProvider, McplusGenPool.Ma
             this.climate(cx, cz);
         }
         this.terrain(cx, cz, blocks, sea, false);
+    }
+
+    /** For Modern Alpha/Beta: this type's own surface on that stone. Returns its biomes (x * 16 + z). */
+    synchronized int[] mcplusSurface(int cx, int cz, byte[] blocks, int sea) {
+        this.rand.setSeed(cx * 341873128712L + cz * 132897987541L);
+        if (this.alpha) {
+            this.alphaClimate();
+        } else {
+            this.climate(cx, cz);
+        }
+        this.surface(cx, cz, blocks, sea);
+        return this.betaBiomes;
+    }
+
+    /** For Modern Alpha/Beta: this type's own trees, plants and ores. */
+    void mcplusDecorate(int cx, int cz) {
+        this.rand.setSeed(cx * 341873128712L + cz * 132897987541L ^ this.world.getSeed());
+        this.decorate(cx * 16, cz * 16, this.betaHere(cx * 16, cz * 16));
     }
 
     /** For Modern Alpha/Beta: above 0 where Beta had sand at the shore (z + x * 16). */
@@ -170,6 +192,89 @@ public class McplusBetaChunkProvider implements IChunkProvider, McplusGenPool.Ma
         }
     }
 
+    /** At most one monolith in every square of this many blocks. */
+    private static final int MONOLITHS = 1400;
+
+    /** Under this, Alpha's scale noise turns the land upside down: its own monoliths. */
+    private static final double UPSIDE_DOWN = -512.0;
+
+    /**
+     * Modern Alpha: the monolith of a square (x, z, half its width and length), or null. Alpha's own came where its scale
+     * noise went very low: a handful in 49000 x 49000 blocks, ragged, 40 to 220 across and flat at the height limit. These
+     * are like them, but placed, so there are more.
+     */
+    private double[] monolith(int cx, int cz) {
+        Random r = new Random(this.world.getSeed() ^ cx * 0x3C6EF372FEL ^ cz * 0x1F83D9ABFBL ^ 0x6D6F6E6FL);
+        if (r.nextInt(3) == 0) {
+            return null;
+        }
+        return new double[] {cx * MONOLITHS + 150 + r.nextInt(MONOLITHS - 300), cz * MONOLITHS + 150 + r.nextInt(MONOLITHS - 300),
+            25 + r.nextInt(50), 25 + r.nextInt(50)};
+    }
+
+    /** Whether a placed monolith stands at this spot. */
+    private boolean inMonolith(int x, int z) {
+        double[] m = this.monolith(Math.floorDiv(x, MONOLITHS), Math.floorDiv(z, MONOLITHS));
+        if (m == null) {
+            return false;
+        }
+        long seed = this.world.getSeed();
+        double dx = (x - m[0]) / m[2], dz = (z - m[1]) / m[3], d = Math.sqrt(dx * dx + dz * dz);
+        return d < 2.0 && d < 1.0 + (McplusWorldTypes.valueNoise(seed, x, z, 60.0, 72) - 0.5) * 0.8
+            + (McplusWorldTypes.valueNoise(seed, x, z, 28.0, 73) - 0.5) * 0.9 + (McplusWorldTypes.valueNoise(seed, x, z, 10.0, 74) - 0.5) * 0.25;
+    }
+
+    /** /locate: the nearest monolith, placed or Alpha's own (those within about 16000 blocks), or null. */
+    ChunkPosition mcplusNearestMonolith(int x, int z) {
+        ChunkPosition best = null;
+        if (this.bold) {
+            int cx = Math.floorDiv(x, MONOLITHS), cz = Math.floorDiv(z, MONOLITHS);
+            for (int i = cx - 4; i <= cx + 4; i++) {
+                for (int k = cz - 4; k <= cz + 4; k++) {
+                    double[] m = this.monolith(i, k);
+                    if (m != null) {
+                        best = this.nearer(best, (int) m[0], (int) m[1], x, z);
+                    }
+                }
+            }
+            if (best != null) {
+                return best;
+            }
+        }
+        // squares of 1024 blocks from the middle outwards, looking every 32 blocks
+        int n = 32, found = -1;
+        double[] low = null;
+        for (int ring = 0; ring <= 16 && (found < 0 || ring <= found + 1); ring++) {
+            for (int i = -ring; i <= ring; i++) {
+                for (int k = -ring; k <= ring; k += Math.abs(i) == ring ? 1 : 2 * ring) {
+                    int x0 = Math.floorDiv(x, 32) + i * n - n / 2, z0 = Math.floorDiv(z, 32) + k * n - n / 2;
+                    low = this.scale.generate2D(low, x0, z0, n, n, 8.0, 8.0);
+                    for (int c = 0; c < n * n; c++) {
+                        if (low[c] < UPSIDE_DOWN) {
+                            best = this.nearer(best, (x0 + c / n) * 32, (z0 + c % n) * 32, x, z);
+                        }
+                    }
+                }
+            }
+            found = best != null && found < 0 ? ring : found;
+        }
+        return best;
+    }
+
+    /** The nearer of the best so far and a monolith at this spot, if one really stands there (not cut off by the sea or old land). */
+    private ChunkPosition nearer(ChunkPosition best, int mx, int mz, int x, int z) {
+        double dx = mx - x, dz = mz - z;
+        if (best != null && dx * dx + dz * dz >= (double) (best.x - x) * (best.x - x) + (double) (best.z - z) * (best.z - z)) {
+            return best;
+        }
+        McplusBlend old = McplusBlend.of(this.world);
+        byte[] blocks = new byte[32768];
+        this.mcplusShape(mx >> 4, mz >> 4, blocks, this.sea());
+        int at = ((mx & 15) * 16 + (mz & 15)) * 128;
+        boolean stands = blocks[at + 120] == Block.stone.blockID && blocks[at + 20] != Block.stone.blockID;
+        return stands && (old == null || !old.isOld(mx >> 4, mz >> 4)) ? new ChunkPosition(mx, 128, mz) : best;
+    }
+
     private double[] noiseField(double[] out, int x, int y, int z, int sx, int sy, int sz) {
         if (out == null || out.length < sx * sy * sz) {
             out = new double[sx * sy * sz];
@@ -195,6 +300,10 @@ public class McplusBetaChunkProvider implements IChunkProvider, McplusGenPool.Ma
                 f *= f;
                 f *= f;
                 f = 1.0 - f;
+                double wild = 0.0;
+                if (this.bold) {
+                    wild = Math.max(0.0, Math.min(1.0, (McplusWorldTypes.valueNoise(this.world.getSeed(), (x + i) * 4, (z + k) * 4, 360.0, 71) - 0.4) * 5.0));
+                }
                 double sc = (this.scaleNoise[n2] + 256.0) / 512.0;
                 if (!this.alpha) {
                     sc *= f;
@@ -224,7 +333,15 @@ public class McplusBetaChunkProvider implements IChunkProvider, McplusGenPool.Ma
                 if (sc < 0.0 && !this.alpha) {
                     sc = 0.0; // Alpha didn't do this: a negative scale makes its monoliths
                 }
+                if (sc > 0.0) {
+                    sc *= 1.0 + (this.alpha ? 0.7 : 1.0) * wild; // taller, with more overhangs
+                }
                 sc += 0.5;
+                // not in Tiny and Extra Small: it could take up all the land
+                if (this.bold && this.alpha && (half == 0 || half >= 500) && this.inMonolith((x + i) * 4, (z + k) * 4)) {
+                    sc = -0.04; // just below 0, as in Alpha's own
+                    dp = Math.max(dp, 0.1); // Alpha's never stood in the sea: keeps the air under them there too
+                }
                 dp = dp * sy / 16.0;
                 double mid = sy / 2.0 + dp * 4.0;
                 boolean isle = this.mcplusIsles != null && this.mcplusIsles.at((x + i) * 4, (z + k) * 4, this.mcplusIsle);
@@ -241,6 +358,9 @@ public class McplusBetaChunkProvider implements IChunkProvider, McplusGenPool.Ma
                     double hi = this.maxNoise[n] / 512.0;
                     double sel = (this.mainNoise[n] / 10.0 + 1.0) / 2.0;
                     double v = sel < 0.0 ? lo : sel > 1.0 ? hi : lo + (hi - lo) * sel;
+                    if (wild > 0.0 && j >= 9) {
+                        v *= 1.0 + (this.alpha ? 0.35 : 0.5) * wild; // over the sea only: cliffs, arches, floating pieces
+                    }
                     v -= off;
                     if (edge > 0.0) {
                         v -= edge;
@@ -263,8 +383,7 @@ public class McplusBetaChunkProvider implements IChunkProvider, McplusGenPool.Ma
         return out;
     }
 
-    private void surface(int cx, int cz, byte[] blocks) {
-        int sea = this.sea();
+    private void surface(int cx, int cz, byte[] blocks, int sea) {
         double d = 0.03125;
         this.sandNoise = this.beach.generate(this.sandNoise, cx * 16, cz * 16, 0.0, 16, 16, 1, d, d, 1.0);
         this.gravelNoise = this.beach.generate(this.gravelNoise, cx * 16, 109.0134, cz * 16, 16, 1, 16, d, 1.0, d);
@@ -364,7 +483,7 @@ public class McplusBetaChunkProvider implements IChunkProvider, McplusGenPool.Ma
             this.climate(cx, cz);
         }
         this.terrain(cx, cz, blocks, this.sea(), true);
-        this.surface(cx, cz, blocks);
+        this.surface(cx, cz, blocks, this.sea());
         BiomeGenBase[] biome = new BiomeGenBase[256];
         McplusDiverse diverse = this.alpha ? null : this.climate.betaDiverse;
         for (int x = 0; x < 16; x++) {
@@ -409,16 +528,7 @@ public class McplusBetaChunkProvider implements IChunkProvider, McplusGenPool.Ma
         BlockSand.fallInstantly = true;
         int x0 = cx * 16;
         int z0 = cz * 16;
-        this.chunkX0 = x0;
-        this.chunkZ0 = z0;
-        int betaHere;
-        if (this.alpha) {
-            betaHere = -1;
-        } else {
-            synchronized (this.climate) {
-                betaHere = this.climate.climate(null, x0 + 16, z0 + 16, 1, 1)[0];
-            }
-        }
+        int betaHere = this.betaHere(x0, z0);
         this.rand.setSeed(this.world.getSeed());
         long a = this.rand.nextLong() / 2L * 2L + 1L;
         long b = this.rand.nextLong() / 2L * 2L + 1L;
@@ -446,6 +556,51 @@ public class McplusBetaChunkProvider implements IChunkProvider, McplusGenPool.Ma
         for (int i = 0; i < 8; i++) {
             new WorldGenDungeons().generate(w, r, x0 + r.nextInt(16) + 8, r.nextInt(128), z0 + r.nextInt(16) + 8);
         }
+        this.decorate(x0, z0, betaHere);
+        SpawnerAnimals.performWorldGenSpawning(w, w.getBiomeGenForCoords(x0 + 16, z0 + 16), x0 + 8, z0 + 8, 16, 16, r);
+        if (this.alpha) {
+            BlockSand.fallInstantly = false;
+            return; // no snow in (non-winter) Alpha
+        }
+        // snow by Beta temperature (colder higher up)
+        double[] t;
+        synchronized (this.climate) {
+            this.climate.climate(null, x0 + 8, z0 + 8, 16, 16);
+            t = this.climate.temperature.clone();
+        }
+        for (int i = 0; i < 16; i++) {
+            for (int k = 0; k < 16; k++) {
+                int x = x0 + 8 + i;
+                int z = z0 + 8 + k;
+                int y = w.getPrecipitationHeight(x, z);
+                double temp = t[i * 16 + k] - (y - 64) / 64.0 * 0.3;
+                if (temp < 0.5 && y > 0 && y < 128 && w.isAirBlock(x, y, z)) {
+                    Material below = w.getBlockMaterial(x, y - 1, z);
+                    if (below.isSolid() && below != Material.ice) {
+                        w.setBlock(x, y, z, Block.snow.blockID, 0, 2);
+                    }
+                }
+            }
+        }
+        BlockSand.fallInstantly = false;
+    }
+
+    /** The Beta biome that decides a chunk's decoration (-1: Alpha, which has none). */
+    private int betaHere(int x0, int z0) {
+        if (this.alpha) {
+            return -1;
+        }
+        synchronized (this.climate) {
+            return this.climate.climate(null, x0 + 16, z0 + 16, 1, 1)[0];
+        }
+    }
+
+    /** Clay, ores, trees, plants and springs. */
+    private void decorate(int x0, int z0, int betaHere) {
+        this.chunkX0 = x0;
+        this.chunkZ0 = z0;
+        Random r = this.rand;
+        World w = this.world;
         for (int i = 0; i < 10; i++) {
             // Beta's clay: a vein of up to 32 blocks in the sand under water. (The newer game's generator takes 32 as a
             // radius: huge discs that made chunks load each other in a chain, a crash where there is much sea.)
@@ -534,32 +689,6 @@ public class McplusBetaChunkProvider implements IChunkProvider, McplusGenPool.Ma
         for (int i = 0; i < 20; i++) {
             new WorldGenLiquids(Block.lavaMoving.blockID).generate(w, r, x0 + r.nextInt(16) + 8, r.nextInt(r.nextInt(r.nextInt(112) + 8) + 8), z0 + r.nextInt(16) + 8);
         }
-        SpawnerAnimals.performWorldGenSpawning(w, w.getBiomeGenForCoords(x0 + 16, z0 + 16), x0 + 8, z0 + 8, 16, 16, r);
-        if (this.alpha) {
-            BlockSand.fallInstantly = false;
-            return; // no snow in (non-winter) Alpha
-        }
-        // snow by Beta temperature (colder higher up)
-        double[] t;
-        synchronized (this.climate) {
-            this.climate.climate(null, x0 + 8, z0 + 8, 16, 16);
-            t = this.climate.temperature.clone();
-        }
-        for (int i = 0; i < 16; i++) {
-            for (int k = 0; k < 16; k++) {
-                int x = x0 + 8 + i;
-                int z = z0 + 8 + k;
-                int y = w.getPrecipitationHeight(x, z);
-                double temp = t[i * 16 + k] - (y - 64) / 64.0 * 0.3;
-                if (temp < 0.5 && y > 0 && y < 128 && w.isAirBlock(x, y, z)) {
-                    Material below = w.getBlockMaterial(x, y - 1, z);
-                    if (below.isSolid() && below != Material.ice) {
-                        w.setBlock(x, y, z, Block.snow.blockID, 0, 2);
-                    }
-                }
-            }
-        }
-        BlockSand.fallInstantly = false;
     }
 
     private void ore(int id, int size, int tries, int maxY) {

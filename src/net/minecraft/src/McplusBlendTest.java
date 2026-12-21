@@ -268,6 +268,7 @@ final class McplusBlendTest {
             if (sh != null) {
                 boolean has = false;
                 int bricks = 0;
+                int[] frame = {Integer.MAX_VALUE, 0, 0, Integer.MIN_VALUE, 0, 0}; // where the first and last frame block is
                 for (int x = (sh.x >> 4) - 6; x <= (sh.x >> 4) + 6; x++) {
                     for (int z = (sh.z >> 4) - 6; z <= (sh.z >> 4) + 6; z++) {
                         has |= b.isOld(x, z);
@@ -281,11 +282,16 @@ final class McplusBlendTest {
                 for (int x = sh.x - 120; x <= sh.x + 120; x++) {
                     for (int z = sh.z - 120; z <= sh.z + 120; z++) {
                         for (int y = 0; y < 70; y++) {
-                            bricks += w.getBlockId(x, y, z) == Block.endPortalFrame.blockID ? 1 : 0;
+                            if (w.getBlockId(x, y, z) == Block.endPortalFrame.blockID) {
+                                int f = bricks++ == 0 ? 0 : 3;
+                                frame[f] = x;
+                                frame[f + 1] = y;
+                                frame[f + 2] = z;
+                            }
                         }
                     }
                 }
-                McplusAutoTest.testLine(me + "nearest stronghold " + sh.x + "," + sh.z + (has ? " beside the old land" : " on new land") + ", End portal frames " + bricks + (bricks == 12 ? " PASS" : " FAIL"));
+                McplusAutoTest.testLine(me + "nearest stronghold " + sh.x + "," + sh.z + (has ? " beside the old land" : " on new land") + ", End portal frames " + bricks + " " + java.util.Arrays.toString(frame) + (bricks > 0 && bricks % 12 == 0 ? " PASS" : " FAIL"));
             }
         } else {
             // how hollow the stone is, and a slice through the middle

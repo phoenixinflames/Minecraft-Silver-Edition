@@ -1,6 +1,6 @@
 --- a/src/net/minecraft/src/WorldType.java
 +++ b/src/net/minecraft/src/WorldType.java
-@@ -1,11 +1,47 @@
+@@ -1,11 +1,61 @@
  package net.minecraft.src;
  
  public class WorldType {
@@ -16,9 +16,9 @@
 +    public static final WorldType MCPLUS_SMALL = new WorldType(11, "lceSmall").mcplusSized(DEFAULT, 3);
 +    public static final WorldType MCPLUS_MEDIUM = new WorldType(12, "lceMedium").mcplusSized(DEFAULT, 4);
 +    public static final WorldType MCPLUS_LARGE = new WorldType(13, "lceLarge").mcplusSized(DEFAULT, 5);
-+    /** Alpha's and Beta's land with the normal game's biomes and more caves (McplusModernOldProvider). */
-+    public static final WorldType MCPLUS_ALPHA_MODERN = new WorldType(38, "alphaModern");
-+    public static final WorldType MCPLUS_BETA_MODERN = new WorldType(39, "betaModern");
++    /** Alpha's and Beta's land with the normal game's biomes and caves (McplusModernOldProvider). */
++    public static final WorldType MCPLUS_ALPHA_MODERN = new WorldType(38, "alphaModern", 2).setVersioned();
++    public static final WorldType MCPLUS_BETA_MODERN = new WorldType(39, "betaModern", 2).setVersioned();
 +    static {
 +        // mcplus: every other kind of terrain in every size. A world's size is part of its type's name, so it is saved
 +        // and sent to players with it.
@@ -33,14 +33,28 @@
 +        id = 40;
 +        for (WorldType base : new WorldType[] {MCPLUS_ALPHA_MODERN, MCPLUS_BETA_MODERN}) {
 +            for (int size = 1; size <= 5; size++) {
-+                new WorldType(id++, "s" + size + "_" + base.worldType).mcplusSized(base, size);
++                new WorldType(id++, "s" + size + "_" + base.worldType, 2).setVersioned().mcplusSized(base, size);
++            }
++        }
++        // the same for worlds made in 1.10: the plainer land, so new land goes on from theirs without cliffs
++        for (WorldType base : new WorldType[] {MCPLUS_ALPHA_MODERN, MCPLUS_BETA_MODERN}) {
++            for (int size = 0; size <= 5; size++) {
++                WorldType t = new WorldType(id++, (size == 0 ? "" : "s" + size + "_") + base.worldType + "_1").mcplusSized(base, size);
++                t.mcplusFirst = true;
 +            }
 +        }
 +    }
 +
++    private boolean mcplusFirst;
++
 +    /** mcplus: Modern Alpha or Modern Beta. */
 +    boolean mcplusModernOld() {
 +        return this.mcplusTerrain == MCPLUS_ALPHA_MODERN || this.mcplusTerrain == MCPLUS_BETA_MODERN;
++    }
++
++    /** mcplus: Modern Alpha/Beta with the old versions' odd land brought out more (not in worlds from 1.10). */
++    boolean mcplusBold() {
++        return this.mcplusModernOld() && !this.mcplusFirst;
 +    }
 +
 +    /** mcplus: the terrain (one of the types without a size), and the size (McplusWorldTypes.SIZE_NAMES). */
@@ -49,7 +63,7 @@
      private final int worldTypeId;
      private final String worldType;
      private final int generatorVersion;
-@@ -24,12 +60,39 @@
+@@ -24,12 +74,39 @@
          worldTypes[var1] = this;
      }
  
@@ -90,3 +104,17 @@
      }
  
      public int getGeneratorVersion() {
+@@ -37,6 +114,13 @@
+     }
+ 
+     public WorldType getWorldTypeForGeneratorVersion(int var1) {
++        if (var1 < 2 && this.mcplusBold()) { // mcplus
++            for (WorldType t : worldTypes) {
++                if (t != null && t.mcplusFirst && t.mcplusTerrain == this.mcplusTerrain && t.mcplusSize == this.mcplusSize) {
++                    return t;
++                }
++            }
++        }
+         return this == DEFAULT && var1 == 0 ? DEFAULT_1_1 : this;
+     }
+ 

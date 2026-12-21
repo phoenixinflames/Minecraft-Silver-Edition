@@ -171,6 +171,9 @@
 -                        break;
 -                    }
 -                }
+-            }
+-
+-            if (var4.posY < 128.0) {
 +                // mcplus: light from block changes, 2 ms per frame (WorldClient.mcplusCheckLight), before the
 +                // rebuilds so they pick it up
 +                long mcplusT0 = McplusBenchmark.begin();
@@ -191,9 +194,9 @@
 +                long mcplusT = McplusBenchmark.begin();
 +                this.mc.renderGlobal.mcplusUpdateRenderers(var4, mcplusDeadline);
 +                McplusBenchmark.end(McplusBenchmark.CHUNKS, mcplusT);
-             }
- 
-             if (var4.posY < 128.0) {
++            }
++
++            if (var4.posY < this.mc.theWorld.provider.getCloudHeight()) { // mcplus: was 128
                  this.renderCloudsCheck(var5, var1);
              }
  
@@ -305,7 +308,8 @@
 +                this.renderRainSnow(var1);
 +            }
              GL11.glDisable(2912);
-             if (var4.posY >= 128.0) {
+-            if (var4.posY >= 128.0) {
++            if (var4.posY >= this.mc.theWorld.provider.getCloudHeight()) {
                  this.renderCloudsCheck(var5, var1);
              }
  

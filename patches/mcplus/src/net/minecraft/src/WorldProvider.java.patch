@@ -39,6 +39,15 @@
              ? new ChunkProviderFlat(this.worldObj, this.worldObj.getSeed(), this.worldObj.getWorldInfo().isMapFeaturesEnabled(), this.field_82913_c)
              : new ChunkProviderGenerate(this.worldObj, this.worldObj.getSeed(), this.worldObj.getWorldInfo().isMapFeaturesEnabled());
      }
+@@ -125,7 +145,7 @@
+     }
+ 
+     public float getCloudHeight() {
+-        return 128.0F;
++        return McplusOptions.cloudHeight; // mcplus: Cloud Height (was 128)
+     }
+ 
+     public boolean isSkyColored() {
 @@ -137,15 +157,15 @@
      }
  

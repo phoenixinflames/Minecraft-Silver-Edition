@@ -21,7 +21,8 @@ public final class McplusGui {
             return null;
         }
         java.util.regex.Matcher m = LOCATE.matcher(line);
-        return m.find() ? "/tp " + m.group(1) + " ~ " + m.group(2) : null;
+        String y = line.startsWith("The nearest monolith") ? " 130 " : " ~ "; // on top: it is solid rock from about 70 to 128
+        return m.find() ? "/tp " + m.group(1) + y + m.group(2) : null;
     }
 
     public static String copyable(String word) {

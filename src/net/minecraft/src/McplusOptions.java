@@ -44,6 +44,8 @@ public final class McplusOptions {
     public static int clouds = 0;
     /** How far clouds reach, in chunks (vanilla fancy clouds: about 24). */
     public static int cloudDistance = 24;
+    /** How high the clouds are in the Overworld (vanilla: 128). */
+    public static int cloudHeight = 128;
     /** Clouds reach as far as the render distance (then cloudDistance is unused). */
     public static boolean cloudsFollowRender = true;
     /** Grass and leaf colours drift across the land like Beta's instead of following biomes (McplusBetaColour). */

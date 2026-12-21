@@ -184,8 +184,9 @@ public final class GuiMcplusCommands {
         c.add(new Cmd("ride", "Make something ride something else.").fill("Mount...", "/ride @s mount @e[type=Pig,c=1]")
             .run("Get Off", "/ride {me} dismount"));
         c.add(new Cmd("damage", "Hurt a player or mob.").fill("Damage...", "/damage ", "Who, how much, then a type."));
-        c.add(new Cmd("locate", "Find the nearest structure.").run("Village", "/locate village").run("Stronghold", "/locate stronghold")
-            .run("Temple", "/locate temple").run("Mineshaft", "/locate mineshaft").run("Nether Fortress", "/locate fortress"));
+        c.add(new Cmd("locate", "Find the nearest structure or monolith.").run("Village", "/locate village").run("Stronghold", "/locate stronghold")
+            .run("Temple", "/locate temple").run("Mineshaft", "/locate mineshaft").run("Nether Fortress", "/locate fortress")
+            .run("Monolith", "/locate monolith", "Only in Alpha 1.1.2 and Modern Alpha worlds."));
         c.add(new Cmd("locatebiome", "Find the nearest biome.").run("Plains", "/locatebiome plains").run("Desert", "/locatebiome desert")
             .run("Jungle", "/locatebiome jungle").run("Forest", "/locatebiome forest").fill("Other...", "/locatebiome ", "A biome (Tab lists them)."));
         c.add(new Cmd("item", "Put an item straight into a slot.").fill("In My Hotbar...", "/item replace entity {me} hotbar.0 with ",
