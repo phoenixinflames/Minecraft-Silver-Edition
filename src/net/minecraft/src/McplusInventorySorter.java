@@ -58,11 +58,11 @@ public final class McplusInventorySorter {
         // wood: log, planks, stairs, slab, then what oak is made into
         "17:0 5:0 53 126:0 85 107 i68 96 143 72 17:1 5:1 134 126:1 17:2 5:2 135 126:2 17:3 5:3 136 126:3 44:2 "
         // stone, cobblestone, mossy, stone brick, brick, sandstone, nether brick, quartz
-        + "1 44:0 70 77 4 67 44:3 139:0 48 139:1 98 109 44:5 45 108 44:4 24 128 44:1 112 114 113 44:6 155 156 44:7 "
+        + "1 44:0 70 77 4 67 44:3 139:0 48 139:1 98 109 44:5 45 i80 108 44:4 12 24 128 44:1 112 i149 114 113 44:6 155 156 44:7 "
         // clay, wool, carpet, glass, bars
         + "172 159 35 171 20 102 101 "
         // ground and plants
-        + "2 110 3 12 13 82 80 78 79 87 88 89 121 49 7 18 6 31 32 37 38 39 40 99 100 106 111 81 i82 86 91 103 170 "
+        + "2 110 3 13 82 80 78 i76 79 87 88 89 i92 121 49 7 18 6 31 32 37 38 39 40 99 100 106 111 81 i82 86 91 103 170 "
         // ores with what comes out of them and their blocks
         + "16 i7 173 15 i9 42 14 i10 i115 41 56 i8 57 129 i132 133 21 22 73 i75 152 153 i150 i143 "
         // furniture and useful blocks

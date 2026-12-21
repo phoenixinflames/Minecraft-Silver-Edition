@@ -135,7 +135,7 @@ public class GuiMcplusSkins extends GuiScreen {
         }
         this.at = Math.floorMod(to, n);
         this.turn = 0.0F;
-        McplusUiSound.scroll(this.mc);
+        McplusUiSound.skinScroll(this.mc);
         this.buttons();
     }
 
@@ -150,7 +150,7 @@ public class GuiMcplusSkins extends GuiScreen {
         }
         this.shown = this.at;
         this.turn = 0.0F;
-        McplusUiSound.scroll(this.mc);
+        McplusUiSound.tabSwitch(this.mc);
         this.buttons();
     }
 

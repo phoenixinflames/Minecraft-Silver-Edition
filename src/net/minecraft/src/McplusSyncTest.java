@@ -217,6 +217,14 @@ final class McplusSyncTest {
             List<McplusWorldSync.World> ws = a.list(pb);
             boolean listOk = ws.size() == 2 && ws.get(0).folder.equals("Alpha") && ws.get(0).name.equals("Alpha World") && ws.get(0).seed == 1L && ws.get(0).lastPlayed == now;
             check.accept("list of worlds: " + (listOk ? "PASS " + ws : "FAIL " + ws));
+            // one-way network: this side can't reach the other, so it asks it to connect back
+            a.testNoDirect = true;
+            long c0 = System.currentTimeMillis();
+            List<McplusWorldSync.World> back = a.list(pb), again = a.list(pb);
+            check.accept("other device connects back when it can't be reached: " + (back.size() == 2 && again.size() == 2 && pb.callsBack
+                ? "PASS (" + (System.currentTimeMillis() - c0) + " ms for two lists)" : "FAIL " + back + " " + again));
+            a.testNoDirect = false;
+            pb.callsBack = false;
 
             // sending only works while the receiver's Receive World screen is open
             McplusWorldSync.Transfer tr = push(b, pa, "Alpha");

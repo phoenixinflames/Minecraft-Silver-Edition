@@ -152,7 +152,7 @@ public final class McplusOptions {
     /** The hotbar and bars drawn over the chat instead of under it. */
     public static boolean hudOverChat = true;
     /** How dark the bar behind the chat text is (0-1; 1 = vanilla). */
-    public static float chatBgOpacity = 1.0F;
+    public static float chatBgOpacity = 0.5F; // 50% = vanilla's look; 100% = solid black
     public static boolean hearChatSounds = true;
     /** How loud other players' chat sounds are (0-1). */
     public static float chatSoundVolume = 1.0F;
@@ -390,7 +390,7 @@ public final class McplusOptions {
      * below turns them on once. New files start at SETTINGS_VERSION (the defaults already have them).
      */
     public static int settingsVersion = 0;
-    private static final int SETTINGS_VERSION = 7;
+    private static final int SETTINGS_VERSION = 8;
 
     private static void upgrade(boolean fresh) {
         if (fresh) {
@@ -426,6 +426,9 @@ public final class McplusOptions {
             if (hotbarHeight >= 2) {
                 hotbarHeight = 8; // Hotbar Height became a slider: the old Console step
             }
+        }
+        if (settingsVersion < 8) {
+            chatBgOpacity *= 0.5F; // the slider now reaches solid black: the old 100% (vanilla) is 50%
         }
         if (settingsVersion < 6) {
             hudOverChat = true; // HUD Over Chat on by default

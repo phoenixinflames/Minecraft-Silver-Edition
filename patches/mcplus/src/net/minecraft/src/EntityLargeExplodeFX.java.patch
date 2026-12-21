@@ -1,0 +1,51 @@
+--- a/src/net/minecraft/src/EntityLargeExplodeFX.java
++++ b/src/net/minecraft/src/EntityLargeExplodeFX.java
+@@ -4,6 +4,7 @@
+ 
+ public class EntityLargeExplodeFX extends EntityFX {
+     private static final ResourceLocation field_110127_a = new ResourceLocation("textures/entity/explosion.png");
++    static ResourceLocation mcplusShown;
+     private int field_70581_a;
+     private int field_70584_aq;
+     private TextureManager theRenderEngine;
+@@ -21,7 +22,7 @@
+     public void renderParticle(Tessellator var1, float var2, float var3, float var4, float var5, float var6, float var7) {
+         int var8 = (int)((this.field_70581_a + var2) * 15.0F / this.field_70584_aq);
+         if (var8 <= 15) {
+-            this.theRenderEngine.bindTexture(field_110127_a);
++            this.theRenderEngine.bindTexture(mcplusTexture());
+             float var9 = var8 % 4 / 4.0F;
+             float var10 = var9 + 0.24975F;
+             float var11 = var8 / 4 / 4.0F;
+@@ -67,4 +68,31 @@
+     public int getFXLayer() {
+         return 3;
+     }
++
++    /** mcplus: a pack's blank explosion.png (Golden Days has one) would hide the explosion: use 1.6.4's picture then. */
++    static ResourceLocation mcplusTexture() {
++        if (mcplusShown == null) {
++            mcplusShown = field_110127_a;
++            try (java.io.InputStream in = Minecraft.getMinecraft().getResourceManager().getResource(field_110127_a).getInputStream()) {
++                java.awt.image.BufferedImage im = javax.imageio.ImageIO.read(in);
++                boolean seen = false;
++                for (int y = 0; y < im.getHeight() && !seen; y++) {
++                    for (int x = 0; x < im.getWidth(); x++) {
++                        if (im.getRGB(x, y) >>> 24 != 0) {
++                            seen = true;
++                            break;
++                        }
++                    }
++                }
++                if (!seen) {
++                    try (java.io.InputStream own = EntityLargeExplodeFX.class.getResourceAsStream("/assets/minecraft/textures/entity/explosion.png")) {
++                        mcplusShown = Minecraft.getMinecraft().getTextureManager().getDynamicTextureLocation("mcplus_explosion", new DynamicTexture(javax.imageio.ImageIO.read(own)));
++                    }
++                }
++            } catch (Exception e) {
++                // keep the pack's
++            }
++        }
++        return mcplusShown;
++    }
+ }

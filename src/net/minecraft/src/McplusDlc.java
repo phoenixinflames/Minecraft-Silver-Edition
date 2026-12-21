@@ -24,7 +24,7 @@ final class McplusDlc {
     enum State { NOT_INSTALLED, WORKING, INSTALLED, OUTDATED, FAILED }
 
     /** Raised when the translation gets better (sounds added: 2), so packs made before offer an update. */
-    static final int CONVERTER = 6; // 3: the pack's whole sound list translated; 4: every mob, paintings, redstone; 5: particles, clean redstone; 6: magma cube, all of the old horse model
+    static final int CONVERTER = 7; // 7: mobs a pack doesn't draw stay 1.6.4's own, not recoloured; 3: the pack's whole sound list translated; 4: every mob, paintings, redstone; 5: particles, clean redstone; 6: magma cube, all of the old horse model
 
     static final class Entry {
         final String title;

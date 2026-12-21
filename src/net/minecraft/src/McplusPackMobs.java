@@ -348,7 +348,11 @@ final class McplusPackMobs {
 
     // ---- nothing in the pack ----
 
-    /** 1.6.4 picture, what in the pack lends it its colours. */
+    /**
+     * 1.6.4 picture, what in the pack lends it its colours. Only for pictures a newer pack can't give (layout changed or
+     * gone): mobs that look the same in both stay 1.6.4's own when the pack doesn't draw them (recolouring made Golden Days'
+     * creepers dark and its sheep pale).
+     */
     private static final String[][] LIKE = {
         {"entity/bat", "entity/spider/spider"}, {"entity/boat", "block/oak_planks"}, {"entity/horse/donkey", "entity/horse/horse_gray"},
         {"entity/horse/mule", "entity/horse/horse_darkbrown"}, {"entity/horse/horse_skeleton", "entity/skeleton/skeleton"},
@@ -357,33 +361,11 @@ final class McplusPackMobs {
         {"entity/spider_eyes", "item/spider_eye"}, {"entity/enderdragon/dragon_eyes", "item/ender_pearl"}, {"entity/enderdragon/dragon", "entity/spider/spider"},
         {"entity/chest/christmas", "entity/chest/normal"}, {"entity/chest/christmas_double", "entity/chest/normal"},
         {"entity/bat", "block/brown_wool"},
-        {"entity/creeper/creeper", "block/green_terracotta"},
-        {"entity/creeper/creeper", "block/green_wool"},
-        {"entity/zombie/zombie", "block/green_terracotta"},
-        {"entity/zombie/zombie_villager", "block/green_terracotta"},
-        {"entity/skeleton/skeleton", "block/bone_block_side"},
-        {"entity/skeleton/wither_skeleton", "block/coal_block"},
-        {"entity/enderman/enderman", "block/black_wool"},
-        {"entity/spider/spider", "block/black_wool"},
-        {"entity/spider/cave_spider", "block/cyan_terracotta"},
-        {"entity/sheep/sheep", "block/white_wool"},
-        {"entity/sheep/sheep_fur", "block/white_wool"},
-        {"entity/wolf/wolf", "block/light_gray_wool"},
-        {"entity/wolf/wolf_tame", "block/light_gray_wool"},
-        {"entity/wolf/wolf_angry", "block/light_gray_wool"},
-        {"entity/slime/slime", "block/slime_block"},
         {"entity/slime/magmacube", "block/magma_block"},
-        {"entity/ghast/ghast", "block/white_wool"},
-        {"entity/ghast/ghast_shooting", "block/white_wool"},
-        {"entity/squid", "block/blue_wool"},
         {"entity/pig/pig_saddle", "item/saddle"},
         {"entity/enderdragon/dragon", "block/obsidian"},
         {"entity/horse/horse_skeleton", "block/bone_block_side"},
         {"entity/horse/horse_zombie", "block/green_terracotta"},
-        {"items/skull_creeper", "block/green_terracotta"},
-        {"items/skull_zombie", "block/green_terracotta"},
-        {"items/skull_skeleton", "block/bone_block_side"},
-        {"items/skull_wither", "block/coal_block"},
         {"blocks/redstone_dust_cross", "block/redstone_block"}, {"blocks/redstone_dust_line", "block/redstone_block"},
     };
 

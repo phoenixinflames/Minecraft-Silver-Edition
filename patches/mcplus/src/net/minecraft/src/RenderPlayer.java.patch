@@ -34,7 +34,7 @@
  
      protected int setArmorModel(AbstractClientPlayer var1, int var2, float var3) {
 -        ItemStack var4 = var1.inventory.armorItemInSlot(3 - var2);
-+        ItemStack var4 = this.modelBipedMain instanceof McplusSkinShape.Body && (((McplusSkinShape.Body)this.modelBipedMain).shape.anim & McplusSkinShape.NO_ARMOUR) != 0
++        ItemStack var4 = var1.mcplusSpectator() || this.modelBipedMain instanceof McplusSkinShape.Body && (((McplusSkinShape.Body)this.modelBipedMain).shape.anim & McplusSkinShape.NO_ARMOUR) != 0
 +            ? null : var1.inventory.armorItemInSlot(3 - var2); // mcplus: some LCE skins wear no armour (it wouldn't fit)
          if (var4 != null) {
              Item var5 = var4.getItem();
@@ -47,7 +47,17 @@
          float var10 = 1.0F;
          GL11.glColor3f(var10, var10, var10);
          ItemStack var11 = var1.inventory.getCurrentItem();
-@@ -153,7 +178,7 @@
+@@ -100,6 +125,9 @@
+     }
+ 
+     protected void renderSpecials(AbstractClientPlayer var1, float var2) {
++        if (var1.mcplusSpectator()) {
++            return; // mcplus: a spectator shows no armour, held item, cape or head
++        }
+         float var3 = 1.0F;
+         GL11.glColor3f(var3, var3, var3);
+         super.renderEquippedItems(var1, var2);
+@@ -153,7 +181,7 @@
              }
          }
  
@@ -56,7 +66,7 @@
          boolean var27 = !var1.isInvisible();
          boolean var28 = !var1.getHideCape();
          if (var25 && var27 && var28) {
-@@ -180,6 +205,9 @@
+@@ -180,6 +208,9 @@
              if (var20 < 0.0F) {
                  var20 = 0.0F;
              }
@@ -66,7 +76,7 @@
  
              float var22 = var1.prevCameraYaw + (var1.cameraYaw - var1.prevCameraYaw) * var2;
              var19 += MathHelper.sin((var1.prevDistanceWalkedModified + (var1.distanceWalkedModified - var1.prevDistanceWalkedModified) * var2) * 6.0F)
-@@ -189,7 +217,7 @@
+@@ -189,7 +220,7 @@
                  var19 += 25.0F;
              }
  
@@ -75,7 +85,7 @@
              GL11.glRotatef(var21 / 2.0F, 0.0F, 0.0F, 1.0F);
              GL11.glRotatef(-var21 / 2.0F, 0.0F, 1.0F, 0.0F);
              GL11.glRotatef(180.0F, 0.0F, 1.0F, 0.0F);
-@@ -285,13 +313,7 @@
+@@ -285,13 +316,7 @@
              ScoreObjective var13 = var12.func_96539_a(2);
              if (var13 != null) {
                  Score var14 = var12.func_96529_a(var1.getEntityName(), var13);
@@ -90,7 +100,7 @@
              }
          }
  
-@@ -299,11 +321,19 @@
+@@ -299,11 +324,19 @@
      }
  
      public void renderFirstPersonArm(EntityPlayer var1) {

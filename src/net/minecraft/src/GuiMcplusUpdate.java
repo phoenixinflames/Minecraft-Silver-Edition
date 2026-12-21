@@ -33,7 +33,7 @@ class GuiMcplusUpdate extends GuiScreen {
         this.px = (this.width - this.pw) / 2;
         this.py = (this.height - this.ph) / 2 - (McplusController.inUse() ? 6 : 0);
         this.boxY = this.py + 26;
-        this.boxH = this.ph - 26 - 45;
+        this.boxH = this.ph - 26 - 75;
         if (notes) {
             this.lines = layout(this.fontRenderer, changes(), this.pw - 24);
         }
@@ -282,7 +282,14 @@ class GuiMcplusUpdate extends GuiScreen {
             }
             String keep = McplusUpdater.instance(this.mc) == null ? "Not run from Prism: download the update on GitHub."
                 : "Your worlds, settings and resource packs are kept.";
-            this.fontRenderer.drawString(keep, (this.width - this.fontRenderer.getStringWidth(keep)) / 2, this.py + this.ph - 41, 0x606060);
+            this.fontRenderer.drawString(keep, (this.width - this.fontRenderer.getStringWidth(keep)) / 2, this.py + this.ph - 71, 0x606060);
+            String redo = "If texture packs look off after updating, redownload them in Downloadable Content.";
+            int ry = this.py + this.ph - 60;
+            for (Object l : this.fontRenderer.listFormattedStringToWidth(redo, this.pw - 16)) {
+                String t = (String) l;
+                this.fontRenderer.drawString(t, (this.width - this.fontRenderer.getStringWidth(t)) / 2, ry, 0x909090);
+                ry += 10;
+            }
         } else {
             int y = this.py + 30;
             switch (this.shown) {

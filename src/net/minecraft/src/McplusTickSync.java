@@ -63,6 +63,13 @@ public final class McplusTickSync {
             // and push them up out of the wall (vanilla's occasional forced teleport did it too)
             return;
         }
+        if (e instanceof EntityItem && ((EntityItem) e).mcplusAlone > 0) {
+            EntityItem i = (EntityItem) e; // just thrown by this player: flies by itself (McplusDropPredict)
+            i.mcplusServerX = x;
+            i.mcplusServerY = y;
+            i.mcplusServerZ = z;
+            return;
+        }
         if (McplusProjectiles.punchedThisTick(e)) {
             return; // where it was before the punch; the server's answer comes next tick
         }

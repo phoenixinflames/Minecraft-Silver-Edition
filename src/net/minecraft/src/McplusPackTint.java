@@ -19,6 +19,7 @@ final class McplusPackTint implements ResourceManagerReloadListener {
 
     @Override
     public void onResourceManagerReload(ResourceManager rm) {
+        EntityLargeExplodeFX.mcplusShown = null; // check the new pack's explosion picture
         boolean[] l = new boolean[4];
         double[] oak = null;
         for (int i = 0; i < 4; i++) {

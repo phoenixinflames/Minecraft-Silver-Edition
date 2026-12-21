@@ -82,6 +82,7 @@
 !/src/net/minecraft/src/McplusDiverse.java
 !/src/net/minecraft/src/McplusDlc.java
 !/src/net/minecraft/src/McplusDropPredict.java
+!/src/net/minecraft/src/McplusDropTest.java
 !/src/net/minecraft/src/McplusDynamicLight.java
 !/src/net/minecraft/src/McplusFlowTest.java
 !/src/net/minecraft/src/McplusFrameLimit.java

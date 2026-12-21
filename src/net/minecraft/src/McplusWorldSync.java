@@ -115,6 +115,8 @@ final class McplusWorldSync {
         final Set<InetAddress> addrs = ConcurrentHashMap.newKeySet();
         volatile int port;
         volatile long seen;
+        /** It couldn't be reached directly last time but connected back when asked: ask first. */
+        volatile boolean callsBack;
         /** Its worlds, as last listed (null until then). */
         volatile List<World> worlds;
         volatile long listed;
@@ -435,6 +437,10 @@ final class McplusWorldSync {
         }
         private ServerSocket server;
         private MulticastSocket udp;
+        /** Connections asked for with CALL, by token, until the other device connects back. */
+        private final Map<String, java.util.concurrent.BlockingQueue<Socket>> calls = new ConcurrentHashMap<String, java.util.concurrent.BlockingQueue<Socket>>();
+        /** Self-test: act as if no address of the other device can be reached. */
+        volatile boolean testNoDirect;
 
         Node(String name, Host host) {
             this.name = name;
@@ -626,6 +632,10 @@ final class McplusWorldSync {
                         continue;
                     }
                     String[] l = new String(p.getData(), 0, p.getLength(), StandardCharsets.UTF_8).split("\n", 6);
+                    if (l.length == 6 && l[0].equals(MAGIC) && l[1].equals("CALL") && l[5].equals(this.id) && l[4].length() <= 32) {
+                        this.callBack(p.getAddress(), Integer.parseInt(l[3]), l[4]);
+                        continue;
+                    }
                     if (l.length < 5 || !l[0].equals(MAGIC) || !l[1].equals(String.valueOf(PROTOCOL)) || l[2].equals(this.id)) {
                         continue;
                     }
@@ -696,8 +706,90 @@ final class McplusWorldSync {
             return a.isSiteLocalAddress() ? 0 : a.isLoopbackAddress() ? 1 : 2;
         }
 
-        /** Connects to the device's best address, then its other addresses; the one that works is kept. */
+        /** Connects to the device, or when it can't be reached from here (one-way networks: a Steam Deck got
+         *  "No route to host" to a PC that could reach it), asks it to connect back. */
         private Socket connect(Peer p) throws IOException {
+            if (p.callsBack) {
+                Socket s = this.askCall(p);
+                if (s != null) {
+                    return s;
+                }
+            }
+            try {
+                return this.connectDirect(p);
+            } catch (IOException e) {
+                Socket s = p.callsBack ? null : this.askCall(p);
+                if (s == null) {
+                    throw e;
+                }
+                p.callsBack = true;
+                return s;
+            }
+        }
+
+        /** Asks the device over UDP to open the connection to us (it answers BACK with the token), up to 5 s. */
+        private Socket askCall(Peer p) {
+            String token = Long.toHexString(new java.util.Random().nextLong() & Long.MAX_VALUE);
+            java.util.concurrent.BlockingQueue<Socket> q = new java.util.concurrent.ArrayBlockingQueue<Socket>(1);
+            this.calls.put(token, q);
+            try {
+                byte[] b = (MAGIC + "\nCALL\n" + this.id + "\n" + this.port() + "\n" + token + "\n" + p.id).getBytes(StandardCharsets.UTF_8);
+                for (int k = 0; k < 3; k++) { // UDP can drop one
+                    // to each of its addresses, and to the group (two games on one computer share the port)
+                    for (InetAddress a : p.addrs) {
+                        this.udp.send(new DatagramPacket(b, b.length, a, UDP_PORT));
+                    }
+                    try {
+                        this.udp.send(new DatagramPacket(b, b.length, InetAddress.getByName(GROUP), UDP_PORT));
+                    } catch (IOException ignored) {
+                    }
+                    Socket s = q.poll(k < 2 ? 1000L : 3000L, java.util.concurrent.TimeUnit.MILLISECONDS);
+                    if (s != null) {
+                        System.out.println("[mcplus] World Sync: " + p.name + " connected back");
+                        return s;
+                    }
+                }
+            } catch (Exception e) {
+                // fall through
+            } finally {
+                this.calls.remove(token);
+                Socket late = q.poll();
+                if (late != null) {
+                    try {
+                        late.close();
+                    } catch (IOException ignored) {
+                    }
+                }
+            }
+            return null;
+        }
+
+        /** Another device asked us to connect to it: connect, name the call, then answer it as usual. */
+        private void callBack(InetAddress to, int port, String token) {
+            daemon("World Sync call back", () -> {
+                Socket s = new Socket();
+                try {
+                    s.connect(new InetSocketAddress(to, port), 4000);
+                    DataOutputStream o = out(s);
+                    this.hello(o, "BACK");
+                    o.writeUTF(token);
+                    o.flush();
+                    this.serve(s);
+                } catch (IOException e) {
+                    System.out.println("[mcplus] World Sync: couldn't connect back to " + to.getHostAddress() + " (" + e + ")");
+                    try {
+                        s.close();
+                    } catch (IOException ignored) {
+                    }
+                }
+            });
+        }
+
+        /** Connects to the device's best address, then its other addresses; the one that works is kept. */
+        private Socket connectDirect(Peer p) throws IOException {
+            if (this.testNoDirect) {
+                throw new java.net.NoRouteToHostException("No route to host (self-test)");
+            }
             List<InetAddress> tries = new ArrayList<InetAddress>();
             InetAddress best = p.addr;
             if (best != null) {
@@ -1173,7 +1265,7 @@ final class McplusWorldSync {
 
         /** Why a connection to a device failed, in plain words. */
         static String failText(Peer p, IOException e) {
-            if (e instanceof java.net.ConnectException || e instanceof java.net.SocketTimeoutException && e.getMessage() != null && e.getMessage().contains("connect")) {
+            if (e instanceof java.net.ConnectException || e instanceof java.net.NoRouteToHostException || e instanceof java.net.SocketTimeoutException && e.getMessage() != null && e.getMessage().contains("connect")) {
                 return "Couldn't reach " + p.name + ": check the Wi-Fi and its firewall.";
             }
             return "The connection was lost (" + e.getMessage() + ").";
@@ -1253,6 +1345,7 @@ final class McplusWorldSync {
         }
 
         private void serve(Socket s) {
+            boolean handedOn = false;
             try {
                 s.setSoTimeout(30000);
                 DataInputStream i = in(s);
@@ -1266,7 +1359,11 @@ final class McplusWorldSync {
                 if (from.length() > 40) {
                     from = from.substring(0, 40);
                 }
-                if (cmd.equals("CAPS")) {
+                if (cmd.equals("BACK")) {
+                    // a connection we asked for: the waiting transfer uses it
+                    java.util.concurrent.BlockingQueue<Socket> q = this.calls.get(i.readUTF());
+                    handedOn = q != null && q.offer(s);
+                } else if (cmd.equals("CAPS")) {
                     o.writeInt(1);
                     o.flush();
                 } else if (cmd.equals("DROP")) {
@@ -1291,7 +1388,7 @@ final class McplusWorldSync {
                 // dropped connection or nonsense: nothing to do
             } finally {
                 try {
-                    s.close();
+                    if (!handedOn) s.close();
                 } catch (IOException ignored) {
                 }
             }

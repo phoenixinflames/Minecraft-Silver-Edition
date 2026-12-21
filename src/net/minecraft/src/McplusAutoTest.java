@@ -79,6 +79,7 @@ public final class McplusAutoTest {
     private static final boolean SPECTATOR = flag("mcplus.autotest.spectator");
     private static final boolean ORES = flag("mcplus.autotest.ores");
     private static final boolean PLACE = flag("mcplus.autotest.place");
+    private static final boolean DROP = flag("mcplus.autotest.drop");
     private static boolean isoWent;
     private static final boolean FLOW = flag("mcplus.autotest.flow");
     private static final boolean TYPECHANGE = flag("mcplus.autotest.typechange");
@@ -1196,6 +1197,8 @@ public final class McplusAutoTest {
                         next(1396);
                     } else if (elapsed() > 3000 && SPECTATOR) {
                         next(1395);
+                    } else if (elapsed() > 3000 && DROP) {
+                        next(1391);
                     } else if (elapsed() > 3000 && PLACE) {
                         next(1390);
                     } else if (elapsed() > 3000 && GALLERY) {
@@ -2191,6 +2194,11 @@ public final class McplusAutoTest {
                     break;
                 case 1390:
                     if (McplusPlaceTest.tick(mc)) {
+                        next(5);
+                    }
+                    break;
+                case 1391:
+                    if (McplusDropTest.tick(mc)) {
                         next(5);
                     }
                     break;

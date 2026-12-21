@@ -1,0 +1,13 @@
+--- a/src/net/minecraft/src/EntityThrowable.java
++++ b/src/net/minecraft/src/EntityThrowable.java
+@@ -35,9 +35,8 @@
+         this.thrower = var2;
+         this.setSize(0.25F, 0.25F);
+         this.setLocationAndAngles(var2.posX, var2.posY + var2.getEyeHeight(), var2.posZ, var2.rotationYaw, var2.rotationPitch);
+-        this.posX = this.posX - MathHelper.cos(this.rotationYaw / 180.0F * (float) Math.PI) * 0.16F;
++        // mcplus: no sideways offset to the right hand, like modern versions
+         this.posY -= 0.1F;
+-        this.posZ = this.posZ - MathHelper.sin(this.rotationYaw / 180.0F * (float) Math.PI) * 0.16F;
+         this.setPosition(this.posX, this.posY, this.posZ);
+         this.yOffset = 0.0F;
+         float var3 = 0.4F;
