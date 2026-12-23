@@ -200,13 +200,13 @@ public final class McplusController {
                     if (McplusOptions.controller && pad == null && !fake && shouldScan()) {
                         scan();
                     }
-                    Thread.sleep(pad == null ? 3000L : 1000L);
+                    rest(pad == null ? 3000L : 1000L);
                 } catch (InterruptedException e) {
                     return;
                 } catch (Throwable e) {
                     System.out.println("[mcplus] controller scan failed: " + e);
                     try {
-                        Thread.sleep(30000L);
+                        rest(30000L);
                     } catch (InterruptedException e2) {
                         return;
                     }
@@ -215,6 +215,31 @@ public final class McplusController {
         }, "Controller scan");
         t.setDaemon(true);
         t.start();
+    }
+
+    private static Method pump;
+
+    /**
+     * Sleeps, answering Windows' messages meanwhile. JInput makes a hidden window on this thread, kept while a pad is
+     * connected; left unanswered, any program that sends a message to every window froze until Windows gave up on ours.
+     */
+    private static void rest(long ms) throws InterruptedException {
+        long end = System.nanoTime() + ms * 1000000L;
+        do {
+            if (Util.getOSType() == EnumOS.WINDOWS) {
+                try {
+                    if (pump == null) {
+                        pump = Class.forName("org.lwjgl.opengl.WindowsDisplay").getDeclaredMethod("nUpdate"); // handles the calling thread's messages
+                        pump.setAccessible(true);
+                    }
+                    pump.invoke(null);
+                } catch (Exception e) {
+                    Thread.sleep(ms);
+                    return;
+                }
+            }
+            Thread.sleep(50L);
+        } while (System.nanoTime() < end);
     }
 
     /** Raw input's list of game controllers when last looked (null: not looked yet). */

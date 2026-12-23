@@ -1,6 +1,6 @@
 --- a/src/net/minecraft/src/TextureMap.java
 +++ b/src/net/minecraft/src/TextureMap.java
-@@ -39,8 +39,12 @@
+@@ -39,16 +39,24 @@
      public void loadTextureAtlas(ResourceManager var1) {
          int var2 = Minecraft.getGLMaximumTextureSize();
          Stitcher var3 = new Stitcher(var2, var2, true);
@@ -12,8 +12,10 @@
 +        }
  
          for (Entry var5 : (Iterable<Entry>)this.mapRegisteredSprites.entrySet()) {
++            Minecraft.mcplusAnswer(); // mcplus
              ResourceLocation var6 = new ResourceLocation((String)var5.getKey());
-@@ -49,6 +53,9 @@
+             TextureAtlasSprite var7 = (TextureAtlasSprite)var5.getValue();
+             ResourceLocation var8 = new ResourceLocation(var6.getResourceDomain(), String.format("%s/%s%s", this.basePath, var6.getResourcePath(), ".png"));
  
              try {
                  var7.loadSprite(var1.getResource(var8));
@@ -23,7 +25,7 @@
              } catch (RuntimeException var13) {
                  Minecraft.getMinecraft().getLogAgent().logSevere(String.format("Unable to parse animation metadata from %s: %s", var8, var13.getMessage()));
                  continue;
-@@ -60,7 +67,13 @@
+@@ -60,7 +68,13 @@
              var3.addSprite(var7);
          }
  
@@ -37,7 +39,7 @@
  
          try {
              var3.doStitch();
-@@ -69,6 +82,10 @@
+@@ -69,17 +83,26 @@
          }
  
          TextureUtil.allocateTexture(this.getGlTextureId(), var3.getCurrentWidth(), var3.getCurrentHeight());
@@ -48,7 +50,9 @@
          HashMap var15 = Maps.newHashMap(this.mapRegisteredSprites);
  
          for (TextureAtlasSprite var18 : (Iterable<TextureAtlasSprite>)var3.getStichSlots()) {
-@@ -77,9 +94,13 @@
++            Minecraft.mcplusAnswer(); // mcplus
+             String var20 = var18.getIconName();
+             var15.remove(var20);
              this.mapUploadedSprites.put(var20, var18);
  
              try {
@@ -65,7 +69,7 @@
              } catch (Throwable var11) {
                  CrashReport var9 = CrashReport.makeCrashReport(var11, "Stitching texture atlas");
                  CrashReportCategory var10 = var9.makeCategory("Texture being stitched together");
-@@ -98,6 +119,10 @@
+@@ -98,6 +121,10 @@
          for (TextureAtlasSprite var19 : (Iterable<TextureAtlasSprite>)var15.values()) {
              var19.copyFrom(this.missingImage);
          }
@@ -76,7 +80,7 @@
      }
  
      private void registerIcons() {
-@@ -131,9 +156,17 @@
+@@ -131,9 +158,17 @@
  
      public void updateAnimations() {
          TextureUtil.bindTexture(this.getGlTextureId());

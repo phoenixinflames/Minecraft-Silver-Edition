@@ -243,8 +243,12 @@ final class McplusSyncTest {
             check.accept("send a world: " + (t.ok && diff == null && ha.offers == 1 && !new File(ha.saves(), "Alpha/session.lock").exists()
                 ? String.format("PASS (%s in %.2f s; \"%s\")", McplusWorldSync.sizeText(t.done), secs, t.message) : "FAIL " + t.message + " " + diff));
 
+            check.accept("sent world marked at the sender only: " + (pa.name.equals(McplusWorldSync.sentTo(new File(hb.saves(), "Alpha")))
+                && McplusWorldSync.sentTo(new File(ha.saves(), "Alpha")) == null ? "PASS" : "FAIL"));
+
             // a newer copy there: found by the check, then sent; the old copy goes to backups
             makeWorld(new File(hb.saves(), "Alpha"), "Alpha World", 1L, now + 600000L, 7, 3000, 600, 1000, 20, 5);
+            check.accept("mark gone once saved again: " + (McplusWorldSync.sentTo(new File(hb.saves(), "Alpha")) == null ? "PASS" : "FAIL"));
             List<McplusWorldSync.World> newer = McplusWorldSync.newerThere(McplusWorldSync.listWorlds(ha.saves(), ha), a.list(pb));
             check.accept("newer copy found: " + (newer.size() == 1 && newer.get(0).folder.equals("Alpha") ? "PASS" : "FAIL " + newer));
             byte[] oldRegion = read(new File(ha.saves(), "Alpha/region/r.0.0.mca"));
@@ -254,6 +258,8 @@ final class McplusSyncTest {
                 && Arrays.equals(oldRegion, read(new File(backs[0], "region/r.0.0.mca")));
             diff = compare(new File(hb.saves(), "Alpha"), new File(ha.saves(), "Alpha"));
             check.accept("get a newer copy, old one backed up: " + (t2.ok && diff == null && backed ? "PASS (backup " + backs[0].getName() + ")" : "FAIL " + t2.message + " " + diff + " backed " + backed));
+            check.accept("fetched world marked at the other end, not here: " + (McplusWorldSync.sentTo(new File(hb.saves(), "Alpha")) != null
+                && McplusWorldSync.sentTo(new File(ha.saves(), "Alpha")) == null ? "PASS" : "FAIL"));
             newer = McplusWorldSync.newerThere(McplusWorldSync.listWorlds(ha.saves(), ha), a.list(pb));
             check.accept("no longer newer after getting it: " + (newer.isEmpty() ? "PASS" : "FAIL " + newer));
 

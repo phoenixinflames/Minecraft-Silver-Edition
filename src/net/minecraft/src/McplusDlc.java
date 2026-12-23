@@ -50,12 +50,21 @@ final class McplusDlc {
             this.file = file;
             this.needs = needs;
         }
+
+        /** Names its files in the cache (Silver Days shares Golden Days' slug). */
+        String key() {
+            return this == SILVER_DAYS ? "silver-days" : this.slug;
+        }
     }
 
     private static final String GITHUB = "https://raw.githubusercontent.com/PoeticRainbow/golden-days/master/";
     static final List<Entry> ENTRIES = new ArrayList<Entry>();
     private static final Entry GOLDEN_DAYS = add(new Entry("Golden Days", "PoeticRainbow",
         "Beta textures", "golden-days", "Golden Days.zip", null, GITHUB + "golden-days-base/pack.png"));
+    /** The game's own icon, for Silver Days. */
+    private static final String SILVER_ICON = "/mcplus/icon_128.png";
+    private static final Entry SILVER_DAYS = add(new Entry("Silver Days", "PoeticRainbow", "Lighter Golden Days",
+        "golden-days", "Silver Days.zip", null, null));
     static {
         add(new Entry("Golden Days Alpha", "PoeticRainbow", "Alpha textures",
             "golden-days-alpha", "Golden Days Alpha.zip", GOLDEN_DAYS, GITHUB + "golden-days-alpha/pack.png"));
@@ -121,7 +130,7 @@ final class McplusDlc {
     }
 
     private static File verFile(Minecraft mc, Entry e) {
-        return new File(mc.mcDataDir, "mcplus-cache/dlc/" + e.slug + ".ver");
+        return new File(mc.mcDataDir, "mcplus-cache/dlc/" + e.key() + ".ver");
     }
 
     /**
@@ -143,6 +152,66 @@ final class McplusDlc {
         }
     }
 
+    /** Golden Days' files (under assets/minecraft/) Silver Days leaves to 1.6.4: End, chests, redstone lamp, some sounds. */
+    private static final java.util.regex.Pattern SILVER_FILES = java.util.regex.Pattern.compile(
+        "textures/(blocks/(end|redstone_lamp|dragon_egg)|items/ender_|environment/end_|entity/(chest/|end)).*"
+        + "|sounds/(random/(chest|door|bow|explode|orb|levelup|pop)|goldendays/chest).*");
+    private static final java.util.regex.Pattern SILVER_SOUNDS = java.util.regex.Pattern.compile(
+        "random\\.(chest|door|bow|explode|orb|levelup|pop).*");
+
+    /** Turns a pack made from Golden Days into Silver Days: without the parts named above and its XP bar, with our icon. */
+    private static void silver(File gold, File to) throws Exception {
+        try (java.util.zip.ZipFile in = new java.util.zip.ZipFile(gold);
+            java.util.zip.ZipOutputStream out = new java.util.zip.ZipOutputStream(new FileOutputStream(to))) {
+            for (java.util.zip.ZipEntry e : java.util.Collections.list(in.entries())) {
+                String name = e.getName();
+                String bare = name.startsWith("assets/minecraft/") ? name.substring(17) : name;
+                if (e.isDirectory() || SILVER_FILES.matcher(bare).matches()) {
+                    continue;
+                }
+                byte[] b = org.apache.commons.io.IOUtils.toByteArray(in.getInputStream(e));
+                if (bare.equals("sounds.json")) {
+                    JsonObject sounds = new JsonObject();
+                    for (java.util.Map.Entry<String, com.google.gson.JsonElement> s : new JsonParser().parse(new String(b, "UTF-8")).getAsJsonObject().entrySet()) {
+                        if (!SILVER_SOUNDS.matcher(s.getKey()).matches()) {
+                            sounds.add(s.getKey(), s.getValue());
+                        }
+                    }
+                    b = sounds.toString().getBytes("UTF-8");
+                } else if (bare.equals("textures/gui/icons.png")) {
+                    b = plainXpBar(b);
+                } else if (name.equals("pack.png")) {
+                    b = org.apache.commons.io.IOUtils.toByteArray(McplusDlc.class.getResourceAsStream(SILVER_ICON));
+                } else if (name.equals("pack.mcmeta")) {
+                    b = "{\"pack\":{\"pack_format\":1,\"description\":\"Made from Golden Days by PoeticRainbow\"}}".getBytes("UTF-8");
+                }
+                out.putNextEntry(new java.util.zip.ZipEntry(name));
+                out.write(b);
+                out.closeEntry();
+            }
+        }
+    }
+
+    /** The pack's icons.png with 1.6.4's XP bar (rows 64 to 73 of 256) in it. */
+    private static byte[] plainXpBar(byte[] png) throws Exception {
+        java.awt.image.BufferedImage pack = javax.imageio.ImageIO.read(new java.io.ByteArrayInputStream(png));
+        java.awt.image.BufferedImage plain;
+        try (InputStream in = McplusDlc.class.getResourceAsStream("/assets/minecraft/textures/gui/icons.png")) {
+            plain = javax.imageio.ImageIO.read(in);
+        }
+        int w = pack.getWidth(), h = pack.getHeight();
+        java.awt.image.BufferedImage im = new java.awt.image.BufferedImage(w, h, java.awt.image.BufferedImage.TYPE_INT_ARGB);
+        for (int y = 0; y < h; y++) {
+            for (int x = 0; x < w; x++) {
+                int px = x * 256 / w, py = y * 256 / h;
+                im.setRGB(x, y, py >= 64 && py < 74 && px < 182 ? plain.getRGB(px, py) : pack.getRGB(x, y));
+            }
+        }
+        java.io.ByteArrayOutputStream o = new java.io.ByteArrayOutputStream();
+        javax.imageio.ImageIO.write(im, "png", o);
+        return o.toByteArray();
+    }
+
     /** Built packs waiting to replace their old file (main thread). */
     private static final List<Entry> ready = new ArrayList<Entry>();
 
@@ -159,7 +228,8 @@ final class McplusDlc {
         File next = new File(out.getPath() + ".new");
         ResourcePackRepository repo = mc.getResourcePackRepository();
         for (Object o : repo.getRepositoryEntriesAll()) {
-            if (((ResourcePackRepositoryEntry) o).getResourcePackName().equals(e.file)) {
+            String name = ((ResourcePackRepositoryEntry) o).getResourcePackName();
+            if (name.equals(e.file)) {
                 ((ResourcePackRepositoryEntry) o).closeResourcePack(); // Windows won't replace an open file
             }
         }
@@ -212,7 +282,7 @@ final class McplusDlc {
 
     /** Where an entry's icon is kept once fetched. */
     static File iconFile(Minecraft mc, Entry e) {
-        return new File(mc.mcDataDir, "mcplus-cache/dlc/" + e.slug + ".png");
+        return new File(mc.mcDataDir, "mcplus-cache/dlc/" + e.key() + ".png");
     }
 
     private static volatile boolean iconsAsked;
@@ -231,7 +301,7 @@ final class McplusDlc {
                 }
                 f.getParentFile().mkdirs();
                 File part = new File(f.getPath() + ".part");
-                try (InputStream in = open(e.icon != null ? e.icon : modrinthIcon(e)); OutputStream out = new FileOutputStream(part)) {
+                try (InputStream in = e == SILVER_DAYS ? McplusDlc.class.getResourceAsStream(SILVER_ICON) : open(e.icon != null ? e.icon : modrinthIcon(e)); OutputStream out = new FileOutputStream(part)) {
                     byte[] b = new byte[16384];
                     for (int n; (n = in.read(b)) > 0;) {
                         out.write(b, 0, n);
@@ -334,7 +404,7 @@ final class McplusDlc {
         long size = file.get("size").getAsLong();
         File dir = new File(mc.mcDataDir, "mcplus-cache/dlc");
         dir.mkdirs();
-        File zip = new File(dir, e.slug + ".zip");
+        File zip = new File(dir, e.key() + ".zip");
         try {
             e.status = "Downloading...";
             try (InputStream in = open(url); OutputStream o = new FileOutputStream(zip)) {
@@ -357,7 +427,15 @@ final class McplusDlc {
             }
             e.percent = -1;
             e.status = "Making it work with this version...";
-            McplusModernPack.build(zip, out, e.title + " by " + e.author + ", made for 1.6.4", null, true);
+            File made = e == SILVER_DAYS ? new File(dir, "silver-days.part") : out;
+            McplusModernPack.build(zip, made, e.title + " by " + e.author + ", made for 1.6.4", null, true);
+            if (made != out) {
+                try {
+                    silver(made, out);
+                } finally {
+                    made.delete();
+                }
+            }
             System.out.println("[mcplus] DLC " + e.title + ": kept " + McplusModernPack.kept + ", other shape " + McplusModernPack.misshapen
                 + ", not there " + McplusModernPack.missing);
         } finally {

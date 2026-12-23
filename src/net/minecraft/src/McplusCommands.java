@@ -601,6 +601,12 @@ final class McplusCommands {
 
     // ---- /soundboard <sound> [volume] [pitch]: everyone hears it, wherever they are
 
+    /**
+     * Added to a soundboard sound's volume: our game then plays it centred (NetClientHandler.handleLevelSound). A vanilla
+     * game hears it at full volume from where it stood.
+     */
+    static final float CENTRED = 1000.0F;
+
     private static final String[] SOUNDS = {
         "ambient.cave.cave", "ambient.weather.thunder", "liquid.water", "liquid.splash", "mob.bat.idle", "mob.blaze.breathe",
         "mob.cat.meow", "mob.chicken.say", "mob.cow.say", "mob.creeper.say", "mob.enderdragon.growl", "mob.endermen.portal",
@@ -627,7 +633,7 @@ final class McplusCommands {
             float pitch = args.length > 2 ? (float) func_110661_a(s, args[2], 0.5, 2.0) : 1.0F;
             for (Object o : MinecraftServer.getServer().getConfigurationManager().playerEntityList) {
                 EntityPlayerMP p = (EntityPlayerMP) o;
-                p.playerNetServerHandler.sendPacketToPlayer(new Packet62LevelSound(args[0], p.posX, p.posY, p.posZ, volume, pitch));
+                p.playerNetServerHandler.sendPacketToPlayer(new Packet62LevelSound(args[0], p.posX, p.posY, p.posZ, CENTRED + volume, pitch));
             }
             notifyAdmins(s, "Played %s", args[0]);
         }

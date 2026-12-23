@@ -136,20 +136,43 @@
              } else if (var1.id == 7) {
                  GuiCreateWorld var5 = new GuiCreateWorld(this);
                  ISaveHandler var6 = this.mc.getSaveLoader().getSaveLoader(this.getSaveFileName(this.selectedWorld), false);
-@@ -126,6 +214,12 @@
-                 var3 = "World" + var1;
-             }
+@@ -112,7 +200,22 @@
+         }
+     }
  
++    /** mcplus: "Play Anyway" was answered for a world that was sent to another device. */
++    private boolean mcplusPlaySent;
++
+     public void selectWorld(int var1) {
++        String sent = McplusWorldSync.sentTo(new java.io.File(this.mc.mcDataDir, "saves/" + this.getSaveFileName(var1)));
++        if (sent != null && !this.mcplusPlaySent) {
++            this.mc.displayGuiScreen(new GuiMcplusSyncAsk(this, "World Sync", new String[] {
++                "You sent \"" + this.getSaveName(var1) + "\" to " + sent + " and haven't played it here since.", "",
++                "What you did there isn't in this copy until you send it back."}, "Play Anyway", "Cancel", yes -> {
++                    if (yes) {
++                        this.mcplusPlaySent = true;
++                        this.selectWorld(var1);
++                    }
++                }));
++            return;
++        }
+         this.mc.displayGuiScreen(null);
+         if (!this.selected) {
+             this.selected = true;
+@@ -124,6 +227,12 @@
+             String var3 = this.getSaveName(var1);
+             if (var3 == null) {
+                 var3 = "World" + var1;
++            }
++
 +            if (McplusSyncUi.arriving(var2)) {
 +                this.selected = false; // mcplus: World Sync is putting a new copy of it in place right now
 +                this.mc.displayGuiScreen(this);
 +                return;
-+            }
-+
+             }
+ 
              if (this.mc.getSaveLoader().canLoadWorld(var2)) {
-                 this.mc.launchIntegratedServer(var2, var3, null);
-                 this.mc.statFileWriter.readStat(StatList.loadWorldStat, 1);
-@@ -155,8 +249,11 @@
+@@ -155,8 +264,11 @@
  
      @Override
      public void drawScreen(int var1, int var2, float var3) {

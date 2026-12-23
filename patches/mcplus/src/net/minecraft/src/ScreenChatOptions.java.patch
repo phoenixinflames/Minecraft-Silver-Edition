@@ -46,8 +46,8 @@
 +                "comes back for a few seconds when you gain experience."),
 +            McplusOption.cycle("Host World Service", mcplus.e4mc.E4mc.SERVICE_NAMES,
 +                () -> Math.max(0, Math.min(3, McplusOptions.hostService)), v -> McplusOptions.hostService = v, null,
-+                "Which free service gives your world an online address", "when you press Host World. Auto tries e4mc and",
-+                "Cloudflare and uses the first that works. If friends", "can't join, try another one and host again."),
++                "Which free service gives your world an online address", "when you press Host World. Auto uses e4mc, and",
++                "Cloudflare if that doesn't work. If friends can't join,", "try another one and host again."),
 +            McplusOption.toggle("Speech Bubbles", () -> McplusOptions.speechBubbles, v -> McplusOptions.speechBubbles = v, null,
 +                "Shows what players say in a bubble over their head,", "in worlds hosted by this game."),
 +            McplusOption.slider("My Chat Sound", () -> sound() / (float) (McplusBubbles.SOUNDS.length - 1),
@@ -167,7 +167,7 @@
 +    private static void previewSound(float volume) {
 +        String s = McplusBubbles.SOUNDS[sound()];
 +        if (s != null && volume > 0.0F) {
-+            Minecraft.getMinecraft().sndManager.playSoundFX(s, volume * 0.85F, 1.0F); // as heard in game
++            Minecraft.getMinecraft().sndManager.mcplusCentred(s, volume, 1.0F, 1.0F); // as heard in game
          }
      }
 -

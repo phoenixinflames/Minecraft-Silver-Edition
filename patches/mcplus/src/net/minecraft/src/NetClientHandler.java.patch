@@ -214,7 +214,14 @@
          } else if (var3 == 3) {
              this.mc.playerController.setGameType(EnumGameType.getByID(var4));
          } else if (var3 == 4) {
-@@ -1104,8 +1175,44 @@
+@@ -1101,11 +1172,51 @@
+ 
+     @Override
+     public void handleLevelSound(Packet62LevelSound var1) {
++        if (var1.getVolume() >= McplusCommands.CENTRED) { // mcplus: /soundboard
++            this.mc.sndManager.mcplusCentred(var1.getSoundName(), var1.getVolume() - McplusCommands.CENTRED, var1.getPitch(), 1.0F);
++            return;
++        }
          this.mc.theWorld.playSound(var1.getEffectX(), var1.getEffectY(), var1.getEffectZ(), var1.getSoundName(), var1.getVolume(), var1.getPitch(), false);
      }
  

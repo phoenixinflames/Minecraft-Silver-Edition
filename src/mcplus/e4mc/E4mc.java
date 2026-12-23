@@ -152,17 +152,45 @@ public final class E4mc {
     private static int retry;
     private static int epoch;
 
+    /** Auto's first choice (e4mc) while Cloudflare waits its turn. */
+    private static HostSession preferred;
+
+    /** e4mc failed, or has no address after 10 s: Cloudflare joins in, and the first with an address wins. */
+    private static synchronized void fallBack(HostSession from) {
+        if (preferred != from) {
+            return;
+        }
+        preferred = null;
+        if (session == null) {
+            start(new Cloudflared.HostTunnel());
+        }
+    }
+
     private static synchronized void open(int port) {
         stop();
         failReason = null;
         int svc = net.minecraft.src.McplusOptions.hostService; // Multiplayer Settings > Host World Service
-        if (svc == SERVICE_AUTO || svc == SERVICE_E4MC) {
-            start(new QuiclimeSession(MAIN_BROKER));
-        }
         if (svc == SERVICE_E4MC_RETRO) {
             start(new QuiclimeSession(config.brokerUrl));
         }
-        if (svc == SERVICE_AUTO || svc == SERVICE_CLOUDFLARE) {
+        if (svc == SERVICE_AUTO || svc == SERVICE_E4MC) {
+            HostSession main = new QuiclimeSession(MAIN_BROKER);
+            if (svc == SERVICE_AUTO) {
+                preferred = main;
+                Thread t = new Thread(() -> {
+                    try {
+                        Thread.sleep(10000L);
+                    } catch (InterruptedException e) {
+                        return;
+                    }
+                    fallBack(main);
+                }, "e4mc-fallback");
+                t.setDaemon(true);
+                t.start();
+            }
+            start(main);
+        }
+        if (svc == SERVICE_CLOUDFLARE) {
             start(new Cloudflared.HostTunnel());
         }
         if (!shutdownHookAdded) {
@@ -187,6 +215,7 @@ public final class E4mc {
         if (racing.remove(failed)) {
             log("backend " + failed.getClass().getSimpleName() + " failed");
             failed.stop();
+            fallBack(failed);
             if (!racing.isEmpty() || session != null) {
                 return; // another backend is still trying
             }
@@ -256,6 +285,7 @@ public final class E4mc {
     public static synchronized void stop() {
         epoch++;
         retry = 0;
+        preferred = null;
         for (HostSession other : racing) {
             other.stop();
         }

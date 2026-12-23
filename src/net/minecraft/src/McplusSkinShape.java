@@ -242,6 +242,9 @@ final class McplusSkinShape {
             this.shape = shape;
         }
 
+        /** Set while your own arm is drawn in first person: the skin's arm poses are for the whole figure. */
+        static boolean firstPerson;
+
         /** After the model's parts are made: LCE's parts left out and boxes added. */
         void finish() {
             ModelRenderer[] part = {this.bipedHead, this.bipedBody, this.bipedRightArm, this.bipedLeftArm, this.bipedRightLeg, this.bipedLeftLeg};
@@ -294,7 +297,7 @@ final class McplusSkinShape {
         public void setRotationAngles(float walk, float amount, float age, float yaw, float pitch, float scale, Entity e) {
             super.setRotationAngles(walk, amount, age, yaw, pitch, scale, e);
             int a = this.shape.anim;
-            if ((a & (STATIC_ARMS | ZOMBIE_ARMS | STATIC_LEGS | SYNCED_LEGS | SYNCED_ARMS | ARM_UP)) == 0) {
+            if (firstPerson || (a & (STATIC_ARMS | ZOMBIE_ARMS | STATIC_LEGS | SYNCED_LEGS | SYNCED_ARMS | ARM_UP)) == 0) {
                 return;
             }
             // the walk's share of the arms' swing, as ModelBiped put it in

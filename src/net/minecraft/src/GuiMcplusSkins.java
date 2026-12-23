@@ -682,6 +682,7 @@ public class GuiMcplusSkins extends GuiScreen {
 
     @Override
     public void drawScreen(int mx, int my, float partial) {
+        McplusUiSound.skinTick(this.mc);
         if (!lce() || this.mc.theWorld == null) {
             this.drawDefaultBackground(); // the console editions leave the world as it is behind this screen
         }

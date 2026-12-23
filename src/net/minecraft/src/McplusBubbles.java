@@ -22,8 +22,6 @@ final class McplusBubbles {
     static final String[] SOUND_NAMES = {"None", "Oof", "Pop", "Ding", "Click", "Meow", "Villager", "Oink"};
     static final String[] SOUNDS = {null, "random.classic_hurt", "random.pop", "random.orb", "random.click",
         "mob.cat.meow", "mob.villager.haggle", "mob.pig.say"};
-    /** How far away a speaker's sound is at its quietest. */
-    private static final double RANGE = 64.0;
     private static final int WRAP = 140;
     private static final double FADE_FROM = 16.0, SHOWN = 48.0;
 
@@ -84,10 +82,8 @@ final class McplusBubbles {
                 e = mc.thePlayer;
             }
             if (mc.theWorld != null && McplusOptions.hearChatSounds && McplusOptions.chatSoundVolume > 0.0F && sound > 0 && sound < SOUNDS.length) {
-                // not placed in the world: world sounds stop at 16 blocks, so a friend further off was never heard
-                double away = e == null || mc.renderViewEntity == null ? RANGE : Math.sqrt(mc.renderViewEntity.getDistanceSqToEntity(e));
-                float near = (float) Math.max(0.5, 1.0 - 0.5 * away / RANGE); // half as loud from 64 blocks on
-                mc.sndManager.playSoundFX(SOUNDS[sound], McplusOptions.chatSoundVolume * 0.85F * near, 1.0F);
+                // not placed in the world: as loud for everyone, wherever the speaker is
+                mc.sndManager.mcplusCentred(SOUNDS[sound], McplusOptions.chatSoundVolume, 1.0F, 1.0F);
             }
             if (e == null) {
                 return;

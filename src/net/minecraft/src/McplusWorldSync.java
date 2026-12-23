@@ -1,5 +1,6 @@
 package net.minecraft.src;
 
+import java.nio.file.Files;
 import java.io.BufferedInputStream;
 import java.io.BufferedOutputStream;
 import java.io.DataInputStream;
@@ -147,6 +148,8 @@ final class McplusWorldSync {
         volatile String message = "";
         /** Folder the world ended up in (incoming). */
         volatile String folder;
+        /** The folder being sent (outgoing): marked once it has arrived. */
+        volatile File from;
         /** Where the old copy went in backups (incoming, when one was replaced). */
         volatile String backup;
         volatile Socket socket;
@@ -158,6 +161,9 @@ final class McplusWorldSync {
         }
 
         void finish(boolean ok, String message) {
+            if (ok && this.from != null) {
+                markSent(this.from, this.device);
+            }
             this.ok = ok;
             this.message = message;
             this.finished = true;
@@ -363,9 +369,39 @@ final class McplusWorldSync {
             String rel = prefix.isEmpty() ? f.getName() : prefix + "/" + f.getName();
             if (f.isDirectory()) {
                 files(f, rel, out);
-            } else if (!rel.equals("session.lock")) {
+            } else if (!rel.equals("session.lock") && !rel.equals(SENT)) {
                 out.add(rel);
             }
+        }
+    }
+
+    /** In a world's folder once it has been sent: the world's last-played time then, and the device. Never sent along. */
+    private static final String SENT = "mcplus_sent.txt";
+
+    static void markSent(File dir, String device) {
+        World w = readWorld(dir);
+        if (w == null) {
+            return;
+        }
+        try {
+            Files.write(new File(dir, SENT).toPath(), (w.lastPlayed + "\n" + device).getBytes(StandardCharsets.UTF_8));
+        } catch (IOException e) {
+            e.printStackTrace(); // only the reminder is lost
+        }
+    }
+
+    /** The device this world was sent to, if it hasn't been saved here since; else null. */
+    static String sentTo(File dir) {
+        File f = new File(dir, SENT);
+        World w = f.isFile() ? readWorld(dir) : null;
+        if (w == null) {
+            return null;
+        }
+        try {
+            String[] s = new String(Files.readAllBytes(f.toPath()), StandardCharsets.UTF_8).split("\n", 2);
+            return s.length == 2 && s[0].equals(Long.toString(w.lastPlayed)) ? s[1] : null;
+        } catch (IOException e) {
+            return null;
         }
     }
 
@@ -1101,6 +1137,7 @@ final class McplusWorldSync {
             }
             File dir = new File(this.host.saves(), folder);
             String token = this.id + "-" + Long.toHexString(System.nanoTime());
+            t.from = dir;
             this.keepTrying(p, t, () -> {
                 World w = readWorld(dir);
                 if (w == null) {
@@ -1221,6 +1258,7 @@ final class McplusWorldSync {
         /** push to a game from before transfers could carry on. */
         private void pushOld(Peer p, String folder, Transfer t) {
             File dir = new File(this.host.saves(), folder);
+            t.from = dir;
             World w = readWorld(dir);
             if (w == null) {
                 t.finish(false, "That world could not be read.");
@@ -1503,6 +1541,7 @@ final class McplusWorldSync {
                 List<String> fs = new ArrayList<String>();
                 w.size = filesAndSize(dir, fs);
                 Transfer t = part.t;
+                t.from = dir;
                 t.total = w.size;
                 t.done = 0L;
                 o.writeByte(1);
@@ -1591,6 +1630,7 @@ final class McplusWorldSync {
             o.writeBoolean(true);
             writeMeta(o, w);
             Transfer t = new Transfer(w.name, from, false);
+            t.from = dir;
             t.socket = s;
             t.total = w.size;
             this.host.started(t);

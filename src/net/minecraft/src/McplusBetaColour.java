@@ -184,6 +184,10 @@ final class McplusBetaColour {
             return type == McplusBiomeBlend.GRASS ? BiomeGenBase.forest.getBiomeGrassColor() : BiomeGenBase.forest.getBiomeFoliageColor();
         }
         float t = b.temperature, r = b.rainfall;
+        if (b == BiomeGenBase.extremeHills || b == BiomeGenBase.extremeHillsEdge) {
+            t = 0.7F; // their own cold, dry climate gave a dull grey-green: as green as between plains and forest
+            r = 0.6F;
+        }
         if (r < 0.1F && t > 1.0F) {
             return vanilla; // deserts: brown
         }

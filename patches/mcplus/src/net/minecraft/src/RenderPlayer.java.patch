@@ -100,7 +100,7 @@
              }
          }
  
-@@ -299,11 +324,19 @@
+@@ -299,11 +324,21 @@
      }
  
      public void renderFirstPersonArm(EntityPlayer var1) {
@@ -114,7 +114,9 @@
 +        if (McplusOptions.ridingHandFix) {
 +            this.modelBipedMain.isRiding = false;
 +        }
++        McplusSkinShape.Body.firstPerson = true; // mcplus: arms held out stuck across the view
          this.modelBipedMain.setRotationAngles(0.0F, 0.0F, 0.0F, 0.0F, 0.0F, 0.0625F, var1);
++        McplusSkinShape.Body.firstPerson = false;
          this.modelBipedMain.bipedRightArm.render(0.0625F);
 +        this.modelBipedMain.isRiding = mcplusRiding;
      }

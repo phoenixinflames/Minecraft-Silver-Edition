@@ -83,21 +83,25 @@ public final class McplusUiSound {
     }
 
     private static long lastSkin;
-    private static int skinStep;
+    private static int skinOwed;
 
-    /**
-     * One soft tick per skin passing in the skin selector: quieter, a little different in pitch each step (so fast
-     * scrolling reads as a smooth run, not one loud stack), and never more than one every 45 ms.
-     */
+    /** One tick for every skin passed in the skin selector. */
     static void skinScroll(Minecraft mc) {
+        skinOwed = Math.min(skinOwed + 1, 6); // no long tail after a hard spin
+        skinTick(mc);
+    }
+
+    /** Called every frame: several notches in one go are heard one after another, not as one loud one. */
+    static void skinTick(Minecraft mc) {
         long now = System.currentTimeMillis();
-        if (!active() || mc == null || mc.sndManager == null || now - lastSkin < 45) {
+        if (skinOwed == 0 || mc == null || mc.sndManager == null || now - lastSkin < 35) {
             return;
         }
-        float fast = now - lastSkin < 120 ? 0.7F : 1.0F;
+        skinOwed--;
         lastSkin = now;
-        float[] pitch = {0.94F, 1.0F, 1.07F, 1.13F, 1.04F};
-        mc.sndManager.playSoundFX("mcplus.scroll", 0.55F * fast, pitch[skinStep++ % pitch.length]);
+        if (active()) {
+            mc.sndManager.playSoundFX("mcplus.scroll", 0.55F, 1.0F);
+        }
     }
 
     /** Switching a tab: the console move sound, or vanilla's click with Java sounds. */

@@ -1,0 +1,10 @@
+--- a/src/net/minecraft/src/SimpleReloadableResourceManager.java
++++ b/src/net/minecraft/src/SimpleReloadableResourceManager.java
+@@ -87,6 +87,7 @@
+     private void notifyReloadListeners() {
+         for (ResourceManagerReloadListener var2 : (Iterable<ResourceManagerReloadListener>)this.reloadListeners) {
+             var2.onResourceManagerReload(this);
++            Minecraft.mcplusAnswer(); // mcplus
+         }
+     }
+ }

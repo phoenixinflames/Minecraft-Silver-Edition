@@ -71,7 +71,7 @@ Launcher gets Minecraft for your signed-in account and the game patches it in me
   changing an existing world's type, with new land blending into the old.
 - **Change Skin:** the console's skin selector, with Legacy Console skin packs and your own.
 - **Texture packs:** Modern Textures (newer Minecraft textures) built in, and Downloadable Content on the title screen
-  that fetches Golden Days, Golden Days Alpha and console-style packs and converts them for 1.6.4 on your computer.
+  that fetches Golden Days, Silver Days, Golden Days Alpha and console-style packs and converts them for 1.6.4 on your computer.
   Newer packs put straight in the resource pack folder work too.
 - **Isometric screenshots:** a camera mode from the pause menu (or the I key) that shows your world from above in
   isometric or top-down view, for screenshots up to 4 times your screen size. Rotate in 45° steps or freely, zoom,
@@ -276,7 +276,7 @@ by me in Photoshop.
 - Online LAN is ported from [e4mc Retro](https://github.com/xhyrom/e4mc-retro) (Apache 2.0), itself based on e4mc
   by Skye (MIT), and uses e4mc Retro's relays.
 - The Alpha 1.1.2 and Beta 1.7.3 world types follow [Moderner Beta](https://github.com/Nostalgica-Reverie/moderner-beta) by BlueStaggo and B3spectacled (MIT): see `licenses/moderner-beta.txt`.
-- Golden Days and Golden Days Alpha are by PoeticRainbow and are not included: the game downloads them from Modrinth
+- Golden Days and Golden Days Alpha (and Silver Days, made from Golden Days) are by PoeticRainbow and are not included: the game downloads them from Modrinth
   when you ask for them in Downloadable Content.
 - Smooth single player follows the ideas of [Smooth Singleplayer](https://github.com/MehVahdJukaar/smooth_singleplayer)
   by MehVahdJukaar (for modern versions; no code taken), and the desync work is inspired by TheMasterCaver's World.

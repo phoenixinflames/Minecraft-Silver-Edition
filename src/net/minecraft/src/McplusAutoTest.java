@@ -117,6 +117,9 @@ public final class McplusAutoTest {
     private static final boolean SKIN = flag("mcplus.autotest.skin3d");
     private static int skinStep;
     private static final boolean HORSE = flag("mcplus.autotest.horse");
+    /** The paperdoll on each mount (pictures), and one step sound on landing. */
+    private static final boolean DOLL = flag("mcplus.autotest.doll");
+    private static int dollStep;
     /** Glass far away, name tags and bubbles of a second player, round fog, the bed view, HUD over chat, Nether fog. */
     private static final boolean VIS = flag("mcplus.autotest.vis");
     /** A long tunnel whose middle is first reached through a dead-end pocket: its far end must still be drawn. Edit World too. */
@@ -324,6 +327,71 @@ public final class McplusAutoTest {
     private static long cullFpsSum;
     private static int cullFpsN;
     private static int cullRendered;
+    private static volatile String silverTest;
+
+    /** What Silver Days must and mustn't have. */
+    private static String silverCheck(java.io.File f) throws Exception {
+        try (java.util.zip.ZipFile z = new java.util.zip.ZipFile(f)) {
+            String a = "assets/minecraft/";
+            byte[] icon = org.apache.commons.io.IOUtils.toByteArray(z.getInputStream(z.getEntry("pack.png")));
+            byte[] ours = org.apache.commons.io.IOUtils.toByteArray(McplusAutoTest.class.getResourceAsStream("/mcplus/icon_128.png"));
+            String sounds = new String(org.apache.commons.io.IOUtils.toByteArray(z.getInputStream(z.getEntry(a + "sounds.json"))), "UTF-8");
+            boolean ok = z.getEntry(a + "textures/blocks/cobblestone.png") != null && z.getEntry(a + "sounds/step/grass1.ogg") != null
+                && z.getEntry(a + "textures/entity/chest/normal.png") == null && z.getEntry(a + "textures/blocks/end_stone.png") == null
+                && z.getEntry(a + "textures/blocks/redstone_lamp_on.png") == null && z.getEntry(a + "sounds/random/explode1.ogg") == null
+                && z.getEntry(a + "sounds/random/bow.ogg") == null && !sounds.contains("random.orb")
+                && !sounds.contains("random.chest") && !sounds.contains("random.door") && java.util.Arrays.equals(icon, ours);
+            return (ok ? "PASS " : "FAIL ") + z.size() + " files";
+        }
+    }
+
+    /** Sprint-jumps a stand-in along flat ground and counts step sounds: one as it lands and none within 4 moves of that. */
+    private static void dollSteps(Minecraft mc) {
+        final int[] n = new int[1];
+        World w = mc.theWorld;
+        int x = MathHelper.floor_double(mc.thePlayer.posX), z = MathHelper.floor_double(mc.thePlayer.posZ);
+        for (int i = -1; i < 60; i++) {
+            for (int k = -1; k < 2; k++) {
+                w.setBlock(x + i, 200, z + k, Block.stone.blockID, 0, 0);
+            }
+        }
+        EntityOtherPlayerMP p = new EntityOtherPlayerMP(w, "steps") {
+            @Override
+            protected void playStepSound(int a, int b, int c, int d) {
+                n[0]++;
+            }
+        };
+        p.noClip = false;
+        p.setPosition(x + 0.5, 201 + p.yOffset, z + 0.5);
+        double vy = 0;
+        int landed = 0, onLanding = 0, running = 0, near = 0, since = 99;
+        for (int t = 0; t < 130; t++) {
+            boolean was = p.onGround;
+            if (t >= 40 && was) {
+                vy = 0.42; // jumping from here on
+            }
+            int before = n[0];
+            p.moveEntity(0.28, vy, 0);
+            if (t < 40) {
+                running += n[0] - before;
+            } else if (!was && p.onGround) {
+                landed++;
+                onLanding += n[0] - before;
+                near += since < 4 ? 1 : 0;
+                since = 0;
+            } else {
+                near += n[0] > before && since < 4 ? 1 : 0;
+                since = n[0] > before ? 0 : since + 1;
+            }
+            vy = ((p.onGround ? 0 : vy) - 0.08) * 0.98;
+        }
+        for (int i = -1; i < 60; i++) {
+            for (int k = -1; k < 2; k++) {
+                w.setBlock(x + i, 200, z + k, 0, 0, 0);
+            }
+        }
+        line("step sounds: " + running + " running, " + landed + " landings with " + onLanding + ", too close together " + near + " " + (running >= 4 && landed >= 4 && onLanding == landed && near == 0 ? "PASS" : "FAIL"));
+    }
     private static int[] border;
     private static volatile int lightErrors = -2;
     /** Set by the self-test; Minecraft saves a screenshot of the next frame. */
@@ -1127,6 +1195,10 @@ public final class McplusAutoTest {
                     } else if (elapsed() > 3000 && SKIN) {
                         skinStep = 0;
                         next(1210);
+                    } else if (elapsed() > 3000 && DOLL) {
+                        dollStep = 0;
+                        dollSteps(mc);
+                        next(1225);
                     } else if (elapsed() > 3000 && HORSE) {
                         horseStep = 0;
                         next(1220);
@@ -1276,7 +1348,21 @@ public final class McplusAutoTest {
                                 }
                                 try { Thread.sleep(3000); } catch (InterruptedException e) { break; }
                             } while (System.currentTimeMillis() < until);
-                            pingResult = res + " after " + tries + " attempt(s)";
+                            String after = " after " + tries + " attempt(s)";
+                            if (res.startsWith("OK")) {
+                                String addr = mcplus.e4mc.Cloudflared.rewriteAddress(domain);
+                                int colon = addr.lastIndexOf(':');
+                                long[] ms = new long[9];
+                                for (int i = 0; i < ms.length; i++) {
+                                    long t0 = System.nanoTime();
+                                    String again = colon > 0 ? legacyPing(addr.substring(0, colon), Integer.parseInt(addr.substring(colon + 1)))
+                                        : legacyPing(addr, 25565);
+                                    ms[i] = again.startsWith("OK") ? (System.nanoTime() - t0) / 1000000L : 99999L;
+                                }
+                                java.util.Arrays.sort(ms);
+                                after += ", round trip " + ms[4] + " ms (median of 9, best " + ms[0] + ")";
+                            }
+                            pingResult = res + after;
                         }, "autotest-ping");
                         t.setDaemon(true);
                         t.start();
@@ -2357,6 +2443,8 @@ public final class McplusAutoTest {
                     dlcResult = null;
                     Thread th = new Thread(() -> {
                         try {
+                            McplusDlc.fetch(mc, McplusDlc.ENTRIES.get(1), dlcTest); // Silver Days, which is Golden Days with less
+                            silverTest = silverCheck(dlcTest);
                             McplusDlc.fetch(mc, McplusDlc.ENTRIES.get(0), dlcTest);
                             dlcResult = "ok";
                         } catch (Exception ex) {
@@ -2385,6 +2473,7 @@ public final class McplusAutoTest {
                     }
                     if (dlcResult != null && dlcDown == 34 && elapsed() > dlcAt + 500 || elapsed() > 180000) {
                         McplusController.fake = false;
+                        line("dlc silver days: " + silverTest);
                         line("dlc build: " + ("ok".equals(dlcResult) ? "PASS" : "FAIL " + dlcResult));
                         int oggs = 0;
                         String sounds = "";
@@ -4511,6 +4600,35 @@ public final class McplusAutoTest {
                     }
                     visStep++;
                     phaseStart = System.currentTimeMillis();
+                    break;
+                }
+                case 1225: { // on a horse, pig, cart and boat, looking a little to the side
+                    if (dollStep >= 8) {
+                        mc.thePlayer.ridingEntity = null;
+                        write(mc);
+                        mc.shutdown();
+                        phase = 9;
+                        break;
+                    }
+                    if (dollStep % 2 == 0) {
+                        mc.displayGuiScreen(null);
+                        Entity m = dollStep == 0 ? new EntityHorse(mc.theWorld) : dollStep == 2 ? new EntityPig(mc.theWorld)
+                            : dollStep == 4 ? new EntityMinecartEmpty(mc.theWorld) : new EntityBoat(mc.theWorld);
+                        m.setLocationAndAngles(mc.thePlayer.posX, mc.thePlayer.posY, mc.thePlayer.posZ, 70.0F, 0.0F);
+                        if (m instanceof EntityLivingBase) {
+                            EntityLivingBase l = (EntityLivingBase) m;
+                            l.renderYawOffset = l.prevRenderYawOffset = l.rotationYawHead = l.prevRotationYawHead = 70.0F;
+                        }
+                        m.riddenByEntity = mc.thePlayer;
+                        mc.thePlayer.ridingEntity = m; // only for the picture: the server knows nothing of it
+                        mc.thePlayer.renderYawOffset = mc.thePlayer.prevRenderYawOffset = 70.0F;
+                        mc.thePlayer.rotationYaw = mc.thePlayer.prevRotationYaw = mc.thePlayer.rotationYawHead = mc.thePlayer.prevRotationYawHead = 90.0F;
+                        wantShot = true;
+                        phaseStart = System.currentTimeMillis();
+                        dollStep++;
+                    } else if (elapsed() > 700L) {
+                        dollStep++;
+                    }
                     break;
                 }
                 case 1220: {

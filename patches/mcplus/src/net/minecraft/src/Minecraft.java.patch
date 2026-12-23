@@ -102,7 +102,15 @@
          } catch (LWJGLException var4) {
              var4.printStackTrace();
  
-@@ -222,12 +249,15 @@
+@@ -214,6 +241,7 @@
+             Display.create();
+         }
+ 
++        mcplusMain = Thread.currentThread();
+         OpenGlHelper.initializeTextures();
+         this.guiAchievement = new GuiAchievement(this);
+         this.metadataSerializer_.registerMetadataSectionType(new TextureMetadataSectionSerializer(), TextureMetadataSection.class);
+@@ -222,16 +250,21 @@
          this.metadataSerializer_.registerMetadataSectionType(new PackMetadataSectionSerializer(), PackMetadataSection.class);
          this.metadataSerializer_.registerMetadataSectionType(new LanguageMetadataSectionSerializer(), LanguageMetadataSection.class);
          this.saveLoader = new AnvilSaveConverter(new File(this.mcDataDir, "saves"));
@@ -117,8 +125,33 @@
 +        this.mcResourceManager.registerReloadListener(new McplusPackTint()); // mcplus: grass/leaves a pack coloured already
          this.refreshResources();
          this.renderEngine = new TextureManager(this.mcResourceManager);
++        mcplusAnswer();
          this.mcResourceManager.registerReloadListener(this.renderEngine);
-@@ -273,16 +303,25 @@
+         this.sndManager = new SoundManager(this.mcResourceManager, this.gameSettings, this.fileAssets);
++        mcplusAnswer();
+         this.mcResourceManager.registerReloadListener(this.sndManager);
+         this.loadScreen();
+         this.fontRenderer = new FontRenderer(this.gameSettings, new ResourceLocation("textures/font/ascii.png"), this.renderEngine, false);
+@@ -247,6 +280,7 @@
+         this.mcResourceManager.registerReloadListener(new FoliageColorReloadListener());
+         RenderManager.instance.itemRenderer = new ItemRenderer(this);
+         this.entityRenderer = new EntityRenderer(this);
++        mcplusAnswer();
+         this.statFileWriter = new StatFileWriter(this.session, this.mcDataDir);
+         AchievementList.openInventory.setStatStringFormatter(new StatStringFormatKeyInv(this));
+         this.mouseHelper = new MouseHelper();
+@@ -264,25 +298,35 @@
+         GL11.glMatrixMode(5888);
+         this.checkGLError("Startup");
+         this.renderGlobal = new RenderGlobal(this);
++        mcplusAnswer();
+         this.renderEngine.loadTextureMap(TextureMap.locationBlocksTexture, new TextureMap(0, "textures/blocks"));
+         this.renderEngine.loadTextureMap(TextureMap.locationItemsTexture, new TextureMap(1, "textures/items"));
+         GL11.glViewport(0, 0, this.displayWidth, this.displayHeight);
+         this.effectRenderer = new EffectRenderer(this.theWorld, this.renderEngine);
+         this.checkGLError("Post startup");
+         this.ingameGUI = new GuiIngame(this);
++        mcplusAnswer();
          if (this.serverName != null) {
              this.displayGuiScreen(new GuiConnecting(new GuiMainMenu(), this, this.serverName, this.serverPort));
          } else {
@@ -135,7 +168,6 @@
 +        } else if (McplusOptions.windowMode != 0) {
 +            this.mcplusSetWindowMode(McplusOptions.windowMode);
 +        }
-+        mcplusLoadResolutions(); // in the background, long before the Display page needs them
 +    }
 +
 +    /** mcplus: for the self-test: packs that are always on. */
@@ -148,7 +180,7 @@
          ArrayList var1 = Lists.newArrayList(this.defaultResourcePacks);
  
          for (ResourcePackRepositoryEntry var3 : (Iterable<ResourcePackRepositoryEntry>)this.mcResourcePackRepository.getRepositoryEntries()) {
-@@ -294,14 +333,26 @@
+@@ -294,14 +338,26 @@
          if (this.renderGlobal != null) {
              this.renderGlobal.loadRenderers();
          }
@@ -177,9 +209,22 @@
          int[] var3 = var2.getRGB(0, 0, var2.getWidth(), var2.getHeight(), null, 0, var2.getWidth());
          ByteBuffer var4 = ByteBuffer.allocate(4 * var3.length);
  
-@@ -345,37 +396,9 @@
+@@ -344,38 +400,22 @@
+         this.displayHeight = var2.getHeight();
      }
  
++    private static Thread mcplusMain;
++    private static long mcplusAnswered;
++
++    /** mcplus: called during long loading on the main thread: answers Windows, so programs messaging our window don't wait. */
++    static void mcplusAnswer() {
++        long now = System.nanoTime();
++        if (Thread.currentThread() == mcplusMain && now - mcplusAnswered > 30000000L && Display.isCreated()) {
++            mcplusAnswered = now;
++            Display.processMessages();
++        }
++    }
++
      private void loadScreen() throws LWJGLException {
 -        ScaledResolution var1 = new ScaledResolution(this.gameSettings, this.displayWidth, this.displayHeight);
 +        // mcplus: plain black while loading; the Mojang splash (GuiMcplusSplash) fades in once loaded
@@ -217,7 +262,7 @@
          Display.update();
      }
  
-@@ -396,6 +419,7 @@
+@@ -396,6 +436,7 @@
      }
  
      public void displayGuiScreen(GuiScreen var1) {
@@ -225,7 +270,7 @@
          if (this.currentScreen != null) {
              this.currentScreen.onGuiClosed();
          }
-@@ -420,6 +444,10 @@
+@@ -420,6 +461,10 @@
              int var4 = var2.getScaledHeight();
              var1.setWorldAndResolution(this, var3, var4);
              this.skipRenderWorld = false;
@@ -236,7 +281,7 @@
          } else {
              this.setIngameFocus();
          }
-@@ -436,6 +464,8 @@
+@@ -436,6 +481,8 @@
      }
  
      public void shutdownMinecraftApplet() {
@@ -245,7 +290,7 @@
          try {
              this.statFileWriter.syncStats();
              this.getLogAgent().logInfo("Stopping!");
-@@ -466,6 +496,7 @@
+@@ -466,6 +513,7 @@
  
          try {
              this.startGame();
@@ -253,7 +298,7 @@
          } catch (Throwable var11) {
              CrashReport var2 = CrashReport.makeCrashReport(var11, "Initializing game");
              var2.makeCategory("Initialization");
-@@ -490,6 +521,7 @@
+@@ -490,6 +538,7 @@
                          this.runGameLoop();
                      } catch (OutOfMemoryError var10) {
                          this.freeMemory();
@@ -261,7 +306,7 @@
                          this.displayGuiScreen(new GuiMemoryErrorScreen());
                          System.gc();
                      }
-@@ -498,15 +530,9 @@
+@@ -498,15 +547,9 @@
                  return;
              } catch (MinecraftError var12) {
              } catch (ReportedException var13) {
@@ -279,7 +324,7 @@
              }
          } finally {
              this.shutdownMinecraftApplet();
-@@ -514,6 +540,8 @@
+@@ -514,6 +557,8 @@
      }
  
      private void runGameLoop() {
@@ -288,7 +333,7 @@
          AxisAlignedBB.getAABBPool().cleanPool();
          if (this.theWorld != null) {
              this.theWorld.getWorldVec3Pool().clear();
-@@ -521,6 +549,7 @@
+@@ -521,6 +566,7 @@
  
          this.mcProfiler.startSection("root");
          if (Display.isCloseRequested()) {
@@ -296,7 +341,7 @@
              this.shutdown();
          }
  
-@@ -534,9 +563,16 @@
+@@ -534,9 +580,16 @@
  
          long var6 = System.nanoTime();
          this.mcProfiler.startSection("tick");
@@ -313,7 +358,7 @@
          }
  
          this.mcProfiler.endStartSection("preRenderErrors");
-@@ -553,8 +589,11 @@
+@@ -553,8 +606,11 @@
          this.mcProfiler.startSection("render");
          this.mcProfiler.startSection("display");
          GL11.glEnable(3553);
@@ -327,7 +372,7 @@
          }
  
          if (this.thePlayer != null && this.thePlayer.isEntityInsideOpaqueBlock()) {
-@@ -564,15 +603,23 @@
+@@ -564,15 +620,23 @@
          this.mcProfiler.endSection();
          if (!this.skipRenderWorld) {
              this.mcProfiler.endStartSection("gameRenderer");
@@ -354,7 +399,7 @@
  
          if (this.gameSettings.showDebugInfo && this.gameSettings.showDebugProfilerChart) {
              if (!this.mcProfiler.profilingEnabled) {
-@@ -586,14 +633,25 @@
+@@ -586,14 +650,25 @@
              this.prevFrameTime = System.nanoTime();
          }
  
@@ -384,7 +429,7 @@
          if (!this.fullscreen && Display.wasResized()) {
              this.displayWidth = Display.getWidth();
              this.displayHeight = Display.getHeight();
-@@ -632,13 +690,114 @@
+@@ -632,13 +707,114 @@
          }
  
          this.mcProfiler.endSection();
@@ -501,7 +546,7 @@
      }
  
      public void freeMemory() {
-@@ -665,7 +824,7 @@
+@@ -665,7 +841,7 @@
      }
  
      private void screenshotListener() {
@@ -510,7 +555,7 @@
              if (!this.isTakingScreenshot) {
                  this.isTakingScreenshot = true;
                  this.ingameGUI.getChatGUI().printChatMessage(ScreenShotHelper.saveScreenshot(this.mcDataDir, this.displayWidth, this.displayHeight));
-@@ -811,6 +970,69 @@
+@@ -811,6 +987,69 @@
          this.running = false;
      }
  
@@ -580,7 +625,7 @@
      public void setIngameFocus() {
          if (Display.isActive()) {
              if (!this.inGameHasFocus) {
-@@ -836,10 +1058,12 @@
+@@ -836,10 +1075,12 @@
              if (this.isSingleplayer() && !this.theIntegratedServer.getPublic()) {
                  this.sndManager.pauseAllSounds();
              }
@@ -593,7 +638,7 @@
          if (!var2) {
              this.leftClickCounter = 0;
          }
-@@ -861,6 +1085,12 @@
+@@ -861,6 +1102,12 @@
      }
  
      private void clickMouse(int var1) {
@@ -606,7 +651,7 @@
          if (var1 != 0 || this.leftClickCounter <= 0) {
              if (var1 == 0) {
                  this.thePlayer.swingItem();
-@@ -919,46 +1149,238 @@
+@@ -919,46 +1166,238 @@
          }
      }
  
@@ -881,7 +926,7 @@
          this.displayWidth = var1 <= 0 ? 1 : var1;
          this.displayHeight = var2 <= 0 ? 1 : var2;
          if (this.currentScreen != null) {
-@@ -969,7 +1391,17 @@
+@@ -969,7 +1408,17 @@
          }
      }
  
@@ -899,7 +944,7 @@
          if (this.rightClickDelayTimer > 0) {
              this.rightClickDelayTimer--;
          }
-@@ -986,6 +1418,8 @@
+@@ -986,6 +1435,8 @@
          this.mcProfiler.endStartSection("gameMode");
          if (!this.isGamePaused && this.theWorld != null) {
              this.playerController.updateController();
@@ -908,7 +953,7 @@
          }
  
          this.mcProfiler.endStartSection("textures");
-@@ -1096,7 +1530,7 @@
+@@ -1096,7 +1547,7 @@
                  }
  
                  if (Keyboard.getEventKeyState()) {
@@ -917,7 +962,7 @@
                          this.toggleFullscreen();
                      } else {
                          if (this.currentScreen != null) {
-@@ -1137,7 +1571,7 @@
+@@ -1137,7 +1588,7 @@
                                  this.gameSettings.saveOptions();
                              }
  
@@ -926,7 +971,7 @@
                                  this.gameSettings.hideGUI = !this.gameSettings.hideGUI;
                              }
  
-@@ -1146,20 +1580,20 @@
+@@ -1146,20 +1597,20 @@
                                  this.gameSettings.showDebugProfilerChart = GuiScreen.isShiftKeyDown();
                              }
  
@@ -950,7 +995,7 @@
                                  this.thePlayer.inventory.currentItem = var9;
                              }
                          }
-@@ -1181,7 +1615,28 @@
+@@ -1181,7 +1632,28 @@
  
              boolean var11 = this.gameSettings.chatVisibility != 2;
  
@@ -979,7 +1024,7 @@
                  if (this.playerController.func_110738_j()) {
                      this.thePlayer.func_110322_i();
                  } else {
-@@ -1193,6 +1648,20 @@
+@@ -1193,6 +1665,20 @@
                  this.thePlayer.dropOneItem(GuiScreen.isCtrlKeyDown());
              }
  
@@ -1000,7 +1045,7 @@
              while (this.gameSettings.keyBindChat.isPressed() && var11) {
                  this.displayGuiScreen(new GuiChat());
              }
-@@ -1215,11 +1684,19 @@
+@@ -1215,11 +1701,19 @@
                  while (this.gameSettings.keyBindPickBlock.isPressed()) {
                  }
              } else {
@@ -1020,7 +1065,7 @@
                      this.clickMouse(1);
                  }
  
-@@ -1260,7 +1737,10 @@
+@@ -1260,7 +1754,10 @@
                      this.theWorld.lastLightningBolt--;
                  }
  
@@ -1031,7 +1076,7 @@
              }
  
              if (!this.isGamePaused) {
-@@ -1302,6 +1782,7 @@
+@@ -1302,6 +1799,7 @@
  
          this.mcProfiler.endSection();
          this.systemTime = getSystemTime();
@@ -1039,7 +1084,7 @@
      }
  
      public void launchIntegratedServer(String var1, String var2, WorldSettings var3) {
-@@ -1325,6 +1806,9 @@
+@@ -1325,6 +1823,9 @@
          this.loadingScreen.displayProgressMessage(I18n.getString("menu.loadingLevel"));
  
          while (!this.theIntegratedServer.serverIsInRunLoop()) {
@@ -1049,7 +1094,7 @@
              String var6 = this.theIntegratedServer.getUserMessage();
              if (var6 != null) {
                  this.loadingScreen.resetProgresAndWorkingMessage(I18n.getString(var6));
-@@ -1352,9 +1836,34 @@
+@@ -1352,9 +1853,34 @@
          this.loadWorld(var1, "");
      }
  
@@ -1084,7 +1129,7 @@
              NetClientHandler var3 = this.getNetHandler();
              if (var3 != null) {
                  var3.cleanup();
-@@ -1366,6 +1875,7 @@
+@@ -1366,6 +1892,7 @@
  
              if (this.theIntegratedServer != null) {
                  this.theIntegratedServer.initiateShutdown();
@@ -1092,7 +1137,7 @@
              }
  
              this.theIntegratedServer = null;
-@@ -1653,7 +2163,18 @@
+@@ -1653,7 +2180,18 @@
          if (theMinecraft != null) {
              IntegratedServer var0 = theMinecraft.getIntegratedServer();
              if (var0 != null) {

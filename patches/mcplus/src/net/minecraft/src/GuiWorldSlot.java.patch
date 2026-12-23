@@ -20,10 +20,16 @@
          String var9 = "";
          if (var6.requiresConversion()) {
              var9 = GuiSelectWorld.func_82311_i(this.parentWorldGui) + " " + var9;
-@@ -69,6 +67,18 @@
+@@ -69,6 +67,24 @@
              }
          }
  
++        // mcplus: World Sync: this copy went to another device and hasn't been played here since
++        String sent = McplusWorldSync.sentTo(new java.io.File(this.parentWorldGui.mc.mcDataDir, "saves/" + var6.getFileName()));
++        if (sent != null) {
++            var9 = var9 + ", " + EnumChatFormatting.YELLOW + "sent to " + sent;
++        }
++
 +        if (this.mcplusRows()) {
 +            // mcplus: LCE rows: the world icon (our grass block picture), the name, then the game mode with the date
 +            // on the right; no folder name
