@@ -1,11 +1,14 @@
 # Developer self-test / benchmark. Usage: powershell -File tools\bench.ps1 [-Seconds 60] [-Rd 0] [-Jfr name] [-E4mc] [-Extra "-D..."]
 # The game window is minimised without taking keyboard focus, so it does not get in the way
 # (-Visible leaves it on screen: minimised reads about 17% too many FPS).
-param([int]$Seconds = 60, [int]$Rd = 0, [string]$Jfr = "", [switch]$E4mc, [switch]$Visible, [string]$Extra = "")
+param([int]$Seconds = 60, [int]$Rd = 0, [string]$Jfr = "", [switch]$E4mc, [switch]$Visible, [switch]$NoBuild, [string]$Extra = "")
 $root = Split-Path -Parent $PSScriptRoot
-& "$root\build.bat" | Out-Host
-if ($LASTEXITCODE -ne 0) { exit 1 }
-$opts = "-Dmcplus.autotest=1 -Dmcplus.autotest.seconds=$Seconds -Dmcplus.autotest.rd=$Rd"
+# two at once would save each other's test settings over the player's own
+$lock = "$root\run\bench.lock"
+if ((Test-Path $lock) -and (Get-Process -Id (Get-Content $lock) -ErrorAction SilentlyContinue)) { Write-Host "another bench is running"; exit 1 }
+Set-Content $lock $PID
+if (-not $NoBuild) { & "$root\build.bat" | Out-Host; if ($LASTEXITCODE -ne 0) { Remove-Item $lock; exit 1 } }
+$opts = "-Dmcplus.bench=$PID -Dmcplus.autotest=1 -Dmcplus.autotest.seconds=$Seconds -Dmcplus.autotest.rd=$Rd"
 if ($E4mc) { $opts += " -Dmcplus.autotest.e4mc=1" }
 if ($Extra) { $opts += " $Extra" }
 if ($Jfr) { $opts += " -XX:+IgnoreUnrecognizedVMOptions -XX:+UnlockCommercialFeatures -XX:+FlightRecorder -XX:FlightRecorderOptions=stackdepth=512 -XX:StartFlightRecording=settings=profile,filename=$Jfr.jfr,dumponexit=true" }
@@ -15,14 +18,14 @@ Remove-Item "$root\run\autotest-result.txt" -ErrorAction SilentlyContinue
 $winlog = "$root\run\window.log"
 Remove-Item $winlog -ErrorAction SilentlyContinue
 # Watcher: as soon as the game window appears, minimise it without activating it (SW_SHOWMINNOACTIVE).
-$watcher = Start-Job -ArgumentList $winlog, $Visible.IsPresent -ScriptBlock {
-    param($log, $visible)
+$watcher = Start-Job -ArgumentList $winlog, $Visible.IsPresent, $PID -ScriptBlock {
+    param($log, $visible, $id)
     Add-Type -Namespace W -Name U -MemberDefinition '[DllImport("user32.dll")] public static extern bool ShowWindow(System.IntPtr h, int c); [DllImport("user32.dll")] public static extern bool IsIconic(System.IntPtr h); [DllImport("user32.dll")] public static extern int GetWindowLong(System.IntPtr h, int i); [DllImport("user32.dll")] public static extern bool GetWindowPlacement(System.IntPtr h, int[] p);'
     $last = ""
     $until = (Get-Date).AddMinutes(15)
     $seen = $false
     while ((Get-Date) -lt $until) {
-        $p = Get-CimInstance Win32_Process -Filter "Name='java.exe'" | Where-Object { $_.CommandLine -like '*mcplus.autotest=1*' } | Select-Object -First 1
+        $p = Get-CimInstance Win32_Process -Filter "Name='java.exe'" | Where-Object { $_.CommandLine -like "*mcplus.bench=$id *" } | Select-Object -First 1
         if ($p) {
             $seen = $true
             $h = (Get-Process -Id $p.ProcessId -ErrorAction SilentlyContinue).MainWindowHandle
@@ -40,11 +43,12 @@ $watcher = Start-Job -ArgumentList $winlog, $Visible.IsPresent -ScriptBlock {
 }
 # tests change settings: keep the player's own video settings safe
 $optf = "$root\run\optionsplus.txt"
-if (Test-Path $optf) { Copy-Item $optf "$optf.bench-bak" -Force }
+if ((Test-Path $optf) -and -not (Test-Path "$optf.bench-bak")) { Copy-Item $optf "$optf.bench-bak" } # one left by a stopped run holds the real ones
 $vopt = "$root\run\options.txt"  # the game's own options: self-tests change render distance, particles...
-if (Test-Path $vopt) { Copy-Item $vopt "$vopt.bench-bak" -Force }
+if ((Test-Path $vopt) -and -not (Test-Path "$vopt.bench-bak")) { Copy-Item $vopt "$vopt.bench-bak" }
 cmd /c "`"$root\run.bat`" Tester > `"$root\run\launch.log`" 2>&1"
 if (Test-Path "$optf.bench-bak") { Move-Item "$optf.bench-bak" $optf -Force }
 if (Test-Path "$vopt.bench-bak") { Move-Item "$vopt.bench-bak" $vopt -Force }
 Stop-Job $watcher -ErrorAction SilentlyContinue; Receive-Job $watcher -ErrorAction SilentlyContinue | Out-Null; Remove-Job $watcher -Force -ErrorAction SilentlyContinue
+Remove-Item $lock -ErrorAction SilentlyContinue
 Get-Content "$root\run\autotest-result.txt"

@@ -92,6 +92,27 @@ final class McplusBetaColour {
         return colour(type, clamp(c[i]), clamp(c[256 + i]));
     }
 
+    /** With Beta colours: what grass, leaves and vines in someone's hand would look like placed where they stand; else -1. */
+    static int held(EntityLivingBase e, ItemStack s) {
+        int id = s.itemID, meta = s.getItemDamage(), type;
+        if (id == Block.grass.blockID && !McplusPackTint.grass || id == Block.tallGrass.blockID && meta != 0 && !McplusPackTint.plainTallGrass(meta)) {
+            type = McplusBiomeBlend.GRASS;
+        } else if (id == Block.leaves.blockID && (meta & 3) % 3 == 0 && !McplusPackTint.plainLeaves(meta) || id == Block.vine.blockID) { // (pine and birch are the same everywhere)
+            type = McplusBiomeBlend.FOLIAGE;
+        } else {
+            return -1;
+        }
+        if (e.worldObj == null) {
+            return -1;
+        }
+        int x = MathHelper.floor_double(e.posX), z = MathHelper.floor_double(e.posZ);
+        if (!McplusOptions.betaColours && at(e.worldObj, x, z, type) == -1) {
+            return -1;
+        }
+        int c = McplusBiomeBlend.color(e.worldObj, x, z, type);
+        return id == Block.vine.blockID ? McplusPackTint.vineColour(c) : c;
+    }
+
     /** Biome Blend's colours per chunk: grass at 0, leaves at 1. Thrown away when the size or the colour maps change. */
     @SuppressWarnings("unchecked")
     private static final ConcurrentHashMap<Long, int[]>[] blurred = new ConcurrentHashMap[] {new ConcurrentHashMap<Long, int[]>(), new ConcurrentHashMap<Long, int[]>()};

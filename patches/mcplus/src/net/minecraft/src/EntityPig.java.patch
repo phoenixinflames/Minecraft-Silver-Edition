@@ -1,6 +1,84 @@
 --- a/src/net/minecraft/src/EntityPig.java
 +++ b/src/net/minecraft/src/EntityPig.java
-@@ -133,6 +133,7 @@
+@@ -8,7 +8,19 @@
+         this.setSize(0.9F, 0.9F);
+         this.getNavigator().setAvoidsWater(true);
+         this.tasks.addTask(0, new EntityAISwimming(this));
+-        this.tasks.addTask(1, new EntityAIPanic(this, 1.25));
++        this.tasks.addTask(1, new EntityAIPanic(this, 1.25) {
++            @Override
++            public void startExecuting() {
++                super.startExecuting();
++                EntityPig.this.mcplusPanic = true;
++            }
++
++            @Override
++            public void resetTask() {
++                super.resetTask();
++                EntityPig.this.mcplusPanic = false;
++            }
++        });
+         this.tasks.addTask(2, this.aiControlledByPlayer = new EntityAIControlledByPlayer(this, 0.3F));
+         this.tasks.addTask(3, new EntityAIMate(this, 1.0));
+         this.tasks.addTask(4, new EntityAITempt(this, 1.2, Item.carrotOnAStick.itemID, false));
+@@ -34,6 +46,48 @@
+     @Override
+     protected void updateAITasks() {
+         super.updateAITasks();
++        if (this.riddenByEntity instanceof EntityPlayer) {
++            this.dataWatcher.updateObject(17, this.mcplusPanic ? -1.0F : this.getAIMoveSpeed()); // mcplus
++        }
++    }
++
++    /** mcplus: running from what hurt it (server): the rider can't steer it. */
++    private boolean mcplusPanic;
++
++    /** mcplus: the rider with a carrot on a stick decides where it goes: not in water or while it panics, as before. */
++    boolean mcplusSteerable() {
++        return this.aiControlledByPlayer.shouldExecute() && this.dataWatcher.getWatchableObjectFloat(17) >= 0.0F
++            && !this.isInWater() && !this.handleLavaMovement();
++    }
++
++    @Override
++    void mcplusSteerHere() {
++        this.setAIMoveSpeed(this.dataWatcher.getWatchableObjectFloat(17));
++        this.setMoveForward(0.0F);
++        this.aiControlledByPlayer.updateTask();
++        this.getJumpHelper().doJump();
++        this.mcplusSteering = true;
++    }
++
++    /** mcplus: client: steered here in the last tick. */
++    private boolean mcplusSteering;
++
++    @Override
++    public void onLivingUpdate() {
++        if (this.mcplusSteering && !this.mcplusMovedHere()) {
++            this.mcplusSteering = false;
++            this.aiControlledByPlayer.resetTask(); // as the server's does: slow again, no boost
++        }
++        super.onLivingUpdate();
++    }
++
++    @Override
++    public void moveEntityWithHeading(float var1, float var2) {
++        if (McplusRide.byRider(this)) {
++            McplusRide.hold(this); // mcplus: the rider's own game moves it
++        } else {
++            super.moveEntityWithHeading(var1, var2);
++        }
+     }
+ 
+     @Override
+@@ -46,6 +100,7 @@
+     protected void entityInit() {
+         super.entityInit();
+         this.dataWatcher.addObject(16, (byte)0);
++        this.dataWatcher.addObject(17, 0.0F); // mcplus: while ridden: its speed when steered, or -1 (panicking); vanilla ignores it
+     }
+ 
+     @Override
+@@ -133,6 +188,7 @@
          if (!this.worldObj.isRemote) {
              EntityPigZombie var2 = new EntityPigZombie(this.worldObj);
              var2.setLocationAndAngles(this.posX, this.posY, this.posZ, this.rotationYaw, this.rotationPitch);

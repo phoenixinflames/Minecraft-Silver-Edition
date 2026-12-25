@@ -31,56 +31,6 @@ final class McplusFlowTest {
         McplusAutoTest.testLine("flow: " + s);
     }
 
-    /** What the main thread was doing in frames over 8 ms (looked at every ms), most often first. */
-    private static final java.util.Map<String, Integer> LONG = new java.util.HashMap<String, Integer>();
-    private static final StringBuilder WHEN = new StringBuilder();
-
-    private static void watch() {
-        final Thread main = Thread.currentThread();
-        LONG.clear();
-        Thread t = new Thread("flow watch") {
-            @Override
-            public void run() {
-                long told = 0L, begin = System.nanoTime();
-                while (step == 2) {
-                    long f = McplusBenchmark.lastNs;
-                    if (f != 0L && System.nanoTime() - f > 8000000L) {
-                        if (f != told) {
-                            told = f;
-                            WHEN.append((f - begin) / 1000000L).append(' ');
-                        }
-                        StringBuilder b = new StringBuilder();
-                        int n = 0;
-                        for (StackTraceElement e : main.getStackTrace()) {
-                            if (n++ < 9) {
-                                b.append(e.getClassName().replaceAll(".*[.]", "")).append('.').append(e.getMethodName()).append(':').append(e.getLineNumber()).append(" < ");
-                            }
-                        }
-                        synchronized (LONG) {
-                            LONG.merge(b.toString(), 1, Integer::sum);
-                        }
-                    }
-                    try {
-                        Thread.sleep(1L);
-                    } catch (InterruptedException e) {
-                        return;
-                    }
-                }
-            }
-        };
-        t.setDaemon(true);
-        t.start();
-    }
-
-    private static void watched() {
-        synchronized (LONG) {
-            LONG.entrySet().stream().sorted((a, b) -> b.getValue() - a.getValue()).limit(12).forEach(e -> line("long frames " + e.getValue() + "x " + e.getKey()));
-            line("long frames at ms " + WHEN);
-            LONG.clear();
-            WHEN.setLength(0);
-        }
-    }
-
     /** Chunks of the circle in view the client has, and how many there are. */
     private static int[] seen(Minecraft mc) {
         int r = mc.gameSettings.mcplusRenderChunks, have = 0, all = 0;
@@ -193,13 +143,16 @@ final class McplusFlowTest {
                 x = mc.thePlayer.posX;
                 z = mc.thePlayer.posZ;
                 mc.thePlayer.sendChatMessage("/gamemode 1");
-                McplusBenchmark.command(mc, "/benchmark");
                 aheadMin = 99;
                 at = now;
-                step = 2;
-                watch();
+                step = 5;
             }
             return false;
+        }
+        if (step == 5 && now - at > 1500L) { // saving that picture takes 200 ms: not in the numbers
+            McplusBenchmark.command(mc, "/benchmark");
+            at = now;
+            step = 2;
         }
         if (step == 2) {
             ticks++;
@@ -227,7 +180,6 @@ final class McplusFlowTest {
             if (wall > 0 && now - at > 25000L && lap++ == 0) {
                 McplusBenchmark.command(mc, "/benchmark");
                 line("first lap inside the wall: " + McplusBenchmark.lastSummary);
-                watched();
                 mc.ingameGUI.getChatGUI().clearChatMessages();
                 McplusBenchmark.command(mc, "/benchmark");
                 at = now;
@@ -237,7 +189,6 @@ final class McplusFlowTest {
                 McplusBenchmark.command(mc, "/benchmark");
                 McplusAutoTest.wantShot = true; // (does it show the world? a hidden window once drew nothing)
                 line("flying " + Math.round(SPEED * 20.0) + " blocks/s: " + McplusBenchmark.lastSummary);
-                watched();
                 light();
                 line(String.format(Locale.ROOT, "land ahead: %.1f chunks on average, %d at least", aheadSum / (double) Math.max(1, aheadN), aheadMin));
                 line(ChunkProviderServer.mcplusStats() + ", made on other threads " + McplusGenPool.made.get() + ", waited " + McplusGenPool.waitNs / 1000000L + " ms");

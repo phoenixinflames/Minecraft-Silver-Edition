@@ -168,12 +168,30 @@
          double var9 = this.posX - this.prevPosX;
          double var10 = this.posZ - this.prevPosZ;
          float var5 = (float)(var9 * var9 + var10 * var10);
-@@ -1297,7 +1356,28 @@
+@@ -1292,12 +1351,46 @@
+         return var2;
+     }
+ 
++    /** mcplus: a horse or pig this client moves itself (McplusRide). */
++    boolean mcplusMovedHere() {
++        return McplusRide.here(this);
++    }
++
++    /** mcplus: client: the steering the server would do, for one this client moves (pigs). */
++    void mcplusSteerHere() {
++    }
++
+     public void onLivingUpdate() {
+         if (this.jumpTicks > 0) {
              this.jumpTicks--;
          }
  
 -        if (this.newPosRotationIncrements > 0) {
 +        boolean mcplusPred = this.mcplusPredict > 0 && this.mcplusIsRemoteMob();
++        boolean mcplusHere = this.mcplusMovedHere();
++        if (mcplusHere) {
++            this.newPosRotationIncrements = 0; // mcplus: not back to an old place when getting off
++        }
 +        if (mcplusPred) {
 +            // mcplus: knockback is simulated here; the server's positions only turn the mob meanwhile
 +            if (this.newPosRotationIncrements > 0) {
@@ -198,7 +216,25 @@
              double var1 = this.posX + (this.newPosX - this.posX) / this.newPosRotationIncrements;
              double var3 = this.posY + (this.newPosY - this.posY) / this.newPosRotationIncrements;
              double var5 = this.posZ + (this.newPosZ - this.posZ) / this.newPosRotationIncrements;
-@@ -1362,7 +1442,15 @@
+@@ -1307,7 +1400,7 @@
+             this.newPosRotationIncrements--;
+             this.setPosition(var1, var3, var5);
+             this.setRotation(this.rotationYaw, this.rotationPitch);
+-        } else if (!this.isClientWorld()) {
++        } else if (!this.isClientWorld() && !mcplusHere) {
+             this.motionX *= 0.98;
+             this.motionY *= 0.98;
+             this.motionZ *= 0.98;
+@@ -1342,6 +1435,8 @@
+                 this.worldObj.theProfiler.endSection();
+                 this.rotationYawHead = this.rotationYaw;
+             }
++        } else if (mcplusHere) {
++            this.mcplusSteerHere();
+         }
+ 
+         this.worldObj.theProfiler.endSection();
+@@ -1362,7 +1457,15 @@
          this.moveStrafing *= 0.98F;
          this.moveForward *= 0.98F;
          this.randomYawVelocity *= 0.9F;
@@ -215,7 +251,7 @@
          this.worldObj.theProfiler.endSection();
          this.worldObj.theProfiler.startSection("push");
          if (!this.worldObj.isRemote) {
-@@ -1408,6 +1496,29 @@
+@@ -1408,6 +1511,29 @@
          this.newRotationYaw = var7;
          this.newRotationPitch = var8;
          this.newPosRotationIncrements = var9;
@@ -245,7 +281,7 @@
      }
  
      protected void updateAITick() {
-@@ -1497,6 +1608,23 @@
+@@ -1497,6 +1623,23 @@
          return this.worldObj.clip(var4, var6);
      }
  
@@ -269,7 +305,7 @@
      public boolean isClientWorld() {
          return !this.worldObj.isRemote;
      }
-@@ -1529,6 +1657,15 @@
+@@ -1529,6 +1672,15 @@
      @Override
      public void setRotationYawHead(float var1) {
          this.rotationYawHead = var1;

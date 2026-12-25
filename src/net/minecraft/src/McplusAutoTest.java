@@ -82,6 +82,7 @@ public final class McplusAutoTest {
     private static final boolean DROP = flag("mcplus.autotest.drop");
     private static boolean isoWent;
     private static final boolean FLOW = flag("mcplus.autotest.flow");
+    private static final boolean PLAY = flag("mcplus.autotest.play");
     private static final boolean TYPECHANGE = flag("mcplus.autotest.typechange");
     private static java.io.File galTest;
     private static GuiMcplusShotView galView;
@@ -120,6 +121,16 @@ public final class McplusAutoTest {
     /** The paperdoll on each mount (pictures), and one step sound on landing. */
     private static final boolean DOLL = flag("mcplus.autotest.doll");
     private static int dollStep;
+    /** A long pool seen from just above the water: far water must stay blue. */
+    private static final boolean FARWATER = flag("mcplus.autotest.farwater");
+    /** Riding a horse the multiplayer way (run with -Dmcplus.vanillasync=true): how soon it moves, and that the server agrees. */
+    private static final boolean WORLDSTATS = flag("mcplus.autotest.worldstats");
+    private static final boolean RIDE = flag("mcplus.autotest.ride");
+    /** Boats, pigs and minecarts the same way (McplusRidesTest). */
+    private static final boolean RIDES = flag("mcplus.autotest.rides");
+    private static volatile EntityHorse rideServer;
+    private static double rideX, rideTop, rideOff;
+    private static int rideTick;
     /** Glass far away, name tags and bubbles of a second player, round fog, the bed view, HUD over chat, Nether fog. */
     private static final boolean VIS = flag("mcplus.autotest.vis");
     /** A long tunnel whose middle is first reached through a dead-end pocket: its far end must still be drawn. Edit World too. */
@@ -889,6 +900,63 @@ public final class McplusAutoTest {
         return System.lineSeparator();
     }
 
+    /** The sound thread's answers against the sound system's own: a loop, a click and a record, then all stopped. */
+    private static void soundThread(Minecraft mc, int step) {
+        try {
+            McplusSoundThread t = (McplusSoundThread) field(mc.sndManager, "sndSystem");
+            paulscode.sound.SoundSystem real = (paulscode.sound.SoundSystem) field(t, "sound");
+            String[] names = {"t_loop", "t_click", "t_record"};
+            if (step == 0) {
+                SoundPoolEntry click = ((SoundPool) field(mc.sndManager, "soundPoolSounds")).getRandomSoundFromSoundPool("random.click");
+                SoundPoolEntry record = ((SoundPool) field(mc.sndManager, "soundPoolStreaming")).getRandomSoundFromSoundPool("13");
+                t.newSource(true, names[0], click.getSoundUrl(), click.getSoundName(), false, 0, 0, 0, 0, 0);
+                t.setLooping(names[0], true);
+                t.newSource(true, names[1], click.getSoundUrl(), click.getSoundName(), false, 0, 0, 0, 0, 0);
+                t.newStreamingSource(true, names[2], record.getSoundUrl(), record.getSoundName(), false, 0, 0, 0, 0, 0);
+                for (String n : names) {
+                    t.setVolume(n, 0.0001F);
+                    t.play(n);
+                }
+            } else if (step == 2) {
+                t.stop(names[0]);
+                t.stop(names[2]);
+            }
+            StringBuilder b = new StringBuilder();
+            for (String n : names) {
+                t.playing(n); // asks; the answer comes a moment later
+            }
+            Thread.sleep(300L);
+            boolean ok = true;
+            for (int i = 0; i < 3; i++) {
+                boolean want = step == 0 || step == 1 && i != 1;
+                boolean says = t.playing(names[i]), is = real.playing(names[i]);
+                ok &= says == want && (step == 0 || is == want);
+                b.append(' ').append(names[i]).append(' ').append(says).append('/').append(is);
+            }
+            line("sound thread " + step + ": " + (ok ? "PASS" : "FAIL") + b);
+        } catch (Exception e) {
+            line("sound thread: FAIL " + e);
+        }
+    }
+
+    private static boolean rightClickDips(Minecraft mc) {
+        try {
+            java.lang.reflect.Method m = Minecraft.class.getDeclaredMethod("clickMouse", int.class);
+            m.setAccessible(true);
+            m.invoke(mc, 1);
+            return (Float) field(mc.entityRenderer.itemRenderer, "equippedProgress") == 0.0F;
+        } catch (Exception e) {
+            line("right click: FAIL " + e);
+            return false;
+        }
+    }
+
+    private static Object field(Object of, String name) throws Exception {
+        java.lang.reflect.Field f = of.getClass().getDeclaredField(name);
+        f.setAccessible(true);
+        return f.get(of);
+    }
+
     /** Client thread, once per client tick. */
     public static void clientTick(Minecraft mc) {
         if (!ENABLED) {
@@ -903,6 +971,11 @@ public final class McplusAutoTest {
             } else if (ticks == 200) {
                 boolean ok = mc.sndManager.mcplusLoaded();
                 line("sndrace: " + (ok ? "PASS" : "FAIL") + " sound loaded " + ok);
+                soundThread(mc, 0);
+            } else if (ticks == 280) {
+                soundThread(mc, 1);
+            } else if (ticks == 320) {
+                soundThread(mc, 2);
                 write(mc);
                 mc.shutdown();
             }
@@ -1013,6 +1086,13 @@ public final class McplusAutoTest {
                     } else if (elapsed() > 3000 && HELD) {
                         mc.thePlayer.inventory.mainInventory[mc.thePlayer.inventory.currentItem] = new ItemStack(Integer.getInteger("mcplus.autotest.helditem", Block.grass.blockID), 1, 0);
                         mc.thePlayer.rotationPitch = 50.0F;
+                        final int fx = MathHelper.floor_double(mc.thePlayer.posX), fy = MathHelper.floor_double(mc.thePlayer.boundingBox.minY), fz = MathHelper.floor_double(mc.thePlayer.posZ);
+                        final WorldServer fw = mc.getIntegratedServer().worldServers[0];
+                        fw.mcplusTasks.add(() -> { // a clear grass floor to stand on
+                            for (int i = 0; i < 49 * 4; i++) {
+                                fw.setBlock(fx + i % 7 - 3, fy - 1 + i / 49, fz + i / 7 % 7 - 3, i < 49 ? Block.grass.blockID : 0);
+                            }
+                        });
                         next(150);
                     } else if (elapsed() > 3000 && PAD) {
                         McplusController.fake = true;
@@ -1169,6 +1249,8 @@ public final class McplusAutoTest {
                         occSum = occN = 0;
                         occSec = -1;
                         next(390);
+                    } else if (elapsed() > 3000 && McplusTrafficTest.ON) {
+                        next(1230);
                     } else if (elapsed() > 3000 && SLOWLINK) {
                         mc.gameSettings.mcplusRenderChunks = 16;
                         String port = mc.getIntegratedServer().shareToLAN(EnumGameType.CREATIVE, false);
@@ -1195,6 +1277,16 @@ public final class McplusAutoTest {
                     } else if (elapsed() > 3000 && SKIN) {
                         skinStep = 0;
                         next(1210);
+                    } else if (elapsed() > 3000 && WORLDSTATS) {
+                        next(1228);
+                    } else if (elapsed() > 3000 && RIDES) {
+                        next(1229);
+                    } else if (elapsed() > 3000 && RIDE) {
+                        dollStep = 0;
+                        next(1227);
+                    } else if (elapsed() > 3000 && FARWATER) {
+                        dollStep = 0;
+                        next(1226);
                     } else if (elapsed() > 3000 && DOLL) {
                         dollStep = 0;
                         dollSteps(mc);
@@ -1264,6 +1356,8 @@ public final class McplusAutoTest {
                         next(1310);
                     } else if (FLOW) {
                         next(1320);
+                    } else if (PLAY) {
+                        next(1321);
                     } else if (elapsed() > 3000 && SKINS) {
                         next(1300);
                     } else if (elapsed() > 3000 && ORES) {
@@ -2276,6 +2370,11 @@ public final class McplusAutoTest {
                     break;
                 case 1320:
                     if (McplusFlowTest.tick(mc)) {
+                        next(5);
+                    }
+                    break;
+                case 1321:
+                    if (McplusPlayTest.tick(mc)) {
                         next(5);
                     }
                     break;
@@ -3395,6 +3494,8 @@ public final class McplusAutoTest {
                     }
                     long t = elapsed() / 5000L;
                     if (t != botLast || bot.closed != null) {
+                        mc.gameSettings.showDebugInfo = true;
+                        wantShot = t == 2; // F3 shows the connection
                         botLast = t;
                         line(String.format(Locale.ROOT, "  %2d s: %s, %d chunks, %d KB read, host queue %d KB, ping %d ms, server tick %.1f ms",
                             elapsed() / 1000L, bot.closed != null ? "DISCONNECTED (" + bot.closed + ")" : bot.loggedIn ? "connected" : "joining",
@@ -3434,6 +3535,24 @@ public final class McplusAutoTest {
                     if (elapsed() > 2000) {
                         wantShot = true;
                         line("held grass screenshot");
+                        int hx = MathHelper.floor_double(mc.thePlayer.posX), hz = MathHelper.floor_double(mc.thePlayer.posZ);
+                        int held = McplusBetaColour.held(mc.thePlayer, new ItemStack(Block.grass)), ground = Block.grass.colorMultiplier(mc.theWorld, hx, 64, hz);
+                        line("held grass " + Integer.toHexString(held) + ", ground " + Integer.toHexString(ground) + ", beta colours " + McplusOptions.betaColours
+                            + ": " + (held == (McplusOptions.betaColours ? ground : -1) ? "PASS" : "FAIL"));
+                        next(1501);
+                    }
+                    break;
+                case 1501: // looking straight down: a block can't go where you stand, and the hand stays still; in front it goes
+                    if (elapsed() < 600) {
+                        mc.thePlayer.rotationPitch = 90.0F;
+                    } else if (elapsed() < 1200) {
+                        if (syncSeen == 0) {
+                            syncSeen = 1;
+                            line("nothing placed under you, hand still: " + (rightClickDips(mc) ? "FAIL" : "PASS"));
+                        }
+                        mc.thePlayer.rotationPitch = 50.0F;
+                    } else {
+                        line("block placed in front, hand dips: " + (rightClickDips(mc) ? "PASS" : "FAIL"));
                         next(8);
                     }
                     break;
@@ -4240,9 +4359,18 @@ public final class McplusAutoTest {
                     }
                     break;
                 case 310:
+                    if (mc.gameSettings.mcplusRenderChunks != Integer.getInteger("mcplus.autotest.view", mc.gameSettings.mcplusRenderChunks)) {
+                        mc.gameSettings.mcplusRenderChunks = Integer.getInteger("mcplus.autotest.view", mc.gameSettings.mcplusRenderChunks);
+                        mc.gameSettings.mcplusSyncRenderDistance();
+                        phaseStart = System.currentTimeMillis();
+                    }
+                    if (elapsed() < 2000L) {
+                        break; // (making the bigger chunk grid isn't part of the flight)
+                    }
                 case 313: {
                     // flying through new land at 11 blocks/s for 30 s, recorded with /benchmark
                     boolean nether = phase == 313;
+                    mc.gameSettings.mcplusRenderChunks = Integer.getInteger("mcplus.autotest.view", mc.gameSettings.mcplusRenderChunks);
                     mc.thePlayer.sendChatMessage("/gamemode 1");
                     McplusLightMaker.sentAgain.set(0);
                     travelX = mc.thePlayer.posX;
@@ -4600,6 +4728,169 @@ public final class McplusAutoTest {
                     }
                     visStep++;
                     phaseStart = System.currentTimeMillis();
+                    break;
+                }
+                case 1230:
+                    if (McplusTrafficTest.tick(mc)) {
+                        for (String s : McplusTrafficTest.LINES) {
+                            line(s);
+                        }
+                        write(mc);
+                        mc.shutdown();
+                        phase = 9;
+                    }
+                    break;
+                case 1229:
+                    if (McplusRidesTest.tick(mc)) {
+                        write(mc);
+                        mc.shutdown();
+                        phase = 9;
+                    }
+                    break;
+                case 1228:
+                    if (McplusStatsTest.tick(mc)) {
+                        write(mc);
+                        mc.shutdown();
+                        phase = 9;
+                    }
+                    break;
+                case 1227: {
+                    final WorldServer w = MinecraftServer.getServer().worldServers[0];
+                    final EntityPlayerMP sp = (EntityPlayerMP) w.playerEntities.get(0);
+                    Entity r = mc.thePlayer.ridingEntity;
+                    KeyBinding fwd = mc.gameSettings.keyBindForward;
+                    if (dollStep == 0) {
+                        horseX = MathHelper.floor_double(mc.thePlayer.posX);
+                        horseZ = MathHelper.floor_double(mc.thePlayer.posZ);
+                        mc.thePlayer.sendChatMessage("/tp " + horseX + ".5 151 " + horseZ + ".5");
+                        mc.thePlayer.capabilities.isFlying = true;
+                        w.mcplusTasks.add(() -> { // a road with one step up, and a wall at the end
+                            for (int x = -4; x <= 4; x++) {
+                                for (int z = -4; z <= 70; z++) {
+                                    w.setBlock(horseX + x, 149, horseZ + z, Block.stone.blockID, 0, 2);
+                                    for (int y = 150; y < 156; y++) {
+                                        w.setBlock(horseX + x, y, horseZ + z, z == 60 || z > 12 && y == 150 ? Block.stone.blockID : 0, 0, 2);
+                                    }
+                                }
+                            }
+                        });
+                        dollStep = 1;
+                        phaseStart = System.currentTimeMillis();
+                    } else if (dollStep == 1 && elapsed() > 4000L) {
+                        w.mcplusTasks.add(() -> {
+                            EntityHorse h = new EntityHorse(w);
+                            h.setHorseType(0);
+                            h.setHorseTamed(true);
+                            h.setHorseSaddled(true);
+                            h.getEntityAttribute(SharedMonsterAttributes.movementSpeed).setAttribute(0.225);
+                            h.setLocationAndAngles(horseX + 0.5, 150, horseZ + 0.5, 0.0F, 0.0F);
+                            w.spawnEntityInWorld(h);
+                            sp.mountEntity(h);
+                            rideServer = h;
+                        });
+                        dollStep = 2;
+                        phaseStart = System.currentTimeMillis();
+                    } else if (dollStep == 2 && elapsed() > 2000L && r != null) {
+                        mc.displayGuiScreen(null);
+                        mc.thePlayer.rotationYaw = mc.thePlayer.prevRotationYaw = 0.0F;
+                        mc.thePlayer.rotationPitch = 0.0F;
+                        rideX = r.posZ;
+                        rideTick = 0;
+                        rideTop = r.posY;
+                        rideOff = 0;
+                        McplusRide.refused = 0;
+                        fwd.pressed = true;
+                        dollStep = 3;
+                        phaseStart = System.currentTimeMillis();
+                    } else if (dollStep == 3 && r != null) {
+                        rideTick++;
+                        if (r.posZ > rideX + 0.02) {
+                            line("horse moved " + rideTick + " ticks after the key" + (McplusRide.here(r) ? " (moved here)" : " (moved by the server)"));
+                            dollStep = 4;
+                        }
+                    } else if (dollStep == 4 && r != null) {
+                        fwd.pressed = true;
+                        rideOff = Math.max(rideOff, Math.abs(r.posZ - rideServer.posZ));
+                        if (elapsed() > 2500L) {
+                            line("horse went " + (int) (r.posZ - rideX) + " blocks, up a step to y " + r.posY + ", at most " + (int) (rideOff * 100) + " cm from the server's "
+                                + (r.posZ - rideX > 10 && Math.abs(r.posY - 151) < 0.1 && rideOff < 2.5 ? "PASS" : "FAIL"));
+                            if (McplusRide.here(r)) {
+                                ((EntityHorse) r).setJumpPower(100);
+                            }
+                            mc.getNetHandler().addToSendQueue(new Packet19EntityAction(mc.thePlayer, 6, 100));
+                            dollStep = 5;
+                            phaseStart = System.currentTimeMillis();
+                        }
+                    } else if (dollStep == 5 && r != null) {
+                        rideTop = Math.max(rideTop, rideServer.posY);
+                        if (elapsed() > 9000L) {
+                            fwd.pressed = false;
+                            line("horse jumped to y " + (int) (rideTop * 10) / 10.0 + " on the server, stopped by the wall at " + (int) (r.posZ - horseZ) + ", refused " + McplusRide.refused + " "
+                                + (rideTop > 151.8 && r.posZ < horseZ + 60 && McplusRide.refused == 0 && Math.abs(r.posZ - rideServer.posZ) < 0.1 ? "PASS" : "FAIL"));
+                            if (McplusRide.here(r)) {
+                                r.setPosition(r.posX, r.posY, horseZ + 64); // through the wall
+                            }
+                            dollStep = 6;
+                            phaseStart = System.currentTimeMillis();
+                        }
+                    } else if (dollStep == 6 && elapsed() > 1500L) {
+                        line("horse put through the wall: back at " + (r == null ? "?" : (int) (r.posZ - horseZ)) + " " + (r != null && r.posZ < horseZ + 60 && rideServer.posZ < horseZ + 60 ? "PASS" : "FAIL"));
+                        w.mcplusTasks.add(() -> sp.mountEntity(null));
+                        dollStep = 7;
+                        phaseStart = System.currentTimeMillis();
+                    } else if (dollStep == 7 && elapsed() > 1500L || elapsed() > 20000L) {
+                        line("horse left: " + (dollStep == 7 && r == null ? "PASS" : "FAIL at step " + dollStep));
+                        fwd.pressed = false;
+                        write(mc);
+                        mc.shutdown();
+                        phase = 9;
+                    }
+                    break;
+                }
+                case 1226: {
+                    final WorldServer w = MinecraftServer.getServer().worldServers[0];
+                    if (dollStep == 0) {
+                        final int px = horseX = MathHelper.floor_double(mc.thePlayer.posX);
+                        final int pz = horseZ = MathHelper.floor_double(mc.thePlayer.posZ);
+                        mc.thePlayer.sendChatMessage("/time set 6000");
+                        mc.thePlayer.sendChatMessage("/tp " + px + ".5 152 " + pz + ".5");
+                        mc.thePlayer.capabilities.isFlying = true;
+                        w.mcplusTasks.add(() -> { // dirt under five blocks of water, 110 each way, one block deep from half way
+                            for (int x = -4; x <= 110; x++) {
+                                for (int z = -4; z <= 110; z++) {
+                                    boolean rim = x == -4 || x == 110 || z == -4 || z == 110;
+                                    w.setBlock(px + x, 145, pz + z, Block.dirt.blockID, 0, 2);
+                                    for (int y = 146; y < 151; y++) {
+                                        boolean step = (z > 60 || x > 60) && y < 150;
+                                        w.setBlock(px + x, y, pz + z, rim || step ? Block.dirt.blockID : Block.waterStill.blockID, 0, 2);
+                                    }
+                                }
+                            }
+                        });
+                        mc.gameSettings.hideGUI = true;
+                        dollStep = 1;
+                        phaseStart = System.currentTimeMillis();
+                        break;
+                    }
+                    mc.displayGuiScreen(null);
+                    mc.thePlayer.capabilities.isFlying = true;
+                    mc.thePlayer.setPosition(horseX + 0.5, 150.3 + mc.thePlayer.yOffset - mc.thePlayer.getEyeHeight() + 0.7, horseZ + 0.5);
+                    mc.thePlayer.motionX = mc.thePlayer.motionY = mc.thePlayer.motionZ = 0;
+                    mc.thePlayer.rotationYaw = dollStep < 3 ? 0.0F : dollStep < 5 ? -90.0F : -45.0F;
+                    mc.thePlayer.rotationPitch = 0.0F;
+                    if (elapsed() > (dollStep == 1 ? 6000L : 2500L)) {
+                        if (dollStep % 2 == 1) {
+                            wantShot = true; // south, east, between: run with -Dmcplus.opt.mipmaps=3
+                            phaseStart = System.currentTimeMillis() - 2000L;
+                        } else {
+                            phaseStart = System.currentTimeMillis();
+                        }
+                        if (++dollStep > 6) {
+                            write(mc);
+                            mc.shutdown();
+                            phase = 9;
+                        }
+                    }
                     break;
                 }
                 case 1225: { // on a horse, pig, cart and boat, looking a little to the side
@@ -5940,7 +6231,7 @@ public final class McplusAutoTest {
                 menusMode = mc.playerController.isInCreativeMode();
                 GuiScreen g = mc.currentScreen;
                 if (g instanceof GuiMcplusPlayerActions) {
-                    ((GuiMcplusPlayerActions) g).actionPerformed((GuiButton) g.buttonList.get(0)); // next game mode
+                    ((McplusStepSlider) g.buttonList.get(0)).select(McplusModeSlider.place(menusMode ? 0 : 1)); // survival or creative
                     mc.thePlayer.sendChatMessage("/op McplusFriend"); // admins: /op exists in hosted worlds
                 } else {
                     line("players menu self-test: FAIL (actions screen did not open: " + g + ")");
@@ -6530,7 +6821,7 @@ public final class McplusAutoTest {
         }
     }
 
-    private static void deleteDir(File f) {
+    static void deleteDir(File f) {
         McplusWorldSync.Node.deleteTree(f);
     }
 }

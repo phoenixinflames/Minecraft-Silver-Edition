@@ -17,6 +17,10 @@ final class McplusTestBot extends NetHandler {
     /** Self-test: connected, but answering nothing. */
     volatile boolean frozen;
     volatile int chunks;
+    /** Where they are, once the host said, and how far they fly each tick. */
+    volatile double x, y, z;
+    double vx, vy;
+    private volatile boolean placed;
     volatile long bytesRead;
 
     McplusTestBot(String name, int port, final int bytesPerSecond) throws IOException {
@@ -40,7 +44,13 @@ final class McplusTestBot extends NetHandler {
     void tick() {
         this.conn.processReadPackets();
         if (this.loggedIn && this.closed == null && !this.frozen) {
-            this.conn.addToSendQueue(new Packet10Flying(true));
+            if (this.placed && (this.vx != 0.0 || this.vy != 0.0)) {
+                this.x += this.vx;
+                this.y += this.vy;
+                this.conn.addToSendQueue(new Packet13PlayerLookMove(this.x, this.y, this.y + 1.62, this.z, 0.0F, 0.0F, false));
+            } else {
+                this.conn.addToSendQueue(new Packet10Flying(true));
+            }
         }
     }
 
@@ -80,6 +90,17 @@ final class McplusTestBot extends NetHandler {
     }
 
     @Override
+    public void handleFlying(Packet10Flying p) {
+        if (p.moving) {
+            this.x = p.xPosition;
+            this.y = p.yPosition - 1.62;
+            this.z = p.zPosition;
+            this.placed = true;
+            this.conn.addToSendQueue(new Packet13PlayerLookMove(this.x, this.y, this.y + 1.62, this.z, 0.0F, 0.0F, false));
+        }
+    }
+
+    @Override
     public void handleMapChunks(Packet56MapChunks p) {
         this.chunks += p.getNumberOfChunkInPacket();
     }
@@ -87,10 +108,16 @@ final class McplusTestBot extends NetHandler {
     /** Skin messages received. */
     final java.util.List<byte[]> skins = new java.util.ArrayList<byte[]>();
 
+    /** Their achievements as the world sent them. */
+    byte[] stats;
+
     @Override
     public void handleCustomPayload(Packet250CustomPayload p) {
         if (McplusSkins.CHANNEL.equals(p.channel)) {
             this.skins.add(p.data);
+        }
+        if (McplusWorldStats.CHANNEL.equals(p.channel)) {
+            this.stats = p.data;
         }
     }
 

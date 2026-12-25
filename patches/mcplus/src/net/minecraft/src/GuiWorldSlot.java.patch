@@ -9,7 +9,19 @@
          this.parentWorldGui = var1;
      }
  
-@@ -52,9 +52,7 @@
+@@ -44,6 +44,11 @@
+         this.parentWorldGui.drawDefaultBackground();
+     }
+ 
++    /** The text, cut short with dots if it is wider than this. */
++    private static String fit(FontRenderer fr, String s, int w) {
++        return fr.getStringWidth(s) <= w ? s : fr.trimStringToWidth(s, w - fr.getStringWidth("...")) + "...";
++    }
++
+     @Override
+     protected void drawSlot(int var1, int var2, int var3, int var4, Tessellator var5) {
+         SaveFormatComparator var6 = (SaveFormatComparator)GuiSelectWorld.getSize(this.parentWorldGui).get(var1);
+@@ -52,9 +57,7 @@
              var7 = GuiSelectWorld.func_82313_g(this.parentWorldGui) + " " + (var1 + 1);
          }
  
@@ -20,28 +32,36 @@
          String var9 = "";
          if (var6.requiresConversion()) {
              var9 = GuiSelectWorld.func_82311_i(this.parentWorldGui) + " " + var9;
-@@ -69,6 +67,24 @@
+@@ -69,8 +72,31 @@
              }
          }
  
 +        // mcplus: World Sync: this copy went to another device and hasn't been played here since
 +        String sent = McplusWorldSync.sentTo(new java.io.File(this.parentWorldGui.mc.mcDataDir, "saves/" + var6.getFileName()));
-+        if (sent != null) {
-+            var9 = var9 + ", " + EnumChatFormatting.YELLOW + "sent to " + sent;
-+        }
-+
 +        if (this.mcplusRows()) {
 +            // mcplus: LCE rows: the world icon (our grass block picture), the name, then the game mode with the date
-+            // on the right; no folder name
++            // on the right; no folder name. "sent to" goes above the date (on the mode's line it ran into it)
 +            GuiSlot.mcplusRowIcon(this.parentWorldGui.mc, var2, var3 + 2, 28);
 +            FontRenderer fr = this.parentWorldGui.fontRenderer;
-+            this.parentWorldGui.drawString(fr, var7, var2 + 36, var3 + 6, this.mcplusName(16777215));
++            int room = this.mcplusRowX1() - 6 - (var2 + 36);
++            if (sent != null) {
++                sent = fit(fr, "Sent to " + sent, room / 2);
++                room -= fr.getStringWidth(sent) + 6;
++                this.parentWorldGui.drawString(fr, sent, this.mcplusRowX1() - 6 - fr.getStringWidth(sent), var3 + 6, 0xFFFF55);
++            }
++            this.parentWorldGui.drawString(fr, fit(fr, var7, room), var2 + 36, var3 + 6, this.mcplusName(16777215));
 +            this.parentWorldGui.drawString(fr, var9, var2 + 36, var3 + 18, 0xD0D0D0);
 +            this.parentWorldGui.drawString(fr, date, this.mcplusRowX1() - 6 - fr.getStringWidth(date), var3 + 18, 0xD0D0D0);
 +            return;
 +        }
 +
++        if (sent != null) {
++            var9 = var9 + ", " + EnumChatFormatting.YELLOW + "sent to " + sent;
++        }
 +        String var8 = var6.getFileName() + " (" + date + ")";
          this.parentWorldGui.drawString(this.parentWorldGui.fontRenderer, var7, var2 + 2, var3 + 1, 16777215);
          this.parentWorldGui.drawString(this.parentWorldGui.fontRenderer, var8, var2 + 2, var3 + 12, 8421504);
-         this.parentWorldGui.drawString(this.parentWorldGui.fontRenderer, var9, var2 + 2, var3 + 12 + 10, 8421504);
+-        this.parentWorldGui.drawString(this.parentWorldGui.fontRenderer, var9, var2 + 2, var3 + 12 + 10, 8421504);
++        this.parentWorldGui.drawString(this.parentWorldGui.fontRenderer, fit(this.parentWorldGui.fontRenderer, var9, 214), var2 + 2, var3 + 12 + 10, 8421504);
+     }
+ }

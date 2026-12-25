@@ -161,22 +161,80 @@
              this.theWorld.theProfiler.endSection();
          }
      }
-@@ -361,6 +396,9 @@
+@@ -361,6 +396,14 @@
              + ", I: "
              + (this.countEntitiesTotal - this.countEntitiesHidden - this.countEntitiesRendered);
      }
 +
 +    private int[] mcplusGridAt;
 +    private WorldRenderer[] mcplusGridOf;
++    /** mcplus: where each column and row of the grid stood last time: only those that moved are gone through. */
++    private int[] mcplusColX = new int[0], mcplusRowZ = new int[0];
++    private WorldRenderer[] mcplusPlaced;
++    /** mcplus: the grid's move / the build order waited for a frame without a game tick. */
++    private boolean mcplusGridWaited, mcplusRankWaited;
  
      private void markRenderersForNewPosition(int var1, int var2, int var3) {
          var1 -= 8;
-@@ -430,18 +468,67 @@
-         }
-     }
+@@ -374,6 +417,13 @@
+         this.maxBlockZ = Integer.MIN_VALUE;
+         int var4 = this.renderChunksWide * 16;
+         int var5 = var4 / 2;
++        boolean mcplusAll = this.mcplusPlaced != this.worldRenderers || this.mcplusColX.length != this.renderChunksWide || this.mcplusRowZ.length != this.renderChunksDeep;
++        if (mcplusAll) {
++            this.mcplusPlaced = this.worldRenderers;
++            this.mcplusColX = new int[this.renderChunksWide];
++            this.mcplusRowZ = new int[this.renderChunksDeep];
++        }
++        int[] mcplusNewZ = new int[this.renderChunksDeep];
  
+         for (int var6 = 0; var6 < this.renderChunksWide; var6++) {
+             int var7 = var6 * 16;
+@@ -391,6 +441,8 @@
+             if (var7 > this.maxBlockX) {
+                 this.maxBlockX = var7;
+             }
++            boolean mcplusColumn = mcplusAll || this.mcplusColX[var6] != var7;
++            this.mcplusColX[var6] = var7;
+ 
+             for (int var9 = 0; var9 < this.renderChunksDeep; var9++) {
+                 int var10 = var9 * 16;
+@@ -408,17 +460,13 @@
+                 if (var10 > this.maxBlockZ) {
+                     this.maxBlockZ = var10;
+                 }
++                mcplusNewZ[var9] = var10;
++                if (!mcplusColumn && this.mcplusRowZ[var9] == var10) {
++                    continue; // still where it was, and so is its place up and down
++                }
+ 
+                 for (int var12 = 0; var12 < this.renderChunksTall; var12++) {
+                     int var13 = var12 * 16;
+-                    if (var13 < this.minBlockY) {
+-                        this.minBlockY = var13;
+-                    }
+-
+-                    if (var13 > this.maxBlockY) {
+-                        this.maxBlockY = var13;
+-                    }
+-
+                     WorldRenderer var14 = this.worldRenderers[(var9 * this.renderChunksTall + var12) * this.renderChunksWide + var6];
+                     boolean var15 = var14.needsUpdate;
+                     var14.setPosition(var7, var13, var10);
+@@ -428,20 +476,88 @@
+                 }
+             }
+         }
++        this.minBlockY = 0;
++        this.maxBlockY = (this.renderChunksTall - 1) * 16;
++        this.mcplusRowZ = mcplusNewZ;
++    }
++
 +    private double mcplusJumpX = Double.NaN, mcplusJumpZ;
 +    private long mcplusEdgeAt;
++    private WorldRenderer[] mcplusEdgeOf;
++    private int mcplusEdgeNext;
++    private double mcplusEdgeBest;
 +    private float mcplusEdgeFound = Float.MAX_VALUE;
 +
 +    /**
@@ -188,11 +246,16 @@
 +        if (now - this.mcplusEdgeAt < 250L || this.worldRenderers == null || this.theWorld == null) {
 +            return this.mcplusEdgeFound;
 +        }
-+        this.mcplusEdgeAt = now;
-+        double best = Double.MAX_VALUE;
++        // a part of them each frame: all 4,000 columns at once took 1 to 3 ms
 +        int tall = this.renderChunksTall, wide = this.renderChunksWide;
 +        int columns = this.renderChunksDeep * wide;
-+        for (int c = 0; c < columns; c++) {
++        if (this.mcplusEdgeOf != this.worldRenderers) {
++            this.mcplusEdgeOf = this.worldRenderers;
++            this.mcplusEdgeNext = 0;
++        }
++        double best = this.mcplusEdgeNext == 0 ? Double.MAX_VALUE : this.mcplusEdgeBest;
++        int from = this.mcplusEdgeNext, to = Math.min(columns, from + 600);
++        for (int c = from; c < to; c++) {
 +            int i = c / wide * tall * wide + c % wide; // index (z * tall + y) * wide + x at y 0
 +            WorldRenderer first = this.worldRenderers[i];
 +            double dx = first.posX + 8 - x;
@@ -209,10 +272,17 @@
 +                best = d2;
 +            }
 +        }
++        this.mcplusEdgeBest = best;
++        this.mcplusEdgeNext = to;
++        if (to < columns) {
++            return this.mcplusEdgeFound;
++        }
++        this.mcplusEdgeNext = 0;
++        this.mcplusEdgeAt = now;
 +        this.mcplusEdgeFound = best == Double.MAX_VALUE ? Float.MAX_VALUE : (float) Math.max(0.0, Math.sqrt(best) - 12.0);
 +        return this.mcplusEdgeFound;
-+    }
-+
+     }
+ 
      public int sortAndRender(EntityLivingBase var1, int var2, double var3) {
          this.theWorld.theProfiler.startSection("sortchunks");
 +        if (var2 == 0) {
@@ -221,6 +291,7 @@
 +            double jz = var1.posZ - this.mcplusJumpZ;
 +            if (!(jx * jx + jz * jz < 64.0 * 64.0)) {
 +                McplusChunkFade.holdFades();
++                McplusChunkFade.jumped = true;
 +            }
 +            this.mcplusJumpX = var1.posX;
 +            this.mcplusJumpZ = var1.posZ;
@@ -241,7 +312,20 @@
              this.loadRenderers();
          }
  
-@@ -464,13 +551,28 @@
+@@ -460,17 +576,41 @@
+         double var11 = var1.posX - this.prevSortX;
+         double var13 = var1.posY - this.prevSortY;
+         double var15 = var1.posZ - this.prevSortZ;
+-        if (var11 * var11 + var13 * var13 + var15 * var15 > 16.0) {
++        double mcplusFar = var11 * var11 + var13 * var13 + var15 * var15;
++        if (var2 != 0) {
++            mcplusFar = 0.0; // once a frame, before the solid blocks (glass and water did what those had put off)
++        }
++        boolean mcplusWait = mcplusFar > 16.0 && mcplusFar < 256.0 && this.mc.mcplusTicked && !this.mcplusGridWaited;
++        if (mcplusWait) {
++            this.mcplusGridWaited = true; // next frame: this one is long enough with the tick
++        } else if (mcplusFar > 16.0) {
++            this.mcplusGridWaited = false;
              this.prevSortX = var1.posX;
              this.prevSortY = var1.posY;
              this.prevSortZ = var1.posZ;
@@ -254,6 +338,7 @@
 +                this.mcplusGridOf = this.worldRenderers;
 +                this.mcplusGridAt = at;
 +                this.markRenderersForNewPosition(bx, by, bz);
++                McplusChunkFade.jumped = false;
 +                McplusSectionOrder.sort(this.worldRenderers, this.sortedWorldRenderers, this.renderChunksWide, this.renderChunksTall, this.renderChunksDeep, var1); // mcplus
 +            }
          }
@@ -273,7 +358,7 @@
              int var18 = 0;
              int var19 = 16;
              this.checkOcclusionQueryResult(var18, var19);
-@@ -583,75 +685,295 @@
+@@ -583,75 +723,307 @@
          }
      }
  
@@ -554,7 +639,13 @@
  
          this.renderAllRenderLists(var3, var4);
 +        if (mcplusGhosts || !this.mcplusFading.isEmpty()) {
++            if (var3 != 0) {
++                McplusMipmaps.flatFar(true); // mcplus
++            }
 +            McplusChunkFade.draw(this.mc, this.mcplusFading, mcplusGhosts, var3, var4, var20, var10, var12);
++            if (var3 != 0) {
++                McplusMipmaps.flatFar(false);
++            }
 +        }
          return var6;
      }
@@ -596,12 +687,18 @@
 +            GL11.glViewport(0, 0, 8, 8);
 +        }
 +
++        if (var1 != 0) {
++            McplusMipmaps.flatFar(true); // mcplus: water's colour is drawn by a second call of this
++        }
 +        McplusChunkVbo.begin();
          for (int var4 = 0; var4 < this.allRenderLists.length; var4++) {
              this.allRenderLists[var4].func_78419_a();
          }
 -
 +        McplusChunkVbo.end();
++        if (var1 != 0) {
++            McplusMipmaps.flatFar(false);
++        }
 +
 +        if (MCPLUS_TINY) {
 +            GL11.glViewport(0, 0, this.mc.displayWidth, this.mc.displayHeight);
@@ -616,7 +713,7 @@
      }
  
      public void updateClouds() {
-@@ -735,7 +1057,9 @@
+@@ -735,7 +1107,9 @@
              GL11.glDepthMask(false);
              GL11.glEnable(2912);
              GL11.glColor3f(var3, var4, var5);
@@ -627,7 +724,7 @@
              GL11.glDisable(2912);
              GL11.glDisable(3008);
              GL11.glEnable(3042);
-@@ -775,10 +1099,24 @@
+@@ -775,10 +1149,24 @@
                  }
  
                  var23.draw();
@@ -652,7 +749,7 @@
              GL11.glEnable(3553);
              GL11.glBlendFunc(770, 1);
              GL11.glPushMatrix();
-@@ -790,7 +1128,7 @@
+@@ -790,7 +1178,7 @@
              GL11.glTranslatef(var28, var29, var32);
              GL11.glRotatef(-90.0F, 0.0F, 1.0F, 0.0F);
              GL11.glRotatef(this.theWorld.getCelestialAngle(var1) * 360.0F, 1.0F, 0.0F, 0.0F);
@@ -661,7 +758,7 @@
              this.renderEngine.bindTexture(locationSunPng);
              var23.startDrawingQuads();
              var23.addVertexWithUV(-var35, 100.0, -var35, 0.0, 0.0);
-@@ -798,7 +1136,7 @@
+@@ -798,7 +1186,7 @@
              var23.addVertexWithUV(var35, 100.0, var35, 1.0, 1.0);
              var23.addVertexWithUV(-var35, 100.0, var35, 0.0, 1.0);
              var23.draw();
@@ -670,7 +767,7 @@
              this.renderEngine.bindTexture(locationMoonPhasesPng);
              int var39 = this.theWorld.getMoonPhase();
              int var41 = var39 % 4;
-@@ -815,7 +1153,7 @@
+@@ -815,7 +1203,7 @@
              var23.draw();
              GL11.glDisable(3553);
              float var20 = this.theWorld.getStarBrightness(var1) * var26;
@@ -679,7 +776,7 @@
                  GL11.glColor4f(var20, var20, var20, var20);
                  GL11.glCallList(this.starGLCallList);
              }
-@@ -868,24 +1206,94 @@
+@@ -868,24 +1256,94 @@
                  GL11.glColor3f(var3, var4, var5);
              }
  
@@ -780,7 +877,7 @@
                  Tessellator var5 = Tessellator.instance;
                  this.renderEngine.bindTexture(locationCloudsPng);
                  GL11.glEnable(3042);
-@@ -915,14 +1323,16 @@
+@@ -915,14 +1373,16 @@
                  float var20 = (float)(var13 * var24);
                  float var21 = (float)(var15 * var24);
                  var5.startDrawingQuads();
@@ -802,7 +899,7 @@
                      }
                  }
  
-@@ -937,6 +1347,8 @@
+@@ -937,6 +1397,8 @@
      public boolean hasCloudFog(double var1, double var3, double var5, float var7) {
          return false;
      }
@@ -811,7 +908,7 @@
  
      public void renderCloudsFancy(float var1) {
          GL11.glDisable(2884);
-@@ -976,10 +1388,203 @@
+@@ -976,10 +1438,204 @@
          float var22 = (float)(var8 - MathHelper.floor_double(var8));
          float var23 = (float)(var10 - MathHelper.floor_double(var10));
          byte var24 = 8;
@@ -858,9 +955,10 @@
 +        }
 +        // while tiles fade (always, flying fast) a new list every frame was a tenth of the frame: 20 a second will do
 +        int[] mcplusOld = this.mcplusCloudKey;
-+        boolean mcplusMoved = mcplusOld == null || mcplusOld.length != mcplusKey.length || mcplusOld[0] != mcplusKey[0] || mcplusOld[1] != mcplusKey[1]
++        // (moved a cell or two: the old one is drawn where it belongs until then)
++        boolean mcplusMoved = mcplusOld == null || mcplusOld.length != mcplusKey.length || Math.abs(mcplusOld[0] - mcplusKey[0]) > 2 || Math.abs(mcplusOld[1] - mcplusKey[1]) > 2
 +            || mcplusOld[2] != mcplusKey[2] || mcplusOld[5] != mcplusKey[5];
-+        if (mcplusMoved || mcplusNow - this.mcplusCloudBuilt >= 50L && !java.util.Arrays.equals(mcplusKey, mcplusOld)) {
++        if (mcplusMoved || mcplusNow - this.mcplusCloudBuilt >= 50L && !this.mc.mcplusTickFrame && !java.util.Arrays.equals(mcplusKey, mcplusOld)) {
 +            this.mcplusCloudBuilt = mcplusNow;
 +            this.mcplusCloudKey = mcplusKey;
 +            float mcplusY0 = 0.0F;
@@ -1013,11 +1111,11 @@
 +            GL11.glEndList();
 +        }
 +        GL11.glPushMatrix();
-+        GL11.glTranslatef(-var22, var12, -var23);
++        GL11.glTranslatef(-var22 - (mcplusBX - this.mcplusCloudKey[0]), var12, -var23 - (mcplusBZ - this.mcplusCloudKey[1]));
          for (int var27 = 0; var27 < 2; var27++) {
              if (var27 == 0) {
                  GL11.glColorMask(false, false, false, false);
-@@ -992,155 +1597,269 @@
+@@ -992,155 +1648,272 @@
              } else {
                  GL11.glColorMask(true, true, true, true);
              }
@@ -1348,7 +1446,10 @@
 +        boolean stale = this.mcplusRankedPos >= this.mcplusRankedCount || now - this.mcplusRankTime > 100000000L
 +            || mx * mx + my * my + mz * mz > 64.0 || Math.abs(MathHelper.wrapAngleTo180_float(e.rotationYaw - this.mcplusRankYaw)) > 20.0F
 +            || Math.abs(e.rotationPitch - this.mcplusRankPitch) > 20.0F;
-+        if (stale) {
++        if (stale && this.mc.mcplusTicked && !this.mcplusRankWaited) {
++            this.mcplusRankWaited = true; // next frame, as above
++        } else if (stale) {
++            this.mcplusRankWaited = false;
 +            this.mcplusRank(e, queue);
 +            mcplusRankNanos += System.nanoTime() - now;
 +            this.mcplusRankTime = now;
@@ -1429,7 +1530,7 @@
          byte var3 = 2;
          RenderSorter var4 = new RenderSorter(var1);
          WorldRenderer[] var5 = new WorldRenderer[var3];
-@@ -1368,7 +2087,29 @@
+@@ -1368,7 +2141,29 @@
          var2.draw();
      }
  
@@ -1459,7 +1560,7 @@
          int var7 = MathHelper.bucketInt(var1, 16);
          int var8 = MathHelper.bucketInt(var2, 16);
          int var9 = MathHelper.bucketInt(var3, 16);
-@@ -1421,10 +2162,16 @@
+@@ -1421,10 +2216,16 @@
      }
  
      public void clipRenderersByFrustum(ICamera var1, float var2) {
@@ -1476,7 +1577,7 @@
          }
  
          this.frustumCheckOffset++;
-@@ -1462,6 +2209,9 @@
+@@ -1462,6 +2263,9 @@
      }
  
      public EntityFX doSpawnParticle(String var1, double var2, double var4, double var6, double var8, double var10, double var12) {
@@ -1486,7 +1587,7 @@
          if (this.mc != null && this.mc.renderViewEntity != null && this.mc.effectRenderer != null) {
              int var14 = this.mc.gameSettings.particleSetting;
              if (var14 == 1 && this.theWorld.rand.nextInt(3) == 0) {
-@@ -1606,6 +2356,7 @@
+@@ -1606,6 +2410,7 @@
  
      public void deleteAllDisplayLists() {
          GLAllocation.deleteDisplayLists(this.glRenderListBase);

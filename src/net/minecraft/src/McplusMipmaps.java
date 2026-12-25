@@ -157,6 +157,17 @@ public final class McplusMipmaps {
         }
     }
 
+    /**
+     * Water and glass (the atlas must be bound): no anisotropic filtering. Seen flat from far away it reads far past the
+     * border round a sprite, into empty parts of the atlas, and far water turned see-through and black.
+     */
+    static void flatFar(boolean on) {
+        if (allocatedLevels > 0 && McplusOptions.anisotropic() > 1 && GLContext.getCapabilities().GL_EXT_texture_filter_anisotropic) {
+            GL11.glTexParameterf(3553, GL_TEXTURE_MAX_ANISOTROPY,
+                on ? 1.0F : Math.min(GL11.glGetFloat(GL_MAX_TEXTURE_MAX_ANISOTROPY), McplusOptions.anisotropic()));
+        }
+    }
+
     /** Options changed: a new level count needs the atlas rebuilt; filters apply at once. */
     public static void apply() {
         Minecraft mc = Minecraft.getMinecraft();

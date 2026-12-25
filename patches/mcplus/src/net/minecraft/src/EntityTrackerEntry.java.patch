@@ -1,6 +1,6 @@
 --- a/src/net/minecraft/src/EntityTrackerEntry.java
 +++ b/src/net/minecraft/src/EntityTrackerEntry.java
-@@ -82,13 +82,15 @@
+@@ -82,13 +82,16 @@
                          Packet var33 = Item.map.createMapDataPacket(var27, this.myEntity.worldObj, var32);
                          if (var33 != null) {
                              var32.playerNetServerHandler.sendPacketToPlayer(var33);
@@ -12,12 +12,13 @@
  
              this.func_111190_b();
 -        } else if (this.ticks % this.updateFrequency == 0 || this.myEntity.isAirBorne || this.myEntity.getDataWatcher().hasChanges()) {
-+        } else if (this.ticks % this.updateFrequency == 0 || this.myEntity.isAirBorne || this.myEntity.getDataWatcher().hasChanges()
++        } else if (this.ticks % this.updateFrequency == 0 || McplusRide.everyTick(this.myEntity)
++            || this.myEntity.isAirBorne || this.myEntity.getDataWatcher().hasChanges()
 +            || McplusTickSync.everyTick(this.myEntity.worldObj) && !(this.myEntity instanceof EntityHanging)) { // mcplus: single player sends every tick (not paintings/item frames: they never move)
              if (this.myEntity.ridingEntity == null) {
                  this.ticksSinceLastForcedTeleport++;
                  int var23 = this.myEntity.myEntitySize.multiplyBy32AndRound(this.myEntity.posX);
-@@ -100,8 +102,10 @@
+@@ -100,8 +103,10 @@
                  int var8 = var26 - this.lastScaledYPosition;
                  int var9 = var28 - this.lastScaledZPosition;
                  Packet var10 = null;
@@ -30,7 +31,7 @@
                  if (this.ticks > 0 || this.myEntity instanceof EntityArrow) {
                      if (var7 < -128
                          || var7 >= 128
-@@ -136,6 +140,18 @@
+@@ -136,6 +141,18 @@
                      }
                  }
  
@@ -49,7 +50,7 @@
                  if (var10 != null) {
                      this.sendPacketToAllTrackingPlayers(var10);
                  }
-@@ -171,7 +187,7 @@
+@@ -171,7 +188,7 @@
              }
  
              int var24 = MathHelper.floor_float(this.myEntity.getRotationYawHead() * 256.0F / 360.0F);
@@ -58,7 +59,7 @@
                  this.sendPacketToAllTrackingPlayers(new Packet35EntityHeadRotation(this.myEntity.entityId, (byte)var24));
                  this.lastHeadMotion = var24;
              }
-@@ -231,12 +247,26 @@
+@@ -231,12 +248,26 @@
  
      public void tryStartWachingThis(EntityPlayerMP var1) {
          if (var1 != this.myEntity) {
@@ -91,7 +92,7 @@
                  if (!this.trackingPlayers.contains(var1) && (this.isPlayerWatchingThisChunk(var1) || this.myEntity.forceSpawn)) {
                      this.trackingPlayers.add(var1);
                      Packet var6 = this.getPacketForThisEntity();
-@@ -314,7 +344,7 @@
+@@ -314,7 +345,7 @@
      }
  
      private boolean isPlayerWatchingThisChunk(EntityPlayerMP var1) {

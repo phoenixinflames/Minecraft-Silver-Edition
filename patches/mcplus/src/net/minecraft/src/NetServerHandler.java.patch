@@ -1,6 +1,6 @@
 --- a/src/net/minecraft/src/NetServerHandler.java
 +++ b/src/net/minecraft/src/NetServerHandler.java
-@@ -35,6 +35,18 @@
+@@ -35,17 +35,54 @@
          var3.playerNetServerHandler = this;
      }
  
@@ -12,14 +12,35 @@
 +
 +    /** mcplus: the ping others are told: how long this player hasn't answered while they lag. */
 +    int mcplusPing() {
-+        int lag = this.mcplusSent - this.mcplusAnswered > 4 ? Math.max(McplusLag.LAGGING, (this.mcplusSent - this.mcplusAnswered) * 1000) : 0;
++        int lag = this.mcplusWaited() > 4000 ? this.mcplusWaited() : 0;
 +        return Math.min(30000, Math.max(lag, Math.min(McplusLag.LAGGING - 1, this.playerEntity.ping)));
++    }
++
++    /** mcplus: ms since the oldest keep-alive they haven't answered was sent (0: all answered). */
++    private int mcplusWaited() {
++        return this.mcplusSent == this.mcplusAnswered ? 0 : (int)(System.nanoTime() / 1000000L - this.mcplusTimes[Math.max(this.mcplusAnswered, this.mcplusSent - 64) & 63]);
++    }
++
++    /** mcplus: about the quickest they answer when little is on its way, ms. */
++    private double mcplusBest = 600.0;
++
++    /**
++     * mcplus: their connection has more under way than it can take: answers come much later than they could. No more
++     * chunks until it has caught up, so movement, chat and block changes don't wait behind seconds of land.
++     */
++    boolean mcplusBehind() {
++        return this.mcplusWaited() > this.mcplusBest + 400.0;
 +    }
 +
      public void networkTick() {
          this.field_72584_h = false;
          this.currentTicks++;
-@@ -45,7 +57,15 @@
+         this.mcServer.theProfiler.startSection("packetflow");
+         this.netManager.processReadPackets();
+         this.mcServer.theProfiler.endStartSection("keepAlive");
+-        if (this.currentTicks - this.ticksOfLastKeepAlive > 20L) {
++        // mcplus: four a second while chunks are on their way, to see at once when the connection falls behind
++        if (this.currentTicks - this.ticksOfLastKeepAlive > (this.playerEntity.loadedChunks.isEmpty() || this.mcplusSent - this.mcplusAnswered > 8 ? 20L : 4L)) {
              this.ticksOfLastKeepAlive = this.currentTicks;
              this.keepAliveTimeSent = System.nanoTime() / 1000000L;
              this.keepAliveRandomID = randomGenerator.nextInt();
@@ -27,7 +48,7 @@
 +            this.mcplusTimes[this.mcplusSent++ & 63] = this.keepAliveTimeSent;
              this.sendPacketToPlayer(new Packet0KeepAlive(this.keepAliveRandomID));
 +            // mcplus: no answer to the last few: tell everyone this player is lagging (and when they are back)
-+            boolean mcplusLag = this.mcplusSent - this.mcplusAnswered > 4;
++            boolean mcplusLag = this.mcplusWaited() > 4000;
 +            if (mcplusLag || this.mcplusLagging) {
 +                this.mcplusLagging = mcplusLag;
 +                this.mcServer.getConfigurationManager().sendPacketToAllPlayers(new Packet201PlayerInfo(this.playerEntity.getCommandSenderName(), true, this.mcplusPing()));
@@ -35,7 +56,7 @@
          }
  
          if (this.chatSpamThresholdCount > 0) {
-@@ -152,7 +172,7 @@
+@@ -152,7 +189,7 @@
                      var9 = var1.zPosition;
                      double var13 = var1.stance - var1.yPosition;
                      if (!this.playerEntity.isPlayerSleeping() && (var13 > 1.65 || var13 < 0.1)) {
@@ -44,7 +65,7 @@
                          this.mcServer.getLogAgent().logWarning(this.playerEntity.getCommandSenderName() + " had an illegal stance: " + var13);
                          return;
                      }
-@@ -224,20 +244,22 @@
+@@ -224,20 +261,22 @@
                  var17 = var9 - this.playerEntity.posZ;
                  var25 = var39 * var39 + var15 * var15 + var17 * var17;
                  boolean var31 = false;
@@ -70,7 +91,7 @@
                      this.ticksForFloatKick = 0;
                  } else if (var29 >= -0.03125) {
                      this.ticksForFloatKick++;
-@@ -270,6 +292,12 @@
+@@ -270,6 +309,12 @@
      public void handleBlockDig(Packet14BlockDig var1) {
          WorldServer var2 = this.mcServer.worldServerForDimension(this.playerEntity.dimension);
          this.playerEntity.func_143004_u();
@@ -83,7 +104,7 @@
          if (var1.status == 4) {
              this.playerEntity.dropOneItem(false);
          } else if (var1.status == 3) {
-@@ -315,7 +343,9 @@
+@@ -315,7 +360,9 @@
                  }
              } else if (var1.status == 2) {
                  this.playerEntity.theItemInWorldManager.uncheckedTryHarvestBlock(var4, var5, var6);
@@ -94,7 +115,7 @@
                      this.playerEntity.playerNetServerHandler.sendPacketToPlayer(new Packet53BlockChange(var4, var5, var6, var2));
                  }
              } else if (var1.status == 1) {
-@@ -337,12 +367,19 @@
+@@ -337,12 +384,19 @@
          int var7 = var1.getZPosition();
          int var8 = var1.getDirection();
          this.playerEntity.func_143004_u();
@@ -115,17 +136,22 @@
          } else if (var1.getYPosition() < this.mcServer.getBuildLimit() - 1 || var1.getDirection() != 1 && var1.getYPosition() < this.mcServer.getBuildLimit()) {
              if (this.hasMoved
                  && this.playerEntity.getDistanceSq(var5 + 0.5, var6 + 0.5, var7 + 0.5) < 64.0
-@@ -473,6 +510,9 @@
+@@ -473,6 +527,14 @@
          }
      }
  
 +    /** mcplus: the sound this player picked for their messages (0: none, or not our game). */
 +    private int mcplusChatSound;
++    /** mcplus: their render distance in chunks, kept through dying (0: their game didn't say). */
++    int mcplusView;
++    /** mcplus: the player's statistics in this world (McplusWorldStats); null: couldn't be read. */
++    java.util.Map<Integer, Integer> mcplusStats;
++    boolean mcplusStatsChanged;
 +
      @Override
      public void handleChat(Packet3Chat var1) {
          if (this.playerEntity.getChatVisibility() == 2) {
-@@ -502,6 +542,7 @@
+@@ -502,6 +564,7 @@
                          return;
                      }
  
@@ -133,7 +159,7 @@
                      ChatMessageComponent var5 = ChatMessageComponent.createFromTranslationWithSubstitutions(
                          "chat.type.text", this.playerEntity.getTranslatedEntityName(), var2
                      );
-@@ -560,19 +601,31 @@
+@@ -560,19 +623,31 @@
          return this.netManager.packetSize();
      }
  
@@ -167,7 +193,7 @@
                  if (var1.isLeftClick == 0) {
                      this.playerEntity.interactWith(var3);
                  } else if (var1.isLeftClick == 1) {
-@@ -631,6 +684,10 @@
+@@ -631,6 +706,10 @@
      @Override
      public void handleWindowClick(Packet102WindowClick var1) {
          this.playerEntity.func_143004_u();
@@ -178,7 +204,7 @@
          if (this.playerEntity.openContainer.windowId == var1.window_Id && this.playerEntity.openContainer.isPlayerNotUsingContainer(this.playerEntity)) {
              ItemStack var2 = this.playerEntity.openContainer.slotClick(var1.inventorySlot, var1.mouseClick, var1.holdingShift, this.playerEntity);
              if (ItemStack.areItemStacksEqual(var1.itemStack, var2)) {
-@@ -745,9 +802,16 @@
+@@ -745,9 +824,17 @@
  
      @Override
      public void handleKeepAlive(Packet0KeepAlive var1) {
@@ -192,18 +218,31 @@
 +                    this.mcplusAnswered = i + 1;
 +                    int var2 = (int)(System.nanoTime() / 1000000L - this.mcplusTimes[i & 63]);
 +                    this.playerEntity.ping = (this.playerEntity.ping * 3 + var2) / 4;
++                    this.mcplusBest = Math.min(var2, this.mcplusBest + (var2 - this.mcplusBest) / 32.0); // creeps up: a route can get longer
 +                }
 +                break;
 +            }
          }
      }
  
-@@ -783,6 +847,18 @@
+@@ -783,6 +870,30 @@
  
      @Override
      public void handleCustomPayload(Packet250CustomPayload var1) {
 +        if (McplusBubbles.VOICE.equals(var1.channel) && var1.data != null && var1.data.length == 1) {
 +            this.mcplusChatSound = var1.data[0]; // mcplus: the sound that goes with their messages
++            return;
++        }
++        if ("MCPLUS|View".equals(var1.channel) && var1.data != null && var1.data.length == 1) {
++            this.playerEntity.getServerForPlayer().getPlayerManager().mcplusSetView(this.playerEntity, var1.data[0]); // mcplus: no chunks they don't show
++            return;
++        }
++        if (McplusWorldStats.CHANNEL.equals(var1.channel) && var1.data != null) {
++            McplusWorldStats.fromClient(this, var1.data); // mcplus: achievements and statistics
++            return;
++        }
++        if (McplusRide.CHANNEL.equals(var1.channel) && var1.data != null) {
++            McplusRide.fromClient(this.playerEntity, var1.data); // mcplus: riding without delay
 +            return;
 +        }
 +        if (McplusSkins.CHANNEL.equals(var1.channel) && var1.data != null) {

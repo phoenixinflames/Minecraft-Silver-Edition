@@ -1,6 +1,12 @@
 --- a/src/net/minecraft/src/EntityPlayerMP.java
 +++ b/src/net/minecraft/src/EntityPlayerMP.java
-@@ -17,7 +17,7 @@
+@@ -13,11 +13,13 @@
+ public class EntityPlayerMP extends EntityPlayer implements ICrafting {
+     private String translator = "en_US";
+     public NetServerHandler playerNetServerHandler;
++    /** mcplus: the world had them saved when they joined. */
++    boolean mcplusPlayedBefore;
+     public MinecraftServer mcServer;
      public ItemInWorldManager theItemInWorldManager;
      public double managedPosX;
      public double managedPosZ;
@@ -9,7 +15,7 @@
      public final List destroyedItemsNetCache = new LinkedList();
      private float field_130068_bO = Float.MIN_VALUE;
      private float lastHealth = -1.0E8F;
-@@ -45,9 +45,15 @@
+@@ -45,9 +47,15 @@
          int var8 = var5.posY;
          if (!var2.provider.hasNoSky && var2.getWorldInfo().getGameType() != EnumGameType.ADVENTURE) {
              int var9 = Math.max(5, var1.getSpawnProtectionSize() - 6);
@@ -28,7 +34,7 @@
          }
  
          this.mcServer = var1;
-@@ -100,6 +106,7 @@
+@@ -100,6 +108,7 @@
  
      @Override
      public void onUpdate() {
@@ -36,7 +42,7 @@
          this.theItemInWorldManager.updateBlockRemoving();
          this.initialInvulnerability--;
          this.openContainer.detectAndSendChanges();
-@@ -122,13 +129,67 @@
+@@ -122,13 +131,70 @@
              this.playerNetServerHandler.sendPacketToPlayer(new Packet29DestroyEntity(var2));
          }
  
@@ -52,16 +58,19 @@
 +
 +    /**
 +     * mcplus: a chunk waits until its neighbours are decorated and its light is done (McplusLightMaker), instead of being
-+     * sent half finished and then again. Not at the edge of the view, where the chunks it needs don't come, and for five
-+     * seconds at most.
++     * sent half finished and then again. For five seconds at most. The host's own game doesn't wait at the edge of the view, where the chunks it
++     * needs aren't there yet; over a network they do, or all new land a player flies towards would go twice.
 +     */
 +    private boolean mcplusHold(ChunkCoordIntPair at) {
 +        if (!McplusLightMaker.on()) {
 +            return false;
 +        }
 +        Chunk c = ((WorldServer)this.worldObj).theChunkProviderServer.provideChunk(at.chunkXPos, at.chunkZPos);
-+        int r = ((WorldServer)this.worldObj).getPlayerManager().mcplusViewRadius() - 2;
-+        if (c.mcplusLightFixed || Math.abs(at.chunkXPos - ((int)this.managedPosX >> 4)) > r || Math.abs(at.chunkZPos - ((int)this.managedPosZ >> 4)) > r) {
++        if (c.mcplusLightFixed) {
++            return false;
++        }
++        int r = ((WorldServer)this.worldObj).getPlayerManager().mcplusViewRadius(this) - 2;
++        if (!(this.playerNetServerHandler.netManager instanceof TcpConnection) && (Math.abs(at.chunkXPos - ((int)this.managedPosX >> 4)) > r || Math.abs(at.chunkZPos - ((int)this.managedPosZ >> 4)) > r)) {
 +            return false;
 +        }
 +        long now = this.worldObj.getTotalWorldTime();
@@ -85,7 +94,7 @@
 +            ? (TcpConnection)this.playerNetServerHandler.netManager : null;
 +        // a connection that keeps up gets up to 4 packets of 5 chunks a tick (vanilla 1), within the time budget
 +        int mcplusBatches = mcplusLocal ? 12 : mcplusTcp != null ? 4 : 1;
-+        for (int mcplusBatch = 0; mcplusBatch < mcplusBatches && (mcplusTcp == null || mcplusTcp.mcplusChunkRoom()) && !this.loadedChunks.isEmpty()
++        for (int mcplusBatch = 0; mcplusBatch < mcplusBatches && (mcplusTcp == null || mcplusTcp.mcplusChunkRoom() && !this.playerNetServerHandler.mcplusBehind()) && !this.loadedChunks.isEmpty()
 +            && (mcplusBatch == 0 || System.nanoTime() < mcplusUntil); mcplusBatch++) {
              ArrayList var6 = new ArrayList();
              Iterator var7 = this.loadedChunks.iterator();
@@ -105,7 +114,7 @@
                  var7.remove();
                  if (var9 != null && this.worldObj.blockExists(var9.chunkXPos << 4, 0, var9.chunkZPos << 4)) {
                      var6.add(this.worldObj.getChunkFromChunkCoords(var9.chunkXPos, var9.chunkZPos));
-@@ -149,13 +210,9 @@
+@@ -149,13 +215,9 @@
                  for (Chunk var12 : (Iterable<Chunk>)var6) {
                      this.getServerForPlayer().getEntityTracker().func_85172_a(this, var12);
                  }
@@ -122,7 +131,7 @@
          }
      }
  
-@@ -169,6 +226,7 @@
+@@ -169,6 +231,7 @@
                      Packet var8 = ((ItemMapBase)Item.itemsList[var6.itemID]).createMapDataPacket(var6, this.worldObj, this);
                      if (var8 != null) {
                          this.playerNetServerHandler.sendPacketToPlayer(var8);
@@ -130,7 +139,7 @@
                      }
                  }
              }
-@@ -647,8 +705,27 @@
+@@ -647,8 +710,27 @@
  
      @Override
      public void setGameType(EnumGameType var1) {
@@ -158,7 +167,7 @@
      }
  
      @Override
-@@ -660,6 +737,11 @@
+@@ -660,6 +742,11 @@
      public boolean canCommandSenderUseCommand(int var1, String var2) {
          if ("seed".equals(var2) && !this.mcServer.isDedicatedServer()) {
              return true;

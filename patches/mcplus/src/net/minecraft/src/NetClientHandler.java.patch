@@ -16,20 +16,29 @@
          this.netManager = new TcpConnection(var1.getLogAgent(), var5, "Client", this);
      }
  
-@@ -64,10 +66,22 @@
-         this.worldClient = null;
-     }
+@@ -62,12 +64,31 @@
  
+         this.netManager = null;
+         this.worldClient = null;
++        this.mcplusWaiting.clear();
++        this.mcplusGone.clear();
++    }
++
 +    /** mcplus: ticks since anything came from the server (0 in a world of one's own). */
 +    int mcplusSilentTicks() {
 +        return !this.disconnected && this.netManager instanceof TcpConnection ? ((TcpConnection)this.netManager).mcplusSilentTicks() : 0;
 +    }
 +
 +    /** mcplus: the player list entry of this name, or null. */
-+    GuiPlayerInfo mcplusInfo(String var1) {
-+        return (GuiPlayerInfo)this.playerInfoMap.get(var1);
++    /** KB a second from the host, for the F3 screen (-1: a world of one's own). */
++    int mcplusKbs() {
++        return this.netManager instanceof TcpConnection ? ((TcpConnection)this.netManager).mcplusKbs(false) : -1;
 +    }
 +
++    GuiPlayerInfo mcplusInfo(String var1) {
++        return (GuiPlayerInfo)this.playerInfoMap.get(var1);
+     }
+ 
      public void processReadPackets() {
 +        long mcplusT = McplusBenchmark.begin();
          if (!this.disconnected && this.netManager != null) {
@@ -39,7 +48,24 @@
  
          if (this.netManager != null) {
              this.netManager.wakeThreads();
-@@ -143,6 +157,11 @@
+@@ -119,6 +140,8 @@
+     public void handleLogin(Packet1Login var1) {
+         this.mc.playerController = new PlayerControllerMP(this.mc, this);
+         this.mc.statFileWriter.readStat(StatList.joinMultiplayerStat, 1);
++        this.mcplusWaiting.clear();
++        this.mcplusGone.clear();
+         this.worldClient = new WorldClient(
+             this,
+             new WorldSettings(0L, var1.gameType, false, var1.hardcoreMode, var1.terrainType),
+@@ -129,6 +152,7 @@
+         );
+         this.worldClient.isRemote = true;
+         this.mc.loadWorld(this.worldClient);
++        McplusMobPictures.load(this.mc, this.worldClient); // mcplus
+         this.mc.thePlayer.dimension = var1.dimension;
+         this.mc.displayGuiScreen(new GuiDownloadTerrain(this));
+         this.mc.thePlayer.entityId = var1.clientEntityId;
+@@ -143,6 +167,11 @@
          double var2 = var1.xPosition / 32.0;
          double var4 = var1.yPosition / 32.0;
          double var6 = var1.zPosition / 32.0;
@@ -51,7 +77,7 @@
          Entity var8 = null;
          if (var1.type == 10) {
              var8 = EntityMinecart.createMinecart(this.worldClient, var2, var4, var6, var1.throwerEntityId);
-@@ -227,6 +246,10 @@
+@@ -227,6 +256,10 @@
  
                  var8.setVelocity(var1.speedX / 8000.0, var1.speedY / 8000.0, var1.speedZ / 8000.0);
              }
@@ -62,13 +88,19 @@
          }
      }
  
-@@ -272,8 +295,12 @@
+@@ -272,8 +305,18 @@
      @Override
      public void handleEntityVelocity(Packet28EntityVelocity var1) {
          Entity var2 = this.getEntityByID(var1.entityId);
 -        if (var2 != null) {
 +        if (var2 != null && !McplusProjectiles.punchedThisTick(var2) // mcplus: not the pre-punch velocity
 +            && !(var2 instanceof EntityItem && ((EntityItem)var2).mcplusAlone > 0)) { // mcplus: nor an older one for an item just thrown
++            if (McplusRide.here(var2)) { // mcplus: only knockback matters to a mount moved here (a boat gets pushes instead)
++                if (var2 instanceof EntityLivingBase && (var1.motionX != 0 || var1.motionY != 0 || var1.motionZ != 0)) {
++                    var2.setVelocity(var1.motionX / 8000.0, var1.motionY / 8000.0, var1.motionZ / 8000.0);
++                }
++                return;
++            }
              var2.setVelocity(var1.motionX / 8000.0, var1.motionY / 8000.0, var1.motionZ / 8000.0);
 +            if (var2 instanceof EntityLivingBase) {
 +                ((EntityLivingBase) var2).mcplusKnock(); // mcplus
@@ -76,7 +108,7 @@
          }
      }
  
-@@ -321,9 +348,14 @@
+@@ -321,9 +364,14 @@
              double var3 = var2.serverPosX / 32.0;
              double var5 = var2.serverPosY / 32.0 + 0.015625;
              double var7 = var2.serverPosZ / 32.0;
@@ -92,7 +124,7 @@
          }
      }
  
-@@ -344,9 +376,14 @@
+@@ -344,9 +392,14 @@
              double var3 = var2.serverPosX / 32.0;
              double var5 = var2.serverPosY / 32.0;
              double var7 = var2.serverPosZ / 32.0;
@@ -108,7 +140,7 @@
          }
      }
  
-@@ -355,13 +392,21 @@
+@@ -355,13 +408,21 @@
          Entity var2 = this.getEntityByID(var1.entityId);
          if (var2 != null) {
              float var3 = var1.headRotationYaw * 360 / 256.0F;
@@ -131,7 +163,109 @@
              this.worldClient.removeEntityFromWorld(var1.entityId[var2]);
          }
      }
-@@ -445,8 +490,13 @@
+@@ -404,6 +465,7 @@
+ 
+     @Override
+     public void handleMultiBlockChange(Packet52MultiBlockChange var1) {
++        this.mcplusFill(var1.xPosition, var1.zPosition);
+         int var2 = var1.xPosition * 16;
+         int var3 = var1.zPosition * 16;
+         if (var1.metadataArray != null) {
+@@ -427,6 +489,93 @@
+ 
+     @Override
+     public void handleMapChunk(Packet51MapChunk var1) {
++        if (var1.includeInitialize && var1.yChMin != 0 && this.mcplusFar(var1.xCh, var1.zCh)) {
++            this.mcplusLater(var1.xCh, var1.zCh, () -> this.mcplusMapChunk(var1));
++            return;
++        }
++        if (var1.includeInitialize && var1.yChMin == 0 && this.mcplusFar(var1.xCh, var1.zCh)) {
++            this.mcplusWaiting.remove(ChunkCoordIntPair.chunkXZ2Int(var1.xCh, var1.zCh));
++            this.mcplusGone.add(new ChunkCoordIntPair(var1.xCh, var1.zCh)); // a teleport drops thousands at once
++            return;
++        }
++        if (var1.includeInitialize) {
++            this.mcplusWaiting.remove(ChunkCoordIntPair.chunkXZ2Int(var1.xCh, var1.zCh)); // unloaded, or sent again
++            this.mcplusUnload(var1.xCh, var1.zCh);
++        } else if (this.mcplusFar(var1.xCh, var1.zCh)) { // its light once more, or many changes
++            final Runnable before = this.mcplusWaiting.get(ChunkCoordIntPair.chunkXZ2Int(var1.xCh, var1.zCh));
++            this.mcplusLater(var1.xCh, var1.zCh, before == null ? () -> this.mcplusMapChunk(var1) : () -> {
++                before.run();
++                this.mcplusMapChunk(var1);
++            });
++            return;
++        } else {
++            this.mcplusFill(var1.xCh, var1.zCh);
++        }
++        this.mcplusMapChunk(var1);
++    }
++
++    /**
++     * mcplus: far land that has arrived but isn't filled in yet. A tick can bring sixty chunks, a frame's time by
++     * themselves on top of the tick; now a few a frame. Whatever needs one of them (a block change, an entity in it)
++     * has it filled in first, so everything still happens in the order it was sent.
++     */
++    private final java.util.LinkedHashMap<Long, Runnable> mcplusWaiting = new java.util.LinkedHashMap<Long, Runnable>();
++
++    /** Far land the server has dropped, not taken away yet: also some a frame, and before anything else happens there. */
++    private final java.util.LinkedHashSet<ChunkCoordIntPair> mcplusGone = new java.util.LinkedHashSet<ChunkCoordIntPair>();
++
++    private void mcplusUnload(int cx, int cz) {
++        if (!this.mcplusGone.isEmpty() && this.mcplusGone.remove(new ChunkCoordIntPair(cx, cz))) {
++            this.worldClient.doPreChunk(cx, cz, false);
++        }
++    }
++
++    private boolean mcplusFar(int cx, int cz) {
++        EntityPlayer p = this.mc.thePlayer;
++        return this.doneLoadingTerrain && p != null && Math.max(Math.abs(cx - (MathHelper.floor_double(p.posX) >> 4)), Math.abs(cz - (MathHelper.floor_double(p.posZ) >> 4))) > 1;
++    }
++
++    private void mcplusLater(int cx, int cz, Runnable fill) {
++        this.mcplusUnload(cx, cz);
++        long k = ChunkCoordIntPair.chunkXZ2Int(cx, cz);
++        this.mcplusWaiting.remove(k); // sent again: the newer one is whole
++        this.mcplusWaiting.put(k, fill);
++    }
++
++    /** Fills in this chunk now if it is waiting. */
++    void mcplusFill(int cx, int cz) {
++        this.mcplusUnload(cx, cz);
++        if (!this.mcplusWaiting.isEmpty()) {
++            Runnable r = this.mcplusWaiting.remove(ChunkCoordIntPair.chunkXZ2Int(cx, cz));
++            if (r != null) {
++                r.run();
++            }
++        }
++    }
++
++    /** Main thread, every frame: a quarter of what waits (so it never piles up), and more while it takes under half a ms. */
++    void mcplusFillChunks(boolean tickFrame) {
++        if (!this.mcplusGone.isEmpty() && !tickFrame) {
++            int n = this.mcplusGone.size() / 8 + 1;
++            for (long until = System.nanoTime() + 1000000L; !this.mcplusGone.isEmpty() && n-- > 0 && System.nanoTime() < until;) {
++                ChunkCoordIntPair c = this.mcplusGone.iterator().next();
++                this.mcplusUnload(c.chunkXPos, c.chunkZPos);
++            }
++        }
++        if (this.mcplusWaiting.isEmpty() || tickFrame && this.mcplusWaiting.size() < 200) {
++            return;
++        }
++        int n = this.mcplusWaiting.size() / 4 + 1;
++        long until = System.nanoTime() + 500000L;
++        while (!this.mcplusWaiting.isEmpty() && (n-- > 0 || System.nanoTime() < until)) {
++            java.util.Iterator<Runnable> i = this.mcplusWaiting.values().iterator();
++            Runnable r = i.next();
++            i.remove();
++            r.run();
++        }
++    }
++
++    private void mcplusMapChunk(Packet51MapChunk var1) {
+         if (var1.includeInitialize) {
+             if (var1.yChMin == 0) {
+                 this.worldClient.doPreChunk(var1.xCh, var1.zCh, false);
+@@ -445,8 +594,13 @@
  
          if (var2 != null) {
              var2.fillChunk(var1.getCompressedChunkData(), var1.yChMin, var1.yChMax, var1.includeInitialize);
@@ -146,17 +280,18 @@
                  var2.resetRelightChecks();
              }
          }
-@@ -454,6 +504,9 @@
+@@ -454,6 +608,10 @@
  
      @Override
      public void handleBlockChange(Packet53BlockChange var1) {
++        this.mcplusFill(var1.xPosition >> 4, var1.zPosition >> 4);
 +        if (RenderGlobal.DBG_DIRTY) {
 +            RenderGlobal.DBG.merge("block " + this.worldClient.getBlockId(var1.xPosition, var1.yPosition, var1.zPosition) + ":" + this.worldClient.getBlockMetadata(var1.xPosition, var1.yPosition, var1.zPosition) + " -> " + var1.type + ":" + var1.metadata, 1, Integer::sum);
 +        }
          this.worldClient.setBlockAndMetadataAndInvalidate(var1.xPosition, var1.yPosition, var1.zPosition, var1.type, var1.metadata);
      }
  
-@@ -520,7 +573,12 @@
+@@ -520,7 +678,12 @@
  
      @Override
      public void handleChat(Packet3Chat var1) {
@@ -170,7 +305,7 @@
      }
  
      @Override
-@@ -569,6 +627,11 @@
+@@ -569,6 +732,11 @@
          double var2 = var1.xPosition / 32.0;
          double var4 = var1.yPosition / 32.0;
          double var6 = var1.zPosition / 32.0;
@@ -182,15 +317,84 @@
          float var8 = var1.yaw * 360 / 256.0F;
          float var9 = var1.pitch * 360 / 256.0F;
          EntityLivingBase var10 = (EntityLivingBase)EntityList.createEntityByID(var1.type, this.mc.theWorld);
-@@ -697,6 +760,7 @@
+@@ -617,6 +785,9 @@
+             boolean var4 = false;
+             if (var1.ridingEntityId == this.mc.thePlayer.entityId) {
+                 var2 = this.mc.thePlayer;
++                if (var2.ridingEntity instanceof EntityBoat && var2.ridingEntity != var3) {
++                    ((EntityBoat)var2.ridingEntity).func_70270_d(true); // mcplus: the server's again (vanilla left it up to a block off)
++                }
+                 if (var3 instanceof EntityBoat) {
+                     ((EntityBoat)var3).func_70270_d(false);
+                 }
+@@ -673,6 +844,8 @@
+         if (var1.respawnDimension != this.mc.thePlayer.dimension) {
+             this.doneLoadingTerrain = false;
+             Scoreboard var2 = this.worldClient.getScoreboard();
++            this.mcplusWaiting.clear();
++            this.mcplusGone.clear();
+             this.worldClient = new WorldClient(
+                 this,
+                 new WorldSettings(0L, var1.gameType, false, this.mc.theWorld.getWorldInfo().isHardcoreModeEnabled(), var1.terrainType),
+@@ -696,7 +869,11 @@
+     public void handleExplosion(Packet60Explosion var1) {
          Explosion var2 = new Explosion(this.mc.theWorld, null, var1.explosionX, var1.explosionY, var1.explosionZ, var1.explosionSize);
          var2.affectedBlockPositions = var1.chunkPositionRecords;
++        for (Object o : var1.chunkPositionRecords) {
++            this.mcplusFill(((ChunkPosition)o).x >> 4, ((ChunkPosition)o).z >> 4);
++        }
          var2.doExplosionB(true);
 +        McplusDynamicLight.explosion(var1.explosionX, var1.explosionY, var1.explosionZ, var1.explosionSize); // mcplus
          this.mc.thePlayer.motionX = this.mc.thePlayer.motionX + var1.getPlayerVelocityX();
          this.mc.thePlayer.motionY = this.mc.thePlayer.motionY + var1.getPlayerVelocityY();
          this.mc.thePlayer.motionZ = this.mc.thePlayer.motionZ + var1.getPlayerVelocityZ();
-@@ -952,8 +1016,13 @@
+@@ -861,6 +1038,7 @@
+ 
+     @Override
+     public void handleUpdateSign(Packet130UpdateSign var1) {
++        this.mcplusFill(var1.xPosition >> 4, var1.zPosition >> 4);
+         boolean var2 = false;
+         if (this.mc.theWorld.blockExists(var1.xPosition, var1.yPosition, var1.zPosition)) {
+             TileEntity var3 = this.mc.theWorld.getBlockTileEntity(var1.xPosition, var1.yPosition, var1.zPosition);
+@@ -889,6 +1067,7 @@
+ 
+     @Override
+     public void handleTileEntityData(Packet132TileEntityData var1) {
++        this.mcplusFill(var1.xPosition >> 4, var1.zPosition >> 4);
+         if (this.mc.theWorld.blockExists(var1.xPosition, var1.yPosition, var1.zPosition)) {
+             TileEntity var2 = this.mc.theWorld.getBlockTileEntity(var1.xPosition, var1.yPosition, var1.zPosition);
+             if (var2 != null) {
+@@ -929,6 +1108,7 @@
+ 
+     @Override
+     public void handleBlockEvent(Packet54PlayNoteBlock var1) {
++        this.mcplusFill(var1.xLocation >> 4, var1.zLocation >> 4);
+         this.mc.theWorld.addBlockEvent(var1.xLocation, var1.yLocation, var1.zLocation, var1.blockId, var1.instrumentType, var1.pitch);
+     }
+ 
+@@ -939,7 +1119,20 @@
+ 
+     @Override
+     public void handleMapChunks(Packet56MapChunks var1) {
+-        for (int var2 = 0; var2 < var1.getNumberOfChunkInPacket(); var2++) {
++        for (int i = 0; i < var1.getNumberOfChunkInPacket(); i++) {
++            final int n = i;
++            if (this.mcplusFar(var1.getChunkPosX(i), var1.getChunkPosZ(i))) {
++                this.mcplusLater(var1.getChunkPosX(i), var1.getChunkPosZ(i), () -> this.mcplusMapChunk(var1, n));
++            } else {
++                this.mcplusWaiting.remove(ChunkCoordIntPair.chunkXZ2Int(var1.getChunkPosX(i), var1.getChunkPosZ(i)));
++                this.mcplusUnload(var1.getChunkPosX(i), var1.getChunkPosZ(i));
++                this.mcplusMapChunk(var1, i);
++            }
++        }
++    }
++
++    private void mcplusMapChunk(Packet56MapChunks var1, int var2) {
++        {
+             int var3 = var1.getChunkPosX(var2);
+             int var4 = var1.getChunkPosZ(var2);
+             this.worldClient.doPreChunk(var3, var4, true);
+@@ -952,8 +1145,13 @@
  
              if (var5 != null) {
                  var5.fillChunk(var1.getChunkCompressedData(var2), var1.field_73590_a[var2], var1.field_73588_b[var2], true);
@@ -205,7 +409,7 @@
                      var5.resetRelightChecks();
                  }
              }
-@@ -980,6 +1049,8 @@
+@@ -980,6 +1178,8 @@
          } else if (var3 == 2) {
              this.worldClient.getWorldInfo().setRaining(false);
              this.worldClient.setRainStrength(1.0F);
@@ -214,7 +418,7 @@
          } else if (var3 == 3) {
              this.mc.playerController.setGameType(EnumGameType.getByID(var4));
          } else if (var3 == 4) {
-@@ -1101,11 +1172,51 @@
+@@ -1101,11 +1301,59 @@
  
      @Override
      public void handleLevelSound(Packet62LevelSound var1) {
@@ -249,6 +453,14 @@
 +        }
 +        if (McplusBubbles.SAY.equals(var1.channel) && var1.data != null) {
 +            McplusBubbles.receive(this.mc, var1.data); // mcplus: speech bubbles
++            return;
++        }
++        if (McplusWorldStats.CHANNEL.equals(var1.channel) && var1.data != null) {
++            this.mc.statFileWriter.mcplusWorld(var1.data); // mcplus: this world's achievements
++            return;
++        }
++        if (McplusRide.CHANNEL.equals(var1.channel)) {
++            McplusRide.fromServer(this, var1.data); // mcplus: riding without delay
 +            return;
 +        }
 +        if (McplusSkins.CHANNEL.equals(var1.channel)) {

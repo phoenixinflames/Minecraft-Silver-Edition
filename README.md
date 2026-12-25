@@ -110,6 +110,10 @@ Launcher gets Minecraft for your signed-in account and the game patches it in me
   actually looking (placing water no longer does nothing for a few seconds).
 
 ### Players and admins
+- **Riding without delay:** horses, boats and pigs answer your keys at once in multiplayer, whatever the ping (you and
+  the host both need Silver Edition).
+- **Achievements and statistics** are kept per player in each world.
+- **Connection info** on the F3 screen: ping and network use, for each guest when hosting.
 - **Players menu** (P, or D-pad left): everyone in the world with their skin's face, ping, colour and Host/Admin tag.
   The host can change a player's game mode, teleport to them or bring them over, make them an admin, or kick and ban
   them. Admins can manage ordinary players, and nobody but the host can kick the host or an admin.

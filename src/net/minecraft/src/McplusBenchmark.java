@@ -79,6 +79,7 @@ final class McplusBenchmark {
         MinecraftServer s = MinecraftServer.getServer();
         lastServerTick = s == null ? 0 : s.getTickCounter();
         startInfo = settings(mc);
+        McplusHitch.start();
         say(mc, "Benchmark started. Type /benchmark again (or leave the world) to save it.");
     }
 
@@ -269,6 +270,7 @@ final class McplusBenchmark {
             }
             lastSummary = String.format(Locale.ROOT, "%.0f FPS average, %.0f 1%% low, %.0f 0.1%% low, %d stutters (%d frames over 33 ms), worst frame %.0f ms, server tick avg %.1f / worst %.0f ms",
                 avgFps, low1, low01, spikes, over33, sorted[sorted.length - 1], ticks.length == 0 ? -1.0 : mean(ticks, 1.0), ticks.length == 0 ? -1.0F : ticks[ticks.length - 1]);
+            McplusHitch.stop(lastSummary);
             say(mc, String.format(Locale.ROOT, "Benchmark saved: %.0f FPS average, %.0f 1%% low, %d stutters. File: benchmarks/%s",
                 avgFps, low1, spikes, out.getName()));
         } catch (Exception e) {

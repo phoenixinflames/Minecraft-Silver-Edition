@@ -1,16 +1,34 @@
 --- a/src/net/minecraft/src/ServerConfigurationManager.java
 +++ b/src/net/minecraft/src/ServerConfigurationManager.java
-@@ -179,6 +179,9 @@
+@@ -38,6 +38,7 @@
+ 
+     public void initializeConnectionToPlayer(INetworkManager var1, EntityPlayerMP var2) {
+         NBTTagCompound var3 = this.readPlayerDataFromFile(var2);
++        var2.mcplusPlayedBefore = var3 != null; // mcplus
+         var2.setWorld(this.mcServer.worldServerForDimension(var2.dimension));
+         var2.theItemInWorldManager.setWorld((WorldServer)var2.worldObj);
+         String var4 = "local";
+@@ -166,6 +167,7 @@
+ 
+     protected void writePlayerData(EntityPlayerMP var1) {
+         this.playerNBTManagerObj.writePlayerData(var1);
++        McplusWorldStats.save(var1); // mcplus
+     }
+ 
+     public void playerLoggedIn(EntityPlayerMP var1) {
+@@ -179,6 +181,11 @@
              EntityPlayerMP var4 = (EntityPlayerMP)this.playerEntityList.get(var3);
              var1.playerNetServerHandler.sendPacketToPlayer(new Packet201PlayerInfo(var4.getCommandSenderName(), true, var4.ping));
          }
 +        McplusRoles.send(var1); // mcplus: who is host and admin
 +        McplusPlayerColors.playersChanged(this); // mcplus: player colours
++        McplusWorldStats.joined(var1); // mcplus
++        McplusRide.joined(var1); // mcplus
 +        McplusSkins.joined(var1); // mcplus: skins chosen in Change Skin
      }
  
      public void serverUpdateMountedMovingPlayer(EntityPlayerMP var1) {
-@@ -197,6 +200,8 @@
+@@ -197,6 +204,8 @@
          var2.getPlayerManager().removePlayer(var1);
          this.playerEntityList.remove(var1);
          this.sendPacketToAllPlayers(new Packet201PlayerInfo(var1.getCommandSenderName(), false, 9999));
@@ -19,7 +37,7 @@
      }
  
      public String allowUserToConnect(SocketAddress var1, String var2) {
-@@ -389,11 +394,15 @@
+@@ -389,11 +398,15 @@
              var3.theProfiler.startSection("placing");
              var5 = MathHelper.clamp_int((int)var5, -29999872, 29999872);
              var7 = MathHelper.clamp_int((int)var7, -29999872, 29999872);
@@ -37,7 +55,7 @@
              }
  
              var3.theProfiler.endSection();
-@@ -409,7 +418,7 @@
+@@ -409,7 +422,7 @@
  
          if (this.playerPingIndex < this.playerEntityList.size()) {
              EntityPlayerMP var1 = (EntityPlayerMP)this.playerEntityList.get(this.playerPingIndex);
@@ -46,7 +64,7 @@
          }
      }
  
-@@ -462,10 +471,12 @@
+@@ -462,10 +475,12 @@
  
      public void addOp(String var1) {
          this.ops.add(var1.toLowerCase());
@@ -59,7 +77,7 @@
      }
  
      public boolean isAllowedToLogin(String var1) {
-@@ -478,7 +489,8 @@
+@@ -478,7 +493,8 @@
              || this.mcServer.isSinglePlayer()
                  && this.mcServer.worldServers[0].getWorldInfo().areCommandsAllowed()
                  && this.mcServer.getServerOwner().equalsIgnoreCase(var1)
@@ -69,7 +87,7 @@
      }
  
      public EntityPlayerMP getPlayerForUsername(String var1) {
-@@ -637,6 +649,9 @@
+@@ -637,6 +653,9 @@
          if (var2.isRaining()) {
              var1.playerNetServerHandler.sendPacketToPlayer(new Packet70GameEvent(1, 0));
          }
@@ -79,7 +97,7 @@
      }
  
      public void syncPlayerInventory(EntityPlayerMP var1) {
-@@ -705,6 +720,17 @@
+@@ -705,6 +724,17 @@
  
      public void setCommandsAllowedForAll(boolean var1) {
          this.commandsAllowedForAll = var1;

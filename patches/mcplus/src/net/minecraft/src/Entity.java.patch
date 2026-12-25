@@ -1,7 +1,10 @@
 --- a/src/net/minecraft/src/Entity.java
 +++ b/src/net/minecraft/src/Entity.java
-@@ -8,6 +8,10 @@
+@@ -6,8 +6,13 @@
+ import net.minecraft.server.MinecraftServer;
+ 
  public abstract class Entity {
++    private static final UUID MCPLUS_PARTICLE = new UUID(0L, 0L);
      private static int nextEntityID;
      public int entityId;
 +    /** mcplus: when McplusOcclusion last checked this, and whether solid blocks hid it then (client). */
@@ -11,16 +14,28 @@
      public double renderDistanceWeight;
      public boolean preventEntitySpawning;
      public Entity riddenByEntity;
-@@ -44,6 +48,8 @@
+@@ -44,6 +49,10 @@
      public float distanceWalkedOnStepModified;
      public float fallDistance;
      private int nextStepDistance;
++    /** mcplus: server: steered by its rider's game (McplusRide); null until it has been. */
++    McplusRide.Steer mcplusSteer;
 +    /** mcplus: moves in a row that began off the ground. */
 +    private int mcplusAirMoves;
      public double lastTickPosX;
      public double lastTickPosY;
      public double lastTickPosZ;
-@@ -225,7 +231,10 @@
+@@ -92,7 +101,8 @@
+         this.fireResistance = 1;
+         this.firstUpdate = true;
+         this.dataWatcher = new DataWatcher();
+-        this.entityUniqueID = UUID.randomUUID();
++        // mcplus: a particle's is never used: no need for a secure random number for each
++        this.entityUniqueID = this instanceof EntityFX ? MCPLUS_PARTICLE : UUID.randomUUID();
+         this.myEntitySize = EnumEntitySize.SIZE_2;
+         this.worldObj = var1;
+         this.setPosition(0.0, 0.0, 0.0);
+@@ -225,7 +235,10 @@
              if (this.inPortal) {
                  if (var1.getAllowNether()) {
                      if (this.ridingEntity == null && this.portalCounter++ >= var2) {
@@ -32,7 +47,7 @@
                          this.timeUntilPortal = this.getPortalCooldown();
                          byte var3;
                          if (this.worldObj.provider.dimensionId == -1) {
-@@ -344,6 +353,8 @@
+@@ -344,6 +357,8 @@
      }
  
      public void moveEntity(double var1, double var3, double var5) {
@@ -41,7 +56,7 @@
          if (this.noClip) {
              this.boundingBox.offset(var1, var3, var5);
              this.posX = (this.boundingBox.minX + this.boundingBox.maxX) / 2.0;
-@@ -351,6 +362,8 @@
+@@ -351,6 +366,8 @@
              this.posZ = (this.boundingBox.minZ + this.boundingBox.maxZ) / 2.0;
          } else {
              this.worldObj.theProfiler.startSection("move");
@@ -50,7 +65,18 @@
              this.ySize *= 0.4F;
              double var7 = this.posX;
              double var9 = this.posY;
-@@ -572,6 +585,15 @@
+@@ -536,7 +553,9 @@
+             this.isCollidedVertically = var15 != var3;
+             this.onGround = var15 != var3 && var15 < 0.0;
+             this.isCollided = this.isCollidedHorizontally || this.isCollidedVertically;
+-            this.updateFallState(var3, this.onGround);
++            if (this.mcplusSteer == null || !this.mcplusSteer.moving) { // mcplus: a landing can't be told from a rider's move
++                this.updateFallState(var3, this.onGround);
++            }
+             if (var13 != var1) {
+                 this.motionX = 0.0;
+             }
+@@ -572,6 +591,15 @@
                  this.distanceWalkedOnStepModified = (float)(
                      this.distanceWalkedOnStepModified + MathHelper.sqrt_double(var41 * var41 + var42 * var42 + var43 * var43) * 0.6
                  );
@@ -66,7 +92,7 @@
                  if (this.distanceWalkedOnStepModified > this.nextStepDistance && var32 > 0) {
                      this.nextStepDistance = (int)this.distanceWalkedOnStepModified + 1;
                      if (this.isInWater()) {
-@@ -586,7 +608,9 @@
+@@ -586,7 +614,9 @@
                          this.playSound("liquid.swim", var52, 1.0F + (this.rand.nextFloat() - this.rand.nextFloat()) * 0.4F);
                      }
  
@@ -77,7 +103,7 @@
                      Block.blocksList[var32].onEntityWalking(this.worldObj, var44, var49, var31, this);
                  }
              }
-@@ -945,6 +969,10 @@
+@@ -945,6 +975,10 @@
      public boolean isInRangeToRenderDist(double var1) {
          double var3 = this.boundingBox.getAverageEdgeLength();
          var3 *= 64.0 * this.renderDistanceWeight;
@@ -88,7 +114,7 @@
          return var1 < var3 * var3;
      }
  
-@@ -984,6 +1012,10 @@
+@@ -984,6 +1018,10 @@
              var1.setInteger("PortalCooldown", this.timeUntilPortal);
              var1.setLong("UUIDMost", this.entityUniqueID.getMostSignificantBits());
              var1.setLong("UUIDLeast", this.entityUniqueID.getLeastSignificantBits());
@@ -99,7 +125,7 @@
              this.writeEntityToNBT(var1);
              if (this.ridingEntity != null) {
                  NBTTagCompound var2 = new NBTTagCompound("Riding");
-@@ -996,6 +1028,27 @@
+@@ -996,6 +1034,27 @@
              CrashReportCategory var4 = var3.makeCategory("Entity being saved");
              this.addEntityCrashInfo(var4);
              throw new ReportedException(var3);
@@ -127,7 +153,7 @@
          }
      }
  
-@@ -1041,6 +1094,7 @@
+@@ -1041,6 +1100,7 @@
              if (this.shouldSetPosAfterLoading()) {
                  this.setPosition(this.posX, this.posY, this.posZ);
              }
@@ -135,7 +161,7 @@
          } catch (Throwable var5) {
              CrashReport var3 = CrashReport.makeCrashReport(var5, "Loading entity NBT");
              CrashReportCategory var4 = var3.makeCategory("Entity being loaded");
-@@ -1145,7 +1199,9 @@
+@@ -1145,7 +1205,9 @@
              this.onUpdate();
              if (this.ridingEntity != null) {
                  this.ridingEntity.updateRiderPosition();
@@ -146,7 +172,7 @@
                  this.entityRiderPitchDelta = this.entityRiderPitchDelta + (this.ridingEntity.rotationPitch - this.ridingEntity.prevRotationPitch);
  
                  while (this.entityRiderYawDelta >= 180.0) {
-@@ -1184,6 +1240,9 @@
+@@ -1184,6 +1246,9 @@
                  }
  
                  this.entityRiderYawDelta -= var1;
@@ -156,7 +182,7 @@
                  this.entityRiderPitchDelta -= var3;
              }
          }
-@@ -1206,6 +1265,9 @@
+@@ -1206,6 +1271,9 @@
      public void mountEntity(Entity var1) {
          this.entityRiderPitchDelta = 0.0;
          this.entityRiderYawDelta = 0.0;
@@ -166,7 +192,7 @@
          if (var1 == null) {
              if (this.ridingEntity != null) {
                  this.setLocationAndAngles(
-@@ -1229,6 +1291,11 @@
+@@ -1229,6 +1297,11 @@
          }
      }
  
@@ -178,7 +204,7 @@
      public void setPositionAndRotation2(double var1, double var3, double var5, float var7, float var8, int var9) {
          this.setPosition(var1, var3, var5);
          this.setRotation(var7, var8);
-@@ -1322,7 +1389,7 @@
+@@ -1322,7 +1395,7 @@
      }
  
      public boolean isInvisibleToPlayer(EntityPlayer var1) {

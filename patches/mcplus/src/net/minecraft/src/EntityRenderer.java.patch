@@ -177,7 +177,7 @@
 +                // mcplus: light from block changes, 2 ms per frame (WorldClient.mcplusCheckLight), before the
 +                // rebuilds so they pick it up
 +                long mcplusT0 = McplusBenchmark.begin();
-+                this.mc.theWorld.mcplusRunLightQueue(System.nanoTime() + 2000000L);
++                this.mc.theWorld.mcplusRunLightQueue(System.nanoTime() + (this.mc.mcplusTickFrame ? 300000L : 2000000L));
 +                McplusColorLight.runPending();
 +                McplusDynamicLight.update(this.mc, var1);
 +                McplusBenchmark.end(McplusBenchmark.LIGHT, mcplusT0);

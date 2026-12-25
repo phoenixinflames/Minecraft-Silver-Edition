@@ -1,6 +1,27 @@
 --- a/src/net/minecraft/src/ItemRenderer.java
 +++ b/src/net/minecraft/src/ItemRenderer.java
-@@ -87,7 +87,74 @@
+@@ -21,14 +21,20 @@
+ 
+     public void renderItem(EntityLivingBase var1, ItemStack var2, int var3) {
+         GL11.glPushMatrix();
++        int mcplusTint = McplusBetaColour.held(var1, var2); // mcplus: the colour it would have placed here
+         TextureManager var4 = this.mc.getTextureManager();
+         if (var2.getItemSpriteNumber() == 0
+             && var2.itemID < Block.blocksList.length
+             && Block.blocksList[var2.itemID] != null
+             && RenderBlocks.renderItemIn3d(Block.blocksList[var2.itemID].getRenderType())) {
+             var4.bindTexture(var4.getResourceLocation(0));
++            this.renderBlocksInstance.mcplusTint = mcplusTint;
+             this.renderBlocksInstance.renderBlockAsItem(Block.blocksList[var2.itemID], var2.getItemDamage(), 1.0F);
++            this.renderBlocksInstance.mcplusTint = -1;
+         } else {
++            if (mcplusTint != -1) {
++                GL11.glColor4f((mcplusTint >> 16 & 255) / 255.0F, (mcplusTint >> 8 & 255) / 255.0F, (mcplusTint & 255) / 255.0F, 1.0F);
++            }
+             Icon var5 = var1.getItemIcon(var2, var3);
+             if (var5 == null) {
+                 GL11.glPopMatrix();
+@@ -87,7 +93,74 @@
          GL11.glPopMatrix();
      }
  
@@ -75,7 +96,7 @@
          var0.startDrawingQuads();
          var0.setNormal(0.0F, 0.0F, 1.0F);
          var0.addVertexWithUV(0.0, 0.0, 0.0, var1, var4);
-@@ -184,6 +251,10 @@
+@@ -184,6 +257,10 @@
          int var10 = this.mc
              .theWorld
              .getLightBrightnessForSkyBlocks(MathHelper.floor_double(var3.posX), MathHelper.floor_double(var3.posY), MathHelper.floor_double(var3.posZ), 0);

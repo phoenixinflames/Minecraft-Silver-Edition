@@ -35,7 +35,20 @@
          this.velocityX = this.motionX = var1;
          this.velocityY = this.motionY = var3;
          this.velocityZ = this.motionZ = var5;
-@@ -262,7 +272,7 @@
+@@ -213,7 +223,12 @@
+                 this.motionY *= 0.95F;
+                 this.motionZ *= 0.99F;
+             }
++        } else if (McplusRide.byRider(this)) { // mcplus: the rider's own game moves it
++            McplusRide.hold(this);
++            this.mcplusTouch();
+         } else {
++            this.boatPosRotationIncrements = 0; // mcplus: not back to an old place when getting off
++            this.mcplusCrashed = false;
+             if (var2 < 1.0) {
+                 double var24 = var2 * 2.0 - 1.0;
+                 this.motionY += 0.04F * var24;
+@@ -262,20 +277,12 @@
              }
  
              this.moveEntity(this.motionX, this.motionY, this.motionZ);
@@ -44,10 +57,89 @@
                  this.motionX *= 0.99F;
                  this.motionY *= 0.95F;
                  this.motionZ *= 0.99F;
-@@ -330,6 +340,26 @@
-         }
-     }
+-            } else if (!this.worldObj.isRemote && !this.isDead) {
+-                this.setDead();
+-
+-                for (int var31 = 0; var31 < 3; var31++) {
+-                    this.dropItemWithOffset(Block.planks.blockID, 1, 0.0F);
+-                }
+-
+-                for (int var32 = 0; var32 < 2; var32++) {
+-                    this.dropItemWithOffset(Item.stick.itemID, 1, 0.0F);
+-                }
++            } else {
++                this.mcplusCrash();
+             }
  
+             this.rotationPitch = 0.0F;
+@@ -298,36 +305,81 @@
+             this.rotationYaw = (float)(this.rotationYaw + var14);
+             this.setRotation(this.rotationYaw, this.rotationPitch);
+             if (!this.worldObj.isRemote) {
+-                List var16 = this.worldObj.getEntitiesWithinAABBExcludingEntity(this, this.boundingBox.expand(0.2F, 0.0, 0.2F));
+-                if (var16 != null && !var16.isEmpty()) {
+-                    for (int var43 = 0; var43 < var16.size(); var43++) {
+-                        Entity var18 = (Entity)var16.get(var43);
+-                        if (var18 != this.riddenByEntity && var18.canBePushed() && var18 instanceof EntityBoat) {
+-                            var18.applyEntityCollision(this);
+-                        }
++                this.mcplusTouch();
++            }
++        }
++    }
++
++    /** mcplus: what a boat does to things around it, each tick (server; from onUpdate). */
++    private void mcplusTouch() {
++        List var16 = this.worldObj.getEntitiesWithinAABBExcludingEntity(this, this.boundingBox.expand(0.2F, 0.0, 0.2F));
++        if (var16 != null && !var16.isEmpty()) {
++            for (int var43 = 0; var43 < var16.size(); var43++) {
++                Entity var18 = (Entity)var16.get(var43);
++                if (var18 != this.riddenByEntity && var18.canBePushed() && var18 instanceof EntityBoat) {
++                    var18.applyEntityCollision(this);
++                }
++            }
++        }
++
++        for (int var44 = 0; var44 < 4; var44++) {
++            int var45 = MathHelper.floor_double(this.posX + (var44 % 2 - 0.5) * 0.8);
++            int var19 = MathHelper.floor_double(this.posZ + (var44 / 2 - 0.5) * 0.8);
++
++            for (int var20 = 0; var20 < 2; var20++) {
++                int var21 = MathHelper.floor_double(this.posY) + var20;
++                int var22 = this.worldObj.getBlockId(var45, var21, var19);
++                if (var22 == Block.snow.blockID) {
++                    this.worldObj.setBlockToAir(var45, var21, var19);
++                } else if (var22 == Block.waterlily.blockID) {
++                    this.worldObj.destroyBlock(var45, var21, var19, true);
++                }
++            }
++        }
++
++        if (this.riddenByEntity != null && this.riddenByEntity.isDead) {
++            this.riddenByEntity = null;
++        }
++    }
++
++    /** mcplus: client: ran into something hard, told to the server with the boat's place (McplusRide). */
++    boolean mcplusCrashed;
++
++    /** mcplus: it ran into something hard: breaks (from onUpdate; also on the word of a rider whose game moves it). */
++    void mcplusCrash() {
++        if (this.worldObj.isRemote) {
++            this.mcplusCrashed = true;
++        } else if (!this.isDead && !this.mcplusHitLilyPads()) {
++            this.setDead();
++
++            for (int var31 = 0; var31 < 3; var31++) {
++                this.dropItemWithOffset(Block.planks.blockID, 1, 0.0F);
++            }
++
++            for (int var32 = 0; var32 < 2; var32++) {
++                this.dropItemWithOffset(Item.stick.itemID, 1, 0.0F);
++            }
++        }
++    }
++
 +    /** mcplus: MC-16435 a boat running into lily pads breaks them instead of itself (server only). */
 +    private boolean mcplusHitLilyPads() {
 +        if (this.worldObj.isRemote) {
@@ -61,13 +153,32 @@
 +                    if (this.worldObj.getBlockId(x, y, z) == Block.waterlily.blockID) {
 +                        this.worldObj.destroyBlock(x, y, z, true);
 +                        hit = true;
-+                    }
-+                }
+                     }
+                 }
+-
+-                for (int var44 = 0; var44 < 4; var44++) {
+-                    int var45 = MathHelper.floor_double(this.posX + (var44 % 2 - 0.5) * 0.8);
+-                    int var19 = MathHelper.floor_double(this.posZ + (var44 / 2 - 0.5) * 0.8);
+-
+-                    for (int var20 = 0; var20 < 2; var20++) {
+-                        int var21 = MathHelper.floor_double(this.posY) + var20;
+-                        int var22 = this.worldObj.getBlockId(var45, var21, var19);
+-                        if (var22 == Block.snow.blockID) {
+-                            this.worldObj.setBlockToAir(var45, var21, var19);
+-                        } else if (var22 == Block.waterlily.blockID) {
+-                            this.worldObj.destroyBlock(var45, var21, var19, true);
+-                        }
+-                    }
+-                }
+-
+-                if (this.riddenByEntity != null && this.riddenByEntity.isDead) {
+-                    this.riddenByEntity = null;
+-                }
+-            }
+-        }
 +            }
 +        }
 +        return hit;
-+    }
-+
+     }
+ 
      @Override
-     public void updateRiderPosition() {
-         if (this.riddenByEntity != null) {

@@ -36,6 +36,26 @@ final class McplusLag {
         return s >= 3 ? s : 0;
     }
 
+    /** F3: how the connection is doing: a guest's own, or each guest's when hosting. */
+    static java.util.List<String> lines(Minecraft mc) {
+        java.util.List<String> l = new java.util.ArrayList<String>();
+        if (mc.isSingleplayer()) {
+            for (Object o : mc.getIntegratedServer().getConfigurationManager().playerEntityList.toArray()) {
+                NetServerHandler h = ((EntityPlayerMP) o).playerNetServerHandler;
+                if (h.netManager instanceof TcpConnection) {
+                    int left = ((EntityPlayerMP) o).loadedChunks.size();
+                    l.add(((EntityPlayerMP) o).getCommandSenderName() + ": ping " + h.mcplusPing() + " ms, sending " + ((TcpConnection) h.netManager).mcplusKbs(true) + " KB/s"
+                        + (left > 0 ? ", " + left + " chunks to go" + (h.mcplusBehind() ? " (waiting for them)" : "") : ""));
+                }
+            }
+        } else if (mc.thePlayer.sendQueue.mcplusKbs() >= 0) {
+            GuiPlayerInfo i = mc.thePlayer.sendQueue.mcplusInfo(mc.thePlayer.getCommandSenderName());
+            l.add("Ping " + (i == null ? "?" : i.responseTime + " ms") + ", receiving " + mc.thePlayer.sendQueue.mcplusKbs() + " KB/s"
+                + (silence(mc) > 0 ? ", nothing for " + silence(mc) + " s" : ""));
+        }
+        return l;
+    }
+
     /** The symbol, 11x9: signal bars going out, with a red cross. Colours only, the caller has textures off or on. */
     static void icon(double x, double y) {
         GL11.glDisable(GL11.GL_TEXTURE_2D);

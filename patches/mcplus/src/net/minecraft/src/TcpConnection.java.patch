@@ -1,15 +1,30 @@
 --- a/src/net/minecraft/src/TcpConnection.java
 +++ b/src/net/minecraft/src/TcpConnection.java
-@@ -60,7 +60,7 @@
+@@ -60,8 +60,9 @@
          this.theNetHandler = var4;
  
          try {
 -            var2.setSoTimeout(30000);
 +            var2.setSoTimeout(MCPLUS_WAIT * 50); // mcplus: vanilla gave up after 30 seconds
              var2.setTrafficClass(24);
++            var2.setTcpNoDelay(true); // mcplus: small packets go at once, instead of waiting for the last ones to be confirmed
          } catch (SocketException var7) {
              System.err.println(var7.getMessage());
-@@ -151,6 +151,7 @@
+         }
+@@ -105,7 +106,12 @@
+                     && MinecraftServer.getSystemTimeMillis() - ((Packet)this.dataPackets.get(0)).creationTimeMillis >= this.field_74468_e) {
+                 Packet var2 = this.func_74460_a(false);
+                 if (var2 != null) {
++                    int mcplusAt = this.socketOutputStream.size();
+                     Packet.writePacket(var2, this.socketOutputStream);
++                    this.mcplusWrote += this.socketOutputStream.size() - mcplusAt;
++                    if (McplusTrafficTest.ON && this.theNetHandler.isServerHandler()) {
++                        McplusTrafficTest.sent(var2, this.socketOutputStream.size() - mcplusAt);
++                    }
+                     if (var2 instanceof Packet252SharedKey && !this.isOutputEncrypted) {
+                         if (!this.theNetHandler.isServerHandler()) {
+                             this.sharedKeyForEncryption = ((Packet252SharedKey)var2).getSharedKey();
+@@ -151,6 +157,7 @@
              while (!var3.isEmpty() && var2 == null) {
                  var2 = (Packet)var3.remove(0);
                  this.sendQueueByteLength = this.sendQueueByteLength - (var2.getPacketSize() + 1);
@@ -17,7 +32,15 @@
                  if (this.func_74454_a(var2, var1)) {
                      var2 = null;
                  }
-@@ -261,12 +262,14 @@
+@@ -200,6 +207,7 @@
+                 }
+ 
+                 field_74470_c[var2.getPacketId()] += var2.getPacketSize() + 1;
++                this.mcplusRead += var2.getPacketSize() + 1;
+                 if (!this.isServerTerminating) {
+                     if (var2.canProcessAsync() && this.theNetHandler.canProcessPacketsAsync()) {
+                         this.field_74490_x = 0;
+@@ -261,12 +269,14 @@
  
      @Override
      public void processReadPackets() {
@@ -34,7 +57,7 @@
                  this.networkShutdown("disconnect.timeout");
              }
          } else {
-@@ -286,6 +289,48 @@
+@@ -286,6 +296,63 @@
          if (this.isTerminating && this.readPackets.isEmpty()) {
              this.theNetHandler.handleErrorMessage(this.terminationReason, this.shutdownDescription);
          }
@@ -46,6 +69,21 @@
 +    /** mcplus: ticks since the last packet came. */
 +    int mcplusSilentTicks() {
 +        return this.field_74490_x;
++    }
++
++    private volatile long mcplusWrote, mcplusRead;
++    private long mcplusShownAt, mcplusShownBytes;
++    private int mcplusShown;
++
++    /** mcplus: KB a second sent (or received), over the last second or so. For the F3 screen only. */
++    int mcplusKbs(boolean sent) {
++        long now = System.nanoTime(), bytes = sent ? this.mcplusWrote : this.mcplusRead;
++        if (now - this.mcplusShownAt > 1000000000L) {
++            this.mcplusShown = (int)((bytes - this.mcplusShownBytes) * 1000000L / (now - this.mcplusShownAt));
++            this.mcplusShownAt = now;
++            this.mcplusShownBytes = bytes;
++        }
++        return this.mcplusShown;
 +    }
 +
 +    static final boolean MCPLUS_VANILLA_SEND = Boolean.getBoolean("mcplus.vanillasend");

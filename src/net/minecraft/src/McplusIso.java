@@ -120,12 +120,14 @@ final class McplusIso {
         }
         if (need > oldChunks) {
             mc.gameSettings.mcplusRenderChunks = Math.max(Math.min(32, need), Math.min(32, mc.renderGlobal.mcplusGridRadius()));
+            mc.gameSettings.sendSettingsToServer(); // a host sends chunks that far
         }
     }
 
     private static void uncover(Minecraft mc) {
         if (mc.gameSettings.mcplusRenderChunks != oldChunks) {
             mc.gameSettings.mcplusRenderChunks = oldChunks;
+            mc.gameSettings.sendSettingsToServer(); // a host sends chunks that far
             if (mc.renderGlobal.mcplusGridRadius() <= 16) { // a bigger one costs more than loading again
                 mc.renderGlobal.mcplusKeepFor = oldChunks;
             }

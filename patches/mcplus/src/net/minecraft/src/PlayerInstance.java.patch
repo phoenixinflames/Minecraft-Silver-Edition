@@ -60,12 +60,12 @@
 +        }
 +    }
 +
-+    /** mcplus: the whole chunk again, to those who have it already. */
-+    void mcplusResend() {
++    /** mcplus: these sections of the chunk again, to those who have it already. */
++    void mcplusResend(int sections) {
 +        if (this.mcplusOut()) {
 +            McplusLightMaker.sentAgain.incrementAndGet();
 +            this.sendToAllPlayersWatchingChunk(new Packet51MapChunk(
-+                PlayerManager.getWorldServer(this.thePlayerManager).getChunkFromChunkCoords(this.chunkLocation.chunkXPos, this.chunkLocation.chunkZPos), false, 0xFFFF));
++                PlayerManager.getWorldServer(this.thePlayerManager).getChunkFromChunkCoords(this.chunkLocation.chunkXPos, this.chunkLocation.chunkZPos), false, sections));
          }
      }
  

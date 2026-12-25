@@ -264,7 +264,14 @@
  
              for (int var2 = 0; var2 < this.keyBindings.length; var2++) {
                  var1.println("key_" + this.keyBindings[var2].keyDescription + ":" + this.keyBindings[var2].keyCode);
-@@ -713,6 +848,6 @@
+@@ -709,10 +844,13 @@
+                 .addToSendQueue(
+                     new Packet204ClientInfo(this.language, this.renderDistance, this.chatVisibility, this.chatColours, this.difficulty, this.showCape)
+                 );
++            if (!this.mc.isSingleplayer()) { // mcplus: hosts send chunks no further than this (other servers ignore it)
++                this.mc.thePlayer.sendQueue.addToSendQueue(new Packet250CustomPayload("MCPLUS|View", new byte[] {(byte)this.mcplusRenderChunks}));
++            }
+         }
      }
  
      public boolean shouldRenderClouds() {

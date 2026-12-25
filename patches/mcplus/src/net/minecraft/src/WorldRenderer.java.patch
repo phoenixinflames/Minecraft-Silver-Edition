@@ -46,7 +46,7 @@
  
      public void setPosition(int var1, int var2, int var3) {
          if (var1 != this.posX || var2 != this.posY || var3 != this.posZ) {
-+            if (this.posX != -999 && this.mcplusShown && this.mcplusDraws() && McplusChunkFade.durationMs() > 0L) {
++            if (this.posX != -999 && !McplusChunkFade.jumped && this.mcplusShown && this.mcplusDraws() && McplusChunkFade.durationMs() > 0L) {
 +                // mcplus: leaving this chunk: it fades out where it was while this renderer loads its new place
 +                this.glRenderList = McplusChunkFade.ghost(this.glRenderList, this.posXMinus, this.posYMinus, this.posZMinus,
 +                    !this.skipRenderPass[0], !this.skipRenderPass[1], !this.skipRenderPass[2]);

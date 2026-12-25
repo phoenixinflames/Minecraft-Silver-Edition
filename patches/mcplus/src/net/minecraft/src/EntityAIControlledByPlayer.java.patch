@@ -1,0 +1,34 @@
+--- a/src/net/minecraft/src/EntityAIControlledByPlayer.java
++++ b/src/net/minecraft/src/EntityAIControlledByPlayer.java
+@@ -120,12 +120,14 @@
+             if (!var22
+                 && PathFinder.func_82565_a(this.thisEntity, var17, var5, var18, var19, false, false, true) == 0
+                 && PathFinder.func_82565_a(this.thisEntity, var4, var5 + 1, var6, var19, false, false, true) == 1
+-                && PathFinder.func_82565_a(this.thisEntity, var17, var5 + 1, var18, var19, false, false, true) == 1) {
++                && PathFinder.func_82565_a(this.thisEntity, var17, var5 + 1, var18, var19, false, false, true) == 1
++                && !McplusRide.byRider(this.thisEntity)) { // mcplus: jumps on the rider's side
+                 var2.getJumpHelper().setJumping();
+             }
+         }
+ 
+-        if (!var1.capabilities.isCreativeMode
++        if (!this.thisEntity.worldObj.isRemote // mcplus: the carrot wears on the server
++            && !var1.capabilities.isCreativeMode
+             && this.currentSpeed >= this.maxSpeed * 0.5F
+             && this.thisEntity.getRNG().nextFloat() < 0.006F
+             && !this.speedBoosted) {
+@@ -154,7 +156,13 @@
+     public void boostSpeed() {
+         this.speedBoosted = true;
+         this.speedBoostTime = 0;
+-        this.maxSpeedBoostTime = this.thisEntity.getRNG().nextInt(841) + 140;
++        this.maxSpeedBoostTime = new java.util.Random(this.mcplusBoostSeed()).nextInt(841) + 140;
++    }
++
++    /** mcplus: the same boost on both sides when the rider's game moves the pig: from the pig and the carrot's wear. */
++    private long mcplusBoostSeed() {
++        ItemStack held = ((EntityPlayer)this.thisEntity.riddenByEntity).getHeldItem();
++        return this.thisEntity.entityId * 31L + (held == null ? 0 : held.getItemDamage());
+     }
+ 
+     public boolean isControlledByPlayer() {

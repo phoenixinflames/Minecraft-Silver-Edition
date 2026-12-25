@@ -305,31 +305,31 @@ final class McplusLightMaker {
             if (j.blockLight == null) {
                 continue;
             }
-            boolean changed = false;
+            int changed = 0; // sections to send again
             ExtendedBlockStorage[] st = c.getBlockStorageArray();
             for (int sy = 0; sy < 16; sy++) {
                 if (st[sy] == null || j.blockLight[sy] == null) {
                     continue;
                 }
                 if (!Arrays.equals(st[sy].getBlocklightArray().data, j.blockLight[sy])) {
-                    changed = true;
+                    changed |= 1 << sy;
                     st[sy].setBlocklightArray(new NibbleArray(j.blockLight[sy], 4));
                 }
                 if (j.sky && !Arrays.equals(st[sy].getSkylightArray().data, j.skyLight[sy])) {
-                    changed = true;
+                    changed |= 1 << sy;
                     st[sy].setSkylightArray(new NibbleArray(j.skyLight[sy], 4));
                 }
             }
             for (int n = 0; n < 9; n++) {
                 for (int i = 0; edited[n] != null && i < edited[n].length; i++) {
                     int at = edited[n][i];
-                    changed = true;
+                    changed = 0xFFFF;
                     this.world.updateAllLightTypes(j.around[n].xPosition * 16 + (at & 15), at >> 8, j.around[n].zPosition * 16 + (at >> 4 & 15));
                 }
             }
             c.mcplusLightDone();
-            if (changed) {
-                this.world.getPlayerManager().mcplusResendChunk(c.xPosition, c.zPosition);
+            if (changed != 0) {
+                this.world.getPlayerManager().mcplusResendChunk(c.xPosition, c.zPosition, changed);
             }
         }
     }

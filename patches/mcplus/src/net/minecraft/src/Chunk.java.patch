@@ -87,15 +87,18 @@
              }
          }
      }
-@@ -213,7 +249,7 @@
+@@ -213,9 +249,9 @@
      }
  
      private void updateSkylightNeighborHeight(int var1, int var2, int var3, int var4) {
 -        if (var4 > var3 && this.worldObj.doChunksNearChunkExist(var1, 0, var2, 16)) {
 +        if (var4 > var3 && !this.worldObj.mcplusQuietLight && this.worldObj.doChunksNearChunkExist(var1, 0, var2, 16)) {
              for (int var5 = var3; var5 < var4; var5++) {
-                 this.worldObj.updateLightByType(EnumSkyBlock.Sky, var1, var5, var2);
+-                this.worldObj.updateLightByType(EnumSkyBlock.Sky, var1, var5, var2);
++                this.worldObj.mcplusSkyLight(var1, var5, var2);
              }
+ 
+             this.isModified = true;
 @@ -355,6 +391,16 @@
          }
  

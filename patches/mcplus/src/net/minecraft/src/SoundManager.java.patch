@@ -1,8 +1,11 @@
 --- a/src/net/minecraft/src/SoundManager.java
 +++ b/src/net/minecraft/src/SoundManager.java
-@@ -19,9 +19,24 @@
+@@ -17,11 +17,26 @@
+ 
+ public class SoundManager implements ResourceManagerReloadListener {
      private static final String[] field_130084_a = new String[]{"ogg"};
-     private SoundSystem sndSystem;
+-    private SoundSystem sndSystem;
++    private McplusSoundThread sndSystem;
      private boolean loaded;
 +    /** mcplus: self-test: whether the sound system is up. */
 +    boolean mcplusLoaded() {
@@ -376,15 +379,18 @@
                          this.sndSystem.backgroundMusic("BgMusic", var1.getSoundUrl(), var1.getSoundName(), false);
                          this.sndSystem.setVolume("BgMusic", this.options.musicVolume);
                          this.sndSystem.play("BgMusic");
-@@ -168,6 +454,7 @@
+@@ -167,8 +453,8 @@
+             float var16 = 0.0F;
              float var17 = 1.0F;
              float var18 = 0.0F;
-             this.sndSystem.setListenerPosition((float)var5, (float)var7, (float)var9);
+-            this.sndSystem.setListenerPosition((float)var5, (float)var7, (float)var9);
+-            this.sndSystem.setListenerOrientation(var13, var14, var15, var16, var17, var18);
 +            this.mcplusEar = new float[] {(float)var5, (float)var7, (float)var9}; // mcplus
-             this.sndSystem.setListenerOrientation(var13, var14, var15, var16, var17, var18);
++            this.sndSystem.listener((float)var5, (float)var7, (float)var9, var13, var14, var15, var16, var17, var18);
          }
      }
-@@ -197,7 +484,7 @@
+ 
+@@ -197,7 +483,7 @@
                      }
  
                      this.sndSystem.newStreamingSource(true, var5, var6.getSoundUrl(), var6.getSoundName(), false, var2, var3, var4, 2, 64.0F);
@@ -393,7 +399,7 @@
                      this.sndSystem.play(var5);
                  }
              }
-@@ -246,7 +533,7 @@
+@@ -246,7 +532,7 @@
          if (var1 != null && this.loaded && this.options.soundVolume != 0.0F) {
              String var3 = "entity_" + var1.entityId;
              if (this.sndSystem.playing(var3)) {
@@ -402,7 +408,7 @@
              }
          }
      }
-@@ -288,7 +575,7 @@
+@@ -288,7 +574,7 @@
                              var3 = 1.0F;
                          }
  
@@ -411,7 +417,7 @@
                          this.sndSystem.setVelocity(var6, (float)var2.motionX, (float)var2.motionY, (float)var2.motionZ);
                          this.sndSystem.play(var6);
                          this.playingSounds.add(var6);
-@@ -299,9 +586,10 @@
+@@ -299,7 +585,8 @@
      }
  
      public void playSound(String var1, float var2, float var3, float var4, float var5, float var6) {
@@ -419,29 +425,26 @@
 +        float mcplusVol = McplusSounds.volume(var1);
 +        if (this.loaded && this.options.soundVolume != 0.0F && mcplusVol > 0.0F) {
              SoundPoolEntry var7 = this.soundPoolSounds.getRandomSoundFromSoundPool(var1);
--            if (var7 != null && var5 > 0.0F) {
-+            if (var7 != null && var5 > 0.0F && !var7.mcplusEmpty()) {
+             if (var7 != null && var5 > 0.0F) {
                  this.latestSoundID = (this.latestSoundID + 1) % 256;
-                 String var8 = "sound_" + this.latestSoundID;
-                 float var9 = 16.0F;
-@@ -309,32 +597,66 @@
+@@ -309,33 +596,51 @@
                      var9 *= var5;
                  }
  
-+                this.sndSystem.removeSource(var8); // mcplus: if the file can't be read, play() played the last sound that had this name
-                 this.sndSystem.newSource(var5 > 1.0F, var8, var7.getSoundUrl(), var7.getSoundName(), false, var2, var3, var4, 2, var9);
-                 if (var5 > 1.0F) {
-                     var5 = 1.0F;
-                 }
- 
-                 this.sndSystem.setPitch(var8, var6);
+-                this.sndSystem.newSource(var5 > 1.0F, var8, var7.getSoundUrl(), var7.getSoundName(), false, var2, var3, var4, 2, var9);
+-                if (var5 > 1.0F) {
+-                    var5 = 1.0F;
+-                }
+-
+-                this.sndSystem.setPitch(var8, var6);
 -                this.sndSystem.setVolume(var8, var5 * this.options.soundVolume);
-+                this.sndSystem.setVolume(var8, var5 * this.options.soundVolume * mcplusVol);
-                 this.sndSystem.play(var8);
-             }
-         }
-     }
- 
+-                this.sndSystem.play(var8);
+-            }
++                this.sndSystem.effect(var7, var5 > 1.0F, var8, var2, var3, var4, 2, var9, var6, Math.min(var5, 1.0F) * this.options.soundVolume * mcplusVol);
++            }
++        }
++    }
++
 +    /** mcplus: self-test, a sound name is known. */
 +    boolean mcplusHas(String name) {
 +        return this.soundPoolSounds.getRandomSoundFromSoundPool(name) != null;
@@ -459,9 +462,9 @@
 +    void mcplusMaster(float v) {
 +        if (this.loaded) {
 +            this.sndSystem.setMasterVolume(v);
-+        }
-+    }
-+
+         }
+     }
+ 
      public void playSoundFX(String var1, float var2, float var3) {
 +        // mcplus: console menu sounds a bit louder than the click
 +        this.mcplusCentred(var1, var2, var3, McplusUiSound.click(var1).startsWith("mcplus.") ? 0.4F : 0.25F);
@@ -476,33 +479,35 @@
 +            }
 +            var1 = McplusUiSound.click(var1); // mcplus: console press sound when on
              SoundPoolEntry var4 = this.soundPoolSounds.getRandomSoundFromSoundPool(var1);
--            if (var4 != null && var2 > 0.0F) {
-+            if (var4 != null && var2 > 0.0F && !var4.mcplusEmpty()) {
+             if (var4 != null && var2 > 0.0F) {
                  this.latestSoundID = (this.latestSoundID + 1) % 256;
                  String var5 = "sound_" + this.latestSoundID;
 -                this.sndSystem.newSource(false, var5, var4.getSoundUrl(), var4.getSoundName(), false, 0.0F, 0.0F, 0.0F, 0, 0.0F);
-+                this.sndSystem.removeSource(var5);
-+                // mcplus: far above the listener with no fall-off, so it stays in both ears while you walk and turn
-+                this.sndSystem.newSource(false, var5, var4.getSoundUrl(), var4.getSoundName(), false, this.mcplusEar[0], this.mcplusEar[1] + 10000.0F, this.mcplusEar[2], 0, 0.0F);
-                 if (var2 > 1.0F) {
-                     var2 = 1.0F;
-                 }
- 
+-                if (var2 > 1.0F) {
+-                    var2 = 1.0F;
+-                }
+-
 -                var2 *= 0.25F;
-+                var2 *= share;
-                 this.sndSystem.setPitch(var5, var3);
+-                this.sndSystem.setPitch(var5, var3);
 -                this.sndSystem.setVolume(var5, var2 * this.options.soundVolume);
-+                this.sndSystem.setVolume(var5, var2 * this.options.soundVolume * mcplusVol);
-                 this.sndSystem.play(var5);
+-                this.sndSystem.play(var5);
++                // mcplus: far above the listener with no fall-off, so it stays in both ears while you walk and turn
++                this.sndSystem.effect(var4, false, var5, this.mcplusEar[0], this.mcplusEar[1] + 10000.0F, this.mcplusEar[2], 0, 0.0F, var3,
++                    Math.min(var2, 1.0F) * share * this.options.soundVolume * mcplusVol);
              }
          }
-@@ -373,6 +695,9 @@
+     }
+@@ -372,8 +677,11 @@
+     }
  
      // $VF: synthetic method
-     static SoundSystem func_130080_a(SoundManager var0, SoundSystem var1) {
+-    static SoundSystem func_130080_a(SoundManager var0, SoundSystem var1) {
+-        return var0.sndSystem = var1;
++    static McplusSoundThread func_130080_a(SoundManager var0, SoundSystem var1) {
 +        if (System.getProperty("mcplus.autotest") != null) {
 +            var1.setMasterVolume(0.0F); // mcplus: self-tests are silent whatever their volume sliders do
 +        }
-         return var0.sndSystem = var1;
++        return var0.sndSystem = new McplusSoundThread(var1);
      }
  
+     // $VF: synthetic method

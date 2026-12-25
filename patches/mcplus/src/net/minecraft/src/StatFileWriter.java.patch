@@ -1,0 +1,40 @@
+--- a/src/net/minecraft/src/StatFileWriter.java
++++ b/src/net/minecraft/src/StatFileWriter.java
+@@ -36,6 +36,11 @@
+     }
+ 
+     public void readStat(StatBase var1, int var2) {
++        Map<StatBase, Integer> world = McplusWorldStats.here;
++        if (world != null && !McplusWorldStats.general(var1)) { // mcplus: kept with the world
++            McplusWorldStats.add(world, var1, var2);
++            return;
++        }
+         this.writeStatToMap(this.field_77455_b, var1, var2);
+         this.writeStatToMap(this.field_77457_a, var1, var2);
+         this.field_77456_c = true;
+@@ -160,7 +165,8 @@
+     }
+ 
+     public boolean hasAchievementUnlocked(Achievement var1) {
+-        return this.field_77457_a.containsKey(var1);
++        Map world = McplusWorldStats.here; // mcplus
++        return (world != null ? world : this.field_77457_a).containsKey(var1);
+     }
+ 
+     public boolean canUnlockAchievement(Achievement var1) {
+@@ -168,8 +174,14 @@
+     }
+ 
+     public int writeStat(StatBase var1) {
+-        Integer var2 = (Integer)this.field_77457_a.get(var1);
++        Map world = McplusWorldStats.here; // mcplus
++        Integer var2 = (Integer)(world != null && !McplusWorldStats.general(var1) ? world : this.field_77457_a).get(var1);
+         return var2 == null ? 0 : var2;
++    }
++
++    /** mcplus: the world's own numbers arrived. */
++    void mcplusWorld(byte[] data) {
++        McplusWorldStats.receive(data, new HashMap<StatBase, Integer>(this.field_77457_a));
+     }
+ 
+     public void syncStats() {

@@ -9,7 +9,32 @@
                  this.playSound("mob.horse.armor", 0.5F, 1.0F);
              }
  
-@@ -1153,9 +1153,11 @@
+@@ -973,6 +973,11 @@
+                 var2 = 0.0F;
+             }
+ 
++            boolean mcplusHeld = McplusRide.byRider(this); // mcplus: the rider's own game moves it
++            if (mcplusHeld) {
++                McplusRide.hold(this);
++            }
++
+             if (this.jumpPower > 0.0F && !this.isHorseJumping() && this.onGround) {
+                 this.motionY = this.getHorseJumpStrength() * this.jumpPower;
+                 if (this.isPotionActive(Potion.jump)) {
+@@ -994,7 +999,11 @@
+ 
+             this.stepHeight = 1.0F;
+             this.jumpMovementFactor = this.getAIMoveSpeed() * 0.1F;
+-            if (!this.worldObj.isRemote) {
++            if (mcplusHeld) {
++                if (!this.velocityChanged) { // a hit's knockback stays until it has been sent to the rider
++                    this.motionX = this.motionY = this.motionZ = 0.0;
++                }
++            } else if (!this.worldObj.isRemote || this.mcplusMovedHere()) {
+                 this.setAIMoveSpeed((float)this.getEntityAttribute(SharedMonsterAttributes.movementSpeed).getAttributeValue());
+                 super.moveEntityWithHeading(var1, var2);
+             }
+@@ -1153,9 +1162,11 @@
              }
  
              int var9 = this.rand.nextInt(5);

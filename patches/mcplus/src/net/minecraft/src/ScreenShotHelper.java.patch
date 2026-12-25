@@ -1,15 +1,93 @@
 --- a/src/net/minecraft/src/ScreenShotHelper.java
 +++ b/src/net/minecraft/src/ScreenShotHelper.java
-@@ -46,14 +46,15 @@
+@@ -14,30 +14,50 @@
+ public class ScreenShotHelper {
+     private static final DateFormat dateFormat = new SimpleDateFormat("yyyy-MM-dd_HH.mm.ss");
+     private static IntBuffer field_74293_b;
+-    private static int[] field_74294_c;
++    /** mcplus: pictures are turned the right way up, compressed and written here: that held the game up for a quarter second. */
++    private static final java.util.concurrent.ExecutorService WRITER = java.util.concurrent.Executors.newSingleThreadExecutor(r -> {
++        Thread t = new Thread(r, "Screenshot writer");
++        t.setDaemon(true);
++        return t;
++    });
++    /** Names given to pictures not written yet, and chat messages of finished ones. */
++    private static final java.util.Set<File> WRITING = java.util.concurrent.ConcurrentHashMap.newKeySet();
++    private static final java.util.Queue<String> DONE = new java.util.concurrent.ConcurrentLinkedQueue<String>();
+ 
+-    public static String saveScreenshot(File var0, int var1, int var2) {
+-        return func_74292_a(var0, null, var1, var2);
++    /** A finished picture's chat message, or null. */
++    static String mcplusDone() {
++        return DONE.poll();
+     }
+ 
+-    public static String func_74292_a(File var0, String var1, int var2, int var3) {
++    /** Quitting: lets the last pictures finish (ten seconds at most). */
++    static void mcplusFinish() {
++        WRITER.shutdown();
++        try {
++            WRITER.awaitTermination(10L, java.util.concurrent.TimeUnit.SECONDS);
++        } catch (InterruptedException e) {
++            // quitting anyway
++        }
++    }
++
++    public static void saveScreenshot(File var0, int var1, int var2) {
++        func_74292_a(var0, null, var1, var2);
++    }
++
++    private static void func_74292_a(File var0, String var1, int var2, int var3) {
+         try {
+             File var4 = new File(var0, "screenshots");
+             var4.mkdir();
+             int var5 = var2 * var3;
+             if (field_74293_b == null || field_74293_b.capacity() < var5) {
+                 field_74293_b = BufferUtils.createIntBuffer(var5);
+-                field_74294_c = new int[var5];
              }
  
-             ImageIO.write(var6, "png", var7);
+             GL11.glPixelStorei(3333, 1);
+             GL11.glPixelStorei(3317, 1);
+             ((Buffer)field_74293_b).clear();
+             GL11.glReadPixels(0, 0, var2, var3, 32993, 33639, field_74293_b);
+-            field_74293_b.get(field_74294_c);
+-            func_74289_a(field_74294_c, var2, var3);
+-            BufferedImage var6 = new BufferedImage(var2, var3, 1);
+-            var6.setRGB(0, 0, var2, var3, field_74294_c, 0, var2);
++            int[] mcplusPixels = new int[var5];
++            field_74293_b.get(mcplusPixels);
+             File var7;
+             if (var1 == null) {
+                 var7 = func_74290_a(var4);
+@@ -45,21 +65,37 @@
+                 var7 = new File(var4, var1);
+             }
+ 
+-            ImageIO.write(var6, "png", var7);
 -            return "Saved screenshot as " + var7.getName();
-+            McplusScreenshotClip.saved(var7, var6);
-+            return "Saved screenshot as \u00a7n" + var7.getName(); // mcplus: underlined, click it to copy the picture
++            WRITING.add(var7);
++            WRITER.execute(() -> {
++                try {
++                    func_74289_a(mcplusPixels, var2, var3);
++                    BufferedImage var6 = new BufferedImage(var2, var3, 1);
++                    var6.setRGB(0, 0, var2, var3, mcplusPixels, 0, var2);
++                    if (!ImageIO.write(var6, "png", var7)) {
++                        throw new java.io.IOException("no PNG writer");
++                    }
++                    McplusScreenshotClip.saved(var7, var6);
++                    DONE.add("Saved screenshot as \u00a7n" + var7.getName()); // mcplus: underlined, click it to copy the picture
++                } catch (Throwable e) {
++                    e.printStackTrace();
++                    DONE.add("Failed to save: " + e);
++                } finally {
++                    WRITING.remove(var7);
++                }
++            });
          } catch (Exception var8) {
              var8.printStackTrace();
-             return "Failed to save: " + var8;
+-            return "Failed to save: " + var8;
++            DONE.add("Failed to save: " + var8);
          }
      }
  
@@ -17,4 +95,11 @@
 +    static File func_74290_a(File var0) {
          String var2 = dateFormat.format(new Date()).toString();
          int var3 = 1;
+ 
+         while (true) {
+             File var1 = new File(var0, var2 + (var3 == 1 ? "" : "_" + var3) + ".png");
+-            if (!var1.exists()) {
++            if (!var1.exists() && !WRITING.contains(var1)) {
+                 return var1;
+             }
  

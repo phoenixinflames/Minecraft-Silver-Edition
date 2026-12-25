@@ -33,6 +33,15 @@
          if (var9) {
              if ((var6 & 2) != 0 && (!this.isRemote || (var6 & 4) == 0)) {
                  this.markBlockForUpdate(var1, var2, var3);
+@@ -390,7 +402,7 @@
+ 
+         if (!this.provider.hasNoSky) {
+             for (int var6 = var3; var6 <= var4; var6++) {
+-                this.updateLightByType(EnumSkyBlock.Sky, var1, var6, var2);
++                this.mcplusSkyLight(var1, var6, var2);
+             }
+         }
+ 
 @@ -493,11 +505,16 @@
              if (var4) {
                  int var5 = this.getBlockId(var1, var2, var3);
@@ -127,7 +136,18 @@
          int var2 = MathHelper.floor_double(var1.posX / 16.0);
          int var3 = MathHelper.floor_double(var1.posZ / 16.0);
          boolean var4 = var1.forceSpawn;
-@@ -1128,6 +1177,9 @@
+@@ -992,6 +1041,10 @@
+                     }
+                 }
+             }
++        }
++
++        if (var1.mcplusSteer != null && var1.mcplusSteer.moving) {
++            return this.collidingBoundingBoxes; // mcplus: other boats and mobs are elsewhere on the rider's screen
+         }
+ 
+         double var14 = 0.25;
+@@ -1128,6 +1181,9 @@
      }
  
      public float getCelestialAngle(float var1) {
@@ -137,7 +157,7 @@
          return this.provider.calculateCelestialAngle(this.worldInfo.getWorldTime(), var1);
      }
  
-@@ -1232,7 +1284,63 @@
+@@ -1232,7 +1288,63 @@
      public void scheduleBlockUpdateFromLoad(int var1, int var2, int var3, int var4, int var5, int var6) {
      }
  
@@ -201,7 +221,7 @@
          this.theProfiler.startSection("entities");
          this.theProfiler.startSection("global");
  
-@@ -1323,7 +1431,8 @@
+@@ -1323,7 +1435,8 @@
  
          while (var12.hasNext()) {
              TileEntity var15 = (TileEntity)var12.next();
@@ -211,7 +231,7 @@
                  try {
                      var15.updateEntity();
                  } catch (Throwable var6) {
-@@ -1394,6 +1503,14 @@
+@@ -1394,6 +1507,14 @@
          int var3 = MathHelper.floor_double(var1.posX);
          int var4 = MathHelper.floor_double(var1.posZ);
          byte var5 = 32;
@@ -226,7 +246,7 @@
          if (!var2 || this.checkChunksExist(var3 - var5, 0, var4 - var5, var3 + var5, 0, var4 + var5)) {
              var1.lastTickPosX = var1.posX;
              var1.lastTickPosY = var1.posY;
-@@ -1408,6 +1525,7 @@
+@@ -1408,6 +1529,7 @@
                      var1.onUpdate();
                  }
              }
@@ -234,7 +254,7 @@
  
              this.theProfiler.startSection("chunkCheck");
              if (Double.isNaN(var1.posX) || Double.isInfinite(var1.posX)) {
-@@ -1978,7 +2096,7 @@
+@@ -1978,7 +2100,7 @@
              EntityPlayer var2 = (EntityPlayer)this.playerEntities.get(var1);
              int var3 = MathHelper.floor_double(var2.posX / 16.0);
              int var4 = MathHelper.floor_double(var2.posZ / 16.0);
@@ -243,10 +263,19 @@
  
              for (int var6 = -var5; var6 <= var5; var6++) {
                  for (int var7 = -var5; var7 <= var5; var7++) {
-@@ -2105,6 +2223,11 @@
+@@ -2105,6 +2227,20 @@
          return false;
      }
  
++    /** mcplus: sky light where a column's height changed: up to five whole columns; clients spread these over frames too. */
++    void mcplusSkyLight(int x, int y, int z) {
++        if (this.isRemote) {
++            this.mcplusCheckLight(x, y, z);
++        } else {
++            this.updateLightByType(EnumSkyBlock.Sky, x, y, z);
++        }
++    }
++
 +    /** mcplus: light check after a block change; clients spread these over frames (WorldClient). */
 +    protected void mcplusCheckLight(int var1, int var2, int var3) {
 +        this.updateAllLightTypes(var1, var2, var3);
@@ -255,7 +284,7 @@
      public void updateAllLightTypes(int var1, int var2, int var3) {
          if (!this.provider.hasNoSky) {
              this.updateLightByType(EnumSkyBlock.Sky, var1, var2, var3);
-@@ -2154,13 +2277,202 @@
+@@ -2154,13 +2290,202 @@
          return var6;
      }
  
@@ -461,7 +490,7 @@
              if (var8 > var7) {
                  this.lightUpdateBlockList[var6++] = 133152;
              } else if (var8 < var7) {
-@@ -2172,7 +2484,7 @@
+@@ -2172,7 +2497,7 @@
                      int var11 = (var9 >> 6 & 63) - 32 + var3;
                      int var12 = (var9 >> 12 & 63) - 32 + var4;
                      int var13 = var9 >> 18 & 15;
@@ -470,7 +499,7 @@
                      if (var14 == var13) {
                          this.setLightValue(var1, var10, var11, var12, 0);
                          if (var13 > 0) {
-@@ -2184,8 +2496,8 @@
+@@ -2184,8 +2509,8 @@
                                      int var19 = var10 + Facing.offsetsXForSide[var18];
                                      int var20 = var11 + Facing.offsetsYForSide[var18];
                                      int var21 = var12 + Facing.offsetsZForSide[var18];
@@ -481,7 +510,7 @@
                                      if (var14 == var13 - var22 && var6 < this.lightUpdateBlockList.length) {
                                          this.lightUpdateBlockList[var6++] = var19 - var2 + 32
                                              | var20 - var3 + 32 << 6
-@@ -2209,8 +2521,8 @@
+@@ -2209,8 +2534,8 @@
                  int var24 = (var23 & 63) - 32 + var2;
                  int var25 = (var23 >> 6 & 63) - 32 + var3;
                  int var26 = (var23 >> 12 & 63) - 32 + var4;
@@ -492,7 +521,7 @@
                  if (var29 != var27) {
                      this.setLightValue(var1, var24, var25, var26, var29);
                      if (var29 > var27) {
-@@ -2219,27 +2531,27 @@
+@@ -2219,27 +2544,27 @@
                          int var32 = Math.abs(var26 - var4);
                          boolean var33 = var6 < this.lightUpdateBlockList.length - 6;
                          if (var30 + var31 + var32 < 17 && var33) {
@@ -526,7 +555,7 @@
                                  this.lightUpdateBlockList[var6++] = var24 - var2 + 32 + (var25 - var3 + 32 << 6) + (var26 + 1 - var4 + 32 << 12);
                              }
                          }
-@@ -2248,6 +2560,7 @@
+@@ -2248,6 +2573,7 @@
              }
  
              this.theProfiler.endSection();
@@ -534,7 +563,18 @@
          }
      }
  
-@@ -2519,7 +2832,7 @@
+@@ -2356,7 +2682,9 @@
+     }
+ 
+     public void unloadEntities(List var1) {
+-        this.unloadedEntityList.addAll(var1);
++        if (!var1.isEmpty()) { // mcplus: nearly always (16 lists a chunk, thousands of chunks after a teleport)
++            this.unloadedEntityList.addAll(var1);
++        }
+     }
+ 
+     public boolean canPlaceEntityOnSide(int var1, int var2, int var3, int var4, boolean var5, int var6, Entity var7, ItemStack var8) {
+@@ -2519,7 +2847,7 @@
          for (int var12 = 0; var12 < this.playerEntities.size(); var12++) {
              EntityPlayer var13 = (EntityPlayer)this.playerEntities.get(var12);
              double var14 = var13.getDistanceSq(var1, var3, var5);
@@ -543,7 +583,7 @@
                  var9 = var14;
                  var11 = var13;
              }
-@@ -2767,7 +3080,7 @@
+@@ -2767,7 +3095,7 @@
      }
  
      public double getHorizon() {

@@ -1,0 +1,68 @@
+--- a/src/net/minecraft/src/StatsSyncher.java
++++ b/src/net/minecraft/src/StatsSyncher.java
+@@ -9,6 +9,27 @@
+ 
+ public class StatsSyncher {
+     private volatile boolean isBusy;
++    /** mcplus: saves here: every menu opened wrote the file on the main thread, or waited 0.1 s for the other writer. */
++    private static final java.util.concurrent.ExecutorService WRITER = java.util.concurrent.Executors.newSingleThreadExecutor(r -> {
++        Thread t = new Thread(r, "Stats writer");
++        t.setDaemon(true);
++        return t;
++    });
++
++    /** mcplus: quitting: lets the last save finish (five seconds at most). */
++    static void mcplusFinish() {
++        WRITER.shutdown();
++        try {
++            WRITER.awaitTermination(5L, java.util.concurrent.TimeUnit.SECONDS);
++        } catch (InterruptedException e) {
++            // quitting anyway
++        }
++    }
++
++    /** mcplus: one at a time: false if another is at it. */
++    private synchronized boolean mcplusTake() {
++        return !this.isBusy && (this.isBusy = true);
++    }
+     private volatile Map field_77430_b;
+     private volatile Map field_77431_c;
+     private StatFileWriter statFileWriter;
+@@ -125,19 +146,24 @@
+     }
+ 
+     public void beginSendStats(Map var1) {
+-        if (this.isBusy) {
+-            throw new IllegalStateException("Can't save stats while StatsSyncher is busy!");
++        if (!this.mcplusTake()) {
++            return; // mcplus: the writer has just begun saving them (this was a crash)
+         }
+ 
+         this.field_77433_l = 100;
+-        this.isBusy = true;
+         new ThreadStatSyncherSend(this, var1).start();
+     }
+ 
+     public void syncStatsFileWithMap(Map var1) {
++        if (!WRITER.isShutdown()) {
++            WRITER.execute(() -> this.mcplusSave(var1));
++        }
++    }
++
++    private void mcplusSave(Map var1) {
+         int var2 = 30;
+ 
+-        while (this.isBusy) {
++        while (!this.mcplusTake()) {
+             if (--var2 <= 0) {
+                 break;
+             }
+@@ -148,8 +174,6 @@
+                 var10.printStackTrace();
+             }
+         }
+-
+-        this.isBusy = true;
+ 
+         try {
+             this.func_77421_a(var1, this.unsentDataFile, this.unsentTempFile, this.unsentOldFile);

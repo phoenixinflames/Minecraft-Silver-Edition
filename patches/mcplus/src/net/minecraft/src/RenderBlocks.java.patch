@@ -749,23 +749,48 @@
          if (this.hasOverrideBlockTexture()) {
              var8 = this.overrideBlockTexture;
          }
-@@ -6448,7 +6510,7 @@
+@@ -6447,15 +6509,22 @@
+         }
      }
  
++    /** mcplus: the colour of the block in someone's hand, or -1 for the usual one of items. */
++    int mcplusTint = -1;
++
++    private int mcplusItemColour(Block b, int meta) {
++        return this.mcplusTint != -1 ? this.mcplusTint : b.getRenderColor(meta);
++    }
++
      public void renderBlockAsItem(Block var1, int var2, float var3) {
 -        Tessellator var4 = Tessellator.instance;
 +        Tessellator var4 = Tessellator.mcplusGet();
          boolean var5 = var1.blockID == Block.grass.blockID;
          if (var1 == Block.dispenser || var1 == Block.dropper || var1 == Block.furnaceIdle) {
              var2 = 3;
-@@ -6868,6 +6930,30 @@
+         }
+ 
+         if (this.useInventoryTint) {
+-            int var6 = var1.getRenderColor(var2);
++            int var6 = this.mcplusItemColour(var1, var2);
+             if (var5) {
+                 var6 = 16777215;
+             }
+@@ -6837,7 +6906,7 @@
+             this.renderFaceYNeg(var1, 0.0, 0.0, 0.0, this.getBlockIconFromSideAndMetadata(var1, 0, var2));
+             var4.draw();
+             if (var5 && this.useInventoryTint) {
+-                int var15 = var1.getRenderColor(var2);
++                int var15 = this.mcplusItemColour(var1, var2);
+                 float var23 = (var15 >> 16 & 0xFF) / 255.0F;
+                 float var29 = (var15 >> 8 & 0xFF) / 255.0F;
+                 float var10 = (var15 & 0xFF) / 255.0F;
+@@ -6868,6 +6937,30 @@
              var4.setNormal(1.0F, 0.0F, 0.0F);
              this.renderFaceXPos(var1, 0.0, 0.0, 0.0, this.getBlockIconFromSideAndMetadata(var1, 5, var2));
              var4.draw();
 +            if (var5 && this.useInventoryTint && McplusPackTint.overlay()) {
 +                // mcplus: the sides showed the untinted texture's fixed light green; in the world the side
 +                // gets a tinted grass overlay, so draw that here too in the top's colour
-+                int c = var1.getRenderColor(var2);
++                int c = this.mcplusItemColour(var1, var2);
 +                GL11.glColor4f((c >> 16 & 0xFF) / 255.0F * var3, (c >> 8 & 0xFF) / 255.0F * var3, (c & 0xFF) / 255.0F * var3, 1.0F);
 +                Icon ov = BlockGrass.getIconSideOverlay();
 +                var4.startDrawingQuads();
