@@ -41,7 +41,7 @@ Launcher gets Minecraft for your signed-in account and the game patches it in me
     fireballs, primed TNT and explosions. With Dynamic Ore Lighting, ores glow in their own colour.
   - Biome blend, Better Grass, chunk fade-in, and fancy clouds with cloud distance and height settings.
   - Sky and fog options, including Smooth fog that fades distant land into the sunset or sunrise behind it.
-- **Shaders** (Video Settings > Shaders, or the K key; off by default):
+- **Shaders** (Video Settings > Shaders, or the K key; on by default for new players):
   - Silver Shaders, built in: sun shadows, waving plants, clear water, bloom, soft corner shadows, cloud shadows and
     motion blur, with your sky, clouds, coloured lights and glowing ores kept. Shadow presets and dozens of sliders.
   - Ray Traced Lights: torches, lava and other lamps throw real shadows, also from mobs and lights you hold, with
@@ -61,7 +61,7 @@ Launcher gets Minecraft for your signed-in account and the game patches it in me
   the rest open chat with the command typed in.
 - **Quality of life:**
   - Simple automatic updates.
-  - Inventory sorting, plus Mouse Tweaks-style dragging and scrolling.
+  - Inventory sorting (can be turned off in Misc Settings), plus Mouse Tweaks-style dragging and scrolling.
   - A searchable Controls screen and new key bindings.
   - Chat command suggestions.
   - Settings in tabs and groups with a search box (Side Panel), or the classic layouts.
@@ -89,7 +89,7 @@ Launcher gets Minecraft for your signed-in account and the game patches it in me
   changing an existing world's type, with new land blending into the old.
 - **Change Skin:** the console's skin selector, with Legacy Console skin packs and your own.
 - **Texture packs:** Modern Textures (newer Minecraft textures) built in, and Downloadable Content on the title screen
-  that fetches Golden Days, Silver Days, Golden Days Alpha and console-style packs, and the original Alpha and Beta textures from Mojang's own servers, and converts them for 1.6.4 on your computer.
+  that fetches Golden Days (with Silver Days, a lighter version made from it), Golden Days Alpha and console-style packs, and the original Alpha and Beta textures from Mojang's own servers, and converts them for 1.6.4 on your computer.
   Newer packs put straight in the resource pack folder work too.
 - **Isometric screenshots:** a camera mode from the pause menu (or the I key) that shows your world from above in
   isometric or top-down view, for screenshots up to 4 times your screen size. Rotate in 45° steps or freely, zoom,
@@ -146,7 +146,7 @@ Launcher gets Minecraft for your signed-in account and the game patches it in me
   admins can edit it.
 
 ### Chat
-- **Speech bubbles:** messages appear in a bubble over the sender's head (solid up close, fading with distance), with
+- **Speech bubbles** (Chat Settings, off by default): messages appear in a bubble over the sender's head (solid up close, fading with distance), with
   an optional sound per player (Chat Settings: Chat Sound Volume). Hide Chat in Bubbles leaves a message out of the
   chat box when you can see its bubble.
 - **Command suggestions** as you type, with usage hints, from this game and from the server.

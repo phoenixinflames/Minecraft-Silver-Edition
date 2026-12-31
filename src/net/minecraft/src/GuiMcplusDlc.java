@@ -191,7 +191,7 @@ public class GuiMcplusDlc extends GuiScreen {
             GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
             int tx = ix + 38;
             mc.fontRenderer.drawStringWithShadow(e.title, tx, this.yPosition + 5, over ? McplusConsoleUi.NAME_LIT : 0xFFFFFF);
-            mc.fontRenderer.drawStringWithShadow(mc.fontRenderer.trimStringToWidth("by " + e.author + " - " + e.about, this.width - 46), tx, this.yPosition + 16, 0xB8B8B8);
+            mc.fontRenderer.drawStringWithShadow(mc.fontRenderer.trimStringToWidth((e.author.equals("Built in") ? "" : "by ") + e.author + " - " + e.about, this.width - 46), tx, this.yPosition + 16, 0xB8B8B8);
             String state;
             int colour = 0xE0B040;
             switch (e.state) {

@@ -3069,11 +3069,12 @@ public final class McplusAutoTest {
                     break;
                 }
                 case 959:
-                    if (McplusDlc.inUse(mc, McplusDlc.ENTRIES.get(0)) || elapsed() > 60000) {
-                        boolean on = McplusDlc.inUse(mc, McplusDlc.ENTRIES.get(0)) && McplusOptions.goldenDays && McplusOptions.resourcePacks.endsWith("Golden Days.zip");
-                        line("gold: downloaded and switched on " + (on ? "PASS" : "FAIL " + McplusDlc.ENTRIES.get(0).status));
+                    if (McplusDlc.inUse(mc, McplusDlc.ENTRIES.get(1)) || elapsed() > 60000) {
+                        boolean on = McplusDlc.inUse(mc, McplusDlc.ENTRIES.get(1)) && McplusOptions.goldenDays && McplusOptions.resourcePacks.endsWith("Golden Days.zip");
+                        line("gold: downloaded and switched on " + (on ? "PASS" : "FAIL " + McplusDlc.ENTRIES.get(1).status));
+                        line("gold: Silver Days came with it " + (McplusDlc.packFile(mc, McplusDlc.ENTRIES.get(0)).exists() ? "PASS" : "FAIL"));
                         McplusOptionPages.applyLook(0);
-                        line("gold: off with another look " + (McplusOptionPages.hasLook(0) && !McplusDlc.inUse(mc, McplusDlc.ENTRIES.get(0)) && McplusDlc.goldenDays(mc) ? "PASS" : "FAIL"));
+                        line("gold: off with another look " + (McplusOptionPages.hasLook(0) && !McplusDlc.inUse(mc, McplusDlc.ENTRIES.get(1)) && McplusDlc.goldenDays(mc) ? "PASS" : "FAIL"));
                         write(mc);
                         mc.shutdown();
                         phase = 9;
@@ -3088,9 +3089,9 @@ public final class McplusAutoTest {
                     dlcResult = null;
                     Thread th = new Thread(() -> {
                         try {
-                            McplusDlc.fetch(mc, McplusDlc.ENTRIES.get(1), dlcTest); // Silver Days, which is Golden Days with less
+                            McplusDlc.fetch(mc, McplusDlc.ENTRIES.get(0), dlcTest); // Silver Days, which is Golden Days with less
                             silverTest = silverCheck(dlcTest);
-                            McplusDlc.fetch(mc, McplusDlc.ENTRIES.get(0), dlcTest);
+                            McplusDlc.fetch(mc, McplusDlc.ENTRIES.get(1), dlcTest);
                             for (int i = 3; i < 5; i++) { // the old game's own pictures
                                 java.io.File old = new java.io.File(mc.mcDataDir, "mcplus-cache/dlc/test" + i + ".zip");
                                 McplusDlc.fetch(mc, McplusDlc.ENTRIES.get(i), old);

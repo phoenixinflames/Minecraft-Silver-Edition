@@ -50,7 +50,7 @@
 +                "Shows messages over players' heads, in worlds hosted by this game."),
 +            McplusOption.slider("My Chat Sound", () -> sound() / (float) (McplusBubbles.SOUNDS.length - 1),
 +                v -> McplusOptions.chatSound = Math.round(v * (McplusBubbles.SOUNDS.length - 1)),
-+                () -> McplusBubbles.SOUND_NAMES[sound()], () -> previewSound(1.0F), "What other players hear when you send a message.").def(McplusBubbles.SOUND_NAMES[1]),
++                () -> McplusBubbles.SOUND_NAMES[sound()], () -> previewSound(1.0F), "What other players hear when you send a message.").def(McplusBubbles.SOUND_NAMES[0]),
 +            McplusOption.slider("Chat Sound Volume", () -> McplusOptions.hearChatSounds ? McplusOptions.chatSoundVolume : 0.0F,
 +                v -> {
 +                    McplusOptions.chatSoundVolume = Math.round(v * 20.0F) / 20.0F;

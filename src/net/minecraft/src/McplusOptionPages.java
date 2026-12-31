@@ -423,7 +423,7 @@ public final class McplusOptionPages {
     }
 
     public static GuiScreen misc(GuiScreen parent) {
-        return ordered(parent, "Misc Settings", false, new int[] {11, 0, 13, 19, 10, 5, 6, 1, 7, 2, 4, 3, 14, 15, 16, 17, 18, 8, 20, 21, 22, 23, 9, 12},
+        return ordered(parent, "Misc Settings", false, new int[] {11, 0, 13, 19, 10, 5, 6, 1, 7, 2, 4, 3, 14, 15, 16, 17, 18, 8, 20, 21, 22, 23, 24, 9, 12},
             McplusOption.cycle("Menu Background", new String[] {"Classic", "Console"}, () -> McplusOptions.panorama, v -> McplusOptions.panorama = v, null,
                 "Classic: the spinning panorama. Console: a wide picture that scrolls past."),
             McplusOption.toggle("Fading Hotbar", () -> McplusOptions.hotbarFade, v -> McplusOptions.hotbarFade = v, null,
@@ -485,7 +485,9 @@ public final class McplusOptionPages {
             McplusOption.toggle("Beta Lighting", () -> McplusOptions.betaLight, v -> McplusOptions.betaLight = v, null,
                 "Light without colour, and darker nights. Only without shaders.").when(() -> McplusOptions.shaderPack.isEmpty()),
             McplusOption.toggle("Stepped Daylight", () -> McplusOptions.steppedLight, v -> McplusOptions.steppedLight = v, null,
-                "Daylight changes one light level at a time at dusk and dawn, as in Beta. Only without shaders.").when(() -> McplusOptions.shaderPack.isEmpty()));
+                "Daylight changes one light level at a time at dusk and dawn, as in Beta. Only without shaders.").when(() -> McplusOptions.shaderPack.isEmpty()),
+            McplusOption.toggle("Inventory Sorting", () -> McplusOptions.invSorting, v -> McplusOptions.invSorting = v, null,
+                "Shows the sort and move buttons beside inventories and chests, and turns on the sort key."));
     }
 
     public static GuiScreen controller(GuiScreen parent) {
@@ -551,7 +553,7 @@ public final class McplusOptionPages {
                 v -> pendingGuiScale = Math.round(v * guiScaleSteps()),
                 () -> guiScaleShown() == 0 ? "Auto (" + guiScaleFit() + ")" : guiScaleText(guiScaleShown()),
                 McplusOptionPages::applyGuiScale,
-                "Size of menus and the HUD. Auto picks the biggest whole size that fits.").def("Auto"),
+                "Size of menus and the HUD. Auto goes by the height of the window.").def("Auto"),
             McplusOption.vanilla(EnumOptions.VIEW_BOBBING, "Camera bobs while walking."),
             McplusOption.cycle("FPS Overlay", new String[] {"OFF", "FPS", "FPS + Graph"}, () -> McplusOptions.overlay, v -> McplusOptions.overlay = v, null,
                 "Shows the FPS in the corner. The graph shows how long each frame took."),
@@ -664,7 +666,7 @@ public final class McplusOptionPages {
     private static final int[][] PRESET_VALUES = {
         {0, 0, 0, 0, 0, 0, 0, 0, 1, 2, 25, 1, 2, 0, 0, 6, 0, 0, 0},
         {1, 2, 5, 0, 0, 1, -1, 1, 0, 0, 25, 0, 0, 1, 2, 12, 1, 0, 0},
-        {1, 2, 5, 0, 1, 2, -2, 1, 0, 0, 50, 0, 0, 1, 2, 12, 1, 1, 0}, // Default: Normal with mipmaps 2, SMAA, coloured and dynamic light
+        {1, 2, 5, 0, 1, 2, -2, 1, 0, 0, 50, 0, 0, 1, 2, 12, 1, 1, 1}, // Default: Normal with mipmaps 2, SMAA, coloured and dynamic light, shaders
         {1, 2, 7, 0, 1, 3, -2, 1, 0, 0, 50, 0, 0, 1, 2, 16, 1, 1, 1}}; // Better Grass off in every preset; aa -1 FXAA, -2 SMAA; coloured light in all but Fast
 
     private static int[] presetNow() {
@@ -871,11 +873,11 @@ public final class McplusOptionPages {
     /** mcplus: GUI scale chosen on the slider but not applied yet (rescaling mid-drag would move the slider). */
     private static int pendingGuiScale = -1;
 
-    /** Biggest scale that still fits the window (same rule as ScaledResolution). */
+    /** What Auto comes to (same rule as ScaledResolution). */
     private static int guiScaleFit() {
         Minecraft mc = mc();
         int s = 1;
-        while (mc.displayWidth / (s + 1) >= 320 && mc.displayHeight / (s + 1) >= 240) {
+        while (s < ScaledResolution.mcplusAuto(mc.displayHeight) && mc.displayWidth / (s + 1) >= 320 && mc.displayHeight / (s + 1) >= 240) {
             s++;
         }
         return s;

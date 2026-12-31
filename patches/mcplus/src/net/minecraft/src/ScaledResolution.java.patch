@@ -9,7 +9,15 @@
  
      public ScaledResolution(GameSettings var1, int var2, int var3) {
          this.scaledWidth = var2;
-@@ -20,8 +22,14 @@
+@@ -13,17 +15,28 @@
+         this.scaleFactor = 1;
+         int var4 = var1.guiScale;
+         if (var4 == 0) {
+-            var4 = 1000;
++            var4 = mcplusAuto(var3);
+         }
+ 
+         while (this.scaleFactor < var4 && this.scaledWidth / (this.scaleFactor + 1) >= 320 && this.scaledHeight / (this.scaleFactor + 1) >= 240) {
              this.scaleFactor++;
          }
  
@@ -25,8 +33,15 @@
 +        this.scaledHeightD = this.scaledHeight / this.mcplusScale;
          this.scaledWidth = MathHelper.ceiling_double_int(this.scaledWidthD);
          this.scaledHeight = MathHelper.ceiling_double_int(this.scaledHeightD);
++    }
++
++    /** mcplus: what Auto aims for. Vanilla took the biggest that fits, 6 at 1440p; now 4 there and 3 at 1080p. */
++    static int mcplusAuto(int height) {
++        return Math.max(1, (height + 359) / 360);
      }
-@@ -42,6 +50,11 @@
+ 
+     public int getScaledWidth() {
+@@ -42,6 +55,11 @@
          return this.scaledHeightD;
      }
  

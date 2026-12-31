@@ -118,7 +118,7 @@
 +        if (var2 == this.mc.gameSettings.keyBindQuickLoot.keyCode) {
 +            McplusInvTools.quickLoot(this); // mcplus: everything in the chest/furnace into the inventory
 +        }
-+        if (var2 == this.mc.gameSettings.keyBindSortInventory.keyCode && this.theSlot != null) {
++        if (McplusOptions.invSorting && var2 == this.mc.gameSettings.keyBindSortInventory.keyCode && this.theSlot != null) {
 +            McplusInventorySorter.sortHovered(this.mc, this.inventorySlots, this.theSlot);
 +        }
 +

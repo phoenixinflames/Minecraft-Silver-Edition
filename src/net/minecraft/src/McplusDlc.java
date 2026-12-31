@@ -64,12 +64,13 @@ final class McplusDlc {
         "terrain\\.png|gui/items\\.png|mob/(cow|pig|sheep|sheep_fur|wolf.*|zombie|pigzombie)\\.png|item/cart\\.png|armor/(chain|diamond|gold|iron)_.\\.png|environment/rain\\.png|misc/foliagecolor\\.png|pack\\.png");
     private static final String GITHUB = "https://raw.githubusercontent.com/PoeticRainbow/golden-days/master/";
     static final List<Entry> ENTRIES = new ArrayList<Entry>();
-    private static final Entry GOLDEN_DAYS = add(new Entry("Golden Days", "PoeticRainbow",
-        "Beta textures", "golden-days", "Golden Days.zip", null, GITHUB + "golden-days-base/pack.png"));
     /** The game's own icon, for Silver Days. */
     private static final String SILVER_ICON = "/mcplus/icon_128.png";
-    private static final Entry SILVER_DAYS = add(new Entry("Silver Days", "PoeticRainbow", "Lighter Golden Days",
+    /** Made on the player's computer from Golden Days by PoeticRainbow (its pack.mcmeta says so). */
+    private static final Entry SILVER_DAYS = add(new Entry("Silver Days", "Built in", "Lighter Golden Days",
         "golden-days", "Silver Days.zip", null, null));
+    private static final Entry GOLDEN_DAYS = add(new Entry("Golden Days", "PoeticRainbow",
+        "Beta textures", "golden-days", "Golden Days.zip", null, GITHUB + "golden-days-base/pack.png"));
     static {
         add(new Entry("Golden Days Alpha", "PoeticRainbow", "Alpha textures",
             "golden-days-alpha", "Golden Days Alpha.zip", GOLDEN_DAYS, GITHUB + "golden-days-alpha/pack.png"));
@@ -390,6 +391,9 @@ final class McplusDlc {
             todo.add(e.needs);
         }
         todo.add(e);
+        if (todo.contains(GOLDEN_DAYS) && SILVER_DAYS.state != State.WORKING && (!packFile(mc, SILVER_DAYS).exists() || builtWith(mc, SILVER_DAYS) < CONVERTER)) {
+            todo.add(todo.indexOf(GOLDEN_DAYS), SILVER_DAYS); // comes with it, made from the same download
+        }
         for (Entry t : todo) {
             t.state = State.WORKING;
             t.status = "Waiting...";
@@ -400,7 +404,13 @@ final class McplusDlc {
                 try {
                     File out = packFile(mc, t);
                     File next = new File(out.getPath() + ".new");
-                    fetch(mc, t, next);
+                    File gold = new File(packFile(mc, GOLDEN_DAYS).getPath() + ".new");
+                    if (t == SILVER_DAYS && todo.contains(GOLDEN_DAYS)) { // (before Golden Days itself is put in place)
+                        fetch(mc, GOLDEN_DAYS, gold);
+                        silver(gold, next);
+                    } else if (t != GOLDEN_DAYS || !todo.contains(SILVER_DAYS)) {
+                        fetch(mc, t, next);
+                    }
                     java.nio.file.Files.write(verFile(mc, t).toPath(), String.valueOf(CONVERTER).getBytes("UTF-8"));
                     t.status = "Putting it in place...";
                     synchronized (ready) {

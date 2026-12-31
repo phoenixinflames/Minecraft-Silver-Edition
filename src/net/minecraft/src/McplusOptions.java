@@ -35,6 +35,8 @@ public final class McplusOptions {
     /** Golden Days was switched on by Quick Settings: Beta (and goes with it). */
     public static boolean goldenDays = false;
     public static boolean betaChests;
+    /** The buttons beside inventories and the sort key (McplusInvTools). */
+    public static boolean invSorting = true;
     /** Block and sky light as in Beta 1.7.3 (EntityRenderer.updateLightmap). */
     public static boolean betaLight;
     /** Daylight changes a whole light level at a time, as in Beta. */
@@ -98,7 +100,7 @@ public final class McplusOptions {
     /** Connected textures and random mob skins of resource packs (McplusCtm). */
     public static boolean connectedTextures = true;
     /** The shader pack in use: a file or folder in shaderpacks, or McplusShaderPack.BUILT_IN; empty = none. */
-    public static String shaderPack = "";
+    public static String shaderPack = McplusShaderPack.BUILT_IN; // (Quick Settings: Enhanced is the default)
     /** The pack that turning shaders on uses. */
     public static String shaderChoice = McplusShaderPack.BUILT_IN;
     /** Shaders: the world's and the shadow map's resolution, in percent. */
@@ -185,8 +187,8 @@ public final class McplusOptions {
     /** Host World's online service (mcplus.e4mc.E4mc.SERVICE_*): 0 Auto, 1 Cloudflare, 2 e4mc, 3 e4mc Retro. */
     public static int hostService = 0;
     /** Words over speakers' heads, the sound sent with your own messages (McplusBubbles.SOUNDS), and the two chat choices. */
-    public static boolean speechBubbles = true;
-    public static int chatSound = 1;
+    public static boolean speechBubbles = false;
+    public static int chatSound = 0;
     /** The hotbar and bars drawn over the chat instead of under it. */
     public static boolean hudOverChat = true;
     /** How dark the bar behind the chat text is (0-1; 1 = vanilla). */
@@ -392,6 +394,7 @@ public final class McplusOptions {
         if (!file.exists()) {
             return;
         }
+        shaderPack = ""; // settings from before there were shaders: none, as they had
         try (BufferedReader r = new BufferedReader(new FileReader(file))) {
             String line;
             while ((line = r.readLine()) != null) {
@@ -430,7 +433,7 @@ public final class McplusOptions {
      * below turns them on once. New files start at SETTINGS_VERSION (the defaults already have them).
      */
     public static int settingsVersion = 0;
-    private static final int SETTINGS_VERSION = 12;
+    private static final int SETTINGS_VERSION = 13;
 
     private static void upgrade(boolean fresh) {
         if (fresh) {
@@ -492,6 +495,10 @@ public final class McplusOptions {
         }
         if (settingsVersion < 12 && !verticalMenus) {
             panelMenus = true; // Settings Layout: Side Panel by default
+        }
+        if (settingsVersion < 13) {
+            speechBubbles = false; // both off by default
+            chatSound = chatSound == 1 ? 0 : chatSound;
         }
         if (settingsVersion != SETTINGS_VERSION) {
             settingsVersion = SETTINGS_VERSION;

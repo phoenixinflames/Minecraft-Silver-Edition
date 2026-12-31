@@ -109,7 +109,7 @@ public final class McplusInvTools {
 
     private static List<Btn> buttons(GuiContainer gui) {
         List<Btn> list = new ArrayList<Btn>();
-        if (!enabledFor(gui)) {
+        if (!McplusOptions.invSorting || !enabledFor(gui)) {
             return list;
         }
         Container c = gui.inventorySlots;
