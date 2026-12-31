@@ -68,7 +68,7 @@ Launcher gets Minecraft for your signed-in account and the game patches it in me
   - Building commands: mark an area with a wooden axe in Creative (or any item with /tool), then /set, /replace, /walls,
     /copy, /cut, /paste and /undo. Also /warp, and /weather pause.
   - Quick Settings: Vanilla, Enhanced or Beta (with the Golden Days pack) in one step.
-  - Optional old looks: Alpha Stars, Beta Chests, Void Fog, 3D Held Torch and Low Fire Overlay.
+  - Optional old looks: Alpha Stars, Beta Chests, Beta Lighting, Stepped Daylight, Void Fog, 3D Held Torch and Low Fire Overlay.
   - Stackable resource packs that read pre-1.5, 1.5 and 1.13+ packs, including sounds from 1.7+ packs.
   - World types: Alpha 1.1.2 (with its monoliths) and Beta 1.7.3 terrain, and Legacy Console island sizes; Beta Grass
     Colours for normal worlds.

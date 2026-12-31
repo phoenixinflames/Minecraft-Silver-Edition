@@ -1,6 +1,6 @@
 --- a/src/net/minecraft/src/ScreenChatOptions.java
 +++ b/src/net/minecraft/src/ScreenChatOptions.java
-@@ -1,123 +1,66 @@
+@@ -1,123 +1,64 @@
  package net.minecraft.src;
  
 -public class ScreenChatOptions extends GuiScreen {
@@ -39,17 +39,15 @@
 +            McplusOption.vanilla(EnumOptions.CHAT_HEIGHT_FOCUSED, "Chat height while typing."),
 +            McplusOption.vanilla(EnumOptions.CHAT_HEIGHT_UNFOCUSED, "Chat height while playing."),
 +            McplusOption.toggle("HUD Over Chat", () -> McplusOptions.hudOverChat, v -> McplusOptions.hudOverChat = v, null,
-+                "Draws the hotbar, hearts and bars on top of the chat", "where they overlap, instead of under it."),
++                "Draws the hotbar and hearts over the chat."),
 +            McplusOption.vanilla(EnumOptions.SHOW_CAPE, "Show players' capes."),
 +            McplusOption.toggle("Player Locator Bar", () -> McplusOptions.locatorBar, v -> McplusOptions.locatorBar = v, null,
-+                "Shows where other players are on a bar in place of the", "experience bar, like newer versions. The experience bar",
-+                "comes back for a few seconds when you gain experience."),
++                "Shows where other players are, in place of the experience bar."),
 +            McplusOption.cycle("Host World Service", mcplus.e4mc.E4mc.SERVICE_NAMES,
 +                () -> Math.max(0, Math.min(3, McplusOptions.hostService)), v -> McplusOptions.hostService = v, null,
-+                "Which free service gives your world an online address", "when you press Host World. Auto uses e4mc, and",
-+                "Cloudflare if that doesn't work. If friends can't join,", "try another one and host again."),
++                "The service that gives your world an online address. If friends can't join, try another one."),
 +            McplusOption.toggle("Speech Bubbles", () -> McplusOptions.speechBubbles, v -> McplusOptions.speechBubbles = v, null,
-+                "Shows what players say in a bubble over their head,", "in worlds hosted by this game."),
++                "Shows messages over players' heads, in worlds hosted by this game."),
 +            McplusOption.slider("My Chat Sound", () -> sound() / (float) (McplusBubbles.SOUNDS.length - 1),
 +                v -> McplusOptions.chatSound = Math.round(v * (McplusBubbles.SOUNDS.length - 1)),
 +                () -> McplusBubbles.SOUND_NAMES[sound()], () -> previewSound(1.0F), "What other players hear when you send a message.").def(McplusBubbles.SOUND_NAMES[1]),
@@ -61,10 +59,10 @@
 +                () -> !McplusOptions.hearChatSounds || McplusOptions.chatSoundVolume <= 0.0F ? "Off" : Math.round(McplusOptions.chatSoundVolume * 100.0F) + "%",
 +                () -> previewSound(McplusOptions.chatSoundVolume), "How loud other players' chat sounds are.").def("100%"),
 +            McplusOption.toggle("Hide Chat in Bubbles", () -> McplusOptions.hideBubbleChat, v -> McplusOptions.hideBubbleChat = v, null,
-+                "Leaves out a message's chat line when its whole bubble is on", "screen. It's still there when you open chat.").when(() -> McplusOptions.speechBubbles),
++                "Hides a chat line while its bubble is fully on screen.").when(() -> McplusOptions.speechBubbles),
 +            McplusOption.slider("Background Opacity", () -> McplusOptions.chatBgOpacity, v -> McplusOptions.chatBgOpacity = Math.round(v * 20.0F) / 20.0F,
 +                () -> Math.round(McplusOptions.chatBgOpacity * 100.0F) + "%", null,
-+                "How dark the bar behind the chat text is.", "Text Opacity (above) fades the text and the bar together.").def("0%")));
++                "How dark the bar behind the chat text is.").def("0%")));
 +        this.slidersHalf = true;
      }
  

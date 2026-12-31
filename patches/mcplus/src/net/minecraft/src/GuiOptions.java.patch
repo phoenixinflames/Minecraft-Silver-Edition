@@ -46,17 +46,17 @@
 +        o.add(McplusOption.page(I18n.getString("options.video"), s -> new GuiVideoSettings(s, mc().gameSettings),
 +            "Graphics, display, sky and performance settings."));
 +        o.add(McplusOption.page("Sound Settings...", McplusSounds::page,
-+            "Music and sound volume, a volume for each kind of sound, music choices and menu sounds."));
++            "Volume, music and menu sounds."));
 +        o.add(McplusOption.screen(I18n.getString("options.controls"), s -> McplusController.padInUse() ? McplusOptionPages.controller(s, true) : new GuiControls(s, mc().gameSettings),
-+            "Key bindings and the controller (with a controller: its own settings first)."));
++            "Key bindings and controller settings."));
 +        o.add(McplusOption.page("Misc Settings...", McplusOptionPages::misc,
-+            "Menu style, hotbar, paperdoll, skins, horses, updates and vertical menus."));
++            "Menus, hotbar, skins, old looks and updates."));
 +        o.add(McplusOption.page(I18n.getString("options.multiplayer.title"), s -> new ScreenChatOptions(s, mc().gameSettings),
 +            "Chat look and size, speech bubbles, chat sounds, capes and hosting."));
 +        o.add(McplusOption.screen("Change Skin...", s -> new GuiMcplusSkins(s),
-+            "Pick a skin from the skin packs, or add your own. Friends in your worlds see it too."));
++            "Pick a skin from the skin packs or add your own."));
 +        o.add(McplusOption.screen(I18n.getString("options.resourcepack"), s -> new GuiMcplusResourcePacks(s),
-+            "Stack packs to change how the game looks. Packs for older and newer versions work too."));
++            "Choose resource packs. Packs for older and newer versions work too."));
 +        return o;
 +    }
 +

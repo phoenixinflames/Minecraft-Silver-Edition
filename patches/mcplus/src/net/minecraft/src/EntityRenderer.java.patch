@@ -101,7 +101,66 @@
                  this.itemRenderer.renderOverlays(var1);
                  this.hurtCameraEffect(var1);
              }
-@@ -641,6 +678,7 @@
+@@ -525,16 +562,26 @@
+     private void updateLightmap(float var1) {
+         WorldClient var2 = this.mc.theWorld;
+         if (var2 != null) {
++            // mcplus: Beta Lighting: the brighter of the two lights, without colour. (The End has no such light in Beta)
++            // Stepped Daylight: the sky gets darker a whole light level at a time
++            boolean beta = McplusOptions.betaLight && McplusOptions.shaderPack.isEmpty() && var2.provider.dimensionId != 1;
++            boolean steps = McplusOptions.steppedLight && McplusOptions.shaderPack.isEmpty();
++            float betaDark = steps ? var2.calculateSkylightSubtracted(1.0F) : var2.mcplusSkylightSubtracted(1.0F);
++            float sun = var2.getSunBrightness(1.0F);
++            if (steps) {
++                sun = 1.0F - (int)((1.0F - sun) / 0.8F * 11.0F + 0.001F) / 11.0F * 0.8F;
++            }
++            float betaLeast = var2.provider.dimensionId == 0 ? 0.05F : 0.0F; // (the Nether's table has its own)
+             for (int var3 = 0; var3 < 256; var3++) {
+-                float var4 = var2.getSunBrightness(1.0F) * 0.95F + 0.05F;
++                float var4 = sun * 0.95F + 0.05F;
+                 float var5 = var2.provider.lightBrightnessTable[var3 / 16] * var4;
+                 float var6 = var2.provider.lightBrightnessTable[var3 % 16] * (this.torchFlickerX * 0.1F + 1.5F);
+                 if (var2.lastLightningBolt > 0) {
+                     var5 = var2.provider.lightBrightnessTable[var3 / 16];
+                 }
+ 
+-                float var7 = var5 * (var2.getSunBrightness(1.0F) * 0.65F + 0.35F);
+-                float var8 = var5 * (var2.getSunBrightness(1.0F) * 0.65F + 0.35F);
++                float var7 = var5 * (sun * 0.65F + 0.35F);
++                float var8 = var5 * (sun * 0.65F + 0.35F);
+                 float var9 = var5;
+                 float var10 = var6;
+                 float var11 = var6 * ((var6 * 0.6F + 0.4F) * 0.6F + 0.4F);
+@@ -545,6 +592,12 @@
+                 var13 = var13 * 0.96F + 0.03F;
+                 var14 = var14 * 0.96F + 0.03F;
+                 var15 = var15 * 0.96F + 0.03F;
++                if (beta) {
++                    float level = Math.max(var3 / 16 - betaDark, var3 % 16);
++                    float low = var2.provider.lightBrightnessTable[(int)level], high = var2.provider.lightBrightnessTable[Math.min(15, (int)level + 1)];
++                    var13 = var14 = var15 = (low + (high - low) * (level - (int)level)) * (1.0F - betaLeast) + betaLeast;
++                }
++
+                 if (this.field_82831_U > 0.0F) {
+                     float var16 = this.field_82832_V + (this.field_82831_U - this.field_82832_V) * var1;
+                     var13 = var13 * (1.0F - var16) + var13 * 0.7F * var16;
+@@ -596,9 +649,12 @@
+                 var13 = var13 * (1.0F - var34) + var35 * var34;
+                 var14 = var14 * (1.0F - var34) + var18 * var34;
+                 var15 = var15 * (1.0F - var34) + var19 * var34;
+-                var13 = var13 * 0.96F + 0.03F;
+-                var14 = var14 * 0.96F + 0.03F;
+-                var15 = var15 * 0.96F + 0.03F;
++                if (!beta) {
++                    var13 = var13 * 0.96F + 0.03F;
++                    var14 = var14 * 0.96F + 0.03F;
++                    var15 = var15 * 0.96F + 0.03F;
++                }
++
+                 if (var13 > 1.0F) {
+                     var13 = 1.0F;
+                 }
+@@ -641,6 +697,7 @@
      }
  
      public void updateCameraAndRender(float var1) {
@@ -109,7 +168,7 @@
          this.mc.mcProfiler.startSection("lightTex");
          if (this.lightmapUpdateNeeded) {
              this.updateLightmap(var1);
-@@ -687,26 +725,35 @@
+@@ -687,26 +744,35 @@
              ScaledResolution var13 = new ScaledResolution(this.mc.gameSettings, this.mc.displayWidth, this.mc.displayHeight);
              int var14 = var13.getScaledWidth();
              int var16 = var13.getScaledHeight();
@@ -149,7 +208,7 @@
                  GL11.glMatrixMode(5889);
                  GL11.glLoadIdentity();
                  GL11.glMatrixMode(5888);
-@@ -719,7 +766,12 @@
+@@ -719,7 +785,12 @@
                  GL11.glClear(256);
  
                  try {
@@ -162,7 +221,7 @@
                  } catch (Throwable var12) {
                      CrashReport var10 = CrashReport.makeCrashReport(var12, "Rendering screen");
                      CrashReportCategory var11 = var10.makeCategory("Screen render details");
-@@ -733,7 +785,12 @@
+@@ -733,7 +804,12 @@
      }
  
      public void renderWorld(float var1, long var2) {
@@ -175,7 +234,7 @@
          if (this.lightmapUpdateNeeded) {
              this.updateLightmap(var1);
          }
-@@ -766,17 +823,26 @@
+@@ -766,17 +842,26 @@
  
              this.mc.mcProfiler.endStartSection("clear");
              GL11.glViewport(0, 0, this.mc.displayWidth, this.mc.displayHeight);
@@ -204,7 +263,7 @@
                  var5.renderSky(var1);
              }
  
-@@ -793,31 +859,64 @@
+@@ -793,31 +878,64 @@
              if (var13 == 0) {
                  this.mc.mcProfiler.endStartSection("updatechunks");
  
@@ -278,7 +337,7 @@
                  this.mc.mcProfiler.endStartSection("litParticles");
                  var6.renderLitParticles(var4, var1);
                  RenderHelper.disableStandardItemLighting();
-@@ -825,13 +924,14 @@
+@@ -825,13 +943,14 @@
                  this.mc.mcProfiler.endStartSection("particles");
                  var6.renderParticles(var4, var1);
                  this.disableLightmap(var1);
@@ -295,7 +354,7 @@
                      GL11.glEnable(3008);
                  }
              }
-@@ -841,10 +941,42 @@
+@@ -841,10 +960,42 @@
              GL11.glBlendFunc(770, 771);
              GL11.glDepthMask(true);
              this.setupFog(0, var1);
@@ -339,7 +398,7 @@
                  this.mc.mcProfiler.endStartSection("water");
                  if (this.mc.gameSettings.ambientOcclusion != 0) {
                      GL11.glShadeModel(7425);
-@@ -863,19 +995,69 @@
+@@ -863,19 +1014,69 @@
                  }
  
                  if (var18 > 0) {
@@ -414,7 +473,7 @@
                  && var4 instanceof EntityPlayer
                  && !this.mc.gameSettings.hideGUI
                  && this.mc.objectMouseOver != null
-@@ -883,26 +1065,36 @@
+@@ -883,26 +1084,36 @@
                  EntityPlayer var19 = (EntityPlayer)var4;
                  GL11.glDisable(3008);
                  this.mc.mcProfiler.endStartSection("outline");
@@ -456,7 +515,7 @@
              }
  
              if (!this.mc.gameSettings.anaglyph) {
-@@ -915,24 +1107,52 @@
+@@ -915,24 +1126,52 @@
          this.mc.mcProfiler.endSection();
      }
  
@@ -513,7 +572,7 @@
  
          if (var1 != 0.0F) {
              this.random.setSeed(this.rendererUpdateCount * 312987231L);
-@@ -947,13 +1167,13 @@
+@@ -947,13 +1186,13 @@
              double var12 = 0.0;
              int var14 = 0;
              int var15 = (int)(100.0F * var1 * var1);
@@ -532,7 +591,7 @@
                  int var17 = var4 + this.random.nextInt(var7) - this.random.nextInt(var7);
                  int var18 = var6 + this.random.nextInt(var7) - this.random.nextInt(var7);
                  int var19 = var3.getPrecipitationHeight(var17, var18);
-@@ -964,7 +1184,7 @@
+@@ -964,7 +1203,7 @@
                      float var23 = this.random.nextFloat();
                      if (var20 > 0) {
                          if (Block.blocksList[var20].blockMaterial == Material.lava) {
@@ -541,7 +600,7 @@
                                  .effectRenderer
                                  .addEffect(
                                      new EntitySmokeFX(
-@@ -978,9 +1198,11 @@
+@@ -978,9 +1217,11 @@
                                  var12 = var18 + var23;
                              }
  
@@ -556,7 +615,7 @@
                          }
                      }
                  }
-@@ -988,6 +1210,7 @@
+@@ -988,6 +1229,7 @@
  
              if (var14 > 0 && this.random.nextInt(3) < this.rainSoundCounter++) {
                  this.rainSoundCounter = 0;
@@ -564,7 +623,7 @@
                  if (var10 > var2.posY + 1.0
                      && var3.getPrecipitationHeight(MathHelper.floor_double(var2.posX), MathHelper.floor_double(var2.posZ)) > MathHelper.floor_double(var2.posY)
                      )
-@@ -1001,6 +1224,9 @@
+@@ -1001,6 +1243,9 @@
      }
  
      protected void renderRainSnow(float var1) {
@@ -574,7 +633,7 @@
          float var2 = this.mc.theWorld.getRainStrength(var1);
          if (!(var2 <= 0.0F)) {
              this.enableLightmap(var1);
-@@ -1036,14 +1262,14 @@
+@@ -1036,14 +1281,14 @@
              double var13 = var41.lastTickPosZ + (var41.posZ - var41.lastTickPosZ) * var1;
              int var15 = MathHelper.floor_double(var11);
              byte var16 = 5;
@@ -591,7 +650,7 @@
                  var16 = 10;
              }
  
-@@ -1181,7 +1407,8 @@
+@@ -1181,7 +1426,8 @@
          this.fogColorRed = (float)var9.xCoord;
          this.fogColorGreen = (float)var9.yCoord;
          this.fogColorBlue = (float)var9.zCoord;
@@ -601,7 +660,7 @@
              Vec3 var10 = MathHelper.sin(var2.getCelestialAngleRadians(var1)) > 0.0F
                  ? var2.getWorldVec3Pool().getVecFromPool(-1.0, 0.0, 0.0)
                  : var2.getWorldVec3Pool().getVecFromPool(1.0, 0.0, 0.0);
-@@ -1232,6 +1459,21 @@
+@@ -1232,6 +1478,21 @@
              this.fogColorRed = 0.02F + var27;
              this.fogColorGreen = 0.02F + var27;
              this.fogColorBlue = 0.2F + var27;
@@ -623,7 +682,7 @@
          } else if (var26 != 0 && Block.blocksList[var26].blockMaterial == Material.lava) {
              this.fogColorRed = 0.6F;
              this.fogColorGreen = 0.1F;
-@@ -1242,7 +1484,7 @@
+@@ -1242,7 +1503,7 @@
          this.fogColorRed *= var28;
          this.fogColorGreen *= var28;
          this.fogColorBlue *= var28;
@@ -632,7 +691,7 @@
          if (var3.isPotionActive(Potion.blindness)) {
              int var16 = var3.getActivePotionEffect(Potion.blindness).getDuration();
              if (var16 < 20) {
-@@ -1347,14 +1589,14 @@
+@@ -1347,14 +1608,14 @@
                  if (var3.isPotionActive(Potion.waterBreathing)) {
                      GL11.glFogf(2914, 0.05F);
                  } else {
@@ -649,7 +708,7 @@
                      double var11 = ((var3.getBrightnessForRender(var2) & 15728640) >> 20) / 16.0
                          + (var3.lastTickPosY + (var3.posY - var3.lastTickPosY) * var2 + 4.0) / 32.0;
                      if (var11 < 1.0) {
-@@ -1378,8 +1620,12 @@
+@@ -1378,8 +1639,12 @@
                  if (var1 < 0) {
                      GL11.glFogf(2915, 0.0F);
                      GL11.glFogf(2916, var10 * 0.8F);
@@ -663,7 +722,7 @@
                      GL11.glFogf(2916, var10);
                  }
  
-@@ -1388,11 +1634,23 @@
+@@ -1388,11 +1653,23 @@
                  }
  
                  if (this.mc.theWorld.provider.doesXZShowFog((int)var3.posX, (int)var3.posZ)) {
@@ -692,7 +751,7 @@
              GL11.glEnable(2903);
              GL11.glColorMaterial(1028, 4608);
          }
-@@ -1406,7 +1664,10 @@
+@@ -1406,7 +1683,10 @@
      }
  
      public static int performanceToFps(int var0) {

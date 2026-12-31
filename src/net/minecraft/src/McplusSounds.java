@@ -85,15 +85,15 @@ final class McplusSounds {
         o.add(slider("Jukebox and Notes", () -> McplusOptions.volRecords, v -> McplusOptions.volRecords = v, null, "Music discs and note blocks."));
         o.add(slider("Menu Sounds", () -> McplusOptions.volMenu, v -> McplusOptions.volMenu = v, "random.click", "Button clicks and the console menu sounds."));
         o.add(McplusOption.cycle("Music Frequency", MUSIC, () -> McplusOptions.musicFrequency % 3, v -> McplusOptions.musicFrequency = v, null,
-            "How often music plays.", "Default: now and then, like vanilla. Frequent: more often.", "Constant: one song after another."));
+            "Default: now and then. Constant: one song after another."));
         o.add(McplusOption.toggle("Menu Music", () -> McplusOptions.menuMusic, v -> McplusOptions.menuMusic = v, null,
-            "Music on the title screen and in the menus before you", "open a world."));
+            "Plays music on the title screen and in menus."));
         o.add(McplusOption.toggle("New Music", () -> McplusOptions.newMusic, v -> McplusOptions.newMusic = v, null,
-            "Plays the extra tracks added to the game (Beginning, Excuse,", "Kyoto, Equinoxe and the creative ones: Chris, Door, Flake)."));
+            "Plays the added music tracks too."));
         o.add(McplusOption.toggle("Gamemode Music", () -> McplusOptions.gamemodeMusic, v -> McplusOptions.gamemodeMusic = v, null,
-            "Creative-mode tracks (the creative ones and the creative-only", "new ones) play only in creative mode. Off: in every game mode."));
+            "Plays creative music only in creative mode."));
         o.add(McplusOption.cycle("Console Sounds", new String[] {"With Controller", "Always", "Off"}, () -> McplusOptions.consoleSounds,
-            v -> McplusOptions.consoleSounds = v, null, "The Xbox 360 Edition's menu sounds: press, select, back,", "scroll and crafting."));
+            v -> McplusOptions.consoleSounds = v, null, "When to use the Xbox 360 Edition's menu sounds."));
         o.add(McplusOption.toggle("Mute in Background", () -> McplusOptions.muteInBackground, v -> McplusOptions.muteInBackground = v, null,
             "No sound while another window is in front."));
         GuiMcplusOptions g = new GuiMcplusOptions(parent, "Sound Settings", o);

@@ -54,15 +54,13 @@ public final class McplusOptionPages {
         o.add(McplusOption.slider("Graphics Preset", () -> (pendingPreset >= 0 ? pendingPreset : currentPreset() + 1) / 4.0F,
             v -> pendingPreset = Math.round(v * 4), () -> pendingPreset >= 0 ? PRESET_NAMES[pendingPreset] : PRESET_NAMES[currentPreset() + 1],
             McplusOptionPages::applyPreset,
-            "Sets all the graphics settings at once (render distance too).", "Fast: lowest, for slow PCs. Normal: medium.",
-            "Default: the standard settings (Normal, sharper).", "Fancy: everything maxed out, with shaders.",
-            "Changes when you let go of the slider; you can still adjust", "single settings afterwards (then it shows Custom).").steps(4));
+            "Sets all graphics settings and the render distance at once. Shows Custom if you change one afterwards.").steps(4));
         o.add(McplusOption.page("Performance", McplusOptionPages::performance, "Render and simulation distance, chunk loading, culling, autosave."));
         o.add(McplusOption.page("Display", McplusOptionPages::display, "Window mode, framerate, GUI scale, brightness, FPS overlay, vignette."));
         o.add(McplusOption.page("Graphics", McplusOptionPages::graphics, "How blocks look: graphics level, lighting, textures, smoothing."));
         o.add(McplusOption.page("Sky & Effects", McplusOptionPages::effects, "Sky, clouds, fog, weather, particles and chunk fade-in."));
-        o.add(McplusOption.page("Shaders", McplusOptionPages::shaders, "Shadows, waving plants, water reflections: the built-in shaders", "or packs made for OptiFine."));
-        o.add(action("Reset Video Settings", McplusOptionPages::resetVideo, "Every video setting back to default, graphics on the Default preset.", "Window mode, resolution and GUI scale are kept.").wide());
+        o.add(McplusOption.page("Shaders", McplusOptionPages::shaders, "Silver Shaders and other shader packs."));
+        o.add(action("Reset Video Settings", McplusOptionPages::resetVideo, "Resets every video setting except window mode, resolution and GUI scale.").wide());
         return o;
     }
 
@@ -70,8 +68,7 @@ public final class McplusOptionPages {
         List<McplusOption> o = new ArrayList<McplusOption>();
         java.util.function.BooleanSupplier on = () -> !McplusOptions.shaderPack.isEmpty();
         o.add(McplusOption.toggle("Shaders", () -> !McplusOptions.shaderPack.isEmpty(), v -> McplusShaderWorld.toggle(), null,
-            "Draws the world with the selected shader pack. Silver Shaders,", "the game's own, are made to run fast: sun and moon shadows,", "waving plants and water that mirrors the sky.",
-            "K turns shaders on and off while playing (Controls).").wide());
+            "Turns the selected shader pack on or off. K does the same while playing.").wide());
         o.add(new McplusOption("Shader Packs", "Choose which shader pack to use: Silver Shaders or one", "from the shaderpacks folder, with that pack's own options.") {
             @Override
             public String text(Minecraft mc) {
@@ -85,20 +82,18 @@ public final class McplusOptionPages {
         }.wide());
         silver = null; // (its file may have changed)
         o.add(McplusOption.slider("Shadows", () -> (shadowPreset() + 1) / 3.0F, v -> pendingShadows = Math.round(v * 3) - 1, () -> SHADOW_NAMES[shadowPreset() + 1],
-            McplusOptionPages::applyShadows, "How far away, how sharp and how soft shadows are. Low is faster.", "Shows Custom when Shadows, Soft Shadows, Shadow Detail or",
-            "Shadow Distance (Advanced Options) are set differently.", "With a custom pack: how detailed its shadows are.").steps(3).def("Medium").when(on));
+            McplusOptionPages::applyShadows, "How far, sharp and soft shadows are. Lower is faster. Advanced Options has each on its own.").steps(3).def("Medium").when(on));
         o.add(renderScale().when(on));
         o.add(McplusOption.cycle("Upscaling", McplusUpscale.KINDS, McplusUpscale::kind, v -> McplusUpscale.choose(v, McplusUpscale.step()), null,
-            "Draws the world smaller, then enlarges it: faster with shaders.", "GSR 2 builds on earlier frames: clearer and calmer, and smooths", "edges itself. With other shader packs it is FSR 1.",
-            "FSR 1 is for older graphics cards; best with Antialiasing on.", "The slider above sets the quality.").def("OFF").wide().when(on));
+            "Draws the world smaller, then enlarges it. Faster, but less sharp. GSR 2 looks better; FSR 1 works on older graphics cards.").def("OFF").wide().when(on));
         o.add(McplusOption.page("Advanced Options...", p -> shaderSettings(p, McplusShaderPack.BUILT_IN), "The settings of Silver Shaders.", "Other packs have theirs under Shader Pack.").wide().when(() -> McplusOptions.shaderPack.equals(McplusShaderPack.BUILT_IN)));
         return new GuiMcplusOptions(parent, "Shaders", o);
     }
 
     /** The world's size with shaders; with upscaling on, how good that is. */
     private static McplusOption renderScale() {
-        String[] scale = {"The size the world is drawn at with shaders, compared with the", "window. Lower is faster but blurrier, above 100% is slower", "and smooths edges.", "100% is default."};
-        String[] quality = {"How large the world is drawn before Upscaling enlarges it to the", "window's size. Performance is fastest, the highest looks best.", "GSR 2 at Native only smooths edges.", "Quality is default."};
+        String[] scale = {"The size the world is drawn at, compared with the window. Lower is faster but blurrier."};
+        String[] quality = {"The size the world is drawn at before it is enlarged. Performance is fastest."};
         return new McplusOption("Render Scale", scale) {
             @Override
             public boolean isSlider() {
@@ -359,8 +354,8 @@ public final class McplusOptionPages {
             o.add(McplusOption.slider("Antialiasing", () -> antialiasing() / 5.0F, v -> setAntialiasing(Math.round(v * 5)), () -> ANTIALIASING[antialiasing()], null, ANTIALIASING_HELP).steps(5).def("SMAA"));
         }
         if (ours && group < 0 && !o.isEmpty()) {
-            String[][] help = {{"How bright days and nights are, how golden the sun is", "and how strong colours are."},
-                {"Lamps that throw real shadows, and how good and how fast", "those are."}, {"How sharp and how far shadows are, and antialiasing:", "what costs the most speed. Ray Tracing has its own."}};
+            String[][] help = {{"Brightness, sunlight and colour strength."},
+                {"Shadows from torches and other lights."}, {"Shadow detail and distance, and antialiasing."}};
             for (int i = 0; i < GROUPS.length; i++) {
                 int g = i;
                 o.add(i, McplusOption.page(GROUPS[i] + "...", p -> shaderSettings(p, pack, g), help[i]).wide());
@@ -383,7 +378,7 @@ public final class McplusOptionPages {
                 }
                 mc().displayGuiScreen(shaderSettings(parent, pack, group));
             };
-            o.add(action("Reset to Defaults", reset, "Puts every setting on this page back to its default.").wide());
+            o.add(action("Reset to Defaults", reset, "Resets every setting on this page.").wide());
         }
         return new GuiMcplusOptions(parent, ours && group >= 0 ? "Silver Shaders: " + GROUPS[group] : ours ? "Silver Shaders: Advanced Options" : pack, o) {
             @Override
@@ -397,8 +392,7 @@ public final class McplusOptionPages {
     }
 
     private static final String[] ANTIALIASING = {"OFF", "FXAA", "SMAA", "MSAA Low", "MSAA Medium", "MSAA High"};
-    private static final String[] ANTIALIASING_HELP = {"Smooths jagged edges. Changes apply instantly. The same", "setting is used with Silver Shaders and without shaders.",
-        "FXAA and SMAA are fast and also smooth leaves and grass;", "MSAA is sharpest but much slower (High halves FPS)."};
+    private static final String[] ANTIALIASING_HELP = {"Smooths jagged edges. FXAA and SMAA are fast. MSAA is sharper but much slower."};
 
     private static int antialiasing() {
         return McplusOptions.antialiasing <= 0 ? -McplusOptions.antialiasing : 2 + Integer.numberOfTrailingZeros(McplusOptions.antialiasing);
@@ -429,54 +423,50 @@ public final class McplusOptionPages {
     }
 
     public static GuiScreen misc(GuiScreen parent) {
-        return ordered(parent, "Misc Settings", false, new int[] {11, 0, 13, 19, 10, 5, 6, 1, 7, 2, 4, 3, 14, 15, 16, 17, 18, 8, 20, 21, 9, 12},
+        return ordered(parent, "Misc Settings", false, new int[] {11, 0, 13, 19, 10, 5, 6, 1, 7, 2, 4, 3, 14, 15, 16, 17, 18, 8, 20, 21, 22, 23, 9, 12},
             McplusOption.cycle("Menu Background", new String[] {"Classic", "Console"}, () -> McplusOptions.panorama, v -> McplusOptions.panorama = v, null,
-                "Classic: the spinning, blurred panorama.", "Console: a wide picture slowly scrolling past, like the console", "editions (a different one each time the menu opens)."),
+                "Classic: the spinning panorama. Console: a wide picture that scrolls past."),
             McplusOption.toggle("Fading Hotbar", () -> McplusOptions.hotbarFade, v -> McplusOptions.hotbarFade = v, null,
-                "The hotbar fades away after a few seconds when nothing", "changes and comes back when you switch items, pick", "something up, or your health, food or armour changes."),
+                "Hides the hotbar after a few seconds, until something on it changes."),
             McplusOption.toggle("3D Skin Layers", () -> McplusOptions.skin3d, v -> McplusOptions.skin3d = v, null,
-                "Hats, jackets, sleeves and trousers on players' skins stand out", "in 3D instead of being painted flat (up to 12 blocks away)."),
+                "Shows the outer layer of skins in 3D, up to 12 blocks away."),
             McplusOption.slider("3D Skin Depth", () -> (McplusOptions.skin3dDepth - 1) / 11.0F,
                 v -> McplusOptions.skin3dDepth = 1 + Math.round(v * 11),
                 () -> new java.math.BigDecimal(McplusOptions.skin3dDepth / 8.0).stripTrailingZeros().toPlainString() + " px", null,
                 "How far 3D skin layers stand out, in skin pixels.").steps(11).def("0.375 px").when(() -> McplusOptions.skin3d),
             McplusOption.toggle("Modern Horse Model", () -> McplusOptions.modernHorse, v -> McplusOptions.modernHorse = v, null,
-                "Horses, donkeys and mules have the newer shape from", "Minecraft 1.15 on: straight legs, a longer head and a hanging", "tail. Off: 1.6.4's own horse."),
+                "Uses the horse model from Minecraft 1.15 and newer."),
             McplusOption.cycle("Paperdoll", new String[] {"OFF", "Auto", "Always"}, () -> McplusOptions.paperdoll, v -> McplusOptions.paperdoll = v, null,
-                "A small model of you in the top left, like the console editions.", "Auto: while you sprint, sneak, fly, jump, ride, eat or get hurt."),
+                "Shows your character in the top left. Auto: only while you sprint, sneak, fly, ride and so on."),
             McplusOption.slider("Hotbar Height", () -> McplusOptions.hotbarHeight / 8.0F, v -> McplusOptions.hotbarHeight = Math.round(v * 8),
                 () -> McplusOptions.hotbarHeight == 0 ? "Bottom" : McplusOptions.hotbarHeight == 8 ? "Console" : String.valueOf(McplusOptions.hotbarHeight), null,
-                "Lifts the hotbar, health and chat off the bottom edge.", "Bottom: at the edge like vanilla. Console: high up like the", "console editions.").steps(8).def("4"),
+                "How far the hotbar, health and chat are from the bottom of the screen.").steps(8).def("4"),
             McplusOption.cycle("Name Tags", new String[] {"Vanilla", "Console"}, () -> McplusOptions.consoleNameTags ? 1 : 0, v -> McplusOptions.consoleNameTags = v == 1, null,
-                "How the names above other players look.", "Console: framed in each player's colour, the same colour", "as their arrow on maps. Vanilla: the plain dark box."),
+                "Vanilla: a plain dark box. Console: a frame in the player's map colour."),
             McplusOption.toggle("Beta Grass Colours", () -> McplusOptions.betaColours, v -> McplusOptions.betaColours = v, McplusOptionPages::reloadChunks,
                 "Grass and leaves a rich green like in Beta, still a little", "different in each biome; snowy places a duller green, only",
                 "deserts brown. Beta 1.7.3 worlds always use Beta's own colours."),
             McplusOption.toggle("Riding Hand Fix", () -> McplusOptions.ridingHandFix, v -> McplusOptions.ridingHandFix = v, null,
-                "While riding a boat, minecart, horse or pig your arm", "in first person stays in its normal place (vanilla", "showed it raised up in front of you)."),
+                "Keeps your arm in its normal place while riding."),
             McplusOption.toggle("Check for Updates", () -> McplusOptions.checkUpdates, v -> McplusOptions.checkUpdates = v, null,
-                "When the game starts, ask GitHub whether a newer", "Minecraft SE is out. The title screen shows it top left", "with a button that installs it (worlds and settings kept)."),
+                "Looks for a new version on GitHub when the game starts."),
             McplusOption.cycle("Menu Style", new String[] {"Java", "LCE"}, () -> McplusOptions.menuPanorama ? 1 : 0, v -> McplusOptions.menuPanorama = v == 1, null,
-                "LCE: like the console editions, menus outside a world keep", "the title screen's moving background instead of dirt, lists",
-                "of worlds and servers are buttons in a console border, and", "the background picture changes only after you leave a world.",
-                "Java: dirt backgrounds and plain lists, as in vanilla."),
+                "Java: dirt backgrounds and plain lists. LCE: menus like the console editions."),
             McplusOption.toggle("World Sync", () -> McplusOptions.worldSync, v -> McplusOptions.worldSync = v, McplusSyncUi::optionChanged,
-                "Copy worlds between your own devices (PC 1 and PC 2, say)", "on the same home network: Select World > Send",
-                "World or Receive World. While both games are open, a newer copy of a world", "on the other device is offered on the title screen."),
+                "Copies worlds between your own devices on the same network, and tells you when one has a newer copy."),
             McplusOption.slider("Settings Layout", () -> layout() / 2.0F, v -> pendingLayout = Math.round(v * 2), () -> LAYOUTS[layout()], McplusOptionPages::askLayout,
-                "How settings pages look. Classic: two columns of buttons.", "Vertical: one column of long buttons, like the console editions.",
-                "Side Panel: all pages as tabs on the left, with what each", "setting does in a window below.", "Asks first when you let go of the slider.").steps(2).def("Side Panel"),
+                "Classic: two columns. Vertical: one column. Side Panel: tabs on the left, descriptions below.").steps(2).def("Side Panel"),
             McplusOption.toggle("Dynamic Ore Lighting", () -> McplusOptions.oreLighting, v -> McplusOptions.oreLighting = v,
                 () -> { McplusColorLight.oresChanged(); reloadChunks(); },
-                "The ore in ore blocks glows in its own colour, and with", "Coloured Lighting it lights the stone round it.", "Needs Dynamic Lights (Graphics).").when(() -> McplusOptions.dynamicLights && McplusOptions.vertexBuffers),
+                "Ores glow in their own colour. Needs Dynamic Lights.").when(() -> McplusOptions.dynamicLights && McplusOptions.vertexBuffers),
             McplusOption.toggle("3D Held Torch", () -> McplusOptions.heldTorch3d, v -> McplusOptions.heldTorch3d = v, null,
-                "A torch in your hand (and other players') is the 3D torch that", "stands on the ground, with its flame and smoke, instead of", "a flat picture."),
+                "Shows held torches as 3D torches instead of flat pictures."),
             McplusOption.toggle("Void Fog", () -> McplusOptions.voidFog, v -> McplusOptions.voidFog = v, null,
-                "The dark fog and grey specks deep down near bedrock, as in", "vanilla. Spectator mode never has it."),
+                "Dark fog and grey specks near bedrock."),
             McplusOption.toggle("Underwater Overlay", () -> McplusOptions.waterOverlay, v -> McplusOptions.waterOverlay = v, null,
-                "The water picture that moves over the screen while your", "head is under water."),
+                "The water texture on screen while your head is under water."),
             McplusOption.toggle("Low Fire Overlay", () -> McplusOptions.lowFire, v -> McplusOptions.lowFire = v, null,
-                "The flames over the screen while you burn stay lower,", "so that you can see where you are going."),
+                "Lowers the flames on screen while you burn."),
             McplusOption.slider("Quick Settings", () -> quickLook() / 3.0F, v -> pendingLook = Math.round(v * 3), () -> LOOK_NAMES[quickLook()], () -> {
                 int look = pendingLook;
                 pendingLook = -1;
@@ -487,14 +477,15 @@ public final class McplusOptionPages {
                             "Download", "Not Now", 1));
                     }
                 }
-            }, "A whole look at once, when you let go of the slider.", "Vanilla: 1.6.4's own look, everything Silver Edition adds to the graphics off.",
-                "Enhanced: shaders, coloured and dynamic lights, 3D skins and torches, connected textures and more. Needs a decent graphics card.",
-                "Beta: the plain look with Beta's grass colours, stars, chests and low clouds, and the Golden Days texture pack (asks before it downloads it).",
-                "Antialiasing, mipmaps, distances and other quality settings stay as they are.").steps(3),
+            }, "Vanilla: the 1.6.4 look. Enhanced: shaders and the other added visuals. Beta: the Beta look, with the Golden Days pack. Quality settings stay as they are.").steps(3),
             McplusOption.toggle("Alpha Stars", () -> McplusOptions.alphaStars, v -> McplusOptions.alphaStars = v, null,
-                "Big, chunky stars at night, as in Alpha and Beta."),
+                "Bigger stars, as in Alpha and Beta."),
             McplusOption.toggle("Beta Chests", () -> McplusOptions.betaChests, v -> McplusOptions.betaChests = v, null,
-                "Chests are as big as a whole block and their lids stay shut,", "as in Beta. Works with any texture pack."));
+                "Chests fill a whole block and their lids don't open."),
+            McplusOption.toggle("Beta Lighting", () -> McplusOptions.betaLight, v -> McplusOptions.betaLight = v, null,
+                "Light without colour, and darker nights. Only without shaders.").when(() -> McplusOptions.shaderPack.isEmpty()),
+            McplusOption.toggle("Stepped Daylight", () -> McplusOptions.steppedLight, v -> McplusOptions.steppedLight = v, null,
+                "Daylight changes one light level at a time at dusk and dawn, as in Beta. Only without shaders.").when(() -> McplusOptions.shaderPack.isEmpty()));
     }
 
     public static GuiScreen controller(GuiScreen parent) {
@@ -511,10 +502,9 @@ public final class McplusOptionPages {
                 "Left stick move, right stick look. Buttons: see Button Mapping.", "In menus: left stick or D-pad, A click, X right-click,",
                 "Y quick move, B back, right stick scroll.").wide(),
             McplusOption.cycle("Console Crafting", new String[] {"With Controller", "Always", "Off"}, () -> McplusOptions.consoleCrafting,
-                v -> McplusOptions.consoleCrafting = v, null, "Crafting tables open the console-style crafting menu:", "only while you're using a controller, always, or never.",
-                "The Crafting button on the pad always opens it (2x2).").wide(),
+                v -> McplusOptions.consoleCrafting = v, null, "When crafting tables open the console-style menu. The Crafting button on the controller always does.").wide(),
             McplusOption.cycle("Console Sounds", new String[] {"With Controller", "Always", "Off"}, () -> McplusOptions.consoleSounds,
-                v -> McplusOptions.consoleSounds = v, null, "The Xbox 360 Edition's menu sounds: press, select, back,", "scroll and crafting. Only while you're using a controller,", "always, or never.").wide(),
+                v -> McplusOptions.consoleSounds = v, null, "When to use the Xbox 360 Edition's menu sounds.").wide(),
             McplusOption.slider("Look Speed", () -> (McplusOptions.controllerLook - 1) / 9.0F,
                 v -> McplusOptions.controllerLook = 1 + Math.round(v * 9), () -> String.valueOf(McplusOptions.controllerLook), null,
                 "How fast the right stick turns the camera.").steps(9).def("5").when(on),
@@ -524,12 +514,11 @@ public final class McplusOptionPages {
             McplusOption.toggle("Invert Look", () -> McplusOptions.controllerInvert, v -> McplusOptions.controllerInvert = v, null,
                 "Push the right stick up to look down.").when(on),
             McplusOption.cycle("Button Icons", new String[] {"Auto", "Xbox", "PlayStation"}, () -> McplusOptions.controllerLayout,
-                v -> McplusOptions.controllerLayout = v, null, "Which button pictures the prompts show. Auto picks PlayStation", "for Sony pads, Xbox for the rest. Only changes the pictures.").when(on),
+                v -> McplusOptions.controllerLayout = v, null, "The button pictures shown in prompts. Auto picks them by controller.").when(on),
             McplusOption.toggle("Include Mouse in Controller Inputs", () -> McplusOptions.padMouse, v -> McplusOptions.padMouse = v, null,
-                "For trackpads (Steam Input, laptops): while you use a controller,", "the mouse moves the controller's cross in menus instead of",
-                "switching back to the mouse pointer, so prompts and menus", "stay in controller mode.").wide().when(on),
+                "While you use a controller, the mouse moves the controller's cursor instead of switching to the mouse. For trackpads.").wide().when(on),
             McplusOption.toggle("In-Game Button Prompts", () -> McplusOptions.padGamePrompts, v -> McplusOptions.padGamePrompts = v, null,
-                "While playing with a controller, shows what the main buttons do", "at the bottom left (Crafting, Inventory, Place, Mine...).").when(on),
+                "Shows what the main buttons do, at the bottom left.").when(on),
             McplusOption.page("Button Mapping", GuiMcplusPadMapping::new, "Choose which buttons do what in game.").wide().when(on)));
         if (keyboard) {
             o.add(McplusOption.page("Keyboard Controls", s -> new GuiControls(s, mc().gameSettings),
@@ -544,33 +533,33 @@ public final class McplusOptionPages {
                 McplusOptions.maxFps = sliderToFps(v);
                 McplusOptions.applyMaxFps(mc().gameSettings, true);
             }, () -> McplusOptions.maxFps == 0 ? "VSync" : McplusOptions.maxFps >= 260 ? "Unlimited" : McplusOptions.maxFps + " fps", null,
-                "VSync matches your monitor. Unlimited has no cap.").def("Unlimited"),
+                "VSync matches your monitor.").def("Unlimited"),
             McplusOption.toggle("Low Latency VSync", () -> McplusOptions.vsyncLowLatency, v -> McplusOptions.vsyncLowLatency = v, null,
-                "Only with Max Framerate on VSync. Starts each frame as late as it can", "and still make the monitor's next refresh, so the mouse is read", "just before the picture is shown. Turn it off if it stutters.").when(() -> McplusOptions.maxFps == 0),
+                "Reads the mouse later in each frame, for less delay. Needs VSync. Turn it off if it stutters.").when(() -> McplusOptions.maxFps == 0),
             McplusOption.vanilla(EnumOptions.GAMMA, "Brightness of dark areas."),
             McplusOption.slider("Gamma", () -> McplusOptions.screenGamma, v -> McplusOptions.screenGamma = Math.round(v * 100) / 100.0F,
                 () -> Math.abs(McplusOptions.screenGamma - 0.5F) < 0.01F ? "Normal" : Math.round(McplusOptions.screenGamma * 100) + "%", null,
-                "Lightens or darkens the whole screen, menus too,", "like the console editions' Gamma. 50% changes nothing.").steps(100).def("Normal"),
+                "Brightness of the whole screen, menus too.").steps(100).def("Normal"),
             McplusOption.slider("Resolution", () -> resolutionIndex() / (float) Math.max(1, Minecraft.mcplusResolutions().size() - 1),
                 v -> pendingResolution = Math.round(v * (Minecraft.mcplusResolutions().size() - 1)), McplusOptionPages::resolutionText,
                 McplusOptionPages::applyResolution,
-                "Fullscreen: the screen's mode (lower is faster but blurrier).", "Windowed: the window's size. Borderless always uses", "the screen's own. Changes when you let go of the slider.").wide().def("The screen's own"),
+                "The screen's resolution in fullscreen, or the window's size. Borderless always uses the screen's own. Lower is faster but blurrier.").wide().def("The screen's own"),
             McplusOption.slider("Window", () -> windowShown() / 2.0F, v -> pendingWindow = Math.round(v * 2),
                 () -> WINDOW_NAMES[windowShown()], McplusOptionPages::applyWindow,
-                "Borderless covers the screen like Fullscreen but alt-tabs instantly", "and is just as fast on Windows 10/11. Fullscreen changes the", "monitor's mode, which makes the screen blink for a moment.", "F11 switches between windowed and your fullscreen choice.", "Changes when you let go of the slider.").steps(2).wide().def("Borderless"),
+                "Borderless fills the screen and switches windows faster than Fullscreen. F11 switches between this and a window.").steps(2).wide().def("Borderless"),
             McplusOption.slider("GUI Scale", () -> guiScaleShown() / (float) guiScaleSteps(),
                 v -> pendingGuiScale = Math.round(v * guiScaleSteps()),
                 () -> guiScaleShown() == 0 ? "Auto (" + guiScaleFit() + ")" : guiScaleText(guiScaleShown()),
                 McplusOptionPages::applyGuiScale,
-                "Size of menus and the HUD, in half steps. Auto picks the biggest", "whole size that fits. Changes when you let go of the slider.").def("Auto"),
+                "Size of menus and the HUD. Auto picks the biggest whole size that fits.").def("Auto"),
             McplusOption.vanilla(EnumOptions.VIEW_BOBBING, "Camera bobs while walking."),
             McplusOption.cycle("FPS Overlay", new String[] {"OFF", "FPS", "FPS + Graph"}, () -> McplusOptions.overlay, v -> McplusOptions.overlay = v, null,
-                "FPS counter in the corner. Graph adds a frame time chart at the bottom", "(green = over 60 fps, yellow = over 30, red = slower)."),
+                "Shows the FPS in the corner. The graph shows how long each frame took."),
             McplusOption.toggle("Vignette", () -> McplusOptions.vignette, v -> McplusOptions.vignette = v, null,
-                "The dark shading around the edges of the screen in game", "(Fancy graphics only).").when(() -> mc().gameSettings.fancyGraphics),
+                "Darkens the edges of the screen. Needs Fancy graphics.").when(() -> mc().gameSettings.fancyGraphics),
             McplusOption.vanilla(EnumOptions.USE_SERVER_TEXTURES, "Use resource packs offered by servers."),
             McplusOption.toggle("Borderless Adaptive Sync", () -> McplusOptions.borderlessSync, v -> McplusOptions.borderlessSync = v, () -> mc().mcplusBorderlessAgain(),
-                "Lets adaptive sync (FreeSync, G-Sync) work in a borderless window,", "for even frames. The screen may flash when you alt-tab or when", "a screen share starts: turn it off if that bothers you.").wide().when(() -> McplusOptions.windowMode == 2));
+                "Lets FreeSync and G-Sync work in a borderless window. The screen may flash when you switch windows.").wide().when(() -> McplusOptions.windowMode == 2));
     }
 
     public static GuiScreen graphics(GuiScreen parent) {
@@ -582,32 +571,30 @@ public final class McplusOptionPages {
                     McplusOptions.aoLevel = step / 10.0F;
                 }
             }, () -> mc().gameSettings.ambientOcclusion == 0 ? "OFF" : Math.round(McplusOptions.aoLevel * 100) + "%", McplusOptionPages::reloadChunks,
-                "Soft shadows in corners and under blocks, and how dark they are.", "100% is vanilla Maximum.").def("100%"),
+                "Shade in corners and under blocks, and how dark it is.").def("100%"),
             McplusOption.vanilla(EnumOptions.GRAPHICS, "Fast: solid leaves, flat dropped items, simpler clouds.", "Fancy: see-through leaves, 3D items, screen vignette."),
             McplusOption.vanilla(EnumOptions.MCPLUS_BIOME_BLEND, "Blends grass, leaf and water colours across biome borders."),
             McplusOption.cycle("Better Grass", new String[] {"OFF", "Fast", "Fancy"}, () -> McplusOptions.betterGrass, v -> McplusOptions.betterGrass = v, McplusOptionPages::reloadChunks,
-                "Grass and snowy blocks look grassy/snowy on the sides.", "Fast: every side. Fancy: only where the grass carries on down a slope."),
+                "Grass and snow also cover the sides of blocks. Fast: every side. Fancy: only on slopes."),
             McplusOption.toggle("Natural Textures", () -> McplusOptions.naturalTextures, v -> McplusOptions.naturalTextures = v, McplusOptionPages::reloadChunks,
-                "Randomly turns grass, dirt, sand and stone tops to hide the tiling grid."),
+                "Turns grass, dirt, sand and stone textures at random to hide the grid."),
             McplusOption.cycle("Mipmaps", new String[] {"OFF", "Low", "High", "Max"}, () -> McplusOptions.mipmaps, v -> McplusOptions.mipmaps = v, McplusMipmaps::apply,
-                "Smooths distant textures and stops them shimmering.", "Max also sharpens textures seen at shallow angles."),
+                "Smooths distant textures. Max also sharpens them at shallow angles."),
             McplusOption.cycle("Antialiasing", ANTIALIASING, McplusOptionPages::antialiasing, McplusOptionPages::setAntialiasing, null, ANTIALIASING_HELP),
             McplusOption.toggle("Animated Textures", () -> McplusOptions.animatedTextures, v -> McplusOptions.animatedTextures = v, null,
-                "Moving water, lava, fire and portals."),
+                "Animates water, lava, fire and portals."),
             McplusOption.toggle("Coloured Lighting", () -> McplusOptions.colouredLight, v -> McplusOptions.colouredLight = v, () -> { McplusColorLight.update(); reloadChunks(); },
-                "Torches, lava, redstone, portals and other lights light", "their surroundings in their own colour. Needs Vertex Buffers.").when(() -> McplusOptions.vertexBuffers),
+                "Lights shine in their own colour. Needs Vertex Buffers.").when(() -> McplusOptions.vertexBuffers),
             McplusOption.slider("Colour Intensity", () -> McplusOptions.colourIntensity / 2.0F, v -> McplusOptions.colourIntensity = Math.round(v * 40) / 20.0F,
                 () -> Math.round(McplusOptions.colourIntensity * 100) + "%", null,
-                "How strong the colours of Coloured Lighting are.", "0% is white light, 100% natural, 200% twice as colourful.").steps(40).def("150%").when(() -> McplusOptions.colouredLight && McplusOptions.vertexBuffers),
+                "Strength of Coloured Lighting. 0% is white light.").steps(40).def("150%").when(() -> McplusOptions.colouredLight && McplusOptions.vertexBuffers),
             McplusOption.toggle("Dynamic Lights", () -> McplusOptions.dynamicLights, v -> McplusOptions.dynamicLights = v,
                 () -> { McplusColorLight.oresChanged(); reloadChunks(); },
-                "Torches and other glowing items light up their", "surroundings when held or dropped, as do burning mobs,",
-                "fireballs, lit TNT and explosions. Needs Vertex Buffers.").when(() -> McplusOptions.vertexBuffers),
+                "Held and dropped torches, burning mobs and explosions give off light. Needs Vertex Buffers.").when(() -> McplusOptions.vertexBuffers),
             McplusOption.cycle("Mob Distance", new String[] {"Vanilla", "2x", "3x", "4x"}, () -> McplusOptions.mobDistance - 1, v -> McplusOptions.mobDistance = v + 1, null,
-                "How far away mobs are still drawn, so they don't pop in", "close by. In your own worlds they are also sent from further;",
-                "on servers only up to what the server sends (about 80 blocks)."),
+                "How far away mobs are drawn. Servers may send them from less far."),
             McplusOption.toggle("Connected Textures", () -> McplusOptions.connectedTextures, v -> McplusOptions.connectedTextures = v, () -> mc().refreshResources(),
-                "Uses connected glass, bookshelves and other joined or varied", "block pictures, and random mob skins, from resource packs made", "for MCPatcher or OptiFine. Does nothing with other packs."));
+                "Uses connected textures and random mob skins from resource packs that have them."));
     }
 
     public static GuiScreen effects(GuiScreen parent) {
@@ -615,7 +602,7 @@ public final class McplusOptionPages {
             McplusOption.cycle("Sky", new String[] {"Full", "Plain", "OFF"}, () -> McplusOptions.sky, v -> McplusOptions.sky = v, null,
                 "Plain hides the sun, moon and stars. OFF also hides the sky gradient."),
             McplusOption.cycle("Clouds", new String[] {"Fancy", "Fast", "OFF"}, () -> McplusOptions.clouds, v -> McplusOptions.clouds = v, null,
-                "Fancy: clouds you can see are thick. Fast: flat, a little faster.", "OFF: no clouds (and no Cloud Shadows with Silver Shaders)."),
+                "Fancy: thick clouds. Fast: flat clouds."),
             McplusOption.slider("Cloud Distance", () -> McplusOptions.cloudsFollowRender ? 0.0F : (1 + Math.round((McplusOptions.cloudDistance - 8) / 4.0F)) / 15.0F,
                 v -> {
                     int s = Math.round(v * 15);
@@ -625,47 +612,47 @@ public final class McplusOptionPages {
                     }
                 },
                 () -> McplusOptions.cloudsFollowRender ? "Render Distance" : McplusOptions.cloudDistance + " chunks", null,
-                "How far away clouds are drawn. They fade out at the edge.", "All the way down: as far as your render distance.").steps(15).def("Render Distance").when(() -> McplusOptions.clouds != 2),
+                "How far away clouds are drawn.").steps(15).def("Render Distance").when(() -> McplusOptions.clouds != 2),
             McplusOption.slider("Cloud Height", () -> (McplusOptions.cloudHeight - 64) / 256.0F, v -> McplusOptions.cloudHeight = 64 + Math.round(v * 32) * 8,
                 () -> McplusOptions.cloudHeight == 128 ? "128 (Vanilla)" : String.valueOf(McplusOptions.cloudHeight), null,
-                "How high up the clouds are, in blocks. 128 is normal for 1.6.4,", "newer versions have them at 192.").steps(32).def("128").when(() -> McplusOptions.clouds != 2),
+                "Height of the clouds in blocks. 128 in 1.6.4, 192 in newer versions.").steps(32).def("128").when(() -> McplusOptions.clouds != 2),
             McplusOption.slider("Fog Start", () -> McplusOptions.fogStartAt / 100.0F, v -> McplusOptions.fogStartAt = Math.round(v * 20) * 5,
                 () -> McplusOptions.fogOff() ? "No Fog" : McplusOptions.fogStartAt + "%", null,
-                "How far out fog begins, as a share of your render distance (vanilla: 25%).", "All the way up turns distance fog off (not underwater, in lava or in the Nether).").steps(20).def("50%"),
+                "Where fog begins, as a share of the render distance. 100% turns it off. Vanilla is 25%.").steps(20).def("50%"),
             McplusOption.cycle("Fog Style", new String[] {"Classic", "Smooth"}, () -> McplusOptions.skyFog ? 1 : 0, v -> McplusOptions.skyFog = v == 1, null,
-                "Smooth: round fog that stays put when you look around, coloured by the sunset glow in", "each direction, so far land melts into the dusk sky. Classic: vanilla's fog and sunset."),
+                "Classic: vanilla fog. Smooth: round fog that takes the colour of the sky behind it."),
             McplusOption.cycle("Weather", new String[] {"Fancy", "Fast", "OFF"}, () -> McplusOptions.weather, v -> McplusOptions.weather = v, null,
-                "How falling rain and snow is drawn. OFF only hides it; it still rains."),
+                "How rain and snow are drawn. OFF only hides them."),
             McplusOption.vanilla(EnumOptions.PARTICLES, "How many particles are shown."),
             McplusOption.toggle("Ambient Particles", () -> McplusOptions.ambientParticles, v -> McplusOptions.ambientParticles = v, null,
-                "Torch smoke and flames, drips, void specks, rain splashes and portal swirls."),
+                "Smoke, flames, drips, rain splashes and portal particles."),
             McplusOption.cycle("Chunk Fade-In", new String[] {"OFF", "Quick", "Smooth"}, () -> McplusOptions.chunkFade, v -> McplusOptions.chunkFade = v, null,
                 "Newly loaded terrain fades in instead of popping in."),
             McplusOption.toggle("Smooth Sky Transitions", () -> McplusOptions.smoothSky, v -> McplusOptions.smoothSky = v, null,
-                "The sky changes colour gradually when you cross into a biome", "with a different sky, instead of all at once.").when(() -> McplusOptions.sky != 2));
+                "The sky changes colour gradually between biomes.").when(() -> McplusOptions.sky != 2));
     }
 
     public static GuiScreen performance(GuiScreen parent) {
         return ordered(parent, "Performance Settings", true, new int[] {0, 1, 3, 2, 4, 7, 6, 5, 8},
-            McplusOption.vanilla(EnumOptions.MCPLUS_RENDER_CHUNKS, "How far you can see, in chunks (16 blocks each).", "Over 16 needs a fast PC and loads a lot of world."),
+            McplusOption.vanilla(EnumOptions.MCPLUS_RENDER_CHUNKS, "How far you can see, in chunks of 16 blocks. Over 16 needs a fast PC."),
             McplusOption.slider("Simulation Distance", () -> McplusOptions.simDistance <= 0 ? 1.0F : (McplusOptions.simDistance - 5) / 28.0F,
                 v -> { int n = 5 + Math.round(v * 28); McplusOptions.simDistance = n > 32 ? 0 : n; },
                 () -> McplusOptions.simDistance <= 0 ? "Vanilla" : McplusOptions.simDistance + " chunks", null,
-                "How far from you mobs move, crops grow and furnaces run", "(single player and worlds you host). Vanilla: everywhere that", "is loaded. Lower freezes the world further away = less lag.").def("Vanilla"),
+                "How far from you mobs move, crops grow and furnaces run. Lower is faster. Not on servers.").def("Vanilla"),
             McplusOption.toggle("Background Chunk Building", () -> McplusOptions.threadedChunks, v -> McplusOptions.threadedChunks = v, null,
-                "Builds terrain on spare CPU cores instead of between frames:", "much smoother loading. Turn off only if terrain looks wrong."),
+                "Builds terrain on other CPU cores. Turn it off only if terrain looks wrong."),
             McplusOption.cycle("Chunk Loading", new String[] {"Smooth", "Balanced", "Fast"}, () -> McplusOptions.chunkLoading, v -> McplusOptions.chunkLoading = v, null,
-                "How much time each frame goes to building terrain.", "Smooth: steadiest FPS. Fast: terrain appears quickest.", "Balanced and Fast build extra while you stand still."),
+                "Smooth: steadier FPS. Fast: terrain appears sooner."),
             McplusOption.toggle("Entity Culling", () -> McplusOptions.entityCulling, v -> McplusOptions.entityCulling = v, null,
-                "Mobs, items, chests, signs and heads hidden behind", "solid blocks aren't drawn. Faster near caves and bases."),
+                "Doesn't draw mobs, items and chests hidden behind blocks."),
             McplusOption.toggle("Nearest Chunks First", () -> McplusOptions.nearestChunksFirst, v -> McplusOptions.nearestChunksFirst = v, null,
-                "Terrain loads and generates in a circle outward from you,", "starting where you are when a world opens (vanilla first", "prepared the area around the world spawn, then a square)."),
+                "Loads terrain in a circle outward from you."),
             McplusOption.toggle("Vertex Buffers", () -> McplusOptions.vertexBuffers, v -> McplusOptions.vertexBuffers = v, () -> { McplusColorLight.update(); mc().renderGlobal.loadRenderers(); },
-                "Keeps terrain in compact video memory buffers instead of display", "lists: chunks appear faster and draw a bit quicker. Off = vanilla way."),
+                "Keeps terrain in video memory, which is faster. Coloured Lighting and Dynamic Lights need it."),
             McplusOption.toggle("Cave Culling", () -> McplusOptions.caveCulling, v -> McplusOptions.caveCulling = v, null,
-                "Skips terrain, mobs and chests hidden behind solid ground", "(caves, mountains, underground). Big FPS gain, looks the same."),
+                "Doesn't draw caves and terrain hidden behind solid ground. Faster."),
             McplusOption.cycle("Autosave", McplusOptions.AUTOSAVE_NAMES, () -> McplusOptions.autosave, v -> McplusOptions.autosave = v, null,
-                "How often single-player worlds save. Less often means fewer lag spikes."));
+                "How often single-player worlds save. Saving can cause a short lag spike."));
     }
 
     /** Slider positions: Custom keeps your own settings. */
@@ -749,7 +736,7 @@ public final class McplusOptionPages {
         {"colouredLight", false, true, false}, {"dynamicLights", false, true, false}, {"oreLighting", false, true, false}, {"connectedTextures", false, true, false}, {"naturalTextures", false, true, false},
         {"betterGrass", 0, 0, 0}, {"skyFog", false, true, false}, {"smoothSky", false, true, false}, {"chunkFade", 0, 2, 0}, {"skin3d", false, true, false}, {"heldTorch3d", false, true, false}, {"lowFire", false, true, false},
         {"modernHorse", false, true, false}, {"ridingHandFix", false, true, false}, {"consoleNameTags", false, true, false}, {"cloudHeight", 128, null, 108}, {"betaColours", false, true, true},
-        {"alphaStars", false, false, true}, {"betaChests", false, false, true}, {"voidFog", null, null, false}};
+        {"alphaStars", false, false, true}, {"betaChests", false, false, true}, {"betaLight", false, false, true}, {"steppedLight", false, false, true}, {"voidFog", null, null, false}};
 
     private static final String[] LOOK_NAMES = {"Custom", "Vanilla", "Enhanced", "Beta"}, LAYOUTS = {"Classic", "Vertical", "Side Panel"};
     /** Chosen on their sliders but not let go of yet; -1: nothing. */

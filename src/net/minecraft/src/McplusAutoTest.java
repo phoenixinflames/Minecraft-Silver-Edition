@@ -6139,33 +6139,33 @@ public final class McplusAutoTest {
                 wantShot = true;
                 d[McplusController.DOWN] = true;
                 return true;
-            case 32: // (down to the last setting, scrolling)
+            case 33: // (down to the last setting, scrolling)
                 panelWant(at, "Riding Hand Fix: ");
                 wantShot = true;
                 return true;
-            case 33:
+            case 34:
                 d[McplusController.BACK] = true; // free cursor
                 return true;
-            case 34:
+            case 35:
                 McplusController.fakeAxes[0] = -1.0F;
                 return true;
-            case 35:
+            case 36:
                 McplusController.fakeAxes[0] = 0.0F;
                 return true;
-            case 36:
+            case 37:
                 panelX = McplusController.cursorX();
                 if (McplusController.navSelected()) padUiBad.add("the free cursor is still locked");
                 d[McplusController.RB] = true; // another tab under a free cursor
                 return true;
-            case 37:
+            case 38:
                 if (g == null || !(g instanceof GuiOptions)) padUiBad.add("RB did not go round to General");
                 if (Math.abs(McplusController.cursorX() - panelX) > 1.0F || McplusController.navSelected()) padUiBad.add("the free cursor jumped: " + panelX + " to " + McplusController.cursorX() + " " + at);
                 wantShot = true;
                 return true;
-            case 38:
+            case 39:
                 d[McplusController.BACK] = true;
                 return true;
-            case 39: {
+            case 40: {
                 // the scroll bar, then the question of Settings Layout
                 g = (GuiMcplusOptions) McplusOptionPages.misc(null);
                 mc.displayGuiScreen(g);
@@ -6181,7 +6181,7 @@ public final class McplusAutoTest {
                 wantShot = true;
                 return true;
             }
-            case 40:
+            case 41:
                 mc.currentScreen.actionPerformed(new GuiButton(1, 0, 0, ""));
                 if (!McplusOptions.panelMenus || !(mc.currentScreen instanceof GuiMcplusOptions)) padUiBad.add("No changed the layout");
                 for (McplusOption o : ((GuiMcplusOptions) mc.currentScreen).options) {
@@ -6193,50 +6193,50 @@ public final class McplusAutoTest {
                 mc.currentScreen.actionPerformed(new GuiButton(0, 0, 0, ""));
                 if (McplusOptions.panelMenus || !(mc.currentScreen instanceof GuiMcplusOptions)) padUiBad.add("Yes did not change the layout");
                 return true;
-            case 41:
+            case 42:
                 wantShot = true;
                 return true;
-            case 42:
+            case 43:
                 McplusOptions.panelMenus = true;
                 mc.displayGuiScreen(new GuiMcplusGameRules(null, McplusCheats.defaults()));
                 return true;
-            case 43:
+            case 44:
                 panelWant(at, "World");
                 d[McplusController.RB] = true;
                 return true;
-            case 44:
+            case 45:
                 panelWant(at, "Beta");
                 if (rules == null || rules.testPage() != 1) padUiBad.add("RB did not open the Beta rules");
                 wantShot = true;
                 return true;
-            case 45:
-            case 47:
-            case 49: // the largest GUI scale, in both styles
+            case 46:
+            case 48:
+            case 50: // the largest GUI scale, in both styles
                 panelScale = step == 45 ? mc.gameSettings.guiScale : panelScale;
                 mc.gameSettings.guiScale = 0;
                 McplusOptions.menuPanorama = step != 45;
                 mc.displayGuiScreen(step == 49 ? new GuiMcplusGameRules(null, McplusCheats.defaults()) : McplusOptionPages.misc(null));
                 return true;
-            case 46:
-            case 48:
-            case 50:
+            case 47:
+            case 49:
+            case 51:
                 wantShot = true;
                 return true;
-            case 51: // the world list opened with the mouse, then the pad picked up: its prompts are clear of the buttons
+            case 52: // the world list opened with the mouse, then the pad picked up: its prompts are clear of the buttons
                 mc.gameSettings.guiScale = panelScale;
                 McplusOptions.menuPanorama = false;
                 McplusController.testIdle(60000L);
                 mc.displayGuiScreen(new GuiSelectWorld(null));
                 return true;
-            case 52:
+            case 53:
                 if (panelLow(mc) != mc.currentScreen.height - 8) padUiBad.add("the world list made room without a pad");
                 d[McplusController.DOWN] = true;
                 return true;
-            case 53:
+            case 54:
                 if (panelLow(mc) > mc.currentScreen.height - McplusController.PROMPT_UP - 3) padUiBad.add("the world list's buttons are under the prompts");
                 wantShot = true;
                 return true;
-            case 54:
+            case 55:
                 return false;
             default:
                 d[McplusController.DOWN] = true;

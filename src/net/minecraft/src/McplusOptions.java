@@ -35,6 +35,10 @@ public final class McplusOptions {
     /** Golden Days was switched on by Quick Settings: Beta (and goes with it). */
     public static boolean goldenDays = false;
     public static boolean betaChests;
+    /** Block and sky light as in Beta 1.7.3 (EntityRenderer.updateLightmap). */
+    public static boolean betaLight;
+    /** Daylight changes a whole light level at a time, as in Beta. */
+    public static boolean steppedLight;
 
     static boolean voidFogShown() {
         EntityClientPlayerMP p = Minecraft.getMinecraft().thePlayer;

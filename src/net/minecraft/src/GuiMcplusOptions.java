@@ -62,7 +62,7 @@ public class GuiMcplusOptions extends GuiScreen {
         {"Chat & Online", null, CHAT, "Chat|options.chat.visibility|options.chat.color|options.chat.links|options.chat.links.prompt",
             "Look and Size|options.chat.opacity|Background Opacity|options.chat.scale|options.chat.width|options.chat.height.focused|options.chat.height.unfocused|HUD Over Chat",
             "Bubbles and Sounds|Speech Bubbles|Hide Chat in Bubbles|My Chat Sound|Chat Sound Volume", "Multiplayer|Player Locator Bar|Host World Service|options.showCape"},
-        {"Misc Settings", "Misc Settings", MISC, "Menus|Menu Style|Menu Background|Settings Layout|Check for Updates|World Sync", "Look|Quick Settings|Beta Grass Colours|Alpha Stars|Beta Chests|Dynamic Ore Lighting|Void Fog|Underwater Overlay|Low Fire Overlay",
+        {"Misc Settings", "Misc Settings", MISC, "Menus|Menu Style|Menu Background|Settings Layout|Check for Updates|World Sync", "Look|Quick Settings|Beta Grass Colours|Alpha Stars|Beta Chests|Beta Lighting|Stepped Daylight|Dynamic Ore Lighting|Void Fog|Underwater Overlay|Low Fire Overlay",
             "Screen|Hotbar Height|Fading Hotbar|Paperdoll|Name Tags", "Players and Mobs|3D Skin Layers|3D Skin Depth|3D Held Torch|Modern Horse Model|Riding Hand Fix"}};
     private static final int SIDE_W = 104, HELP_H = 50, PANEL_TOP = 22;
     private int sideX, listX, listW, rowW;
