@@ -34,7 +34,7 @@ final class McplusIso {
     /** Shown angles, easing towards the targets. */
     static float yaw, pitch, targetYaw, targetPitch;
     /** Half the view's height in blocks. */
-    static float zoom = 40.0F;
+    static float zoom = 40.0F, targetZoom = 40.0F;
     /** Time of day shown (client only), or -1 for the world's own. */
     static long time = -1L;
     static int fog = 100;
@@ -45,6 +45,8 @@ final class McplusIso {
     /** The lightmap needs remaking once more after leaving (Time of Day while the game is paused). */
     static boolean relight;
 
+    /** Screenshots are taken with every light traced (Silver Shaders only). */
+    static boolean rayTraced;
     static boolean captureWanted;
     static volatile boolean saving;
     /** A finished save's message, taken by the screen. */
@@ -79,7 +81,7 @@ final class McplusIso {
         reset(mc);
         int half = McplusWorldTypes.borderHalf(mc.theWorld);
         if (half > 0) {
-            zoom = Math.min(maxZoom(mc), half * 0.8F); // the whole island in view
+            zoom = targetZoom = Math.min(maxZoom(mc), half * 0.8F); // the whole island in view
         }
         layerOn = false;
         cut(mc, open(mc));
@@ -149,6 +151,7 @@ final class McplusIso {
             return;
         }
         active = false;
+        stopTracing();
         uncover(mc);
         time = -1L;
         relight = true;
@@ -187,7 +190,7 @@ final class McplusIso {
         float y = Math.round((e.rotationYaw - 45.0F) / 90.0F) * 90.0F + 45.0F;
         yaw = targetYaw = y;
         pitch = targetPitch = ISO_TILT;
-        zoom = Math.min(40.0F, maxZoom(mc));
+        zoom = targetZoom = Math.min(40.0F, maxZoom(mc));
     }
 
     static void applyPlayer(Minecraft mc) {
@@ -228,7 +231,7 @@ final class McplusIso {
     }
 
     static void zoomBy(Minecraft mc, float factor) {
-        zoom = Math.max(3.0F, Math.min(maxZoom(mc), zoom * factor));
+        targetZoom = Math.max(3.0F, Math.min(maxZoom(mc), targetZoom * factor));
     }
 
     /** Moves the centre by screen amounts (fractions of the view's height; up = away from the camera). */
@@ -270,6 +273,7 @@ final class McplusIso {
         float k = Math.min(1.0F, dt * 12.0F);
         yaw += (targetYaw - yaw) * k;
         pitch += (targetPitch - pitch) * k;
+        zoom = Math.abs(targetZoom / zoom - 1.0F) < 0.001F ? targetZoom : zoom + (targetZoom - zoom) * Math.min(1.0F, dt * 20.0F);
         if (Math.abs(targetYaw - yaw) < 0.01F) {
             yaw = targetYaw;
         }
@@ -319,7 +323,7 @@ final class McplusIso {
         }
         if (cutY != Integer.MAX_VALUE) { // mobs, chests, particles above the cut too (the chunk meshes leave the blocks out)
             java.nio.DoubleBuffer plane = BufferUtils.createDoubleBuffer(4);
-            plane.put(0.0).put(-1.0).put(0.0).put(cutY - ey).flip();
+            plane.put(0.0).put(-1.0).put(0.0).put(cutY - ey + 0.02).flip(); // (a hair over the cut: faces right on it came and went)
             GL11.glClipPlane(GL11.GL_CLIP_PLANE0, plane);
             GL11.glEnable(GL11.GL_CLIP_PLANE0);
         }
@@ -550,6 +554,27 @@ final class McplusIso {
         GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
     }
 
+    /** Draws the world (this tile of it) and reads the picture. */
+    private static void grab(EntityRenderer er, Minecraft mc, float partial, int[] got) {
+        int w = mc.displayWidth, h = mc.displayHeight;
+        er.renderWorld(partial, 0L);
+        McplusPostAA.apply(w, h);
+        int ms = McplusMsaa.activeFbo();
+        if (ms != 0) { // multisampled: resolve onto the window to read it
+            GL30.glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, ms);
+            GL30.glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, 0);
+            GL30.glBlitFramebuffer(0, 0, w, h, 0, 0, w, h, GL11.GL_COLOR_BUFFER_BIT, GL11.GL_NEAREST);
+            GL30.glBindFramebuffer(GL30.GL_FRAMEBUFFER, 0);
+        }
+        GL11.glPixelStorei(GL11.GL_PACK_ALIGNMENT, 1);
+        ((Buffer) pixels).clear();
+        GL11.glReadPixels(0, 0, w, h, GL12.GL_BGRA, GL12.GL_UNSIGNED_INT_8_8_8_8_REV, pixels);
+        pixels.get(got, 0, w * h);
+        if (ms != 0) {
+            GL30.glBindFramebuffer(GL30.GL_FRAMEBUFFER, ms);
+        }
+    }
+
     /** Before the frame's world is drawn: draws the world tile by tile and saves the picture (on a thread). */
     static void capture(EntityRenderer er, Minecraft mc, float partial) {
         captureWanted = false;
@@ -575,22 +600,7 @@ final class McplusIso {
         try {
             for (int i = 0; i < n * n; i++) {
                 tile = i;
-                er.renderWorld(partial, 0L);
-                McplusPostAA.apply(w, h);
-                int ms = McplusMsaa.activeFbo();
-                if (ms != 0) { // multisampled: resolve onto the window to read it
-                    GL30.glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, ms);
-                    GL30.glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, 0);
-                    GL30.glBlitFramebuffer(0, 0, w, h, 0, 0, w, h, GL11.GL_COLOR_BUFFER_BIT, GL11.GL_NEAREST);
-                    GL30.glBindFramebuffer(GL30.GL_FRAMEBUFFER, 0);
-                }
-                GL11.glPixelStorei(GL11.GL_PACK_ALIGNMENT, 1);
-                ((Buffer) pixels).clear();
-                GL11.glReadPixels(0, 0, w, h, GL12.GL_BGRA, GL12.GL_UNSIGNED_INT_8_8_8_8_REV, pixels);
-                pixels.get(got, 0, w * h);
-                if (ms != 0) {
-                    GL30.glBindFramebuffer(GL30.GL_FRAMEBUFFER, ms);
-                }
+                grab(er, mc, partial, got);
                 int ox = i % n * w;
                 int oy = (n - 1 - i / n) * h;
                 for (int y = 0; y < h; y++) { // GL rows go bottom up
@@ -601,6 +611,10 @@ final class McplusIso {
             tile = -1;
             tiles = 1;
         }
+        save(mc, img, n);
+    }
+
+    private static void save(Minecraft mc, final BufferedImage img, final int n) {
         File dir = new File(mc.mcDataDir, "screenshots");
         dir.mkdir();
         final File f = ScreenShotHelper.func_74290_a(dir);
@@ -619,5 +633,183 @@ final class McplusIso {
             }
         }, "Isometric screenshot");
         t.start();
+    }
+
+    // ---- ray traced pictures: lamps are known for 128 blocks round one place only, so first it is written down in which
+    // piece of the world each pixel is, then the picture is drawn once for each piece with lamps, and its pixels are taken from that
+
+    /** Blocks in a piece each way; light reaches 15 further. */
+    private static final int PIECE = 80;
+    /** The middle of the piece being traced, or null. */
+    static double[] traced;
+    static Shot shot;
+
+    static final class Shot {
+        BufferedImage img;
+        int n, w, h, tile, next, quality;
+        float partial;
+        double[] camera;
+        /** Which piece each pixel is in, as a place in the list; 0 none. */
+        short[] piece;
+        final java.util.List<int[]> pieces = new java.util.ArrayList<int[]>();
+        final java.util.List<java.util.BitSet> tilesOf = new java.util.ArrayList<java.util.BitSet>();
+        final java.util.Map<Integer, Integer> index = new java.util.HashMap<Integer, Integer>();
+    }
+
+    private static double[] view() {
+        return new double[] {cx, cy, cz, yaw, pitch, zoom, targetYaw, targetPitch, time};
+    }
+
+    private static void view(double[] v) {
+        cx = v[0];
+        cy = v[1];
+        cz = v[2];
+        yaw = (float) v[3];
+        pitch = (float) v[4];
+        zoom = targetZoom = (float) v[5];
+        targetYaw = (float) v[6];
+        targetPitch = (float) v[7];
+        time = (long) v[8];
+    }
+
+    /** Starts a picture with every light traced: the most rays, no distance limits, the finest shadows, drawn larger than it is shown. */
+    static void startTracing(Minecraft mc, float partial) {
+        Shot s = new Shot();
+        s.n = scale;
+        s.w = mc.displayWidth;
+        s.h = mc.displayHeight;
+        s.partial = partial;
+        s.camera = view();
+        try {
+            s.img = new BufferedImage(s.w * s.n, s.h * s.n, BufferedImage.TYPE_INT_RGB);
+            s.piece = new short[s.w * s.n * s.h * s.n];
+        } catch (OutOfMemoryError e) {
+            done = "\u00a7cNot enough memory for a picture this big: try a smaller size";
+            return;
+        }
+        s.pieces.add(null);
+        s.tilesOf.add(null);
+        s.quality = McplusOptions.shaderQuality;
+        McplusOptions.shaderQuality = 150;
+        McplusShaderPack.OVERRIDE = new String[] {"SHADOWS", "true", "SOFT_SHADOWS", "true", "shadowMapResolution", "8192.0", "CAST_LIGHT", "true", "RAY_QUALITY", "4", "MOB_RAYS", "true", "HELD_RAYS", "true",
+            "rayDistance", "1000000.0", "lightClump", "0.0"};
+        McplusShaderWorld.changed();
+        shot = s;
+    }
+
+    /** Ends it (done or not): the player's own settings again. */
+    static void stopTracing() {
+        if (shot != null) {
+            McplusOptions.shaderQuality = shot.quality;
+            McplusShaderPack.OVERRIDE = null;
+            McplusShaderWorld.changed();
+            shot = null;
+            traced = null;
+        }
+    }
+
+    /** How far it is, for the screen. */
+    static String tracing() {
+        return shot.next == 0 ? "Ray tracing..." : "Ray tracing... " + shot.next * 100 / shot.pieces.size() + "%";
+    }
+
+    /** One step of the picture. */
+    static void trace(EntityRenderer er, Minecraft mc) {
+        Shot s = shot;
+        if (mc.displayWidth != s.w || mc.displayHeight != s.h || !McplusShaderWorld.on()) {
+            stopTracing();
+            done = "\u00a7cThe window or the shaders changed: no screenshot taken";
+            return;
+        }
+        double[] was = view();
+        view(s.camera);
+        if (pixels == null || pixels.capacity() < s.w * s.h) {
+            pixels = BufferUtils.createIntBuffer(s.w * s.h);
+        }
+        int[] got = new int[s.w * s.h], out = ((DataBufferInt) s.img.getRaster().getDataBuffer()).getData();
+        int wide = s.w * s.n;
+        tiles = s.n;
+        try {
+            if (s.next == 0) { // without the lamps' rays, and where everything is
+                for (int i = 0; i < s.n * s.n; i++) {
+                    tile = s.tile = i;
+                    grab(er, mc, s.partial, got);
+                    for (int y = 0; y < s.h; y++) {
+                        System.arraycopy(got, (s.h - 1 - y) * s.w, out, ((s.n - 1 - i / s.n) * s.h + y) * wide + i % s.n * s.w, s.w);
+                    }
+                }
+                s.next = 1;
+                return;
+            }
+            long until = System.nanoTime() + 300000000L;
+            while (s.next < s.pieces.size() && System.nanoTime() < until) {
+                int k = s.next++;
+                int[] p = s.pieces.get(k);
+                traced = new double[] {(p[0] + 0.5) * PIECE, (p[1] + 0.5) * PIECE, (p[2] + 0.5) * PIECE};
+                McplusCastLight.fill(mc.theWorld, traced[0], traced[1], traced[2]);
+                if (McplusCastLight.lampCount == 0 && McplusDynamicLight.count == 0) {
+                    continue;
+                }
+                for (int i = s.tilesOf.get(k).nextSetBit(0); i >= 0; i = s.tilesOf.get(k).nextSetBit(i + 1)) {
+                    tile = i;
+                    grab(er, mc, s.partial, got);
+                    int at = (s.n - 1 - i / s.n) * s.h * wide + i % s.n * s.w;
+                    for (int y = 0; y < s.h; y++) {
+                        for (int x = 0; x < s.w; x++) {
+                            int o = at + y * wide + x;
+                            if (s.piece[o] == k) {
+                                out[o] = got[(s.h - 1 - y) * s.w + x];
+                            }
+                        }
+                    }
+                }
+            }
+        } finally {
+            tile = -1;
+            tiles = 1;
+            traced = null;
+            view(was);
+        }
+        if (s.next >= s.pieces.size()) {
+            stopTracing();
+            save(mc, s.img, s.n);
+        }
+    }
+
+    /** The world is drawn (w x h, into the samples or fbo): in the first step, which piece each pixel is in. */
+    static void places(int samples, int fbo, int w, int h) {
+        Shot s = shot;
+        if (s == null || s.next != 0 || tile < 0) {
+            return;
+        }
+        java.nio.FloatBuffer depth = BufferUtils.createFloatBuffer(w * h);
+        GL30.glBindFramebuffer(GL30.GL_FRAMEBUFFER, samples != 0 ? McplusShaderFx.depthOf(samples, w, h) : fbo);
+        GL11.glPixelStorei(GL11.GL_PACK_ALIGNMENT, 1);
+        GL11.glReadPixels(0, 0, w, h, GL11.GL_DEPTH_COMPONENT, GL11.GL_FLOAT, depth);
+        float[] m = McplusShaderWorld.times(McplusShaderWorld.value("gbufferModelViewInverse"), McplusShaderWorld.value("gbufferProjectionInverse")), eye = McplusShaderWorld.value("cameraPosition");
+        int at = (s.n - 1 - tile / s.n) * s.h * s.w * s.n + tile % s.n * s.w;
+        for (int y = 0; y < s.h; y++) {
+            int from = Math.min(h - 1, (int) ((s.h - 1 - y + 0.5F) * h / s.h)) * w;
+            float ny = 1.0F - (y + 0.5F) * 2.0F / s.h;
+            for (int x = 0; x < s.w; x++) {
+                float d = depth.get(from + Math.min(w - 1, (int) ((x + 0.5F) * w / s.w)));
+                if (d >= 1.0F) {
+                    continue;
+                }
+                float nx = (x + 0.5F) * 2.0F / s.w - 1.0F, nz = d * 2.0F - 1.0F;
+                int px = MathHelper.floor_double((m[0] * nx + m[4] * ny + m[8] * nz + m[12] + eye[0]) / PIECE);
+                int py = MathHelper.floor_double((m[1] * nx + m[5] * ny + m[9] * nz + m[13] + eye[1]) / PIECE);
+                int pz = MathHelper.floor_double((m[2] * nx + m[6] * ny + m[10] * nz + m[14] + eye[2]) / PIECE);
+                int k = (px & 4095) << 16 | (pz & 4095) << 4 | py & 15; // (the 1024 blocks shown at most)
+                Integer i = s.index.get(k);
+                if (i == null) {
+                    s.index.put(k, i = s.pieces.size());
+                    s.pieces.add(new int[] {px, py, pz});
+                    s.tilesOf.add(new java.util.BitSet());
+                }
+                s.piece[at + y * s.w * s.n + x] = (short) (int) i;
+                s.tilesOf.get(i).set(tile);
+            }
+        }
     }
 }

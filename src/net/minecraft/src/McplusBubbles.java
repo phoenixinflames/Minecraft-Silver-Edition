@@ -176,6 +176,9 @@ final class McplusBubbles {
             PROJECTION.clear();
             GL11.glGetFloat(GL11.GL_MODELVIEW_MATRIX, VIEW);
             GL11.glGetFloat(GL11.GL_PROJECTION_MATRIX, PROJECTION);
+            if (McplusShaderWorld.nudged) { // or the bubbles would tremble
+                PROJECTION.put(McplusShaderWorld.value("gbufferProjection")).rewind();
+            }
         }
         anchors.clear();
         Minecraft mc = Minecraft.getMinecraft();

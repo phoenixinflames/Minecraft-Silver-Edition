@@ -57,6 +57,11 @@ final class McplusDlc {
         }
     }
 
+    /** As an entry's icon: its pictures come out of an old version of the game (slug), fetched from Mojang. */
+    private static final String OLD_GAME = "";
+    /** What an old version's pictures are taken from; the rest (menus, letters, particles, dyed leather...) has no place for what came later. */
+    private static final java.util.regex.Pattern OLD_FILES = java.util.regex.Pattern.compile(
+        "terrain\\.png|gui/items\\.png|mob/(cow|pig|sheep|sheep_fur|wolf.*|zombie|pigzombie)\\.png|item/cart\\.png|armor/(chain|diamond|gold|iron)_.\\.png|environment/rain\\.png|misc/foliagecolor\\.png|pack\\.png");
     private static final String GITHUB = "https://raw.githubusercontent.com/PoeticRainbow/golden-days/master/";
     static final List<Entry> ENTRIES = new ArrayList<Entry>();
     private static final Entry GOLDEN_DAYS = add(new Entry("Golden Days", "PoeticRainbow",
@@ -68,6 +73,8 @@ final class McplusDlc {
     static {
         add(new Entry("Golden Days Alpha", "PoeticRainbow", "Alpha textures",
             "golden-days-alpha", "Golden Days Alpha.zip", GOLDEN_DAYS, GITHUB + "golden-days-alpha/pack.png"));
+        add(new Entry("Beta 1.7.3 Textures", "Mojang", "The real thing, from the old game", "b1.7.3", "Beta 1.7.3 Textures.zip", null, OLD_GAME));
+        add(new Entry("Alpha 1.2.6 Textures", "Mojang", "The real thing, from the old game", "a1.2.6", "Alpha 1.2.6 Textures.zip", null, OLD_GAME));
         // the console editions' packs, brought to newer versions by BrandonItaly
         console("Halloween Mash-up", "halloween-mash-up", "Console Edition's Halloween");
         console("Natural Texture Pack", "natural-texture-pack", "Softer, more lifelike blocks");
@@ -118,6 +125,41 @@ final class McplusDlc {
             }
         }
         return false;
+    }
+
+    // ---- Quick Settings: Beta
+
+    /** Golden Days is to be switched on once it is here. */
+    private static boolean wanted;
+
+    /** Whether Golden Days is in the folder (used or not). */
+    static boolean goldenDays(Minecraft mc) {
+        return packFile(mc, GOLDEN_DAYS).exists();
+    }
+
+    static void getGoldenDays(Minecraft mc) {
+        wanted = true;
+        install(mc, GOLDEN_DAYS);
+    }
+
+    /** Golden Days on top of the packs in use for the Beta look, or taken out again if that look put it there. True if that changed something. */
+    static boolean betaLook(Minecraft mc, boolean on) {
+        wanted &= on;
+        if (on ? inUse(mc, GOLDEN_DAYS) || !goldenDays(mc) : !McplusOptions.goldenDays) {
+            return false;
+        }
+        ResourcePackRepository repo = mc.getResourcePackRepository();
+        repo.updateRepositoryEntriesAll();
+        List<Object> use = new ArrayList<Object>(repo.getRepositoryEntries());
+        boolean changed = use.removeIf(o -> ((ResourcePackRepositoryEntry) o).getResourcePackName().equals(GOLDEN_DAYS.file));
+        for (Object o : on ? repo.getRepositoryEntriesAll() : new ArrayList<Object>()) {
+            if (((ResourcePackRepositoryEntry) o).getResourcePackName().equals(GOLDEN_DAYS.file)) {
+                changed = use.add(o);
+            }
+        }
+        McplusOptions.goldenDays = on && changed;
+        repo.mcplusSetEntries(use, mc.gameSettings);
+        return changed;
     }
 
     /** Which translation made the installed pack (0: before this was kept). */
@@ -236,7 +278,8 @@ final class McplusDlc {
         if ((!out.exists() || out.delete()) && next.renameTo(out)) {
             e.state = State.INSTALLED;
             e.status = "";
-            if (inUse(mc, e)) {
+            if (e == GOLDEN_DAYS && wanted && betaLook(mc, true) || inUse(mc, e)) {
+                wanted &= e != GOLDEN_DAYS;
                 mc.refreshResources(); // the new textures and sounds straight away
             }
         } else {
@@ -301,7 +344,7 @@ final class McplusDlc {
                 }
                 f.getParentFile().mkdirs();
                 File part = new File(f.getPath() + ".part");
-                try (InputStream in = e == SILVER_DAYS ? McplusDlc.class.getResourceAsStream(SILVER_ICON) : open(e.icon != null ? e.icon : modrinthIcon(e)); OutputStream out = new FileOutputStream(part)) {
+                try (InputStream in = e == SILVER_DAYS ? McplusDlc.class.getResourceAsStream(SILVER_ICON) : e.icon == OLD_GAME ? McplusDlc.class.getResourceAsStream("/pack.png") : open(e.icon != null ? e.icon : modrinthIcon(e)); OutputStream out = new FileOutputStream(part)) {
                     byte[] b = new byte[16384];
                     for (int n; (n = in.read(b)) > 0;) {
                         out.write(b, 0, n);
@@ -383,6 +426,10 @@ final class McplusDlc {
 
     /** Downloads an entry and translates it into a 1.6.4 pack at out. */
     static void fetch(Minecraft mc, Entry e, File out) throws Exception {
+        if (e.icon == OLD_GAME) {
+            oldGame(mc, e, out);
+            return;
+        }
         e.status = "Finding the latest version...";
         JsonArray versions = new JsonParser().parse(new InputStreamReader(open("https://api.modrinth.com/v2/project/" + e.slug + "/version"), "UTF-8"))
             .getAsJsonArray();
@@ -406,26 +453,7 @@ final class McplusDlc {
         dir.mkdirs();
         File zip = new File(dir, e.key() + ".zip");
         try {
-            e.status = "Downloading...";
-            try (InputStream in = open(url); OutputStream o = new FileOutputStream(zip)) {
-                MessageDigest md = MessageDigest.getInstance("SHA-1");
-                byte[] b = new byte[65536];
-                long done = 0;
-                for (int n; (n = in.read(b)) > 0;) {
-                    o.write(b, 0, n);
-                    md.update(b, 0, n);
-                    done += n;
-                    e.percent = size > 0 ? (int) (done * 100 / size) : -1;
-                }
-                StringBuilder s = new StringBuilder();
-                for (byte x : md.digest()) {
-                    s.append(String.format("%02x", x));
-                }
-                if (!s.toString().equalsIgnoreCase(sha1)) {
-                    throw new Exception("download didn't match its checksum");
-                }
-            }
-            e.percent = -1;
+            download(e, url, sha1, size, zip);
             e.status = "Making it work with this version...";
             File made = e == SILVER_DAYS ? new File(dir, "silver-days.part") : out;
             McplusModernPack.build(zip, made, e.title + " by " + e.author + ", made for 1.6.4", null, true);
@@ -440,6 +468,80 @@ final class McplusDlc {
                 + ", not there " + McplusModernPack.missing);
         } finally {
             zip.delete();
+        }
+    }
+
+    private static void download(Entry e, String url, String sha1, long size, File to) throws Exception {
+        e.status = "Downloading...";
+        try (InputStream in = open(url); OutputStream o = new FileOutputStream(to)) {
+            MessageDigest md = MessageDigest.getInstance("SHA-1");
+            byte[] b = new byte[65536];
+            long done = 0;
+            for (int n; (n = in.read(b)) > 0;) {
+                o.write(b, 0, n);
+                md.update(b, 0, n);
+                done += n;
+                e.percent = size > 0 ? (int) (done * 100 / size) : -1;
+            }
+            StringBuilder s = new StringBuilder();
+            for (byte x : md.digest()) {
+                s.append(String.format("%02x", x));
+            }
+            if (!s.toString().equalsIgnoreCase(sha1)) {
+                throw new Exception("download didn't match its checksum");
+            }
+        }
+        e.percent = -1;
+    }
+
+    /** An old version of the game from Mojang's own servers, as a texture pack of its time (McplusPackWrap translates those). */
+    private static void oldGame(Minecraft mc, Entry e, File out) throws Exception {
+        e.status = "Finding that version...";
+        String at = null;
+        for (Object o : json("https://launchermeta.mojang.com/mc/game/version_manifest_v2.json").getAsJsonArray("versions")) {
+            if (((JsonObject) o).get("id").getAsString().equals(e.slug)) {
+                at = ((JsonObject) o).get("url").getAsString();
+            }
+        }
+        if (at == null) {
+            throw new Exception("Mojang no longer lists that version");
+        }
+        JsonObject client = json(at).getAsJsonObject("downloads").getAsJsonObject("client");
+        File dir = new File(mc.mcDataDir, "mcplus-cache/dlc");
+        dir.mkdirs();
+        File jar = new File(dir, e.key() + ".jar");
+        try {
+            String url = client.get("url").getAsString();
+            mojang(url);
+            download(e, url, client.get("sha1").getAsString(), client.get("size").getAsLong(), jar);
+            e.status = "Making it work with this version...";
+            try (java.util.zip.ZipFile from = new java.util.zip.ZipFile(jar); java.util.zip.ZipOutputStream z = new java.util.zip.ZipOutputStream(new FileOutputStream(out))) {
+                for (java.util.zip.ZipEntry f : java.util.Collections.list(from.entries())) {
+                    if (OLD_FILES.matcher(f.getName()).matches()) {
+                        z.putNextEntry(new java.util.zip.ZipEntry(f.getName()));
+                        try (InputStream in = from.getInputStream(f)) {
+                            org.apache.commons.io.IOUtils.copy(in, z);
+                        }
+                    }
+                }
+                z.putNextEntry(new java.util.zip.ZipEntry("pack.txt"));
+                z.write((e.title + "\nby Mojang").getBytes("UTF-8"));
+            }
+        } finally {
+            jar.delete();
+        }
+    }
+
+    private static JsonObject json(String url) throws Exception {
+        mojang(url);
+        try (InputStreamReader r = new InputStreamReader(open(url), "UTF-8")) {
+            return new JsonParser().parse(r).getAsJsonObject();
+        }
+    }
+
+    private static void mojang(String url) throws Exception {
+        if (!url.startsWith("https://") || !new URL(url).getHost().endsWith(".mojang.com")) {
+            throw new Exception("unexpected download address");
         }
     }
 

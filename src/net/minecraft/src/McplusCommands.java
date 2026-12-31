@@ -23,6 +23,18 @@ final class McplusCommands {
         m.registerCommand(new ItemCommand());
         m.registerCommand(new Experience());
         m.registerCommand(new Soundboard());
+        m.registerCommand(new Warp());
+        m.registerCommand(new Edit("pos1", "/pos1 [x y z]"));
+        m.registerCommand(new Edit("pos2", "/pos2 [x y z]"));
+        m.registerCommand(new Edit("tool", "/tool"));
+        m.registerCommand(new Edit("set", "/set <block>, or /set <old> <new>"));
+        m.registerCommand(new Edit("replace", "/replace <from> <to>"));
+        m.registerCommand(new Edit("walls", "/walls <block>"));
+        m.registerCommand(new Edit("copy", "/copy"));
+        m.registerCommand(new Edit("cut", "/cut"));
+        m.registerCommand(new Edit("paste", "/paste"));
+        m.registerCommand(new Edit("undo", "/undo"));
+        m.registerCommand(new Edit("deselect", "/deselect"));
     }
 
     private abstract static class Base extends CommandBase {
@@ -411,7 +423,7 @@ final class McplusCommands {
     }
 
     /** An item's number, or its name (diamond, swordDiamond); air or 0 empties the slot (null). */
-    private static Item item(String arg) {
+    static Item item(String arg) {
         if (arg.equals("air") || arg.equals("0")) {
             return null;
         }
@@ -618,6 +630,90 @@ final class McplusCommands {
         "random.levelup", "random.orb", "random.pop", "random.successful_hit", "random.toast", "random.wood_click",
         "tile.piston.out"
     };
+
+    /** To the matching place in the Nether or back, at once and without a portal. */
+    private static final class Warp extends Base {
+        Warp() {
+            super("warp", "/warp [nether|overworld]");
+        }
+
+        @Override
+        public void processCommand(ICommandSender s, String[] args) {
+            EntityPlayerMP p = getCommandSenderAsPlayer(s);
+            if (args.length > 1 || args.length == 1 && !args[0].equalsIgnoreCase("nether") && !args[0].equalsIgnoreCase("overworld")) {
+                throw this.usage();
+            }
+            int to = args.length == 0 ? p.dimension == 0 ? -1 : 0 : args[0].equalsIgnoreCase("nether") ? -1 : 0;
+            if (p.dimension == 1) {
+                throw new CommandException("There is no warp out of the End");
+            }
+            if (!MinecraftServer.getServer().getAllowNether()) {
+                throw new CommandException("The Nether is turned off here");
+            }
+            if (to == p.dimension) {
+                throw new CommandException("You are there already");
+            }
+            p.mountEntity(null);
+            Teleporter.mcplusWarp = true;
+            try {
+                p.travelToDimension(to);
+            } finally {
+                Teleporter.mcplusWarp = false;
+            }
+        }
+
+        @Override
+        public List addTabCompletionOptions(ICommandSender s, String[] args) {
+            return args.length == 1 ? getListOfStringsMatchingLastWord(args, "nether", "overworld") : null;
+        }
+    }
+
+    /** The commands of McplusEdit. */
+    private static final class Edit extends Base {
+        Edit(String name, String usage) {
+            super(name, usage);
+        }
+
+        @Override
+        public void processCommand(ICommandSender s, String[] args) {
+            EntityPlayerMP p = getCommandSenderAsPlayer(s);
+            String n = this.getCommandName();
+            boolean corner = n.startsWith("pos");
+            int want = n.equals("replace") ? 2 : n.equals("set") || n.equals("walls") ? 1 : 0;
+            if (args.length != want && !(corner && args.length == 3) && !(n.equals("set") && args.length == 2)) {
+                throw this.usage();
+            }
+            if (corner) {
+                double[] at = position(s, args, 0);
+                McplusEdit.corner(p, n.equals("pos2"), MathHelper.floor_double(at[0]), MathHelper.floor_double(at[1] + 0.01), MathHelper.floor_double(at[2]));
+            } else if (args.length == 2) {
+                McplusEdit.fill(p, McplusEdit.block(args[1]), McplusEdit.wanted(args[0]), false);
+            } else if (want == 1) {
+                McplusEdit.fill(p, McplusEdit.block(args[0]), null, n.equals("walls"));
+            } else if (n.equals("tool")) {
+                McplusEdit.makeTool(p);
+            } else if (n.equals("copy")) {
+                McplusEdit.copy(p);
+            } else if (n.equals("cut")) {
+                McplusEdit.cut(p);
+            } else if (n.equals("paste")) {
+                McplusEdit.paste(p);
+            } else if (n.equals("undo")) {
+                McplusEdit.undo(p);
+            } else {
+                McplusEdit.forgetCorners(p);
+            }
+        }
+
+        @Override
+        public List addTabCompletionOptions(ICommandSender s, String[] args) {
+            String n = this.getCommandName();
+            if (args.length == 1 && args[0].startsWith("#") && !n.equals("walls")) {
+                return getListOfStringsMatchingLastWord(args, McplusEdit.GROUPS);
+            }
+            return n.equals("replace") || n.equals("set") || n.equals("walls") ? matching(args, McplusBlockNames.all()) : null;
+        }
+    }
 
     private static final class Soundboard extends Base {
         Soundboard() {

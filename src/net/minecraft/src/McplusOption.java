@@ -10,7 +10,7 @@ import java.util.function.Supplier;
 /** mcplus: one entry on an options page (cycle button, slider, sub-page link or vanilla option). */
 public abstract class McplusOption {
     public final String label;
-    public final String[] help;
+    public String[] help;
 
     protected McplusOption(String label, String... help) {
         this.label = label;
@@ -30,6 +30,29 @@ public abstract class McplusOption {
 
     public McplusOption wide() {
         this.wide = true;
+        return this;
+    }
+
+    /** Only on and off. */
+    public boolean onOff;
+
+    /** False: greyed out (it depends on another setting). */
+    public BooleanSupplier usable;
+
+    public McplusOption when(BooleanSupplier usable) {
+        this.usable = usable;
+        return this;
+    }
+
+    /** Its tooltip ends with what the default is. */
+    public McplusOption def(String value) {
+        this.help = java.util.Arrays.copyOf(this.help, this.help.length + 1);
+        this.help[this.help.length - 1] = value + " is default.";
+        return this;
+    }
+
+    McplusOption onOff() {
+        this.onOff = true;
         return this;
     }
 
@@ -99,7 +122,7 @@ public abstract class McplusOption {
                     after.run();
                 }
             }
-        };
+        }.onOff();
     }
 
     public static McplusOption slider(String label, Supplier<Float> get, Consumer<Float> set, Supplier<String> value, Runnable released, String... help) {
@@ -169,6 +192,15 @@ public abstract class McplusOption {
 
     /** Wraps a vanilla option so it can sit on our pages. */
     public static McplusOption vanilla(EnumOptions opt, String... help) {
+        McplusOption o = wrap(opt, help);
+        o.onOff = opt.getEnumBoolean();
+        String d = opt == EnumOptions.FOV ? I18n.getString("options.fov.min") : opt == EnumOptions.GAMMA ? I18n.getString("options.gamma.min")
+            : opt == EnumOptions.MCPLUS_RENDER_CHUNKS ? "12 chunks" : opt == EnumOptions.CHAT_WIDTH ? "320px" : opt == EnumOptions.CHAT_HEIGHT_FOCUSED ? "180px"
+            : opt == EnumOptions.CHAT_HEIGHT_UNFOCUSED ? "90px" : "100%"; // (GameSettings' first values)
+        return opt.getEnumFloat() ? o.def(d) : o;
+    }
+
+    private static McplusOption wrap(EnumOptions opt, String... help) {
         return new McplusOption(I18n.getString(opt.getEnumString()), help) {
             @Override
             public boolean isSlider() {

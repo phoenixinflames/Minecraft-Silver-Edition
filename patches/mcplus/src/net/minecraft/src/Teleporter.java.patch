@@ -1,0 +1,57 @@
+--- a/src/net/minecraft/src/Teleporter.java
++++ b/src/net/minecraft/src/Teleporter.java
+@@ -16,8 +16,53 @@
+         this.random = new Random(var1.getSeed());
+     }
+ 
++    /** mcplus: /warp is moving someone: to the nearest safe place, without a portal. */
++    static boolean mcplusWarp;
++
++    private boolean mcplusFree(int x, int y, int z) {
++        Material m = this.worldServerInstance.getBlockMaterial(x, y, z);
++        return !m.blocksMovement() && !m.isLiquid() && m != Material.fire && m != Material.portal;
++    }
++
++    private void mcplusSafePlace(Entity e) {
++        World w = this.worldServerInstance;
++        boolean nether = w.provider.hasNoSky;
++        int x0 = MathHelper.floor_double(e.posX), y0 = Math.max(5, Math.min(nether ? 117 : 250, MathHelper.floor_double(e.posY))), z0 = MathHelper.floor_double(e.posZ);
++        for (int r = 0; r <= 24; r++) { // rings round the place, in each column the ground nearest to the height
++            for (int x = x0 - r; x <= x0 + r; x++) {
++                for (int z = z0 - r; z <= z0 + r; z += Math.abs(x - x0) == r || r == 0 ? 1 : 2 * r) {
++                    int top = nether ? 118 : Math.min(253, w.getHeightValue(x, z) + 1), best = -1;
++                    for (int y = nether ? 5 : top - 1; y <= top; y++) { // (outside: on top, not in a cave)
++                        if ((best < 0 || Math.abs(y - y0) < Math.abs(best - y0)) && w.getBlockMaterial(x, y - 1, z).isSolid() && w.getBlockId(x, y - 1, z) != Block.cactus.blockID
++                            && this.mcplusFree(x, y, z) && this.mcplusFree(x, y + 1, z)) {
++                            best = y;
++                        }
++                    }
++                    if (best > 0) {
++                        e.setLocationAndAngles(x + 0.5, best, z + 0.5, e.rotationYaw, e.rotationPitch);
++                        return;
++                    }
++                }
++            }
++        }
++        int y = nether ? 70 : Math.max(y0, w.getHeightValue(x0, z0) + 1); // nothing but sea or lava all round: a small floor to stand on
++        for (int x = x0 - 1; x <= x0 + 1; x++) {
++            for (int z = z0 - 1; z <= z0 + 1; z++) {
++                w.setBlock(x, y - 1, z, Block.obsidian.blockID);
++                for (int i = 0; i < 3; i++) {
++                    w.setBlockToAir(x, y + i, z);
++                }
++            }
++        }
++        e.setLocationAndAngles(x0 + 0.5, y, z0 + 0.5, e.rotationYaw, e.rotationPitch);
++    }
++
+     public void placeInPortal(Entity var1, double var2, double var4, double var6, float var8) {
+-        if (this.worldServerInstance.provider.dimensionId != 1) {
++        if (mcplusWarp) {
++            this.mcplusSafePlace(var1);
++            var1.motionX = var1.motionY = var1.motionZ = 0.0;
++            var1.fallDistance = 0.0F;
++        } else if (this.worldServerInstance.provider.dimensionId != 1) {
+             if (!this.placeInExistingPortal(var1, var2, var4, var6, var8)) {
+                 this.makePortal(var1);
+                 this.placeInExistingPortal(var1, var2, var4, var6, var8);

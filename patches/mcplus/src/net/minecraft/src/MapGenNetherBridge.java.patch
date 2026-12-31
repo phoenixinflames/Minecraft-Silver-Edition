@@ -1,9 +1,12 @@
 --- a/src/net/minecraft/src/MapGenNetherBridge.java
 +++ b/src/net/minecraft/src/MapGenNetherBridge.java
-@@ -24,6 +24,48 @@
+@@ -24,6 +24,38 @@
  
      @Override
      protected boolean canSpawnStructureAtCoords(int var1, int var2) {
++        if (McplusBeta.noFortresses()) {
++            return false;
++        }
 +        // mcplus: worlds with a wall get a fortress inside it: without one there are no blaze rods, so no End.
 +        // In the Small world's Nether vanilla's starting places are all outside; in the bigger ones all four near the
 +        // middle can come up empty.
@@ -32,24 +35,11 @@
 +        return r.nextInt(3) == 0;
 +    }
 +
-+    /** mcplus: self-test, how many fortresses start inside the wall. */
-+    static int mcplusInside(World w) {
-+        MapGenNetherBridge g = new MapGenNetherBridge();
-+        g.worldObj = w;
-+        int c = McplusWorldTypes.borderHalf(w) >> 4, n = 0;
-+        for (int x = -c; x < c; x++) {
-+            for (int z = -c; z < c; z++) {
-+                n += g.canSpawnStructureAtCoords(x, z) ? 1 : 0;
-+            }
-+        }
-+        return n;
-+    }
-+
 +    private boolean mcplusVanilla(int var1, int var2) {
          int var3 = var1 >> 4;
          int var4 = var2 >> 4;
          this.rand.setSeed(var3 ^ var4 << 4 ^ this.worldObj.getSeed());
-@@ -37,6 +79,70 @@
+@@ -37,6 +69,70 @@
  
      @Override
      protected StructureStart getStructureStart(int var1, int var2) {

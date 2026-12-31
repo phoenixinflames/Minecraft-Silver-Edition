@@ -66,12 +66,12 @@ final class McplusColorLight {
         }
         colour(Block.torchWood.blockID, 1.0F, 0.91F, 0.74F);
         colour(Block.fire.blockID, 1.0F, 0.75F, 0.45F);
-        colour(Block.lavaMoving.blockID, 1.0F, 0.7F, 0.4F);
-        colour(Block.lavaStill.blockID, 1.0F, 0.7F, 0.4F);
+        colour(Block.lavaMoving.blockID, 1.0F, 0.66F, 0.3F);
+        colour(Block.lavaStill.blockID, 1.0F, 0.66F, 0.3F);
         colour(Block.furnaceBurning.blockID, 15, 1.0F, 0.86F, 0.68F); // over vanilla's 13: brighter
-        colour(Block.glowStone.blockID, 1.0F, 0.92F, 0.7F);
-        colour(Block.pumpkinLantern.blockID, 1.0F, 0.66F, 0.3F);
-        colour(Block.redstoneLampActive.blockID, 1.0F, 0.88F, 0.62F);
+        colour(Block.glowStone.blockID, 1.0F, 0.98F, 0.87F); // nearly white: the lamp for building without colour
+        colour(Block.pumpkinLantern.blockID, 1.0F, 0.78F, 0.3F);
+        colour(Block.redstoneLampActive.blockID, 1.0F, 0.92F, 0.55F);
         // redstone: a level or two over vanilla's and a paler red
         colour(Block.torchRedstoneActive.blockID, 9, 1.0F, 0.5F, 0.45F);
         colour(Block.oreRedstoneGlowing.blockID, 11, 1.0F, 0.54F, 0.49F);
@@ -79,7 +79,7 @@ final class McplusColorLight {
         colour(Block.redstoneComparatorActive.blockID, 11, 1.0F, 0.5F, 0.45F);
         colour(Block.portal.blockID, 15, 0.68F, 0.15F, 1.0F); // vanilla 11: stronger, deeper purple (blue alone looks dark)
         colour(Block.endPortal.blockID, 0.55F, 0.9F, 0.85F);
-        colour(Block.beacon.blockID, 0.8F, 1.0F, 1.0F);
+        colour(Block.beacon.blockID, 0.6F, 0.86F, 1.0F);
         colour(Block.enderChest.blockID, 0.55F, 0.9F, 0.85F);
         colour(Block.dragonEgg.blockID, 0.7F, 0.3F, 1.0F);
         colour(Block.brewingStand.blockID, 1.0F, 0.92F, 0.7F);
@@ -141,7 +141,7 @@ final class McplusColorLight {
 
     /** Whether chunks are drawn through our terrain shader (coloured light and/or dynamic lights). */
     static boolean shader() {
-        return gl20 && !failed && McplusChunkVbo.on() && (pack || McplusDynamicLight.on());
+        return gl20 && !failed && !McplusShaderWorld.on() && McplusChunkVbo.on() && (pack || McplusDynamicLight.on());
     }
 
     /** After the option or Vertex Buffers changed (main thread). */
@@ -614,7 +614,7 @@ final class McplusColorLight {
                     for (int i = 0; i < pendingN; i++) {
                         changes.add(pending[i]);
                     }
-                    long mine = ++given, until = System.nanoTime() + 2000000L, left;
+                    long mine = ++given, until = System.nanoTime() + 1000000L, left;
                     wake();
                     while (near && finished < mine && (left = until - System.nanoTime()) > 0L) {
                         try {
@@ -808,6 +808,8 @@ final class McplusColorLight {
     /** White in the light word's colour half (5-6-5 bits). */
     private static final int WHITE = 0xFFFF;
 
+    static final int NO_COLOUR = WHITE << 16;
+
     static int vertexLight(ChunkCache cache, float x, float y, float z, int vanilla) {
         boolean glow = (vanilla & GLOW) != 0;
         vanilla &= ~GLOW;
@@ -831,6 +833,26 @@ final class McplusColorLight {
             b = Math.max(b, v >> 8 & 15);
         }
         int m = Math.max(r, Math.max(g, b));
+        boolean inside = m == 0;
+        if (inside) {
+            // the inner corners of stairs have only solid blocks round them, and were white between coloured ones
+            // (vanilla lights them from the blocks next to the stairs): so look one block further there
+            int fx = part(x), fy = part(y), fz = part(z);
+            if ((fx | fy | fz) != 0) {
+                int bx = (fx == 1 ? MathHelper.floor_float(x) : Math.round(x)) - 1, by = (fy == 1 ? MathHelper.floor_float(y) : Math.round(y)) - 1,
+                    bz = (fz == 1 ? MathHelper.floor_float(z) : Math.round(z)) - 1;
+                for (int i = 0; i < 27; i++) {
+                    int ox = i % 3, oy = i / 3 % 3, oz = i / 9;
+                    if (ox <= 1 + fx && oy <= 1 + fy && oz <= 1 + fz) {
+                        int l = at(cache, bx + ox, by + oy, bz + oz);
+                        r = Math.max(r, l & 15);
+                        g = Math.max(g, l >> 4 & 15);
+                        b = Math.max(b, l >> 8 & 15);
+                    }
+                }
+                m = Math.max(r, Math.max(g, b));
+            }
+        }
         if (m == 0) {
             return bl | sky << 8 | WHITE << 16; // not worked out (yet): white, as vanilla
         }
@@ -840,11 +862,16 @@ final class McplusColorLight {
         for (int i = 0; i < 8; i++) {
             v = Math.max(v, vanillaAt(cache, x0 + (i & 1), y0 + (i >> 1 & 1), z0 + (i >> 2)));
         }
-        if (m > v) {
+        if (m > v && !inside) {
             bl = v == 0 ? m * 12 : Math.min(240, bl * m / v);
         }
         int hue = Math.round(hr * 31.0F) << 11 | Math.round(hg * 63.0F) << 5 | Math.round(hb * 31.0F);
         return bl | sky << 8 | hue << 16;
+    }
+
+    /** 1 when a coordinate is inside a block, not on its edge. */
+    private static int part(float v) {
+        return Math.abs(v - Math.round(v)) > 0.01F ? 1 : 0;
     }
 
     /**
@@ -872,6 +899,11 @@ final class McplusColorLight {
      * False when white.
      */
     private static boolean tintFor(World w, double x, double y, double z, int packed, float[] out) {
+        return tintFor(w, x, y, z, packed, out, false);
+    }
+
+    /** lamps: the colour of the block light by itself (world.fsh gives it to the lamps' part only, as on land). */
+    private static boolean tintFor(World w, double x, double y, double z, int packed, float[] out, boolean lamps) {
         if (w == null || !(pack || McplusDynamicLight.count > 0)) {
             return false;
         }
@@ -912,7 +944,11 @@ final class McplusColorLight {
         // as on terrain: only what block light adds over the sky's light takes the colour (none in daylight)
         float lit = Math.min(1.0F, bb + sb);
         float wt = Math.max(0.0F, lit - Math.min(1.0F, sb)) / lit;
-        float pw = 2.0F * McplusOptions.colourIntensity;
+        float pw = 2.0F * McplusShaderWorld.colourIntensity();
+        wt *= Math.min(1.0F, Math.max(m, block) / 5.0F); // the colour fades out with the last of the light, as on terrain
+        if (lamps) {
+            wt = Math.min(1.0F, Math.max(m, block) / 5.0F);
+        }
         out[0] = 1.0F - wt * (1.0F - (float) Math.pow(Math.max(cr, 0.001F), pw));
         out[1] = 1.0F - wt * (1.0F - (float) Math.pow(Math.max(cg, 0.001F), pw));
         out[2] = 1.0F - wt * (1.0F - (float) Math.pow(Math.max(cb, 0.001F), pw));
@@ -954,8 +990,22 @@ final class McplusColorLight {
      * every renderer whatever colours it sets itself. tintOff afterwards.
      */
     static void tintAt(World w, double x, double y, double z, int packed) {
-        if (!tintFor(w, x, y, z, packed, tmp)) {
+        tintAt(w, x, y, z, packed, 1.0F);
+    }
+
+    /** share: how much of the colour it takes (0-1). */
+    static void tintAt(World w, double x, double y, double z, int packed, float share) {
+        if (!tintFor(w, x, y, z, packed, tmp, McplusShaderWorld.drawing)) {
             tintOff();
+            return;
+        }
+        for (int i = 0; i < 3; i++) {
+            tmp[i] = 1.0F - share * (1.0F - tmp[i]);
+        }
+        if (McplusShaderWorld.drawing) {
+            GL20.glVertexAttrib4f(McplusChunkVbo.TINT, tmp[0], tmp[1], tmp[2], 1.0F);
+            packTint = true;
+            System.arraycopy(tmp, 0, shown, 0, 3);
             return;
         }
         OpenGlHelper.setActiveTexture(GL13.GL_TEXTURE2);
@@ -988,7 +1038,16 @@ final class McplusColorLight {
         OpenGlHelper.setActiveTexture(OpenGlHelper.defaultTexUnit);
     }
 
+    private static boolean packTint;
+    /** The tint a shader pack draws with now. */
+    static final float[] shown = {1.0F, 1.0F, 1.0F};
+
     static void tintOff() {
+        if (packTint) {
+            packTint = false;
+            java.util.Arrays.fill(shown, 1.0F);
+            GL20.glVertexAttrib4f(McplusChunkVbo.TINT, 1.0F, 1.0F, 1.0F, 1.0F);
+        }
         if (!tinting) {
             return;
         }
@@ -1030,14 +1089,14 @@ final class McplusColorLight {
         + "  }\n"
         // colour strength: the colour raised to 2 x Colour Intensity (0 white, 100% squared, 150% cubed...)
         + "  float pw = 2.0 * intensity;\n"
-        + "  hue = pow(max(hue, vec3(0.001)), vec3(pw));\n"
+        + "  hue = mix(vec3(1.0), pow(max(hue, vec3(0.001)), vec3(pw)), min(lit.x / 80.0, 1.0));\n" // (fades out with the last of the light)
         // dynamic lights: level minus distance; the colour is every light's colour weighed by its level here
         // (switching to the brightest one's made blotches where they meet)
         + "  vec3 acc = hue * lit.x; float ws = lit.x;\n"
         + "  for (int i = 0; i < 16; i++) {\n"
         + "    if (i >= dn) break;\n"
         + "    float d = min(dl[i].w - distance(eye.xyz, dl[i].xyz), 15.0) * 16.0;\n"
-        + "    if (d > 0.0) { acc += pow(max(dc[i], vec3(0.001)), vec3(pw)) * d; ws += d; lit.x = max(lit.x, d); }\n"
+        + "    if (d > 0.0) { acc += mix(vec3(1.0), pow(max(dc[i], vec3(0.001)), vec3(pw)), min(d / 80.0, 1.0)) * d; ws += d; lit.x = max(lit.x, d); }\n"
         + "  }\n"
         + "  hue = ws > 0.0 ? acc / ws : vec3(1.0);\n"
         + "  lit.x = min(lit.x, 240.0);\n"
@@ -1078,6 +1137,12 @@ final class McplusColorLight {
     /** Before chunks are drawn from vertex buffers. */
     static void beginDraw() {
         if (!shader()) {
+            int at = McplusShaderWorld.lightCount(); // a shader pack that takes our dynamic lights
+            if (at >= 0) {
+                packLit = true;
+                GL20.glUniform1i(at, 0);
+                reaches(at);
+            }
             return;
         }
         if (program == 0) {
@@ -1127,9 +1192,24 @@ final class McplusColorLight {
             GL20.glUniform4(uDl, DL);
             GL20.glUniform3(uDc, DC);
         }
-        dynN = n;
-        dynOn = n > 0; // per chunk from here on: see dynamicLights
         GL20.glUniform1i(uDn, 0);
+        reaches(uDn);
+        int mode = 0;
+        if (GL11.glIsEnabled(GL11.GL_FOG)) {
+            int m = GL11.glGetInteger(GL11.GL_FOG_MODE);
+            mode = m == GL11.GL_LINEAR ? 1 : m == GL11.GL_EXP ? 2 : 3;
+        }
+        GL20.glUniform1i(uFog, mode);
+        GL20.glUniform1f(uFade, 1.0F);
+        bound = true;
+    }
+
+    /** Dynamic lights are switched on per chunk from here on (dynamicLights), with the program's light count at `at`. */
+    private static void reaches(int at) {
+        int n = McplusDynamicLight.count;
+        dynAt = at;
+        dynN = n;
+        dynOn = n > 0;
         dynSet = 0;
         if (n > 0) {
             // chunks (16 cubed, centre to corner under 14) a light can reach: within level + 14 of its centre
@@ -1147,16 +1227,10 @@ final class McplusColorLight {
                 }
             }
         }
-        int mode = 0;
-        if (GL11.glIsEnabled(GL11.GL_FOG)) {
-            int m = GL11.glGetInteger(GL11.GL_FOG_MODE);
-            mode = m == GL11.GL_LINEAR ? 1 : m == GL11.GL_EXP ? 2 : 3;
-        }
-        GL20.glUniform1i(uFog, mode);
-        GL20.glUniform1f(uFade, 1.0F);
-        bound = true;
     }
 
+    private static boolean packLit;
+    private static int dynAt;
     private static int dynN;
     private static boolean dynOn;
     private static int dynSet = -1;
@@ -1169,12 +1243,12 @@ final class McplusColorLight {
      * this frame (main thread).
      */
     static boolean dynamicLights(boolean on) {
-        if (!bound || !dynOn) {
+        if (!bound && !packLit || !dynOn) {
             return false;
         }
         int v = on ? dynN : 0;
         if (v != dynSet) {
-            GL20.glUniform1i(uDn, v);
+            GL20.glUniform1i(dynAt, v);
             dynSet = v;
         }
         return true;
@@ -1196,6 +1270,7 @@ final class McplusColorLight {
     }
 
     static void endDraw() {
+        packLit = false;
         if (bound) {
             GL20.glUseProgram(0);
             bound = false;

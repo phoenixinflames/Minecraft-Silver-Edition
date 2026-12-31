@@ -14,7 +14,10 @@ public class GuiMcplusEditWorld extends GuiScreen {
     private GuiButton save;
     private GuiButton modeButton;
     private GuiButton cheatsButton;
+    private GuiButton rulesButton;
     private String text;
+    /** The world's game rules, once Game Rules was opened; null: left alone. */
+    private java.util.Map<String, String> rules;
     private int mode;
     private boolean hardcore;
     private boolean cheats;
@@ -82,7 +85,8 @@ public class GuiMcplusEditWorld extends GuiScreen {
             this.refresh();
         }));
         this.buttonList.add(this.cheatsButton = new GuiButton(3, x + 4, y + 42, 150, 20, ""));
-        this.buttonList.add(new GuiButton(4, x - 154, y + 66, 308, 20, "Open World Folder"));
+        this.buttonList.add(new GuiButton(4, x - 154, y + 66, 150, 20, "Open World Folder"));
+        this.buttonList.add(this.rulesButton = new GuiButton(9, x + 4, y + 66, 150, 20, "Game Rules..."));
         this.buttonList.add(new GuiButton(5, x - 154, y + 90, 150, 20, "Regenerate Nether"));
         this.buttonList.add(new GuiButton(6, x + 4, y + 90, 150, 20, "Regenerate End"));
         this.buttonList.add(this.typeSlider = new McplusStepSlider(7, x - 154, y + 114, 150) {
@@ -142,6 +146,7 @@ public class GuiMcplusEditWorld extends GuiScreen {
             this.typeSlider.displayString = "World Type: " + I18n.getString(this.terrain.getTranslateName());
             this.sizeSlider.displayString = "Size: " + McplusWorldTypes.sizeText(this.size);
         }
+        this.rulesButton.enabled = this.typeNow != null;
         this.typeSlider.enabled = this.typeNow != null;
         this.sizeSlider.enabled = this.typeNow != null && this.sizes.length > 1;
     }
@@ -176,6 +181,16 @@ public class GuiMcplusEditWorld extends GuiScreen {
             this.refresh();
         } else if (b.id == 4) {
             GuiMcplusResourcePacks.openFolder(this.dir());
+        } else if (b.id == 9) {
+            try {
+                if (this.rules == null) {
+                    this.rules = rules(this.dir());
+                }
+                this.mc.displayGuiScreen(new GuiMcplusGameRules(this, this.rules));
+            } catch (IOException e) {
+                this.error = "Couldn't read the game rules (" + e.getMessage() + ").";
+                this.refresh();
+            }
         } else if (b.id == 5 || b.id == 6) {
             // the changes typed so far are kept while the question is asked
             this.mc.displayGuiScreen(new GuiYesNo(this, b.id == 5 ? "Regenerate the Nether?" : "Regenerate the End?",
@@ -209,7 +224,7 @@ public class GuiMcplusEditWorld extends GuiScreen {
 
     private void save() {
         try {
-            write(this.dir(), this.text.trim(), this.hardcore ? -1 : this.mode, this.cheats);
+            write(this.dir(), this.text.trim(), this.hardcore ? -1 : this.mode, this.cheats, this.rules);
             WorldType t = this.newType();
             if (t != null) {
                 McplusBlend.change(this.dir(), this.typeNow, t);
@@ -222,18 +237,40 @@ public class GuiMcplusEditWorld extends GuiScreen {
         }
     }
 
-    /** Writes the changes into level.dat (mode -1: hardcore, left alone). A full new file first, so a failure loses nothing. */
-    static void write(File dir, String name, int mode, boolean cheats) throws IOException {
-        File f = new File(dir, "level.dat");
-        FileInputStream in = new FileInputStream(f);
-        NBTTagCompound root;
+    private static NBTTagCompound level(File dir) throws IOException {
+        FileInputStream in = new FileInputStream(new File(dir, "level.dat"));
         try {
-            root = CompressedStreamTools.readCompressed(in);
+            return CompressedStreamTools.readCompressed(in);
         } finally {
             in.close();
         }
+    }
+
+    /** The world's game rules (those it doesn't have yet: as in a new world). */
+    static java.util.Map<String, String> rules(File dir) throws IOException {
+        java.util.Map<String, String> m = McplusCheats.defaults();
+        NBTTagCompound had = level(dir).getCompoundTag("Data").getCompoundTag("GameRules");
+        for (Object o : had.getTags()) {
+            String k = ((NBTBase) o).getName();
+            for (String r : McplusBeta.named(k)) {
+                m.put(r, had.getString(k));
+            }
+        }
+        return m;
+    }
+
+    /** Writes the changes into level.dat (mode -1: hardcore, left alone; rules null: left alone). A full new file first, so a failure loses nothing. */
+    static void write(File dir, String name, int mode, boolean cheats, java.util.Map<String, String> rules) throws IOException {
+        NBTTagCompound root = level(dir);
         NBTTagCompound d = root.getCompoundTag("Data");
         d.setString("LevelName", name);
+        if (rules != null) {
+            NBTTagCompound r = new NBTTagCompound("GameRules");
+            for (java.util.Map.Entry<String, String> e : rules.entrySet()) {
+                r.setString(e.getKey(), e.getValue());
+            }
+            d.setCompoundTag("GameRules", r);
+        }
         if (mode >= 0) {
             d.setBoolean("allowCommands", cheats);
             if (d.getInteger("GameType") != mode) {

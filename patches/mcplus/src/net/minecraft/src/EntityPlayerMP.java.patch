@@ -15,9 +15,12 @@
      public final List destroyedItemsNetCache = new LinkedList();
      private float field_130068_bO = Float.MIN_VALUE;
      private float lastHealth = -1.0E8F;
-@@ -45,9 +47,15 @@
+@@ -43,11 +45,17 @@
+         int var6 = var5.posX;
+         int var7 = var5.posZ;
          int var8 = var5.posY;
-         if (!var2.provider.hasNoSky && var2.getWorldInfo().getGameType() != EnumGameType.ADVENTURE) {
+-        if (!var2.provider.hasNoSky && var2.getWorldInfo().getGameType() != EnumGameType.ADVENTURE) {
++        if (!var2.provider.hasNoSky && var2.getWorldInfo().getGameType() != EnumGameType.ADVENTURE && !McplusSkyblock.is(var2)) { // mcplus: Skyblock has one spot only
              int var9 = Math.max(5, var1.getSpawnProtectionSize() - 6);
 -            var6 += this.rand.nextInt(var9 * 2) - var9;
 -            var7 += this.rand.nextInt(var9 * 2) - var9;
@@ -34,15 +37,16 @@
          }
  
          this.mcServer = var1;
-@@ -100,6 +108,7 @@
+@@ -100,6 +108,8 @@
  
      @Override
      public void onUpdate() {
 +        McplusWorldTypes.keepInside(this); // mcplus
++        McplusModes.hearts(this);
          this.theItemInWorldManager.updateBlockRemoving();
          this.initialInvulnerability--;
          this.openContainer.detectAndSendChanges();
-@@ -122,13 +131,70 @@
+@@ -122,13 +132,70 @@
              this.playerNetServerHandler.sendPacketToPlayer(new Packet29DestroyEntity(var2));
          }
  
@@ -114,7 +118,7 @@
                  var7.remove();
                  if (var9 != null && this.worldObj.blockExists(var9.chunkXPos << 4, 0, var9.chunkZPos << 4)) {
                      var6.add(this.worldObj.getChunkFromChunkCoords(var9.chunkXPos, var9.chunkZPos));
-@@ -149,13 +215,9 @@
+@@ -149,13 +216,9 @@
                  for (Chunk var12 : (Iterable<Chunk>)var6) {
                      this.getServerForPlayer().getEntityTracker().func_85172_a(this, var12);
                  }
@@ -131,7 +135,7 @@
          }
      }
  
-@@ -169,6 +231,7 @@
+@@ -169,6 +232,7 @@
                      Packet var8 = ((ItemMapBase)Item.itemsList[var6.itemID]).createMapDataPacket(var6, this.worldObj, this);
                      if (var8 != null) {
                          this.playerNetServerHandler.sendPacketToPlayer(var8);
@@ -139,7 +143,25 @@
                      }
                  }
              }
-@@ -647,8 +710,27 @@
+@@ -206,7 +270,7 @@
+     @Override
+     public void onDeath(DamageSource var1) {
+         this.mcServer.getConfigurationManager().sendChatMsg(this.func_110142_aN().func_94546_b());
+-        if (!this.worldObj.getGameRules().getGameRuleBooleanValue("keepInventory")) {
++        if (!McplusModes.keepsItems(this.worldObj)) {
+             this.inventory.dropAllItems();
+         }
+ 
+@@ -272,7 +336,7 @@
+                 }
+ 
+                 var1 = 1;
+-            } else {
++            } else if (!Teleporter.mcplusWarp) {
+                 this.triggerAchievement(AchievementList.portal);
+             }
+ 
+@@ -647,8 +711,27 @@
  
      @Override
      public void setGameType(EnumGameType var1) {
@@ -167,7 +189,7 @@
      }
  
      @Override
-@@ -660,6 +742,11 @@
+@@ -660,6 +743,11 @@
      public boolean canCommandSenderUseCommand(int var1, String var2) {
          if ("seed".equals(var2) && !this.mcServer.isDedicatedServer()) {
              return true;

@@ -1,8 +1,17 @@
 --- a/src/net/minecraft/src/CommandWeather.java
 +++ b/src/net/minecraft/src/CommandWeather.java
-@@ -23,6 +23,10 @@
+@@ -22,7 +22,19 @@
+ 
      @Override
      public void processCommand(ICommandSender var1, String[] var2) {
++        if (var2.length == 1 && (var2[0].equals("pause") || var2[0].equals("resume"))) { // mcplus: as /time pause
++            boolean run = var2[0].equals("resume") || !MinecraftServer.getServer().worldServers[0].getGameRules().getGameRuleBooleanValue("doWeatherCycle");
++            for (WorldServer w : MinecraftServer.getServer().worldServers) {
++                w.getGameRules().setOrCreateGameRule("doWeatherCycle", run ? "true" : "false");
++            }
++            var1.sendChatToPlayer(ChatMessageComponent.createFromText(run ? "The weather changes again" : "The weather stays as it is (/weather pause again to let it change)"));
++            return;
++        }
          if (var2.length >= 1 && var2.length <= 2) {
 +            // mcplus: MC-12913 check the weather name before touching the weather timers
 +            if (!"clear".equalsIgnoreCase(var2[0]) && !"rain".equalsIgnoreCase(var2[0]) && !"thunder".equalsIgnoreCase(var2[0])) {
@@ -11,3 +20,11 @@
              int var3 = (300 + new Random().nextInt(600)) * 20;
              if (var2.length >= 2) {
                  var3 = parseIntBounded(var1, var2[1], 1, 1000000) * 20;
+@@ -56,6 +68,6 @@
+ 
+     @Override
+     public List addTabCompletionOptions(ICommandSender var1, String[] var2) {
+-        return var2.length == 1 ? getListOfStringsMatchingLastWord(var2, "clear", "rain", "thunder") : null;
++        return var2.length == 1 ? getListOfStringsMatchingLastWord(var2, "clear", "rain", "thunder", "pause", "resume") : null;
+     }
+ }

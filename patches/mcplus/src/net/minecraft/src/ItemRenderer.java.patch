@@ -21,10 +21,78 @@
              Icon var5 = var1.getItemIcon(var2, var3);
              if (var5 == null) {
                  GL11.glPopMatrix();
-@@ -87,7 +93,74 @@
+@@ -50,35 +56,51 @@
+             GL11.glRotatef(50.0F, 0.0F, 1.0F, 0.0F);
+             GL11.glRotatef(335.0F, 0.0F, 0.0F, 1.0F);
+             GL11.glTranslatef(-0.9375F, -0.0625F, 0.0F);
+-            renderItemIn2D(var6, var8, var9, var7, var10, var5.getIconWidth(), var5.getIconHeight(), 0.0625F);
++            boolean mcplusCull = var2.hasEffect() && var3 == 0 && !McplusShaderWorld.inShadow && !GL11.glIsEnabled(2884);
++            if (mcplusCull) { // sides of neighbouring pixels lie in one plane: with both drawn, the shine came out in stripes
++                GL11.glEnable(2884);
++                GL11.glFrontFace(mcplusMirrored() ? GL11.GL_CW : GL11.GL_CCW);
++            }
++            if (McplusHeldTorch.is(var2)) { // mcplus
++                McplusHeldTorch.draw(this.mc, this.renderBlocksInstance, var1, var2);
++            } else {
++                renderItemIn2D(var6, var8, var9, var7, var10, var5.getIconWidth(), var5.getIconHeight(), 0.0625F);
++            }
+             if (var2.hasEffect() && var3 == 0) {
+                 GL11.glDepthFunc(514);
+                 GL11.glDisable(2896);
+                 var4.bindTexture(RES_ITEM_GLINT);
++                int mcplusKind = McplusShaderWorld.using();
++                McplusShaderWorld.use(McplusShaderPack.GLINT);
+                 GL11.glEnable(3042);
+-                GL11.glBlendFunc(768, 1);
++                McplusShaderWorld.glintBlend();
+                 float var14 = 0.76F;
+                 GL11.glColor4f(0.5F * var14, 0.25F * var14, 0.8F * var14, 1.0F);
+                 GL11.glMatrixMode(5890);
+                 GL11.glPushMatrix();
+                 float var15 = 0.125F;
+                 GL11.glScalef(var15, var15, var15);
+-                float var16 = (float)(Minecraft.getSystemTime() % 3000L) / 3000.0F * 8.0F;
++                float var16 = McplusShaderWorld.glintTurn(3000);
+                 GL11.glTranslatef(var16, 0.0F, 0.0F);
+                 GL11.glRotatef(-50.0F, 0.0F, 0.0F, 1.0F);
+-                renderItemIn2D(var6, 0.0F, 0.0F, 1.0F, 1.0F, 256, 256, 0.0625F);
++                renderItemIn2D(var6, 0.0F, 0.0F, 1.0F, 1.0F, var5.getIconWidth(), var5.getIconHeight(), 0.0625F); // mcplus: as many slices as the item has, or the others show as lines on its edges
+                 GL11.glPopMatrix();
+                 GL11.glPushMatrix();
+                 GL11.glScalef(var15, var15, var15);
+-                var16 = (float)(Minecraft.getSystemTime() % 4873L) / 4873.0F * 8.0F;
++                var16 = McplusShaderWorld.glintTurn(4873);
+                 GL11.glTranslatef(-var16, 0.0F, 0.0F);
+                 GL11.glRotatef(10.0F, 0.0F, 0.0F, 1.0F);
+-                renderItemIn2D(var6, 0.0F, 0.0F, 1.0F, 1.0F, 256, 256, 0.0625F);
++                renderItemIn2D(var6, 0.0F, 0.0F, 1.0F, 1.0F, var5.getIconWidth(), var5.getIconHeight(), 0.0625F); // mcplus: as many slices as the item has, or the others show as lines on its edges
+                 GL11.glPopMatrix();
+                 GL11.glMatrixMode(5888);
+                 GL11.glDisable(3042);
+                 GL11.glEnable(2896);
+                 GL11.glDepthFunc(515);
++                McplusShaderWorld.use(mcplusKind);
++            }
++            if (mcplusCull) {
++                GL11.glFrontFace(GL11.GL_CCW);
++                GL11.glDisable(2884);
+             }
+ 
+             GL11.glDisable(32826);
+@@ -87,7 +109,84 @@
          GL11.glPopMatrix();
      }
  
++    private static final java.nio.FloatBuffer mcplusMatrix = GLAllocation.createDirectFloatBuffer(16);
++
++    /** mcplus: things are drawn as in a mirror now (mobs hold theirs so), front faces turn the other way. */
++    private static boolean mcplusMirrored() {
++        java.nio.FloatBuffer m = mcplusMatrix;
++        m.clear();
++        GL11.glGetFloat(2982, m);
++        return m.get(0) * (m.get(5) * m.get(10) - m.get(9) * m.get(6)) - m.get(4) * (m.get(1) * m.get(10) - m.get(9) * m.get(2)) + m.get(8) * (m.get(1) * m.get(6) - m.get(5) * m.get(2)) < 0.0F;
++    }
++
 +    /** mcplus: renderItemIn2D's shapes as display lists, by their arguments (about 70 quads redrawn per item per frame). */
 +    private static final java.util.HashMap<McplusItemKey, Integer> mcplusItemLists = new java.util.HashMap<McplusItemKey, Integer>();
 +    private static final McplusItemKey mcplusLookup = new McplusItemKey();
@@ -96,14 +164,53 @@
          var0.startDrawingQuads();
          var0.setNormal(0.0F, 0.0F, 1.0F);
          var0.addVertexWithUV(0.0, 0.0, 0.0, var1, var4);
-@@ -184,6 +257,10 @@
+@@ -184,6 +283,13 @@
          int var10 = this.mc
              .theWorld
              .getLightBrightnessForSkyBlocks(MathHelper.floor_double(var3.posX), MathHelper.floor_double(var3.posY), MathHelper.floor_double(var3.posZ), 0);
 +        var10 = McplusDynamicLight.brighten(var10, var3.posX, var3.posY, var3.posZ); // mcplus: dynamic lights
-+        if (McplusDynamicLight.itemLight(var3.getHeldItem()) == 0) {
-+            McplusColorLight.tintAt(this.mc.theWorld, var3.posX, var3.posY, var3.posZ, var10); // mcplus: coloured light on the hand (a glowing item stays as it is)
++        boolean mcplusGlows = McplusDynamicLight.itemLight(var3.getHeldItem()) != 0;
++        // mcplus: coloured light on the hand; a glowing block stays as it is, a glowing item (a lava bucket) takes half of its own colour
++        if (!mcplusGlows || var3.getHeldItem().itemID >= 256) {
++            McplusColorLight.tintAt(this.mc.theWorld, var3.posX, var3.posY, var3.posZ, var10, mcplusGlows ? 0.5F : 1.0F);
 +        }
++        McplusShaderWorld.glow(mcplusGlows);
          int var11 = var10 % 65536;
          int var12 = var10 / 65536;
          OpenGlHelper.setLightmapTextureCoords(OpenGlHelper.lightmapTexUnit, var11 / 1.0F, var12 / 1.0F);
+@@ -421,7 +527,7 @@
+             }
+         }
+ 
+-        if (this.mc.thePlayer.isInsideOfMaterial(Material.water)) {
++        if (McplusOptions.waterOverlay && this.mc.thePlayer.isInsideOfMaterial(Material.water)) { // mcplus: Underwater Overlay
+             this.renderWarpedTextureOverlay(var1);
+         }
+ 
+@@ -485,6 +591,7 @@
+         GL11.glColor4f(1.0F, 1.0F, 1.0F, 0.9F);
+         GL11.glEnable(3042);
+         GL11.glBlendFunc(770, 771);
++        boolean mcplusGlows = McplusShaderWorld.flamesOverlay(this.mc.thePlayer.isInsideOfMaterial(Material.lava)); // mcplus: with Silver Shaders it is light, like the fire it is
+         float var3 = 1.0F;
+ 
+         for (int var4 = 0; var4 < 2; var4++) {
+@@ -500,7 +607,7 @@
+             float var12 = 0.0F - var3 / 2.0F;
+             float var13 = var12 + var3;
+             float var14 = -0.5F;
+-            GL11.glTranslatef(-(var4 * 2 - 1) * 0.24F, -0.3F, 0.0F);
++            GL11.glTranslatef(-(var4 * 2 - 1) * 0.24F, McplusOptions.lowFire ? -0.44F : -0.3F, 0.0F); // mcplus: Low Fire Overlay
+             GL11.glRotatef((var4 * 2 - 1) * 10.0F, 0.0F, 1.0F, 0.0F);
+             var2.startDrawingQuads();
+             var2.addVertexWithUV(var10, var12, var14, var7, var9);
+@@ -511,6 +618,9 @@
+             GL11.glPopMatrix();
+         }
+ 
++        if (mcplusGlows) {
++            McplusShaderWorld.flamesOverlayDone();
++        }
+         GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
+         GL11.glDisable(3042);
+     }

@@ -1,0 +1,11 @@
+--- a/src/net/minecraft/src/BlockHalfSlab.java
++++ b/src/net/minecraft/src/BlockHalfSlab.java
+@@ -57,7 +57,7 @@
+         if (this.isDoubleSlab) {
+             return var9;
+         } else {
+-            return var5 != 0 && (var5 == 1 || !(var7 > 0.5)) ? var9 : var9 | 8;
++            return McplusBeta.building() || var5 != 0 && (var5 == 1 || !(var7 > 0.5)) ? var9 : var9 | 8;
+         }
+     }
+ 

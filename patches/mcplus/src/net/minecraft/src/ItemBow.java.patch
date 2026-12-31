@@ -1,0 +1,59 @@
+--- a/src/net/minecraft/src/ItemBow.java
++++ b/src/net/minecraft/src/ItemBow.java
+@@ -31,20 +31,7 @@
+                 var8.setIsCritical(true);
+             }
+ 
+-            int var9 = EnchantmentHelper.getEnchantmentLevel(Enchantment.power.effectId, var1);
+-            if (var9 > 0) {
+-                var8.setDamage(var8.getDamage() + var9 * 0.5 + 0.5);
+-            }
+-
+-            int var10 = EnchantmentHelper.getEnchantmentLevel(Enchantment.punch.effectId, var1);
+-            if (var10 > 0) {
+-                var8.setKnockbackStrength(var10);
+-            }
+-
+-            if (EnchantmentHelper.getEnchantmentLevel(Enchantment.flame.effectId, var1) > 0) {
+-                var8.setFire(100);
+-            }
+-
++            mcplusEnchant(var1, var8);
+             var1.damageItem(1, var3);
+             var2.playSoundAtEntity(var3, "random.bow", 1.0F, 1.0F / (itemRand.nextFloat() * 0.4F + 1.2F) + var7 * 0.5F);
+             if (var5) {
+@@ -56,6 +43,23 @@
+             if (!var2.isRemote) {
+                 var2.spawnEntityInWorld(var8);
+             }
++        }
++    }
++
++    /** mcplus: what Power, Punch and Flame do to an arrow (Beta Bows too). */
++    static void mcplusEnchant(ItemStack bow, EntityArrow arrow) {
++        int power = EnchantmentHelper.getEnchantmentLevel(Enchantment.power.effectId, bow);
++        if (power > 0) {
++            arrow.setDamage(arrow.getDamage() * (1.25 + power * 0.25)); // (of the usual 2: half a point a level and half a point)
++        }
++
++        int punch = EnchantmentHelper.getEnchantmentLevel(Enchantment.punch.effectId, bow);
++        if (punch > 0) {
++            arrow.setKnockbackStrength(punch);
++        }
++
++        if (EnchantmentHelper.getEnchantmentLevel(Enchantment.flame.effectId, bow) > 0) {
++            arrow.setFire(100);
+         }
+     }
+ 
+@@ -76,6 +80,10 @@
+ 
+     @Override
+     public ItemStack onItemRightClick(ItemStack var1, World var2, EntityPlayer var3) {
++        if (McplusCheats.on(McplusBeta.BOWS)) {
++            McplusBeta.shoot(var1, var2, var3);
++            return var1;
++        }
+         if (var3.capabilities.isCreativeMode || var3.inventory.hasItem(Item.arrow.itemID)) {
+             var3.setItemInUse(var1, this.getMaxItemUseDuration(var1));
+         }

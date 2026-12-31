@@ -1,0 +1,11 @@
+--- a/src/net/minecraft/src/EntitySpider.java
++++ b/src/net/minecraft/src/EntitySpider.java
+@@ -150,6 +150,8 @@
+             }
+         }
+ 
++        McplusBeta.plain(this);
++        McplusModes.spawned(this);
+         return var1;
+     }
+ }

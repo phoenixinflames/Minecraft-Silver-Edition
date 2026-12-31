@@ -1,16 +1,22 @@
 --- a/src/net/minecraft/src/EntityMinecart.java
 +++ b/src/net/minecraft/src/EntityMinecart.java
-@@ -252,7 +252,9 @@
+@@ -248,10 +248,14 @@
+             int var8 = this.worldObj.getBlockId(var18, var20, var21);
+             if (BlockRailBase.isRailBlock(var8)) {
+                 int var9 = this.worldObj.getBlockMetadata(var18, var20, var21);
+-                this.updateOnTrack(var18, var20, var21, var4, var6, var8, var9);
++                float mcplusSpeed = McplusCartSpeed.of(this.worldObj);
++                int mcplusSteps = (int) Math.ceil(mcplusSpeed);
++                this.mcplusStep = mcplusSpeed / mcplusSteps;
++                this.updateOnTrack(var18, var20, var21, var4, var6 * this.mcplusStep, var8, var9);
                  if (var8 == Block.railActivator.blockID) {
                      this.onActivatorRailPass(var18, var20, var21, (var9 & 8) != 0);
                  }
-+                this.mcplusExtraRailSteps(var4, var6);
++                this.mcplusExtraRailSteps(mcplusSteps, var4, var6 * this.mcplusStep);
              } else {
-+                this.mcplusCartCarry = 0.0F;
                  this.func_94088_b(var4);
              }
- 
-@@ -295,6 +297,40 @@
+@@ -295,6 +299,38 @@
      }
  
      public void onActivatorRailPass(int var1, int var2, int var3, boolean var4) {
@@ -23,23 +29,21 @@
 +    }
 +
 +    /** mcplus: Minecart Speed carried over between ticks (1.25x = an extra step every 4th tick). */
-+    private float mcplusCartCarry;
++    /** How much of a vanilla rail step each one is: 1.25x is two steps of 0.625 every tick, not a second one now and then. */
++    private float mcplusStep = 1.0F;
 +
 +    /**
-+     * mcplus: Minecart Speed (McplusCartSpeed): the rail step again, as many extra times as the rule asks this tick.
-+     * Each step is a vanilla one, so corners, slopes, powered and detector rails all work as usual, just sooner.
++     * mcplus: Minecart Speed (McplusCartSpeed): the rail step again, until this tick's steps are done.
++     * Each step is a vanilla one or shorter, so corners, slopes, powered and detector rails all work as usual, just sooner.
 +     */
-+    private void mcplusExtraRailSteps(double var4, double var6) {
-+        this.mcplusCartCarry += McplusCartSpeed.of(this.worldObj) - 1.0F;
-+        while (this.mcplusCartCarry >= 1.0F) {
-+            this.mcplusCartCarry -= 1.0F;
++    private void mcplusExtraRailSteps(int steps, double var4, double var6) {
++        for (int i = 1; i < steps; i++) {
 +            this.doBlockCollisions();
 +            int x = MathHelper.floor_double(this.posX);
 +            int y = mcplusRailY(this);
 +            int z = MathHelper.floor_double(this.posZ);
 +            int id = this.worldObj.getBlockId(x, y, z);
 +            if (this.isDead || !BlockRailBase.isRailBlock(id)) {
-+                this.mcplusCartCarry = 0.0F;
 +                return;
 +            }
 +            int meta = this.worldObj.getBlockMetadata(x, y, z);
@@ -51,7 +55,65 @@
      }
  
      protected void func_94088_b(double var1) {
-@@ -735,7 +771,8 @@
+@@ -401,9 +437,9 @@
+                 this.motionY *= 0.0;
+                 this.motionZ *= 0.0;
+             } else {
+-                this.motionX *= 0.5;
++                this.motionX *= 1.0 - 0.5 * this.mcplusStep;
+                 this.motionY *= 0.0;
+-                this.motionZ *= 0.5;
++                this.motionZ *= 1.0 - 0.5 * this.mcplusStep;
+             }
+         }
+ 
+@@ -436,30 +472,19 @@
+             var56 *= 0.75;
+         }
+ 
+-        if (var55 < -var4) {
+-            var55 = -var4;
+-        }
+-
+-        if (var55 > var4) {
+-            var55 = var4;
+-        }
+-
+-        if (var56 < -var4) {
+-            var56 = -var4;
+-        }
+-
+-        if (var56 > var4) {
+-            var56 = var4;
+-        }
+-
+-        this.moveEntity(var55, 0.0, var56);
++        // mcplus: the speed limit is for the way it goes, not for x and z apart (carts went 41% faster in corners and on diagonal track)
++        double mcplusFast = Math.sqrt(var55 * var55 + var56 * var56), mcplusCut = this.mcplusStep * (mcplusFast > var4 ? var4 / mcplusFast : 1.0);
++        this.moveEntity(var55 * mcplusCut, 0.0, var56 * mcplusCut);
+         if (var13[0][1] != 0 && MathHelper.floor_double(this.posX) - var1 == var13[0][0] && MathHelper.floor_double(this.posZ) - var3 == var13[0][2]) {
+             this.setPosition(this.posX, this.posY + var13[0][1], this.posZ);
+         } else if (var13[1][1] != 0 && MathHelper.floor_double(this.posX) - var1 == var13[1][0] && MathHelper.floor_double(this.posZ) - var3 == var13[1][2]) {
+             this.setPosition(this.posX, this.posY + var13[1][1], this.posZ);
+         }
+ 
++        double mcplusX = this.motionX, mcplusZ = this.motionZ;
+         this.applyDrag();
++        this.motionX = mcplusX + (this.motionX - mcplusX) * this.mcplusStep;
++        this.motionZ = mcplusZ + (this.motionZ - mcplusZ) * this.mcplusStep;
+         Vec3 var38 = this.func_70489_a(this.posX, this.posY, this.posZ);
+         if (var38 != null && var10 != null) {
+             double var39 = (var10.yCoord - var38.yCoord) * 0.05;
+@@ -483,7 +508,7 @@
+         if (var11) {
+             double var41 = Math.sqrt(this.motionX * this.motionX + this.motionZ * this.motionZ);
+             if (var41 > 0.01) {
+-                double var43 = 0.06;
++                double var43 = 0.06 * this.mcplusStep;
+                 this.motionX = this.motionX + this.motionX / var41 * var43;
+                 this.motionZ = this.motionZ + this.motionZ / var41 * var43;
+             } else if (var9 == 1) {
+@@ -735,7 +760,8 @@
          this.minecartZ = var5;
          this.minecartYaw = var7;
          this.minecartPitch = var8;

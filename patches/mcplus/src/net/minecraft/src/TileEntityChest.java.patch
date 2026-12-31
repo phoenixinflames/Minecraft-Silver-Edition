@@ -1,0 +1,14 @@
+--- a/src/net/minecraft/src/TileEntityChest.java
++++ b/src/net/minecraft/src/TileEntityChest.java
+@@ -222,6 +222,11 @@
+     @Override
+     public void updateEntity() {
+         super.updateEntity();
++        if (!this.worldObj.isRemote && this.getBlockMetadata() == 0 && this.getBlockType() instanceof BlockChest
++            && this.worldObj.checkChunksExist(this.xCoord - 1, this.yCoord, this.zCoord - 1, this.xCoord + 1, this.yCoord, this.zCoord + 1)) {
++            ((BlockChest)this.getBlockType()).unifyAdjacentChests(this.worldObj, this.xCoord, this.yCoord, this.zCoord); // mcplus: Beta kept no direction, each chest looked away from the wall behind it
++        }
++
+         this.checkForAdjacentChests();
+         this.ticksSinceSync++;
+         if (!this.worldObj.isRemote && this.numUsingPlayers != 0 && (this.ticksSinceSync + this.xCoord + this.yCoord + this.zCoord) % 200 == 0) {

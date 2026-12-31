@@ -35,9 +35,6 @@ public final class McplusSkyFog {
     private static int uRange2;
     private static int uCloudRange;
     private static int uFog;
-    private static int uSun;
-    private static int uUp;
-    private static int uGlow;
     private static boolean broken;
     private static boolean haveSky;
     private static boolean haveSkyColor;
@@ -45,13 +42,14 @@ public final class McplusSkyFog {
     private static float shownEdge;
     private static long lastEdgeNanos;
     private static int uUseSky;
+    private static int uPx;
     private static final FloatBuffer MATRIX = BufferUtils.createFloatBuffer(16);
 
     private McplusSkyFog() {}
 
     /** Smooth fog for this frame: option on, a sky drawn, fog not OFF, and the graphics card can do it. */
     static boolean smooth(Minecraft mc) {
-        return McplusOptions.skyFog && !broken && !McplusOptions.fogOff()
+        return McplusOptions.skyFog && !broken && McplusShaderWorld.gameFog() && !McplusOptions.fogOff()
             && mc.theWorld != null && mc.displayWidth > 0 && mc.displayHeight > 0
             && !mc.gameSettings.anaglyph && !McplusIso.active;
     }
@@ -88,7 +86,7 @@ public final class McplusSkyFog {
         if (!smooth(mc) || (program == 0 && !create())) {
             return;
         }
-        size(mc.displayWidth, mc.displayHeight);
+        size(McplusShaderWorld.width(mc), McplusShaderWorld.height(mc));
         copyDepth(0);
         haveSky = true;
     }
@@ -102,9 +100,103 @@ public final class McplusSkyFog {
         if (!smooth(mc) || (program == 0 && !create())) {
             return;
         }
-        size(mc.displayWidth, mc.displayHeight);
+        size(McplusShaderWorld.width(mc), McplusShaderWorld.height(mc));
         copyColor(skyTex);
         haveSkyColor = true;
+    }
+
+    /** The sunset's glow: strongest towards the sun on the horizon, fading all the way round and up, through purple where it meets the night's blue. */
+    private static final String DUSK = "uniform vec3 sunDir; uniform vec3 upDir; uniform vec4 glow; uniform vec3 between;\n"
+        + "vec4 dusk(vec3 dir) {\n"
+        + "  float t = dot(dir, sunDir) * 0.5 + 0.5;\n"
+        + "  float g = glow.a * t * t * pow(max(1.0 - abs(dot(dir, upDir)), 0.0), 1.5);\n"
+        + "  return vec4(mix(between, glow.rgb, smoothstep(0.1, 0.85, g)), g);\n"
+        + "}\n";
+    private static int duskProgram, uDuskInv;
+    private static final int[] DUSK_AT = new int[4], FOG_AT = new int[4];
+
+    private static void places(int program, int[] at) {
+        String[] names = {"sunDir", "upDir", "glow", "between"};
+        for (int i = 0; i < 4; i++) {
+            at[i] = GL20.glGetUniformLocation(program, names[i]);
+        }
+    }
+
+    /** The glow's values into the program in use: mv the camera's matrix, sky what it glows over. */
+    private static void duskValues(int[] at, float[] mv, float[] sunset, float strength, float sunX, float r, float g, float b) {
+        GL20.glUniform3f(at[0], mv[0] * sunX, mv[1] * sunX, mv[2] * sunX); // view-space direction of world (sunX, 0, 0)
+        GL20.glUniform3f(at[1], mv[4], mv[5], mv[6]);                      // and of world up
+        if (sunset == null) {
+            GL20.glUniform4f(at[2], 0.0F, 0.0F, 0.0F, 0.0F);
+            return;
+        }
+        GL20.glUniform4f(at[2], sunset[0], sunset[1], sunset[2], sunset[3] * strength);
+        GL20.glUniform3f(at[3], (sunset[0] + r) * 0.5F, (sunset[1] + g) * 0.35F, Math.max((sunset[2] + b) * 0.5F, sunset[0] * 0.5F));
+    }
+
+    private static float[] matrix(int which) {
+        MATRIX.clear();
+        GL11.glGetFloat(which, MATRIX);
+        float[] m = new float[16];
+        MATRIX.get(m);
+        MATRIX.rewind();
+        return m;
+    }
+
+    private static float sunSide(WorldClient world, float partial) {
+        return MathHelper.sin(world.getCelestialAngleRadians(partial)) > 0.0F ? -1.0F : 1.0F;
+    }
+
+    /** Draws the sunset's glow on the sky in place of vanilla's fan of triangles (while the sky is drawn); false when that should do it. */
+    static boolean dusk(Minecraft mc, float[] sunset, float partial) {
+        if (!smooth(mc) || program == 0 && !create()) {
+            return false;
+        }
+        float[] mv = matrix(GL11.GL_MODELVIEW_MATRIX);
+        matrix(GL11.GL_PROJECTION_MATRIX);
+        float[] inv = invert(MATRIX);
+        if (inv == null) {
+            return false;
+        }
+        if (mc.renderViewEntity.isInsideOfMaterial(Material.lava)) {
+            return true; // nothing shines through
+        }
+        EntityRenderer er = mc.entityRenderer;
+        McplusShaders.begin();
+        GL11.glEnable(GL11.GL_BLEND);
+        GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
+        GL11.glColorMask(true, true, true, false);
+        GL20.glUseProgram(duskProgram);
+        MATRIX.clear();
+        MATRIX.put(inv).flip();
+        GL20.glUniformMatrix4(uDuskInv, false, MATRIX);
+        duskValues(DUSK_AT, mv, sunset, 1.0F, sunSide(mc.theWorld, partial), er.fogColorRed, er.fogColorGreen, er.fogColorBlue);
+        McplusShaders.quad();
+        GL20.glUseProgram(0);
+        McplusShaders.end();
+        McplusShaderWorld.resume();
+        return true;
+    }
+
+    private static final float[] SKY = new float[3];
+    private static World skyWorld;
+    private static long skyNanos;
+
+    /** A biome's sky colour (red, green, blue, 0-1); with Smooth Sky Transitions it glides to a new biome's over a few seconds. */
+    static float[] biomeSky(World w, int rgb) {
+        float[] c = {(rgb >> 16 & 0xFF) / 255.0F, (rgb >> 8 & 0xFF) / 255.0F, (rgb & 0xFF) / 255.0F};
+        if (!w.isRemote || !McplusOptions.smoothSky) {
+            return c;
+        }
+        long now = System.nanoTime();
+        float k = w != skyWorld ? 1.0F : 1.0F - (float) Math.exp((skyNanos - now) / 2.5E9);
+        skyWorld = w;
+        skyNanos = now;
+        for (int i = 0; i < 3; i++) {
+            SKY[i] += (c[i] - SKY[i]) * k;
+            c[i] = SKY[i];
+        }
+        return c;
     }
 
     private static boolean world(Minecraft mc) {
@@ -137,20 +229,13 @@ public final class McplusSkyFog {
         // the sunset glow: its colour and strength, and where it is (towards the sun on the horizon), in view space
         WorldClient world = mc.theWorld;
         float[] sunset = world.provider.calcSunriseSunsetColors(world.getCelestialAngle(partial), partial);
-        float sunX = MathHelper.sin(world.getCelestialAngleRadians(partial)) > 0.0F ? -1.0F : 1.0F;
-        MATRIX.clear();
-        GL11.glGetFloat(GL11.GL_MODELVIEW_MATRIX, MATRIX);
-        float[] mv = new float[16];
-        MATRIX.get(mv);
-        float rain = 1.0F - world.getRainStrength(partial) * 0.5F;
-        int w = mc.displayWidth;
-        int h = mc.displayHeight;
+        float[] mv = matrix(GL11.GL_MODELVIEW_MATRIX);
         copyColor(sceneTex);
         copyDepth(1);
 
         McplusShaders.begin();
         GL11.glColorMask(true, true, true, true);
-        boolean ms = McplusMsaa.activeFbo() != 0;
+        boolean ms = McplusShaderWorld.sampledFbo() != 0;
         bind(3, ms ? depthMsTex[0] : depthTex[0]);
         bind(2, ms ? depthMsTex[1] : depthTex[1]);
         bind(1, skyTex);
@@ -187,19 +272,15 @@ public final class McplusSkyFog {
             GL20.glUniform2f(uCloudRange, start, end);
         }
         GL20.glUniform3f(uFog, fogR, fogG, fogB);
-        GL20.glUniform3f(uSun, mv[0] * sunX, mv[1] * sunX, mv[2] * sunX); // view-space direction of world (sunX, 0, 0)
-        GL20.glUniform3f(uUp, mv[4], mv[5], mv[6]);                      // and of world up
+        duskValues(FOG_AT, mv, world(mc) ? sunset : null, open, sunSide(world, partial), fogR, fogG, fogB);
         GL20.glUniform1f(uUseSky, open);
         if (DEBUG && ++debugFrames % 400 == 0) {
             dump(skyTex, "skyfog-" + debugFrames / 400 + "-sky" + (haveSkyColor ? "" : "-none") + ".png");
             dump(sceneTex, "skyfog-" + debugFrames / 400 + "-scene.png");
         }
         haveSkyColor = false;
-        if (sunset != null && world(mc)) {
-            GL20.glUniform4f(uGlow, sunset[0] * rain, sunset[1] * rain, sunset[2] * rain, sunset[3] * open);
-        } else {
-            GL20.glUniform4f(uGlow, 0.0F, 0.0F, 0.0F, 0.0F);
-        }
+        GL20.glUniform2f(uPx, 1.0F / texW, 1.0F / texH);
+        GL11.glColorMask(true, true, true, !McplusShaderWorld.drawing); // (alpha marks what glows)
         McplusShaders.quad();
         GL20.glUseProgram(0);
 
@@ -208,6 +289,7 @@ public final class McplusSkyFog {
         bind(1, 0);
         bind(0, 0);
         McplusShaders.end();
+        McplusShaderWorld.resume();
     }
 
     private static final boolean DEBUG = Boolean.getBoolean("mcplus.debugskyfog");
@@ -243,7 +325,7 @@ public final class McplusSkyFog {
 
     /** What has been drawn so far into a colour texture (resolving the antialiasing samples if on). */
     private static void copyColor(int tex) {
-        int ms = McplusMsaa.activeFbo();
+        int ms = McplusShaderWorld.sampledFbo();
         if (ms != 0) {
             GL30.glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, copyFbo);
             GL30.glFramebufferTexture2D(GL30.GL_DRAW_FRAMEBUFFER, GL30.GL_COLOR_ATTACHMENT0, GL11.GL_TEXTURE_2D, tex, 0);
@@ -259,7 +341,7 @@ public final class McplusSkyFog {
 
     /** The depth buffer so far into depth texture i (0: after the sky, 1: after the water). */
     private static void copyDepth(int i) {
-        int ms = McplusMsaa.activeFbo();
+        int ms = McplusShaderWorld.sampledFbo();
         if (ms != 0) {
             GL30.glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, depthFbo[i]);
             GL30.glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, ms);
@@ -313,28 +395,45 @@ public final class McplusSkyFog {
         }
         program = McplusShaders.program(McplusShaders.FULLSCREEN_VS,
             "uniform sampler2D scene; uniform sampler2D depth; uniform sampler2D skyDepth; uniform sampler2D skyCol;\n"
-            + "uniform float useSky;\n"
+            + "uniform float useSky; uniform vec2 px;\n"
+            // A screen has only 256 steps of each colour, which show as bands in soft fades that slide when the view
+            // turns: the sky is smoothed over the edges between two steps, and everything gets less than a step of grain.
+            + "float grain(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }\n"
+            + "vec4 out1(vec3 c) { return vec4(clamp(c + (grain(gl_FragCoord.xy) - 0.5) / 255.0, 0.0, 1.0), 1.0); }\n"
+            + "vec3 soft(sampler2D t, vec2 uv) {\n"
+            + "  vec3 c = texture2D(t, uv).rgb, sum = c;\n"
+            + "  float a = grain(gl_FragCoord.yx + 17.0) * 6.2831853, n = 1.0;\n"
+            + "  for (int i = 0; i < 4; i++) {\n"
+            + "    float b = a + float(i) * 2.3999632;\n"
+            + "    vec3 s = texture2D(t, uv + vec2(cos(b), sin(b)) * (float(i) + 0.5) * 7.0 * px).rgb;\n"
+            + "    vec3 d = abs(s - c);\n"
+            + "    if (max(d.r, max(d.g, d.b)) < 0.006) { sum += s; n += 1.0; }\n"
+            + "  }\n"
+            + "  return sum / n;\n"
+            + "}\n"
             + "uniform mat4 invProj; uniform mat4 proj; uniform vec3 fogCol; uniform vec2 range2; uniform vec2 cloudRange;\n"
-            + "uniform vec3 sunDir; uniform vec3 upDir; uniform vec4 glow;\n"
+            + DUSK
             + "const float LOW = 0.06;\n" // below this height (about 3.4 degrees) the sky copy is not the real sky
             // The sky in direction dir. Near and under the horizon the sky copy shows vanilla's background and lower
             // sky plane, not the sky, so there it takes the sky a little above the horizon in the same compass
             // direction (a band that the far land and the empty space under the horizon both melt into).
             + "vec3 skyAt(vec3 dir, vec2 uv) {\n"
-            + "  float h = clamp(dot(dir, sunDir), 0.0, 1.0);\n"
-            + "  float g = glow.a * h * h * (3.0 - 2.0 * h) * clamp(1.0 - abs(dot(dir, upDir)) * 2.5, 0.0, 1.0);\n"
-            + "  vec3 guess = mix(fogCol, glow.rgb, g);\n"
+            + "  vec4 g = dusk(dir);\n"
+            + "  vec3 guess = mix(fogCol, g.rgb, g.a);\n"
             + "  if (useSky <= 0.0) return guess;\n"
             + "  float e = dot(dir, upDir);\n"
-            + "  if (e >= LOW) return mix(guess, texture2D(skyCol, uv).rgb, useSky);\n"
+            + "  if (e >= LOW) return mix(guess, soft(skyCol, uv), useSky);\n"
             + "  vec3 hz = dir - e * upDir;\n"
             + "  float l = length(hz);\n"
             + "  if (l < 0.001) return guess;\n"
             + "  vec3 s = hz / l * sqrt(1.0 - LOW * LOW) + upDir * LOW;\n"
             + "  vec4 c = proj * vec4(s * 100.0, 1.0);\n"
             + "  if (c.w <= 0.0) return guess;\n"
-            + "  vec2 su = clamp(c.xy / c.w * 0.5 + 0.5, vec2(0.001), vec2(0.999));\n"
-            + "  return mix(guess, texture2D(skyCol, su).rgb, useSky);\n"
+            + "  vec2 at = c.xy / c.w * 0.5 + 0.5, su = clamp(at, vec2(0.001), vec2(0.999)), off = abs(at - su);\n"
+            // further down it turns into the plain fog and glow: all of the band's streaks would meet in one point
+            // under the feet (seen where there is no ground: the void); the same where the band is off the screen
+            + "  float band = smoothstep(-0.7, 0.0, e) * (1.0 - smoothstep(0.0, 0.4, max(off.x, off.y)));\n"
+            + "  return mix(guess, soft(skyCol, su), useSky * band);\n"
             + "}\n"
             + "void main() {\n"
             + "  vec2 uv = gl_TexCoord[0].st;\n"
@@ -347,10 +446,11 @@ public final class McplusSkyFog {
             + "  if (d >= texture2D(skyDepth, uv).r) {\n" // nothing drawn here since the sky and clouds
             + "    if (d < 1.0) ours = cloudRange;\n" // a cloud: fade it into the sky too
             + "    else {\n"
-            + "    if (useSky < 0.5 || dot(dir, upDir) >= LOW) discard;\n" // real sky
+            + "    if (useSky < 0.5) discard;\n"
+            + "    if (dot(dir, upDir) >= LOW) { gl_FragColor = out1(soft(scene, uv)); return; }\n" // real sky
             // empty space low down: the sky band, keeping the sun, moon and stars drawn on top since the copy
             + "    vec3 copy = texture2D(skyCol, uv).rgb;\n"
-            + "    gl_FragColor = vec4(clamp(skyAt(dir, uv) + max(c - copy, 0.0), 0.0, 1.0), 1.0);\n"
+            + "    gl_FragColor = out1(skyAt(dir, uv) + max(c - copy, 0.0));\n"
             + "    return;\n"
             + "    }\n"
             + "  }\n"
@@ -358,9 +458,15 @@ public final class McplusSkyFog {
             + "  fr = max(fr, fr * fr * (3.0 - 2.0 * fr));\n" // eased, so the last stretch fades softly
             + "  if (fr <= 0.0) discard;\n"
             + "  vec3 o = mix(c, skyAt(dir, uv), fr);\n"
-            + "  gl_FragColor = vec4(clamp(o, 0.0, 1.0), 1.0);\n"
+            + "  gl_FragColor = out1(o);\n"
             + "}", "Smooth fog");
-        if (program == 0) {
+        duskProgram = McplusShaders.program(McplusShaders.FULLSCREEN_VS, DUSK + "uniform mat4 invProj;\n"
+            + "void main() {\n"
+            + "  vec4 v = invProj * vec4(gl_TexCoord[0].st * 2.0 - 1.0, 1.0, 1.0);\n"
+            + "  gl_FragColor = dusk(normalize(v.xyz / v.w));\n"
+            + "}", "Sunset glow");
+        if (program == 0 || duskProgram == 0) {
+            program = 0;
             return fail("shader did not compile");
         }
         GL20.glUseProgram(program);
@@ -373,10 +479,11 @@ public final class McplusSkyFog {
         uRange2 = GL20.glGetUniformLocation(program, "range2");
         uCloudRange = GL20.glGetUniformLocation(program, "cloudRange");
         uFog = GL20.glGetUniformLocation(program, "fogCol");
-        uSun = GL20.glGetUniformLocation(program, "sunDir");
-        uUp = GL20.glGetUniformLocation(program, "upDir");
-        uGlow = GL20.glGetUniformLocation(program, "glow");
+        places(program, FOG_AT);
+        places(duskProgram, DUSK_AT);
+        uDuskInv = GL20.glGetUniformLocation(duskProgram, "invProj");
         uUseSky = GL20.glGetUniformLocation(program, "useSky");
+        uPx = GL20.glGetUniformLocation(program, "px");
         GL20.glUseProgram(0);
         sceneTex = texture(false);
         skyTex = texture(false);
@@ -397,7 +504,7 @@ public final class McplusSkyFog {
     }
 
     /** 4x4 inverse (column-major, as OpenGL gives it); null if it has none. */
-    private static float[] invert(FloatBuffer b) {
+    static float[] invert(FloatBuffer b) {
         double[] m = new double[16];
         for (int i = 0; i < 16; i++) {
             m[i] = b.get(i);

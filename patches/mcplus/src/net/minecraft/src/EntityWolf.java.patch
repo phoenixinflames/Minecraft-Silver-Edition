@@ -1,0 +1,24 @@
+--- a/src/net/minecraft/src/EntityWolf.java
++++ b/src/net/minecraft/src/EntityWolf.java
+@@ -47,6 +47,10 @@
+ 
+     @Override
+     public void setAttackTarget(EntityLivingBase var1) {
++        if (var1 instanceof EntityPlayer && McplusCheats.on(McplusModes.DOGS)) {
++            var1 = null; // mcplus
++        }
++
+         super.setAttackTarget(var1);
+         if (var1 == null) {
+             this.setAngry(false);
+@@ -227,6 +231,10 @@
+ 
+     @Override
+     public boolean attackEntityAsMob(Entity var1) {
++        if (var1 instanceof EntityPlayer && McplusCheats.on(McplusModes.DOGS)) {
++            return false; // mcplus: one that was after someone already
++        }
++
+         int var2 = this.isTamed() ? 4 : 2;
+         return var1.attackEntityFrom(DamageSource.causeMobDamage(this), var2);
+     }

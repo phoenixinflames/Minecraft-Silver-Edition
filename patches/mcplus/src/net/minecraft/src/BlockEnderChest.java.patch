@@ -1,0 +1,32 @@
+--- a/src/net/minecraft/src/BlockEnderChest.java
++++ b/src/net/minecraft/src/BlockEnderChest.java
+@@ -1,5 +1,6 @@
+ package net.minecraft.src;
+ 
++import java.util.List;
+ import java.util.Random;
+ 
+ public class BlockEnderChest extends BlockContainer {
+@@ -114,4 +115,22 @@
+     public void registerIcons(IconRegister var1) {
+         this.blockIcon = var1.registerIcon("obsidian");
+     }
++
++    // mcplus: Beta Chests: a whole block to look at and for players to stand on (only on their own side: a server's stays lower, which it allows)
++    @Override
++    public AxisAlignedBB getSelectedBoundingBoxFromPool(World var1, int var2, int var3, int var4) {
++        return McplusOptions.betaChests ? AxisAlignedBB.getAABBPool().getAABB(var2, var3, var4, var2 + 1, var3 + 1, var4 + 1) : super.getSelectedBoundingBoxFromPool(var1, var2, var3, var4);
++    }
++
++    @Override
++    public void addCollisionBoxesToList(World var1, int var2, int var3, int var4, AxisAlignedBB var5, List var6, Entity var7) {
++        if (McplusOptions.betaChests && var1.isRemote && var7 instanceof EntityPlayer) {
++            AxisAlignedBB var8 = AxisAlignedBB.getAABBPool().getAABB(var2, var3, var4, var2 + 1, var3 + 1, var4 + 1);
++            if (var5.intersectsWith(var8)) {
++                var6.add(var8);
++            }
++        } else {
++            super.addCollisionBoxesToList(var1, var2, var3, var4, var5, var6, var7);
++        }
++    }
+ }

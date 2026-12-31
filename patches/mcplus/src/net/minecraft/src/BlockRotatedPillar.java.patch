@@ -1,0 +1,11 @@
+--- a/src/net/minecraft/src/BlockRotatedPillar.java
++++ b/src/net/minecraft/src/BlockRotatedPillar.java
+@@ -16,7 +16,7 @@
+     public int onBlockPlaced(World var1, int var2, int var3, int var4, int var5, float var6, float var7, float var8, int var9) {
+         int var10 = var9 & 3;
+         byte var11 = 0;
+-        switch (var5) {
++        switch (McplusBeta.building() ? 1 : var5) { // mcplus: Beta Building
+             case 0:
+             case 1:
+                 var11 = 0;

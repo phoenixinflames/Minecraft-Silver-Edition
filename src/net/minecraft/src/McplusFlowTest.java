@@ -92,6 +92,15 @@ final class McplusFlowTest {
         line(who + " light: " + dark + " too dark, " + bright + " too bright of " + cells + (dark + bright < 40 ? " PASS" : " FAIL") + ex);
     }
 
+    private static void hop(MinecraftServer s, final double to) {
+        final WorldServer w = s.worldServers[0];
+        w.mcplusTasks.add(() -> {
+            EntityPlayerMP p = (EntityPlayerMP) w.playerEntities.get(0);
+            p.playerNetServerHandler.setPlayerLocation(to, 110.0, z, 0.0F, 15.0F);
+            w.getPlayerManager().updateMountedMovingPlayer(p);
+        });
+    }
+
     static boolean tick(Minecraft mc) {
         long now = System.currentTimeMillis();
         MinecraftServer s = MinecraftServer.getServer();
@@ -145,9 +154,23 @@ final class McplusFlowTest {
                 mc.thePlayer.sendChatMessage("/gamemode 1");
                 aheadMin = 99;
                 at = now;
-                step = 5;
+                step = 6;
+                hop(s, x + 2000.0);
             }
             return false;
+        }
+        if (step == 6 && now - at > 150L) { // back while the land left behind is still being put away
+            hop(s, x);
+            at = now;
+            step = 7;
+        }
+        if (step == 7 && now - at > 3000L) {
+            int[] n = seen(mc);
+            if (n[0] == n[1] || now - at > 25000L) {
+                line("left and came straight back: " + (n[0] == n[1] ? "full view PASS" : n[1] - n[0] + " chunks missing FAIL") + " after " + (now - at) / 1000L + " s");
+                at = now;
+                step = 5;
+            }
         }
         if (step == 5 && now - at > 1500L) { // saving that picture takes 200 ms: not in the numbers
             McplusBenchmark.command(mc, "/benchmark");

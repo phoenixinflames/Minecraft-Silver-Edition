@@ -215,6 +215,7 @@ def game_jar():
 # Netty + QUIC for online hosting (e4mc), from Maven Central (QUIC's native part per system)
 M = "https://repo1.maven.org/maven2/"
 NETTY = [
+    ("net.java.dev.jna:jna:5.14.0", None),  # (Windows calls: files dropped on the window)
     ("io.netty:netty-buffer:4.1.122.Final", None),
     ("io.netty:netty-codec:4.1.122.Final", None),
     ("io.netty:netty-common:4.1.122.Final", None),

@@ -40,6 +40,7 @@
 !/src/net/minecraft/src/GuiMcplusPadMapping.java
 !/src/net/minecraft/src/GuiMcplusPlayerActions.java
 !/src/net/minecraft/src/GuiMcplusPlayers.java
+!/src/net/minecraft/src/GuiMcplusPresetName.java
 !/src/net/minecraft/src/GuiMcplusResourcePacks.java
 !/src/net/minecraft/src/GuiMcplusShotRename.java
 !/src/net/minecraft/src/GuiMcplusShotView.java
@@ -54,6 +55,8 @@
 !/src/net/minecraft/src/GuiMcplusUpdate.java
 !/src/net/minecraft/src/McplusAutoTest.java
 !/src/net/minecraft/src/McplusBenchmark.java
+!/src/net/minecraft/src/McplusBeta.java
+!/src/net/minecraft/src/McplusBetaChest.java
 !/src/net/minecraft/src/McplusBetaChunkManager.java
 !/src/net/minecraft/src/McplusBetaChunkProvider.java
 !/src/net/minecraft/src/McplusBetaColour.java
@@ -62,9 +65,12 @@
 !/src/net/minecraft/src/McplusBiomeBlend.java
 !/src/net/minecraft/src/McplusBlend.java
 !/src/net/minecraft/src/McplusBlendTest.java
+!/src/net/minecraft/src/McplusBlockNames.java
+!/src/net/minecraft/src/McplusBounce.java
 !/src/net/minecraft/src/McplusBubbles.java
 !/src/net/minecraft/src/McplusCartSpeed.java
 !/src/net/minecraft/src/McplusCartView.java
+!/src/net/minecraft/src/McplusCastLight.java
 !/src/net/minecraft/src/McplusCheats.java
 !/src/net/minecraft/src/McplusChunkBuilder.java
 !/src/net/minecraft/src/McplusChunkFade.java
@@ -77,12 +83,15 @@
 !/src/net/minecraft/src/McplusConsoleUi.java
 !/src/net/minecraft/src/McplusController.java
 !/src/net/minecraft/src/McplusCrashSafety.java
+!/src/net/minecraft/src/McplusCtm.java
 !/src/net/minecraft/src/McplusCuller.java
 !/src/net/minecraft/src/McplusDiverse.java
 !/src/net/minecraft/src/McplusDlc.java
 !/src/net/minecraft/src/McplusDropPredict.java
 !/src/net/minecraft/src/McplusDropTest.java
+!/src/net/minecraft/src/McplusDust.java
 !/src/net/minecraft/src/McplusDynamicLight.java
+!/src/net/minecraft/src/McplusEdit.java
 !/src/net/minecraft/src/McplusFlowTest.java
 !/src/net/minecraft/src/McplusFrameLimit.java
 !/src/net/minecraft/src/McplusGamma.java
@@ -90,6 +99,7 @@
 !/src/net/minecraft/src/McplusGenTest.java
 !/src/net/minecraft/src/McplusGui.java
 !/src/net/minecraft/src/McplusGuiSS.java
+!/src/net/minecraft/src/McplusHeldTorch.java
 !/src/net/minecraft/src/McplusHitch.java
 !/src/net/minecraft/src/McplusHorseTexture.java
 !/src/net/minecraft/src/McplusInvTools.java
@@ -110,6 +120,7 @@
 !/src/net/minecraft/src/McplusModelHorse.java
 !/src/net/minecraft/src/McplusModernOldProvider.java
 !/src/net/minecraft/src/McplusModernPack.java
+!/src/net/minecraft/src/McplusModes.java
 !/src/net/minecraft/src/McplusMouse.java
 !/src/net/minecraft/src/McplusMsaa.java
 !/src/net/minecraft/src/McplusMushroomIsles.java
@@ -135,8 +146,13 @@
 !/src/net/minecraft/src/McplusRide.java
 !/src/net/minecraft/src/McplusRidesTest.java
 !/src/net/minecraft/src/McplusRoles.java
+!/src/net/minecraft/src/McplusRulePresets.java
 !/src/net/minecraft/src/McplusScreenshotClip.java
 !/src/net/minecraft/src/McplusSectionOrder.java
+!/src/net/minecraft/src/McplusShaderFx.java
+!/src/net/minecraft/src/McplusShaderPack.java
+!/src/net/minecraft/src/McplusShaderTest.java
+!/src/net/minecraft/src/McplusShaderWorld.java
 !/src/net/minecraft/src/McplusShaders.java
 !/src/net/minecraft/src/McplusShots.java
 !/src/net/minecraft/src/McplusSkinModels.java
@@ -144,7 +160,9 @@
 !/src/net/minecraft/src/McplusSkinTest.java
 !/src/net/minecraft/src/McplusSkins.java
 !/src/net/minecraft/src/McplusSkyFog.java
+!/src/net/minecraft/src/McplusSkyblock.java
 !/src/net/minecraft/src/McplusSortTest.java
+!/src/net/minecraft/src/McplusSoundLibrary.java
 !/src/net/minecraft/src/McplusSoundThread.java
 !/src/net/minecraft/src/McplusSounds.java
 !/src/net/minecraft/src/McplusSpectator.java
@@ -153,6 +171,7 @@
 !/src/net/minecraft/src/McplusStepSlider.java
 !/src/net/minecraft/src/McplusSyncTest.java
 !/src/net/minecraft/src/McplusSyncUi.java
+!/src/net/minecraft/src/McplusTab.java
 !/src/net/minecraft/src/McplusTestBot.java
 !/src/net/minecraft/src/McplusTickSync.java
 !/src/net/minecraft/src/McplusTint.java
@@ -160,7 +179,9 @@
 !/src/net/minecraft/src/McplusTrees.java
 !/src/net/minecraft/src/McplusUiSound.java
 !/src/net/minecraft/src/McplusUpdater.java
+!/src/net/minecraft/src/McplusUpscale.java
 !/src/net/minecraft/src/McplusVisGraph.java
+!/src/net/minecraft/src/McplusWindowDrop.java
 !/src/net/minecraft/src/McplusWorldImport.java
 !/src/net/minecraft/src/McplusWorldStats.java
 !/src/net/minecraft/src/McplusWorldSync.java

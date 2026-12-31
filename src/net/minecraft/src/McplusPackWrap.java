@@ -151,6 +151,22 @@ public class McplusPackWrap implements ResourcePack, Closeable {
         mapOld = o;
     }
 
+    /** 1.13+ names of block pictures, each with 1.6.4's names for it. */
+    static Map<String, List<String>> newerBlockNames() {
+        loadMaps();
+        Map<String, List<String>> out = new HashMap<String, List<String>>();
+        for (Map.Entry<String, List<String>> e : mapNew.entrySet()) {
+            if (e.getKey().startsWith("textures/blocks/") && e.getKey().endsWith(".png")) {
+                for (String v : e.getValue()) {
+                    if (v.endsWith(".png")) {
+                        add(out, v.substring(v.lastIndexOf('/') + 1, v.length() - 4), e.getKey().substring(16, e.getKey().length() - 4));
+                    }
+                }
+            }
+        }
+        return out;
+    }
+
     private static void add(Map<String, List<String>> m, String k, String v) {
         List<String> l = m.get(k);
         if (l == null) {
@@ -287,6 +303,19 @@ public class McplusPackWrap implements ResourcePack, Closeable {
             int[] vanilla = vanillaSize(path);
             if (mine != null && vanilla != null && vanilla[0] == vanilla[1] * 2 && mine[0] == mine[1]) {
                 return new Src(name, 3, 0);
+            }
+            if (mine != null && vanilla != null && vanilla[0] == vanilla[1] && mine[0] == mine[1] * 2) { // zombies were 64x32 once: room below
+                try {
+                    BufferedImage was = ImageIO.read(this.raw.getInputStreamByName(name)), im = new BufferedImage(mine[0], mine[0], BufferedImage.TYPE_INT_ARGB);
+                    im.setRGB(0, 0, mine[0], mine[1], was.getRGB(0, 0, mine[0], mine[1], null, 0, mine[0]), 0, mine[0]);
+                    ByteArrayOutputStream b = new ByteArrayOutputStream();
+                    ImageIO.write(im, "png", b);
+                    Src s = new Src(null, 7, 0);
+                    s.made = b.toByteArray();
+                    return s;
+                } catch (IOException e) {
+                    return null;
+                }
             }
         }
         return new Src(name, 0, 0);
@@ -658,6 +687,14 @@ public class McplusPackWrap implements ResourcePack, Closeable {
                     // before 1.3 chests were blocks: slots 25 and 41 hold chest pieces, not the emerald block and beacon
                     f[25] = true;
                     f[41] = true;
+                }
+                if (blocks) {
+                    BufferedImage bush = tile(sheet, 55);
+                    if (bush.getRGB(0, 0) >>> 24 != 0) { // Alpha: sides of iron, gold and diamond blocks where stone bricks, grass and bushes went
+                        for (int k : new int[] {38, 39, 40, 54, 55, 56}) {
+                            f[k] = true;
+                        }
+                    }
                 }
             } catch (Exception e) {
                 // unreadable sheet: nothing counts as filler

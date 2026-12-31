@@ -1,0 +1,17 @@
+--- a/src/net/minecraft/src/BlockBed.java
++++ b/src/net/minecraft/src/BlockBed.java
+@@ -50,6 +50,14 @@
+                 }
+ 
+                 setBedOccupied(var1, var2, var3, var4, false);
++            }
++
++            if (McplusCheats.on(McplusModes.NO_SLEEP)) { // mcplus
++                if (var5.getDistanceSq(var2 + 0.5, var3 + 0.5, var4 + 0.5) < 64.0) {
++                    var5.setSpawnChunk(new ChunkCoordinates(var2, var3, var4), false);
++                    var5.addChatMessage("Sleeping is turned off in this world. You will respawn at this bed.");
++                }
++                return true;
+             }
+ 
+             EnumStatus var23 = var5.sleepInBedAt(var2, var3, var4);

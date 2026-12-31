@@ -5,7 +5,7 @@ import org.lwjgl.opengl.GL11;
 /** mcplus: drawing pieces shared by the console-style screens (crafting, creative). */
 final class McplusConsoleUi {
     /** Missing ingredient (and a result you can't make yet): red like the console editions. */
-    static final int MISSING = 0xFFD86868;
+    static final int MISSING = 0xFFD13A3A;
     static final int SLOT = 0xFF8B8B8B;
     static final int TEXT = 0x404040;
 
@@ -103,6 +103,14 @@ final class McplusConsoleUi {
 
     /** A picture fitted into a size x size square; `smoothUp` also smooths it when drawn larger than the file. */
     static void picture(Minecraft mc, ResourceLocation r, int x, int y, int size, boolean smoothUp) {
+        picture(mc, r, x, y, size, size, smoothUp);
+    }
+
+    static void picture(Minecraft mc, ResourceLocation r, int x, int y, int w, int h) {
+        picture(mc, r, x, y, w, h, false);
+    }
+
+    private static void picture(Minecraft mc, ResourceLocation r, int x, int y, int w, int h, boolean smoothUp) {
         mc.getTextureManager().bindTexture(r);
         GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_LINEAR); // smooth when drawn smaller than the file
         if (smoothUp) {
@@ -113,9 +121,9 @@ final class McplusConsoleUi {
         GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
         Tessellator t = Tessellator.instance;
         t.startDrawingQuads();
-        t.addVertexWithUV(x, y + size, 0.0, 0.0, 1.0);
-        t.addVertexWithUV(x + size, y + size, 0.0, 1.0, 1.0);
-        t.addVertexWithUV(x + size, y, 0.0, 1.0, 0.0);
+        t.addVertexWithUV(x, y + h, 0.0, 0.0, 1.0);
+        t.addVertexWithUV(x + w, y + h, 0.0, 1.0, 1.0);
+        t.addVertexWithUV(x + w, y, 0.0, 1.0, 0.0);
         t.addVertexWithUV(x, y, 0.0, 0.0, 0.0);
         t.draw();
     }
@@ -202,7 +210,7 @@ final class McplusConsoleUi {
 
     /** A category icon fitted into a size x size square centred on (cx, cy). Building blocks show a wooden block. */
     static void icon(Minecraft mc, ResourceLocation r, int cx, int cy, int size) {
-        if (r.getResourcePath().endsWith("structures.png")) {
+        if (r.getResourcePath().endsWith("crafting/structures.png")) {
             picture(mc, WOOD_BLOCK, cx - size / 2, cy - size / 2, size);
             return;
         }
@@ -243,19 +251,31 @@ final class McplusConsoleUi {
      */
     static void tabs(Minecraft mc, ResourceLocation[] icons, int chosen, int x, int y, int w, int h) {
         int n = icons.length;
+        tabs(n, TAB_H, chosen, x, y, w, h);
+        // every icon the same size, centred in the part of its tab that shows
+        for (int c = 0; c < n; c++) {
+            int tx = tabLeft(x, w, n, c);
+            int tw = tabLeft(x, w, n, c + 1) - tx;
+            int size = Math.min(TAB_H - 10, tw - 10);
+            icon(mc, icons[c], tx + tw / 2, c == chosen ? y + TAB_H / 2 + 1 : y + TAB_H / 2 + 2, size);
+        }
+    }
+
+    /** The same without pictures, the tabs this high. */
+    static void tabs(int n, int tabH, int chosen, int x, int y, int w, int h) {
         for (int c = 0; c < n; c++) {
             if (c != chosen) {
                 int tx = tabLeft(x, w, n, c);
-                shape(tx, y + 2, tabLeft(x, w, n, c + 1) - tx, TAB_H - 2, false, 0xFFD0D0D0, 0xFFA1A1A1, 0xFF5A5A5A);
+                shape(tx, y + 2, tabLeft(x, w, n, c + 1) - tx, tabH - 2, false, 0xFFD0D0D0, 0xFFA1A1A1, 0xFF5A5A5A);
             }
         }
-        panel(x, y + TAB_H, w, h - TAB_H);
+        panel(x, y + tabH, w, h - tabH);
         int sx = tabLeft(x, w, n, chosen);
         int sr = tabLeft(x, w, n, chosen + 1);
-        shape(sx, y, sr - sx, TAB_H, false, WHITE, FILL, SHADE);
+        shape(sx, y, sr - sx, tabH, false, WHITE, FILL, SHADE);
         // where the tab meets the panel: no edge, its bevels run on into the panel's
         for (int j = 0; j < 3; j++) {
-            int ry = y + TAB_H + j;
+            int ry = y + tabH + j;
             Gui.drawRect(sx + 1, ry, sr - 1, ry + 1, FILL);
             Gui.drawRect(sx + 1, ry, sx + 3, ry + 1, WHITE);
             Gui.drawRect(sx, ry, sx + 1, ry + 1, sx == x || j == 0 ? BLACK : WHITE);
@@ -263,13 +283,6 @@ final class McplusConsoleUi {
                 Gui.drawRect(sr - 3, ry, sr - 1, ry + 1, SHADE);
             }
             Gui.drawRect(sr - 1, ry, sr, ry + 1, sr == x + w || j == 0 ? BLACK : WHITE);
-        }
-        // every icon the same size, centred in the part of its tab that shows
-        for (int c = 0; c < n; c++) {
-            int tx = tabLeft(x, w, n, c);
-            int tw = tabLeft(x, w, n, c + 1) - tx;
-            int size = Math.min(TAB_H - 10, tw - 10);
-            icon(mc, icons[c], tx + tw / 2, c == chosen ? y + TAB_H / 2 + 1 : y + TAB_H / 2 + 2, size);
         }
     }
 }

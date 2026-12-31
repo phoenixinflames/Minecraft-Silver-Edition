@@ -133,10 +133,11 @@ public final class GuiMcplusCommands {
         List<Cmd> c = new ArrayList<Cmd>();
         c.add(new Cmd("time", "Change the time of day.")
             .run("Day", "/time set 1000").run("Noon", "/time set 6000").run("Sunset", "/time set 12000")
-            .run("Night", "/time set 13000").run("Midnight", "/time set 18000")
-            .fill("Set to...", "/time set ", "A number: 0 is sunrise, 24000 a whole day.").fill("Add...", "/time add ", "Moves time forward.")
+            .run("Sunrise", "/time set sunrise").run("Night", "/time set 13000").run("Midnight", "/time set 18000")
+            .fill("Set to...", "/time set ", "A number: 0 is sunrise, 24000 a whole day.").fill("Add...", "/time add ", "Moves time forward, or back with a minus: -1000.").run("Pause / Go On", "/time pause")
             .run("What Day Is It?", "/time query day").run("What Time Is It?", "/time query daytime"));
-        c.add(new Cmd("weather", "Change the weather.").run("Clear", "/weather clear").run("Rain", "/weather rain").run("Thunder", "/weather thunder"));
+        c.add(new Cmd("weather", "Change the weather.").run("Clear", "/weather clear").run("Rain", "/weather rain").run("Thunder", "/weather thunder")
+            .run("Hold / Let Change", "/weather pause", "Keeps the weather as it is until you let it change again."));
         c.add(new Cmd("toggledownfall", "Starts or stops rain.").run("Toggle Rain", "/toggledownfall"));
         c.add(new Cmd("gamemode", "Change your game mode.")
             .run("Survival", "/gamemode 0").run("Adventure", "/gamemode 2").run("Spectator", "/gamemode 3").run("Creative", "/gamemode 1")
@@ -147,15 +148,18 @@ public final class GuiMcplusCommands {
             .run("Peaceful", "/difficulty 0").run("Easy", "/difficulty 1").run("Normal", "/difficulty 2").run("Hard", "/difficulty 3"));
         Cmd rules = new Cmd("gamerule", "Change how the world works.");
         String[][] gr = {
-            {"doDaylightCycle", "The sun and moon move."}, {"doMobSpawning", "Mobs spawn."}, {"keepInventory", "Keep your items when you die."},
+            {"doDaylightCycle", "The sun and moon move."}, {"doWeatherCycle", "The weather changes."}, {"doMobSpawning", "Mobs spawn."}, {"keepInventory", "Keep your items and experience when you die."}, {McplusModes.KEEP_ITEMS, "Keep only your items when you die."}, {McplusModes.KEEP_XP, "Keep only your experience when you die."},
             {"mobGriefing", "Creepers, Endermen and others change blocks."}, {"doFireTick", "Fire spreads and burns out."},
             {"naturalRegeneration", "Health comes back over time."}, {"doMobLoot", "Mobs drop items."}, {"doTileDrops", "Broken blocks drop items."},
             {"commandBlockOutput", "Command blocks report in chat."},
-            // mcplus rules (McplusCheats), described as on Create World's Game Rules screen
-            {McplusCheats.BETA_FOOD, GuiMcplusGameRules.help(McplusCheats.BETA_FOOD)}, {McplusCheats.NO_SPRINTING, GuiMcplusGameRules.help(McplusCheats.NO_SPRINTING)},
-            {McplusCheats.NO_XP, GuiMcplusGameRules.help(McplusCheats.NO_XP)}, {McplusCheats.NO_BLOCKING, GuiMcplusGameRules.help(McplusCheats.NO_BLOCKING)},
-            {McplusCheats.NO_VILLAGES, GuiMcplusGameRules.help(McplusCheats.NO_VILLAGES)}};
-        for (String[] r : gr) {
+        };
+        List<String[]> every = new ArrayList<String[]>(java.util.Arrays.asList(gr));
+        for (String[] r : GuiMcplusGameRules.RULES) { // the mcplus rules, described as on Create World's Game Rules screen
+            if (every.stream().noneMatch(e -> e[0].equals(r[0]))) {
+                every.add(new String[] {r[0], r[2]});
+            }
+        }
+        for (String[] r : every) {
             List<McplusOption> sub = new ArrayList<McplusOption>();
             sub.add(entry("On", "/gamerule " + r[0] + " true", true, r[1]));
             sub.add(entry("Off", "/gamerule " + r[0] + " false", true, r[1]));
@@ -194,6 +198,14 @@ public final class GuiMcplusCommands {
             .fill("Other...", "/item replace "));
         c.add(new Cmd("experience", "Levels and points.").run("My Levels", "/experience query {me} levels")
             .fill("Add...", "/experience add {me} ", "A number, then levels or points.").fill("Set...", "/experience set {me} "));
+        c.add(new Cmd("warp", "Go to the Nether or back, without a portal.").run("Warp", "/warp"));
+        c.add(new Cmd("pos1", "Mark an area by two corners. Edit Tool makes the item you hold do it in Creative: left and right click.").run("Edit Tool", "/tool").run("First Corner Here", "/pos1")
+            .run("Second Corner Here", "/pos2").run("Unmark", "/deselect"));
+        c.add(new Cmd("set", "Fill the marked area with a block, or swap one for another.").fill("Fill With...", "/set ", "A block's name or number (Tab lists them).").run("Empty It", "/set air"));
+        c.add(new Cmd("replace", "Swap one block for another in the marked area.").fill("Replace...", "/replace ", "The block to look for (or #solid, #liquid, #all), then the new one."));
+        c.add(new Cmd("walls", "Build the four walls of the marked area.").fill("Walls Of...", "/walls ", "A block's name or number (Tab lists them)."));
+        c.add(new Cmd("copy", "Copy or cut out the marked area, chests and all, and put it down where you stand.").run("Copy", "/copy").run("Cut", "/cut").run("Paste", "/paste"));
+        c.add(new Cmd("undo", "Take back the last fill, replace, walls, cut or paste (ten of them).").run("Undo", "/undo"));
         c.add(new Cmd("soundboard", "Play a sound for everyone.").run("Level Up", "/soundboard random.levelup")
             .run("Explosion", "/soundboard random.explode").run("Ghast", "/soundboard mob.ghast.scream").run("Villager No", "/soundboard mob.villager.no")
             .run("Creeper", "/soundboard mob.creeper.say").run("Wolf Howl", "/soundboard mob.wolf.howl").run("Thunder", "/soundboard ambient.weather.thunder")

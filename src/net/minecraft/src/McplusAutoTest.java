@@ -54,7 +54,7 @@ public final class McplusAutoTest {
     private static final boolean PROJ = flag("mcplus.autotest.proj");
     private static final boolean WATER = flag("mcplus.autotest.water");
     private static final boolean BOXLIGHT = flag("mcplus.autotest.boxlight");
-    private static final boolean NOTES = flag("mcplus.autotest.notes");
+    private static final boolean NOTES = flag("mcplus.autotest.notes"), WINDROP = flag("mcplus.autotest.windrop");
     private static final boolean ISO = flag("mcplus.autotest.iso");
     private static int isoMeshes, isoServer;
     private static String isoLog = "";
@@ -74,10 +74,13 @@ public final class McplusAutoTest {
     private static int isoChunks;
     private static final boolean STATS = flag("mcplus.autotest.stats");
     private static final boolean DLC = flag("mcplus.autotest.dlc");
+    /** Quick Settings: Beta with Golden Days not there yet (set it aside first): asked for, downloaded, on, off again. */
+    private static final boolean GOLD = flag("mcplus.autotest.gold");
     private static final boolean GALLERY = flag("mcplus.autotest.gallery");
     private static final boolean SKINS = flag("mcplus.autotest.skins");
     private static final boolean SPECTATOR = flag("mcplus.autotest.spectator");
     private static final boolean ORES = flag("mcplus.autotest.ores");
+    private static final boolean SHADERS = flag("mcplus.autotest.shaders"), SHADERFPS = flag("mcplus.autotest.shaderfps");
     private static final boolean PLACE = flag("mcplus.autotest.place");
     private static final boolean DROP = flag("mcplus.autotest.drop");
     private static boolean isoWent;
@@ -154,6 +157,8 @@ public final class McplusAutoTest {
     private static final boolean MOBS = flag("mcplus.autotest.mobs");
     private static final boolean SPLASH = flag("mcplus.autotest.splash");
     private static final boolean PADUI = flag("mcplus.autotest.padui");
+    /** The Side Panel with a pad and the mouse, and Game Rules' tabs. */
+    private static final boolean PANEL = flag("mcplus.autotest.panel");
     private static final boolean RAIN = flag("mcplus.autotest.rain");
     private static int[] padUiG;
     private static final List<String> padUiBad = new ArrayList<String>();
@@ -269,6 +274,7 @@ public final class McplusAutoTest {
 
     /** Every frame (main thread): records the camera around the player's death for the .death test. */
     static void frame(Minecraft mc, float partial) {
+        McplusShaderTest.frame();
         for (int[] sp : landSpots) {
             if (mc.theWorld == null || sp[6] > 20) {
                 continue;
@@ -574,7 +580,7 @@ public final class McplusAutoTest {
         return out;
     }
 
-    private static final int CMD_STEPS = 24;
+    private static final int CMD_STEPS = 60;
 
     /** What the chat shows, newest last (the commands' answers). */
     private static List<String> chatText(Minecraft mc) {
@@ -683,17 +689,38 @@ public final class McplusAutoTest {
             check("locatebiome plains", run(p, "/locatebiome plains"), true);
             check("time query", run(p, "/time query day"), true);
             check("soundboard", run(p, "/soundboard random.orb 0.1"), true);
+            if (McplusSkyblock.is(w)) {
+                TileEntity a = w.getBlockTileEntity(0, 65, 4), b = w.getChunkFromChunkCoords(3, 0) == null ? null : w.getBlockTileEntity(61, 65, 0);
+                check("skyblock island, tree and chests", "ran", w.getBlockId(0, 64, 0) == Block.grass.blockID && w.getBlockId(4, 65, 0) == Block.wood.blockID && w.getBlockId(20, 64, 0) == 0
+                    && a instanceof IInventory && ((IInventory) a).getStackInSlot(1) != null && b instanceof IInventory && ((IInventory) b).getStackInSlot(0) != null);
+                check("skyblock start", "ran", w.getSpawnPoint().posX == 0 && w.getSpawnPoint().posY == 65 && w.getSpawnPoint().posZ == 0);
+            }
+            for (String rule : McplusModes.RULES) {
+                run(p, "/gamerule " + rule + " true");
+            }
         } else if (step == 9) {
+            ItemStack stone = new ItemStack(Block.cobblestone), one = McplusModes.drop(w, stone), two = McplusModes.drop(w, new ItemStack(Block.dirt));
+            check("random drops", "ran", one.isItemEqual(McplusModes.drop(w, stone)) && !(one.isItemEqual(stone) && two.itemID == Block.dirt.blockID));
+            check("eternal night", "ran", w.getWorldTime() % 24000L == 18000L && !w.isDaytime());
+            check("one heart", "ran", p.getMaxHealth() == 2.0F && p.getHealth() <= 2.0F);
+            check("monster hordes", "ran", McplusModes.crowd(EnumCreatureType.monster) == 3 && McplusModes.crowd(EnumCreatureType.creature) == 1);
+            for (String rule : McplusModes.RULES) {
+                run(p, "/gamerule " + rule + " false");
+            }
             String r = run(p, "/item replace entity @s hotbar.0 with diamond 5");
             ItemStack s = p.inventory.mainInventory[0];
             check("item into my hotbar", r, s != null && s.itemID == Item.diamond.itemID && s.stackSize == 5);
         } else if (step == 10) {
+            run(p, "/difficulty 1"); // (none stay on Peaceful)
             run(p, "/summon Zombie ~3 ~ ~");
         } else if (step == 11) {
             String r = run(p, "/item replace entity @e[type=Zombie] armor.head with " + Item.helmetIron.itemID);
             EntityLivingBase z = first(w, EntityZombie.class);
             check("item onto a zombie", r, z != null && z.getCurrentItemOrArmor(4) != null);
+            run(p, "/difficulty 0");
         } else if (step == 12) {
+            check("one heart off again", "ran", p.getMaxHealth() == 20.0F);
+            run(p, "/heal @s");
             run(p, "/experience set @s 0 levels");
             run(p, "/experience set @s 0 points");
         } else if (step == 13) {
@@ -722,11 +749,440 @@ public final class McplusAutoTest {
                 dead &= !(o instanceof EntityLiving) || ((EntityLiving) o).getHealth() <= 0.0F;
             }
             check("kill all but players", r, dead);
-        } else if (step == 20) {
+        } else if (step == 19 || step == 20) {
+            String r = run(p, "/warp");
+            int x = MathHelper.floor_double(p.posX), y = MathHelper.floor_double(p.boundingBox.minY), z = MathHelper.floor_double(p.posZ);
+            line("cmds:   warped to " + p.dimension + " at " + p.posX + " " + p.boundingBox.minY + " " + p.posZ + ", below " + p.worldObj.getBlockId(x, y - 1, z) + ", in " + p.worldObj.getBlockId(x, y, z) + ", over " + p.worldObj.getBlockId(x, y + 1, z));
+            check(step == 19 ? "warp to the Nether" : "warp back", r, p.dimension == (step == 19 ? -1 : 0) && p.worldObj.provider.dimensionId == p.dimension && p.worldObj.getBlockMaterial(x, y - 1, z).isSolid()
+                && !p.worldObj.getBlockMaterial(x, y + 1, z).blocksMovement() && !p.worldObj.getBlockMaterial(x, y + 1, z).isLiquid() && !p.worldObj.getBlockMaterial(x, y, z).isLiquid() && p.worldObj.getBlockId(x, y, z) != Block.portal.blockID);
+        } else if (step == 21) {
             check("wrong names are refused", run(p, "/summon Nothing").equals("REFUSED") ? "ran" : "accepted", true);
             line("cmds: at " + at);
+            editX = MathHelper.floor_double(p.posX) - 20;
+            editZ = MathHelper.floor_double(p.posZ) - 20;
+            w.setBlock(editX + 3, 101, editZ + 3, Block.chest.blockID, 2, 3);
+            ((IInventory) w.getBlockTileEntity(editX + 3, 101, editZ + 3)).setInventorySlotContents(5, new ItemStack(Item.diamond, 7));
+            w.setBlock(editX + 8, 100, editZ + 8, Block.stone.blockID);
+            run(p, "/kill @e[type=Item]");
+            check("mark an area", run(p, "/pos1 " + editX + " 100 " + editZ), run(p, "/pos2 " + (editX + 39) + " 139 " + (editZ + 39)).equals("ran"));
+            check("set", run(p, "/set glowstone"), true);
+            check("busy refuses", run(p, "/undo").equals("REFUSED") ? "ran" : "accepted", true);
+            editAt = System.nanoTime();
+        } else if (step >= 22 && step < 60 && editStep < 8) {
+            if (!run(p, "/copy").equals("ran")) { // (still at it)
+                return;
+            }
+            editStep++;
+            line("cmds: change " + editStep + " took up to " + (System.nanoTime() - editAt) / 1000000L + " ms");
+            editAt = System.nanoTime();
+            TileEntity t = w.getBlockTileEntity(editX + 3, 101, editZ + 3);
+            ItemStack in = t instanceof IInventory ? ((IInventory) t).getStackInSlot(5) : null;
+            boolean chest = w.getBlockId(editX + 3, 101, editZ + 3) == Block.chest.blockID && in != null && in.stackSize == 7;
+            line("cmds:   low " + w.getBlockId(editX, 100, editZ) + " high " + w.getBlockId(editX + 39, 139, editZ + 39) + " mid " + w.getBlockId(editX + 20, 120, editZ + 20) + " light beside " + w.getSavedLightValue(EnumSkyBlock.Block, editX + 40, 120, editZ + 20)
+                + " mid " + w.getSavedLightValue(EnumSkyBlock.Block, editX + 20, 120, editZ + 20) + " sky " + w.getSavedLightValue(EnumSkyBlock.Sky, editX + 20, 120, editZ + 20) + " items " + count(w, EntityItem.class) + " chest " + chest + " " + w.getBlockId(editX + 3, 101, editZ + 3) + " " + t + " " + in + " cloth " + w.getBlockId(editX + 8, 100, editZ + 8));
+            int loose = 0; // (up here only: on the ground below, grass and flowers drop things by themselves)
+            for (Object o : w.loadedEntityList) {
+                loose += o instanceof EntityItem && ((EntityItem) o).posY > 95.0 ? 1 : 0;
+            }
+            if (editStep == 1) {
+                check("all of it is set, nothing fell out", "ran", w.getBlockId(editX, 100, editZ) == Block.glowStone.blockID && w.getBlockId(editX + 39, 139, editZ + 39) == Block.glowStone.blockID && t == null
+                    && w.getSavedLightValue(EnumSkyBlock.Block, editX + 40, 120, editZ + 20) == 14 && loose == 0);
+                check("undo", run(p, "/undo"), true);
+            } else if (editStep == 2) {
+                check("undo keeps the chest", "ran", chest && w.isAirBlock(editX + 20, 120, editZ + 20) && w.getSavedLightValue(EnumSkyBlock.Block, editX + 20, 120, editZ + 20) == 0
+                    && w.getSavedLightValue(EnumSkyBlock.Sky, editX + 20, 120, editZ + 20) == 15);
+                check("set old new", run(p, "/set stone 35:14"), true);
+            } else if (editStep == 3) {
+                check("replaced only stone", "ran", w.getBlockId(editX + 8, 100, editZ + 8) == Block.cloth.blockID && w.getBlockMetadata(editX + 8, 100, editZ + 8) == 14 && chest);
+                p.setPositionAndUpdate(p.posX, p.posY + 45.0, p.posZ);
+                check("paste", run(p, "/paste"), true);
+            } else if (editStep == 4) {
+                TileEntity up = w.getBlockTileEntity(editX + 3, 146, editZ + 3);
+                check("paste has the chest's things too", "ran", chest && up instanceof IInventory && ((IInventory) up).getStackInSlot(5) != null && w.getBlockId(editX + 8, 145, editZ + 8) == Block.cloth.blockID);
+                w.setBlock(editX + 5, 100, editZ + 5, Block.waterStill.blockID, 0, 2);
+                check("walls", run(p, "/walls stonebrick"), true);
+            } else if (editStep == 5) {
+                check("walls stand, the middle is free", "ran", chest && w.getBlockId(editX, 120, editZ + 9) == Block.stoneBrick.blockID && w.isAirBlock(editX + 9, 120, editZ + 9)
+                    && w.getSavedLightValue(EnumSkyBlock.Sky, editX + 9, 101, editZ + 9) == 15);
+                EnumGameType was = p.theItemInWorldManager.getGameType();
+                p.setGameType(EnumGameType.CREATIVE);
+                p.inventory.mainInventory[p.inventory.currentItem] = new ItemStack(Item.stick);
+                check("edit tool", run(p, "/tool"), McplusEdit.marks(p) && !McplusEdit.tool(new ItemStack(Item.axeWood)));
+                p.theItemInWorldManager.onBlockClicked(editX, 120, editZ + 9, 1);
+                check("a click with it marks and breaks nothing", "ran", w.getBlockId(editX, 120, editZ + 9) == Block.stoneBrick.blockID);
+                p.setGameType(was);
+                check("a second /tool ends it", run(p, "/tool"), !McplusEdit.tool(p.getHeldItem()) && p.getHeldItem().stackTagCompound == null);
+                p.inventory.mainInventory[p.inventory.currentItem] = new ItemStack(Block.stone);
+                check("a block is no tool", run(p, "/tool").equals("REFUSED") && run(p, "/set #solid").equals("REFUSED") ? "ran" : "accepted", true);
+                run(p, "/pos1 " + editX + " 100 " + editZ);
+                check("set #solid", run(p, "/set #solid glass"), true);
+                check("weather held", run(p, "/weather pause"), !w.getGameRules().getGameRuleBooleanValue("doWeatherCycle"));
+                check("weather goes on", run(p, "/weather resume"), w.getGameRules().getGameRuleBooleanValue("doWeatherCycle"));
+            } else if (editStep == 6) {
+                check("#solid takes the walls, not the water or the air", "ran", w.getBlockId(editX, 120, editZ + 9) == Block.glass.blockID && w.getBlockMaterial(editX + 5, 100, editZ + 5) == Material.water && w.isAirBlock(editX + 9, 120, editZ + 9));
+                check("doors of a Beta world", "ran", oldDoors(w));
+                check("chests of a Beta world", "ran", oldChests(w, editX + 40, 200, editZ + 40));
+                w.setBlock(editX + 3, 101, editZ + 3, Block.chest.blockID, 2, 3);
+                ((IInventory) w.getBlockTileEntity(editX + 3, 101, editZ + 3)).setInventorySlotContents(5, new ItemStack(Item.diamond, 7));
+                check("cut", run(p, "/cut"), true);
+            } else if (editStep == 7) {
+                check("cut leaves air", "ran", w.isAirBlock(editX, 120, editZ + 9) && t == null && loose == 0);
+                check("undo the cut", run(p, "/undo"), true);
+            } else if (editStep == 8) {
+                check("undo brings back what was cut", "ran", chest && w.getBlockId(editX, 120, editZ + 9) == Block.glass.blockID);
+                betaRules(w, p);
+            }
         }
     }
+
+    private static java.util.Map<String, String> rulesBeta;
+
+    private static ItemStack craft(WorldServer w, EntityPlayerMP p, ItemStack... in) {
+        InventoryCrafting m = new ContainerWorkbench(p.inventory, w, 0, 0, 0).craftMatrix;
+        for (int i = 0; i < in.length; i++) {
+            m.setInventorySlotContents(i, in[i]);
+        }
+        return CraftingManager.getInstance().findMatchingRecipe(m, w);
+    }
+
+    private static boolean is(ItemStack s, int id, int n) {
+        return s != null && s.itemID == id && s.stackSize == n;
+    }
+
+    /** A door of a Beta world, facing each way and open or shut, keeps its place: the lower half as it is, the hinge where it was. */
+    private static boolean oldDoors(WorldServer w) {
+        NBTTagCompound old = new NBTTagCompound(), now = new NBTTagCompound();
+        byte[] blocks = new byte[32768], data = new byte[16384];
+        for (int m = 0; m < 8; m++) {
+            for (int up = 0; up < 2; up++) {
+                int at = m << 11 | 3 << 7 | 64 + up, v = m | up << 3;
+                blocks[at] = (byte) Block.doorWood.blockID;
+                data[at >> 1] |= (at & 1) == 0 ? v : v << 4;
+            }
+        }
+        old.setByteArray("Blocks", blocks);
+        old.setByteArray("Data", data);
+        old.setByteArray("SkyLight", new byte[16384]);
+        old.setByteArray("BlockLight", new byte[16384]);
+        old.setByteArray("HeightMap", new byte[256]);
+        ChunkLoader.convertToAnvilFormat(ChunkLoader.load(old), now, w.getWorldChunkManager());
+        NBTTagCompound s = (NBTTagCompound) now.getTagList("Sections").tagAt(0);
+        NibbleArray d = new NibbleArray(s.getByteArray("Data"), 4);
+        boolean ok = s.getByte("Y") == 4;
+        for (int m = 0; m < 8; m++) {
+            ok &= d.get(m, 0, 3) == m && d.get(m, 1, 3) == 8;
+        }
+        return ok;
+    }
+
+    /** Chests without a direction, as Beta had them, look away from the wall beside them; both halves of a double one the same way. */
+    private static boolean oldChests(WorldServer w, int x, int y, int z) {
+        int[][] wall = {{0, -1, 3}, {0, 1, 2}, {-1, 0, 5}, {1, 0, 4}};
+        boolean ok = true;
+        for (int i = 0; i < 5; i++) {
+            int[] s = wall[Math.min(i, 3) == i ? i : 1];
+            int wide = i == 4 ? 2 : 1, cx = x + i * 6;
+            for (int k = 0; k < wide; k++) {
+                w.setBlock(cx + k + s[0], y, z + s[1], Block.stone.blockID, 0, 2);
+                w.setBlock(cx + k, y, z, Block.chest.blockID, 0, 2);
+            }
+            for (int k = 0; k < wide; k++) {
+                w.setBlockMetadataWithNotify(cx + k, y, z, 0, 2);
+            }
+            for (int k = 0; k < wide; k++) {
+                w.getBlockTileEntity(cx + k, y, z).updateEntity();
+            }
+            for (int k = 0; k < wide; k++) {
+                ok &= w.getBlockMetadata(cx + k, y, z) == s[2];
+                w.setBlockToAir(cx + k, y, z);
+                w.setBlockToAir(cx + k + s[0], y, z + s[1]);
+            }
+        }
+        return ok;
+    }
+
+    /** Every rule of Game Style: Beta, on and then off again. */
+    private static void betaRules(WorldServer w, EntityPlayerMP p) {
+        ItemStack stone = new ItemStack(Block.stone), paper = new ItemStack(Item.paper), glass = new ItemStack(Block.glass), pl = new ItemStack(Block.planks);
+        for (int on = 1; on >= 0; on--) {
+            boolean beta = on == 1;
+            String how = beta ? "beta " : "beta off: ";
+            for (String r : McplusBeta.RULES) {
+                run(p, "/gamerule " + r + " " + beta);
+            }
+            check(how + "recipes", "ran", is(craft(w, p, stone, null, null, stone), Block.stoneButton.blockID, 1) == beta && (craft(w, p, stone) == null) == beta && is(craft(w, p, paper, null, null, paper, null, null, paper), Item.book.itemID, 1) == beta
+                && (craft(w, p, glass, glass, glass, glass, glass, glass) == null) == beta && is(craft(w, p, pl, pl, pl), beta ? Block.stoneSingleSlab.blockID : Block.woodSingleSlab.blockID, beta ? 3 : 6)
+                && is(craft(w, p, new ItemStack(Block.wood, 1, 2)), Block.planks.blockID, 4) && craft(w, p, new ItemStack(Block.wood, 1, 2)).getItemDamage() == (beta ? 0 : 2) && is(craft(w, p, pl, null, null, pl), Item.stick.itemID, 4));
+            EntityEnderman late = new EntityEnderman(w);
+            late.setPosition(p.posX, p.posY + 1.0, p.posZ);
+            check(how + "later mobs", "ran", w.spawnEntityInWorld(late) != beta);
+            late.setDead();
+            boolean plain = true;
+            for (int i = 0; i < 300; i++) {
+                EntityZombie z = new EntityZombie(w);
+                z.setPosition(p.posX, p.posY + 1.0, p.posZ);
+                z.onSpawnWithEgg(null);
+                plain &= !z.isChild() && !z.isVillager() && z.getMaxHealth() == 20.0F && z.getCurrentItemOrArmor(0) == null && z.getCurrentItemOrArmor(3) == null && z.getEntityAttribute(SharedMonsterAttributes.attackDamage).getAttributeValue() == 5.0;
+            }
+            check(how + "plain zombies", "ran", plain == beta);
+            boolean feathers = false, rest = false;
+            for (Object o : w.loadedEntityList) {
+                if (o instanceof EntityItem) {
+                    ((Entity) o).setDead(); // (what the player dropped by dying)
+                }
+            }
+            for (int i = 0; i < 20; i++) {
+                EntityZombie z = new EntityZombie(w);
+                z.setPosition(p.posX, p.posY + 1.0, p.posZ);
+                z.onDeath(DamageSource.generic);
+            }
+            for (Object o : w.loadedEntityList) {
+                if (o instanceof EntityItem && !((Entity) o).isDead) {
+                    boolean f = ((EntityItem) o).getEntityItem().itemID == Item.feather.itemID;
+                    feathers |= f;
+                    rest |= !f;
+                    ((Entity) o).setDead();
+                }
+            }
+            check(how + "mob drops", "ran", feathers == beta && rest != beta);
+            p.inventory.mainInventory[p.inventory.currentItem] = new ItemStack(Item.bow);
+            p.inventory.mainInventory[20] = new ItemStack(Item.arrow, 5);
+            Item.bow.onItemRightClick(p.getHeldItem(), w, p);
+            check(how + "bow", "ran", p.inventory.mainInventory[20].stackSize == (beta ? 4 : 5) && count(w, EntityArrow.class) == on);
+            if (beta) {
+                ItemStack bow = p.getHeldItem();
+                for (Enchantment e : new Enchantment[] {Enchantment.flame, Enchantment.power, Enchantment.infinity}) {
+                    bow.addEnchantment(e, 1);
+                }
+                Item.bow.onItemRightClick(bow, w, p);
+                boolean fire = false;
+                for (Object o : w.loadedEntityList) {
+                    fire |= o instanceof EntityArrow && ((EntityArrow) o).isBurning() && ((EntityArrow) o).getDamage() > 3.8 && ((EntityArrow) o).canBePickedUp == 2;
+                }
+                check(how + "enchanted bow", "ran", fire && p.inventory.mainInventory[20].stackSize == 4);
+            }
+            p.clearItemInUse();
+            for (Object o : w.loadedEntityList) {
+                if (o instanceof EntityArrow) {
+                    ((Entity) o).setDead();
+                }
+            }
+            for (int i = 0; i < 4; i++) {
+                Item a = new Item[] {Item.bootsIron, Item.legsIron, Item.plateIron, Item.helmetIron}[i];
+                p.inventory.armorInventory[i] = new ItemStack(a, 1, a.getMaxDamage() / 2);
+            }
+            check(how + "armour and swords", "ran", (beta ? p.getTotalArmorValue() > 8 && p.getTotalArmorValue() < 13 : p.getTotalArmorValue() == 15) && McplusBeta.hit(new ItemStack(Item.swordDiamond)) == 10.0F && McplusBeta.hit(null) == 1.0F);
+            p.inventory.armorInventory = new ItemStack[4];
+            int x = MathHelper.floor_double(p.posX), z = MathHelper.floor_double(p.posZ);
+            w.setBlock(x, 180, z, Block.tilledField.blockID, 7, 2);
+            w.setBlock(x, 181, z, Block.crops.blockID, 0, 2);
+            ItemDye.func_96604_a(new ItemStack(Item.dyePowder, 1, 15), w, x, 181, z);
+            boolean grown = w.getBlockMetadata(x, 181, z) == 7;
+            for (int i = 0; i < 60; i++) {
+                if (w.getBlockId(x, 180, z) == Block.tilledField.blockID) {
+                    Block.tilledField.onEntityWalking(w, x, 180, z, p);
+                }
+            }
+            EntityCow cow = new EntityCow(w);
+            p.inventory.mainInventory[p.inventory.currentItem] = new ItemStack(Item.wheat);
+            cow.interact(p);
+            check(how + "farming", "ran", grown == beta && (w.getBlockId(x, 180, z) == Block.dirt.blockID) == beta && cow.isInLove() != beta);
+            w.setBlock(x, 181, z, 0, 0, 2);
+            w.setBlock(x, 180, z, 0, 0, 2);
+            int log = Block.wood.onBlockPlaced(w, x, 181, z, 4, 0.5F, 0.8F, 0.5F, 1), slab = Block.stoneSingleSlab.onBlockPlaced(w, x, 181, z, 0, 0.5F, 0.0F, 0.5F, 3), stairs = Block.stairsCobblestone.onBlockPlaced(w, x, 181, z, 2, 0.5F, 0.8F, 0.5F, 0);
+            w.setBlock(x, 180, z, Block.stone.blockID, 0, 2);
+            w.setBlock(x, 181, z, Block.fence.blockID, 0, 2);
+            w.setBlock(x + 1, 181, z, Block.stairsCobblestone.blockID, 0, 2);
+            w.setBlock(x + 2, 181, z, Block.stairsCobblestone.blockID, 2, 2);
+            check(how + "building", "ran", log == (beta ? 1 : 5) && slab == (beta ? 3 : 11) && stairs == (beta ? 0 : 4) && ((BlockFence) Block.fence).canConnectFenceTo(w, x, 180, z) != beta && ((BlockFence) Block.fence).canConnectFenceTo(w, x, 181, z)
+                && Block.fence.canPlaceBlockAt(w, x, 182, z) && Block.fence.canPlaceBlockAt(w, x + 3, 181, z) != beta
+                && wide(w, x + 1, z) == beta);
+            for (int i = 0; i < 3; i++) {
+                w.setBlock(x + i, 181, z, 0, 0, 2);
+            }
+            w.setBlock(x, 180, z, 0, 0, 2);
+            ItemStack left = McplusBeta.left(Block.stairsCobblestone, new ItemStack(Block.stairsCobblestone));
+            check(how + "block drops", "ran", left.itemID == (beta ? Block.cobblestone.blockID : Block.stairsCobblestone.blockID) && (McplusBeta.left(Block.bookShelf, new ItemStack(Item.book)) == null) == beta);
+            check(how + "nightmares", "ran", nightmare(w, p, x, z) == beta);
+        }
+        int x = MathHelper.floor_double(p.posX), z = MathHelper.floor_double(p.posZ);
+        ChunkCoordinates was = p.getBedLocation();
+        w.setBlock(x, (int) p.posY + 1, z, Block.bed.blockID, 8, 2);
+        run(p, "/gamerule " + McplusModes.NO_SLEEP + " true");
+        Block.bed.onBlockActivated(w, x, (int) p.posY + 1, z, p, 1, 0.5F, 0.5F, 0.5F);
+        ChunkCoordinates now = p.getBedLocation();
+        check("sleeping turned off", "ran", !p.isPlayerSleeping() && now != null && now.posX == x && now.posZ == z);
+        run(p, "/gamerule " + McplusModes.NO_SLEEP + " false");
+        w.setBlock(x, (int) p.posY + 1, z, 0, 0, 2);
+        p.setSpawnChunk(was, false);
+        modeRules(w, p);
+        check("search in submenus, not found:" + searchBad, "ran", "".equals(searchBad));
+    }
+
+    /** Asleep in a dark closed room in the sky: whether a monster comes. */
+    private static boolean nightmare(WorldServer w, EntityPlayerMP p, int x, int z) {
+        double px = p.posX, py = p.posY, pz = p.posZ;
+        int hard = w.difficultySetting;
+        for (int on = 1; on >= 0; on--) {
+            for (int i = -9; i <= 9; i++) {
+                for (int k = -9; k <= 9; k++) {
+                    for (int y = 190; y <= 194; y++) {
+                        boolean wall = Math.abs(i) == 9 || Math.abs(k) == 9 || y == 190 || y == 194;
+                        w.setBlock(x + i, y, z + k, on == 1 && wall ? Block.stone.blockID : 0, 0, 2);
+                    }
+                }
+            }
+            if (on == 0) {
+                break;
+            }
+            w.setBlock(x, 191, z, Block.bed.blockID, 8, 2);
+            w.setBlock(x, 191, z - 1, Block.bed.blockID, 0, 2);
+            w.difficultySetting = 2;
+            boolean came = false;
+            for (int i = 0; i < 40 && !came; i++) {
+                p.playerLocation = new ChunkCoordinates(x, 191, z);
+                p.sleeping = true;
+                came = McplusBeta.nightmare(w);
+            }
+            boolean woken = !p.sleeping;
+            p.sleeping = false;
+            p.playerLocation = null;
+            for (Object o : new java.util.ArrayList<Object>(w.loadedEntityList)) {
+                if (o instanceof EntityMob) {
+                    ((Entity) o).setDead();
+                }
+            }
+            w.difficultySetting = hard;
+            p.setPositionAndUpdate(px, py, pz);
+            nightmareCame = came && woken;
+        }
+        return nightmareCame;
+    }
+
+    /** Whether the upper half of the stairs there is straight. */
+    private static boolean wide(World w, int x, int z) {
+        BlockStairs b = (BlockStairs) Block.stairsCobblestone;
+        b.func_82542_g(w, x, 181, z);
+        return b.getBlockBoundsMinX() == 0.5 && b.getBlockBoundsMaxZ() - b.getBlockBoundsMinZ() == 1.0;
+    }
+
+    private static boolean nightmareCame;
+    private static volatile String searchBad;
+    private static int rulesShown;
+
+    /** The newer rules of McplusModes, on and off again. */
+    private static void modeRules(WorldServer w, EntityPlayerMP p) {
+        double y = p.posY + 1.0;
+        for (int on = 1; on >= 0; on--) {
+            boolean yes = on == 1;
+            String how = yes ? "rule " : "rule off: ";
+            for (String r : new String[] {McplusModes.ARMOUR, McplusModes.JOCKEYS, McplusModes.GEAR, McplusModes.ENCHANT, McplusModes.NO_BABIES, McplusModes.DOGS}) {
+                run(p, "/gamerule " + r + " " + yes);
+            }
+            boolean armour = true, child = false, riders = true, magic = true;
+            int diamond = 0, cheap = 0, sets = 0;
+            for (int i = 0; i < 200; i++) {
+                EntityLiving z = i % 3 == 0 ? new EntitySkeleton(w) : i % 3 == 1 ? new EntityPigZombie(w) : new EntityZombie(w);
+                z.setPosition(p.posX, y, p.posZ);
+                z.onSpawnWithEgg(null);
+                for (int s = 0; s < 5; s++) {
+                    ItemStack it = z.getCurrentItemOrArmor(s);
+                    armour &= s == 0 && i % 3 == 2 || it != null;
+                    magic &= it == null || it.isItemEnchanted();
+                    for (Object id : it == null ? java.util.Collections.emptySet() : EnchantmentHelper.getEnchantments(it).keySet()) {
+                        magic &= Enchantment.enchantmentsList[(Integer) id].canApply(it);
+                    }
+                    if (s > 0 && it != null && it.getItem() instanceof ItemArmor) {
+                        EnumArmorMaterial m = ((ItemArmor) it.getItem()).getArmorMaterial();
+                        diamond += m == EnumArmorMaterial.DIAMOND ? 1 : 0;
+                        cheap += m == EnumArmorMaterial.CLOTH || m == EnumArmorMaterial.GOLD || m == EnumArmorMaterial.CHAIN ? 1 : 0;
+                    }
+                }
+                boolean set = true;
+                for (int s = 1; s < 5; s++) {
+                    ItemStack it = z.getCurrentItemOrArmor(s), first = z.getCurrentItemOrArmor(1);
+                    set &= it != null && it.getItem() instanceof ItemArmor && ((ItemArmor) it.getItem()).getArmorMaterial() == ((ItemArmor) first.getItem()).getArmorMaterial();
+                }
+                sets += set ? 1 : 0;
+                child |= z.isChild();
+                if (i < 10) {
+                    EntitySpider s = i % 2 == 0 ? new EntitySpider(w) : new EntityCaveSpider(w);
+                    s.setPosition(p.posX, y, p.posZ);
+                    s.onSpawnWithEgg(null);
+                    riders &= s.riddenByEntity instanceof EntitySkeleton;
+                    if (s.riddenByEntity != null) {
+                        s.riddenByEntity.setDead();
+                    }
+                }
+            }
+            check(how + "armoured mobs", "ran", armour == yes);
+            check(how + "mob enchantments", "ran", magic == yes);
+            if (yes) {
+                line("cmds: of 800 pieces " + diamond + " diamond, " + cheap + " leather, gold or chain; " + sets + " full sets among 200 mobs");
+                check("armour mixed", "ran", diamond < 48 && cheap > 600 && sets < 24);
+            }
+            check(how + "baby zombies", "ran", child != yes);
+            check(how + "spider jockeys", "ran", riders == yes);
+            EntityZombie z = new EntityZombie(w);
+            z.setPosition(p.posX, y, p.posZ);
+            z.setCurrentItemOrArmor(4, new ItemStack(Item.helmetDiamond));
+            z.setCurrentItemOrArmor(3, new ItemStack(Item.plateDiamond));
+            z.equipmentDropChances[3] = 2.0F; // (as if picked up)
+            z.setCurrentItemOrArmor(2, new ItemStack(Item.legsDiamond));
+            z.setCurrentItemOrArmor(1, new ItemStack(Item.bootsDiamond));
+            int worn = 0;
+            boolean whole = false;
+            z.onDeath(DamageSource.generic);
+            boolean helmet = false;
+            for (Object o : new java.util.ArrayList<Object>(w.loadedEntityList)) {
+                if (o instanceof EntityItem && !((Entity) o).isDead) {
+                    helmet |= ((EntityItem) o).getEntityItem().itemID == Item.helmetDiamond.itemID;
+                    whole |= ((EntityItem) o).getEntityItem().itemID == Item.plateDiamond.itemID && ((EntityItem) o).getEntityItem().getItemDamage() == 0;
+                    worn += ((EntityItem) o).getEntityItem().isItemDamaged() ? 1 : 0;
+                    ((Entity) o).setDead();
+                }
+            }
+            check(how + "mobs drop gear", "ran", helmet == yes && whole && (!yes || worn >= 2));
+            EntityWolf dog = new EntityWolf(w);
+            dog.setAttackTarget(p);
+            check(how + "peaceful dogs", "ran", (dog.getAttackTarget() == null) == yes && !dog.isAngry() == yes);
+        }
+        GameRules old = new GameRules();
+        NBTTagCompound saved = new NBTTagCompound();
+        saved.setString("betaCombat", "true");
+        old.readGameRulesFromNBT(saved);
+        check("old Beta Combat worlds", "ran", old.getGameRuleBooleanValue(McplusBeta.BOWS) && old.getGameRuleBooleanValue(McplusBeta.NO_CRITS) && old.getGameRuleBooleanValue(McplusBeta.ARMOUR) && old.getGameRuleBooleanValue(McplusBeta.DAMAGE) && !old.hasRule("betaCombat"));
+        ItemStack[] had = p.inventory.mainInventory.clone();
+        int level = p.experienceLevel;
+        String[] kinds = {"", McplusModes.KEEP_ITEMS, McplusModes.KEEP_XP, "keepInventory"};
+        for (int i = 0; i < 4; i++) {
+            if (i > 0) {
+                run(p, "/gamerule " + kinds[i] + " true");
+            }
+            p.inventory.mainInventory[0] = new ItemStack(Item.diamond, 3);
+            p.experienceLevel = 7;
+            EntityPlayerMP q = new EntityPlayerMP(MinecraftServer.getServer(), w, p.getCommandSenderName(), new ItemInWorldManager(w));
+            q.clonePlayer(p, false);
+            boolean items = q.inventory.mainInventory[0] != null, xp = q.experienceLevel == 7;
+            check("death keeps " + (i == 0 ? "nothing" : kinds[i]), "ran", items == (i == 1 || i == 3) && xp == (i > 1) && McplusModes.keepsItems(w) == items && (p.getExperiencePoints(p) == 0) == xp);
+            if (i > 0) {
+                run(p, "/gamerule " + kinds[i] + " false");
+            }
+        }
+        p.inventory.mainInventory = had;
+        p.experienceLevel = level;
+    }
+
+    private static void searches() {
+        String bad = "";
+        for (String q : new String[] {"lamp shadow softness", "light fog", "day gamma", "shadow distance", "night window", "antialiasing", "minimap"}) {
+            bad += GuiMcplusOptions.testSearch(q).isEmpty() == q.equals("minimap") ? "" : " " + q;
+        }
+        searchBad = bad + (GuiMcplusOptions.testSearch("reset to defaults").isEmpty() ? "" : " resets");
+    }
+
+    private static int editX, editZ, editStep;
+    private static long editAt;
 
     private static int boxX, boxZ;
 
@@ -959,6 +1415,9 @@ public final class McplusAutoTest {
 
     /** Client thread, once per client tick. */
     public static void clientTick(Minecraft mc) {
+        if (CMDS && searchBad == null && mc.theWorld != null) {
+            searches();
+        }
         if (!ENABLED) {
             return;
         }
@@ -1033,6 +1492,9 @@ public final class McplusAutoTest {
                             }
                             ws = null;
                         }
+                    if (Boolean.getBoolean("mcplus.autotest.beta")) { // as Game Style: Beta makes it
+                        GuiMcplusGameRules.style(McplusCheats.pending = McplusCheats.defaults(), true);
+                    }
                         mc.launchIntegratedServer("mcplus-autotest", "mcplus-autotest", ws);
                         next(1);
                     }
@@ -1346,10 +1808,14 @@ public final class McplusAutoTest {
                         next(930);
                     } else if (elapsed() > 3000 && ISO) {
                         next(990);
+                    } else if (elapsed() > 3000 && WINDROP) {
+                        next(915);
                     } else if (elapsed() > 3000 && NOTES) {
                         next(920);
                     } else if (elapsed() > 3000 && STATS) {
                         next(950);
+                    } else if (elapsed() > 3000 && GOLD) {
+                        next(958);
                     } else if (elapsed() > 3000 && DLC) {
                         next(960);
                     } else if (elapsed() > 3000 && TYPECHANGE) {
@@ -1362,6 +1828,8 @@ public final class McplusAutoTest {
                         next(1300);
                     } else if (elapsed() > 3000 && ORES) {
                         next(1396);
+                    } else if (elapsed() > 3000 && (SHADERS || SHADERFPS)) {
+                        next(1397);
                     } else if (elapsed() > 3000 && SPECTATOR) {
                         next(1395);
                     } else if (elapsed() > 3000 && DROP) {
@@ -1390,7 +1858,11 @@ public final class McplusAutoTest {
                         mc.gameSettings.particleSetting = 2; // Minimal: vanilla played no rain sound at all then
                         mc.thePlayer.sendChatMessage("/toggledownfall");
                         next(270);
+                    } else if (elapsed() > 3000 && PANEL) {
+                        padStep = -1;
+                        next(265);
                     } else if (elapsed() > 3000 && PADUI) {
+                        McplusOptions.panelMenus = false; // (the two columns; .panel has the rest)
                         padStep = -1;
                         next(260);
                     } else if (elapsed() > 3000 && FADE) {
@@ -2114,7 +2586,7 @@ public final class McplusAutoTest {
                         break;
                     }
                     final WorldServer w = MinecraftServer.getServer().worldServers[0];
-                    final EntityPlayerMP p = (EntityPlayerMP) w.playerEntities.get(0);
+                    final EntityPlayerMP p = (EntityPlayerMP) MinecraftServer.getServer().getConfigurationManager().playerEntityList.get(0);
                     cmdStep++;
                     w.mcplusTasks.add(() -> commandStep(w, p, cmdStep));
                     if (cmdStep == CMD_STEPS) {
@@ -2321,13 +2793,22 @@ public final class McplusAutoTest {
                     break;
                 case 972: // Create World and Game Rules screens (they show the world behind while a world is open: fine for a look)
                     if (elapsed() < 200 && !(mc.currentScreen instanceof GuiCreateWorld)) {
-                        mc.displayGuiScreen(new GuiCreateWorld(null));
+                        GuiCreateWorld cw = new GuiCreateWorld(null);
+                        mc.displayGuiScreen(cw);
+                        rulesBeta = cw.mcplusTestBeta();
+                        boolean all = true;
+                        for (String r : McplusBeta.RULES) {
+                            all &= "true".equals(rulesBeta.get(r));
+                        }
+                        line("rules: Game Style Beta sets its rules " + (all && "true".equals(rulesBeta.get(McplusCheats.BETA_FOOD)) && "true".equals(rulesBeta.get("doMobSpawning")) ? "PASS" : "FAIL " + rulesBeta));
                     }
                     if (elapsed() > 1500 && elapsed() < 1700) {
                         wantShot = true;
                     }
                     if (elapsed() > 2000 && elapsed() < 2200) {
-                        mc.displayGuiScreen(new GuiMcplusGameRules(null, McplusCheats.defaults()));
+                        GuiMcplusGameRules gr = new GuiMcplusGameRules(null, rulesBeta);
+                        mc.displayGuiScreen(gr);
+                        gr.actionPerformed(new GuiButton(111, 0, 0, "")); // the tab of Beta rules
                     }
                     if (elapsed() > 3500 && elapsed() < 3700) {
                         wantShot = true;
@@ -2354,6 +2835,43 @@ public final class McplusAutoTest {
                         line("rules: Done on More World Options stays in Create World " + (mc.currentScreen instanceof GuiCreateWorld ? "PASS" : "FAIL (" + mc.currentScreen + ")"));
                     }
                     if (elapsed() > 6000) {
+                        next(973);
+                    }
+                    break;
+                case 973: { // the World tab in both menu styles, a preset of one's own saved and deleted again
+                    long t973 = elapsed();
+                    if (rulesShown == 0) {
+                        rulesShown = 1;
+                        rulesBeta = McplusCheats.defaults();
+                        GuiMcplusGameRules gr = new GuiMcplusGameRules(null, rulesBeta);
+                        mc.displayGuiScreen(gr);
+                        line("rules presets: " + gr.testPresets());
+                    } else if (rulesShown == 1 && t973 > 900) {
+                        rulesShown = 2;
+                        wantShot = true;
+                    } else if (rulesShown == 2 && t973 > 1400) {
+                        rulesShown = 3;
+                        mc.displayGuiScreen(new GuiMcplusPresetName((GuiMcplusGameRules) mc.currentScreen, "My rules"));
+                    } else if (rulesShown == 3 && t973 > 2000) {
+                        rulesShown = 4;
+                        wantShot = true;
+                    } else if (rulesShown == 4 && t973 > 2500) {
+                        rulesShown = 5;
+                        McplusOptions.menuPanorama = false;
+                        mc.displayGuiScreen(new GuiMcplusGameRules(null, rulesBeta));
+                    } else if (rulesShown == 5 && t973 > 3100) {
+                        rulesShown = 6;
+                        wantShot = true;
+                    } else if (rulesShown == 6 && t973 > 3600) {
+                        rulesShown = 7;
+                        GuiCreateWorld cw = new GuiCreateWorld(null);
+                        mc.displayGuiScreen(cw);
+                        cw.mcplusTestMoreOptions();
+                    } else if (rulesShown == 7 && t973 > 4200) {
+                        rulesShown = 8;
+                        wantShot = true;
+                    }
+                    if (t973 > 4800) {
                         McplusOptions.menuPanorama = rulesLce;
                         mc.displayGuiScreen(null);
                         write(mc);
@@ -2361,6 +2879,7 @@ public final class McplusAutoTest {
                         phase = 9;
                     }
                     break;
+                }
                 case 1310:
                     if (McplusBlendTest.tick(mc)) {
                         write(mc);
@@ -2385,6 +2904,11 @@ public final class McplusAutoTest {
                     break;
                 case 1391:
                     if (McplusDropTest.tick(mc)) {
+                        next(5);
+                    }
+                    break;
+                case 1397:
+                    if (SHADERFPS ? McplusShaderTest.speed(mc) : McplusShaderTest.tick(mc)) {
                         next(5);
                     }
                     break;
@@ -2534,8 +3058,30 @@ public final class McplusAutoTest {
                         phase = 9;
                     }
                     break;
+                case 958: {
+                    McplusOptionPages.applyLook(2);
+                    boolean asks = McplusOptionPages.hasLook(2) && !McplusDlc.goldenDays(mc);
+                    GuiScreen page = McplusOptionPages.misc(null);
+                    mc.displayGuiScreen(page);
+                    page.confirmClicked(true, 1);
+                    line("gold: nothing there, then the list of packs: " + (asks && mc.currentScreen instanceof GuiMcplusDlc ? "PASS" : "FAIL"));
+                    next(959);
+                    break;
+                }
+                case 959:
+                    if (McplusDlc.inUse(mc, McplusDlc.ENTRIES.get(0)) || elapsed() > 60000) {
+                        boolean on = McplusDlc.inUse(mc, McplusDlc.ENTRIES.get(0)) && McplusOptions.goldenDays && McplusOptions.resourcePacks.endsWith("Golden Days.zip");
+                        line("gold: downloaded and switched on " + (on ? "PASS" : "FAIL " + McplusDlc.ENTRIES.get(0).status));
+                        McplusOptionPages.applyLook(0);
+                        line("gold: off with another look " + (McplusOptionPages.hasLook(0) && !McplusDlc.inUse(mc, McplusDlc.ENTRIES.get(0)) && McplusDlc.goldenDays(mc) ? "PASS" : "FAIL"));
+                        write(mc);
+                        mc.shutdown();
+                        phase = 9;
+                    }
+                    break;
                 case 960: { // Downloadable Content: Golden Days fetched and translated into the cache (the player's packs untouched)
                     McplusController.fake = true;
+                    McplusMouse.setPosition(mc.displayWidth / 2, mc.displayHeight / 2);
                     mc.displayGuiScreen(new GuiMcplusDlc(null));
                     dlcTest = new java.io.File(mc.mcDataDir, "mcplus-cache/dlc/test.zip");
                     dlcTest.delete();
@@ -2545,6 +3091,24 @@ public final class McplusAutoTest {
                             McplusDlc.fetch(mc, McplusDlc.ENTRIES.get(1), dlcTest); // Silver Days, which is Golden Days with less
                             silverTest = silverCheck(dlcTest);
                             McplusDlc.fetch(mc, McplusDlc.ENTRIES.get(0), dlcTest);
+                            for (int i = 3; i < 5; i++) { // the old game's own pictures
+                                java.io.File old = new java.io.File(mc.mcDataDir, "mcplus-cache/dlc/test" + i + ".zip");
+                                McplusDlc.fetch(mc, McplusDlc.ENTRIES.get(i), old);
+                                try (java.util.zip.ZipFile z = new java.util.zip.ZipFile(old)) {
+                                    if (z.getEntry("terrain.png") == null || z.getEntry("mob/zombie.png") == null || z.getEntry("gui/icons.png") != null) {
+                                        throw new Exception("old pack " + i + " has the wrong files");
+                                    }
+                                }
+                                try (McplusPackWrap wrap = new McplusPackWrap(new FileResourcePack(old))) {
+                                    java.awt.image.BufferedImage zombie = javax.imageio.ImageIO.read(wrap.getInputStream(new ResourceLocation("textures/entity/zombie/zombie.png")));
+                                    if (zombie.getWidth() != zombie.getHeight() || wrap.resourceExists(new ResourceLocation("textures/blocks/stonebrick.png"))) {
+                                        throw new Exception("old pack " + i + " read wrongly");
+                                    }
+                                }
+                                if (!Boolean.getBoolean("mcplus.keepdlc")) {
+                                    old.delete();
+                                }
+                            }
                             dlcResult = "ok";
                         } catch (Exception ex) {
                             dlcResult = String.valueOf(ex);
@@ -2561,16 +3125,16 @@ public final class McplusAutoTest {
                         wantShot = true; // the menu
                         dlcAt = elapsed() + 300;
                     }
-                    if (dlcShot && dlcDown < 34 && elapsed() > dlcAt) { // the D-pad down through the list, to its end and on to Done
+                    if (dlcShot && dlcDown < McplusDlc.ENTRIES.size() * 2 - 2 && elapsed() > dlcAt) { // the D-pad down through the list, to its end and on to Done
                         dlcAt = elapsed() + 60;
                         McplusController.fakeDown[McplusController.DOWN] = dlcDown++ % 2 == 0;
-                        if (dlcDown == 34) {
+                        if (dlcDown == McplusDlc.ENTRIES.size() * 2 - 2) {
                             wantShot = true;
                             int[] o = McplusController.selected();
-                            line("dlc list: " + McplusDlc.ENTRIES.size() + " packs, the pad ends at the last " + (((GuiMcplusDlc) mc.currentScreen).testAtEnd() && o != null ? "PASS" : "FAIL"));
+                            line("dlc list: " + McplusDlc.ENTRIES.size() + " packs, the pad ends at the last " + (((GuiMcplusDlc) mc.currentScreen).testAtEnd() && o != null ? "PASS" : "FAIL " + ((GuiMcplusDlc) mc.currentScreen).testAtEnd() + " " + java.util.Arrays.toString(o)));
                         }
                     }
-                    if (dlcResult != null && dlcDown == 34 && elapsed() > dlcAt + 500 || elapsed() > 180000) {
+                    if (dlcResult != null && dlcDown == McplusDlc.ENTRIES.size() * 2 - 2 && elapsed() > dlcAt + 500 || elapsed() > 180000) {
                         McplusController.fake = false;
                         line("dlc silver days: " + silverTest);
                         line("dlc build: " + ("ok".equals(dlcResult) ? "PASS" : "FAIL " + dlcResult));
@@ -2683,7 +3247,10 @@ public final class McplusAutoTest {
                     }
                     break;
                 }
-                case 990: { // isometric screenshots, with .isonether in the Nether
+                case 990: { // isometric screenshots, with .isonether in the Nether, with .isoshaders with Silver Shaders
+                    if (flag("mcplus.autotest.isoshaders")) {
+                        McplusOptions.shaderPack = McplusShaderPack.BUILT_IN;
+                    }
                     if (flag("mcplus.autotest.isonether")) {
                         if (!isoWent) {
                             isoWent = true;
@@ -2823,7 +3390,7 @@ public final class McplusAutoTest {
                         }
                     }
                     McplusIso.setLayer(mc, false);
-                    McplusIso.zoom = McplusIso.maxZoom(mc); // the whole loaded area: fog round the middle, black edges
+                    McplusIso.zoom = McplusIso.targetZoom = McplusIso.maxZoom(mc); // the whole loaded area: fog round the middle, black edges
                     McplusController.fake = false;
                     next(9951);
                     break;
@@ -2841,6 +3408,7 @@ public final class McplusAutoTest {
                     if (isoFiles >= 0) {
                         line("iso: 2x picture is twice the window " + (isoCheck(mc, 2) ? "PASS" : "FAIL"));
                         isoFiles = -1;
+                        phaseStart = System.currentTimeMillis() - 6000L; // reading the big picture takes longer than B is held
                     }
                     McplusController.fake = true;
                     McplusController.fakeDown[McplusController.B] = elapsed() < 6300;
@@ -2855,6 +3423,38 @@ public final class McplusAutoTest {
                     write(mc);
                     mc.shutdown();
                     phase = 9;
+                    break;
+                case 915: { // a world dropped on the game's own window turns up in the world list
+                    mc.displayGuiScreen(new GuiSelectWorld(null));
+                    next(916);
+                    break;
+                }
+                case 916:
+                    if (elapsed() > 1500) {
+                        java.io.File from = new java.io.File(mc.mcDataDir, "drop-test/Dropped W\u00f6rld");
+                        from.mkdirs();
+                        java.nio.file.Files.copy(new java.io.File(mc.mcDataDir,
+                            "saves/" + mc.getIntegratedServer().getFolderName() + "/level.dat").toPath(), new java.io.File(from, "level.dat").toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+                        McplusWindowDrop.testDrop(from);
+                        next(917);
+                    }
+                    break;
+                case 917:
+                    if (elapsed() > 3000) {
+                        java.io.File to = new java.io.File(mc.mcDataDir, "saves/Dropped W\u00f6rld");
+                        line("dropped on the window: " + (new java.io.File(to, "level.dat").isFile() ? "PASS" : "FAIL"));
+                        new java.io.File(to, "level.dat").delete();
+                        to.delete();
+                        wantShot = true;
+                        next(918);
+                    }
+                    break;
+                case 918:
+                    if (elapsed() > 1000) {
+                        write(mc);
+                        mc.shutdown();
+                        phase = 9;
+                    }
                     break;
                 case 920: { // notes: the pause menu's button, typing, Done, and reading it back
                     mc.displayGuiScreen(new GuiIngameMenu());
@@ -3672,6 +4272,7 @@ public final class McplusAutoTest {
                             else if (!McplusController.navSelected()) padBad.add("pause menu opened without a selected option");
                             padMusic = mc.gameSettings.fovSetting;
                             mc.gameSettings.fovSetting = 0.1F;
+                            McplusOptions.panelMenus = false; // (the slider is the first thing there; .panel has the rest)
                             mc.displayGuiScreen(new GuiOptions(mc.currentScreen, mc.gameSettings));
                             break;
                         case 19:
@@ -4589,9 +5190,13 @@ public final class McplusAutoTest {
                     try {
                         File t = new File(mc.mcDataDir, "synctest/edit");
                         McplusSyncTest.makeWorld(t, "Before", 5L, 1000L, 1, 1);
-                        GuiMcplusEditWorld.write(t, "After", 1, true);
+                        java.util.Map<String, String> rules = GuiMcplusEditWorld.rules(t);
+                        rules.put("keepInventory", "true");
+                        GuiMcplusEditWorld.write(t, "Between", 1, true, rules);
+                        GuiMcplusEditWorld.write(t, "After", 1, true, null); // rules not opened: they stay
                         NBTTagCompound d = CompressedStreamTools.readCompressed(new java.io.FileInputStream(new File(t, "level.dat"))).getCompoundTag("Data");
                         line("edit a world: " + (d.getString("LevelName").equals("After") && d.getInteger("GameType") == 1 && d.getBoolean("allowCommands")
+                            && d.getCompoundTag("GameRules").getString("keepInventory").equals("true") && d.getCompoundTag("GameRules").getString("doMobLoot").equals("true")
                             && d.getLong("RandomSeed") == 5L ? "PASS" : "FAIL"));
                         McplusWorldSync.Node.deleteTree(new File(mc.mcDataDir, "synctest"));
                     } catch (java.io.IOException e) {
@@ -5247,6 +5852,21 @@ public final class McplusAutoTest {
                     }
                     break;
                 }
+                case 265: {
+                    int step = (int) (elapsed() / 250L);
+                    if (step == padStep) {
+                        break;
+                    }
+                    padStep = step;
+                    java.util.Arrays.fill(McplusController.fakeDown, false);
+                    if (step % 2 == 0 && !panelStep(mc, step / 2)) {
+                        McplusController.fake = false;
+                        mc.displayGuiScreen(null);
+                        line("side panel self-test: " + (padUiBad.isEmpty() ? "PASS" : "FAIL " + padUiBad));
+                        next(8);
+                    }
+                    break;
+                }
                 case 260: {
                     // controller menus: up then down returns to the same option, X info panel, prompts, LAN row skipped
                     int step = (int) (elapsed() / 250L); // presses shorter than the 400 ms repeat delay
@@ -5452,6 +6072,208 @@ public final class McplusAutoTest {
         for (char ch : text.toCharArray()) {
             s.keyTyped(ch, 0);
         }
+    }
+
+    /** One press (or look) of .panel; false when it's done. */
+    private static boolean panelStep(Minecraft mc, int step) {
+        boolean[] d = McplusController.fakeDown;
+        GuiMcplusOptions g = mc.currentScreen instanceof GuiMcplusOptions ? (GuiMcplusOptions) mc.currentScreen : null;
+        GuiMcplusGameRules rules = mc.currentScreen instanceof GuiMcplusGameRules ? (GuiMcplusGameRules) mc.currentScreen : null;
+        String at = panelAt(mc);
+        switch (step) {
+            case 0:
+                McplusController.fake = true;
+                McplusController.touch();
+                McplusOptions.panelMenus = true;
+                for (Object[] side : GuiMcplusOptions.SIDE) {
+                    @SuppressWarnings("unchecked")
+                    GuiMcplusOptions page = (GuiMcplusOptions) ((java.util.function.Function<GuiScreen, GuiScreen>) side[2]).apply(null);
+                    int n = page.testUngrouped();
+                    if (n > 0) padUiBad.add(side[0] + ": " + n + " settings in no group");
+                }
+                mc.displayGuiScreen(new GuiOptions(null, mc.gameSettings));
+                return true;
+            case 1:
+                panelWant(at, "General");
+                d[McplusController.DOWN] = true;
+                return true;
+            case 2:
+                panelWant(at, "Sound");
+                d[McplusController.A] = true;
+                return true;
+            case 3:
+                if (g == null || !g.title.equals("Sound Settings")) padUiBad.add("A did not open the tab");
+                panelWant(at, "Sound"); // stays on what was pressed
+                d[McplusController.RIGHT] = true;
+                return true;
+            case 4:
+                panelWant(at, "Music: ");
+                d[McplusController.DOWN] = true;
+                return true;
+            case 5:
+                panelWant(at, "Sound: ");
+                d[McplusController.LEFT] = true;
+                return true;
+            case 6:
+                panelWant(at, "Sound");
+                d[McplusController.RB] = true;
+                return true;
+            case 7:
+                panelWant(at, "Display");
+                d[McplusController.LB] = true;
+                return true;
+            case 8:
+                panelWant(at, "Sound");
+                d[McplusController.LB] = true;
+                return true;
+            case 9:
+                panelWant(at, "General");
+                d[McplusController.LB] = true;
+                return true;
+            case 10:
+                panelWant(at, "Misc Settings");
+                d[McplusController.RIGHT] = true;
+                return true;
+            case 11:
+                panelWant(at, "Menu Style: ");
+                wantShot = true;
+                d[McplusController.DOWN] = true;
+                return true;
+            case 32: // (down to the last setting, scrolling)
+                panelWant(at, "Riding Hand Fix: ");
+                wantShot = true;
+                return true;
+            case 33:
+                d[McplusController.BACK] = true; // free cursor
+                return true;
+            case 34:
+                McplusController.fakeAxes[0] = -1.0F;
+                return true;
+            case 35:
+                McplusController.fakeAxes[0] = 0.0F;
+                return true;
+            case 36:
+                panelX = McplusController.cursorX();
+                if (McplusController.navSelected()) padUiBad.add("the free cursor is still locked");
+                d[McplusController.RB] = true; // another tab under a free cursor
+                return true;
+            case 37:
+                if (g == null || !(g instanceof GuiOptions)) padUiBad.add("RB did not go round to General");
+                if (Math.abs(McplusController.cursorX() - panelX) > 1.0F || McplusController.navSelected()) padUiBad.add("the free cursor jumped: " + panelX + " to " + McplusController.cursorX() + " " + at);
+                wantShot = true;
+                return true;
+            case 38:
+                d[McplusController.BACK] = true;
+                return true;
+            case 39: {
+                // the scroll bar, then the question of Settings Layout
+                g = (GuiMcplusOptions) McplusOptionPages.misc(null);
+                mc.displayGuiScreen(g);
+                String bar = g.testBar();
+                if (!bar.isEmpty()) padUiBad.add(bar);
+                for (McplusOption o : g.options) {
+                    if (o.label.equals("Settings Layout")) {
+                        o.setSlider(mc, 0.0F);
+                        o.sliderReleased(mc);
+                    }
+                }
+                if (!(mc.currentScreen instanceof GuiYesNo) || !McplusOptions.panelMenus) padUiBad.add("Settings Layout changed without asking");
+                wantShot = true;
+                return true;
+            }
+            case 40:
+                mc.currentScreen.actionPerformed(new GuiButton(1, 0, 0, ""));
+                if (!McplusOptions.panelMenus || !(mc.currentScreen instanceof GuiMcplusOptions)) padUiBad.add("No changed the layout");
+                for (McplusOption o : ((GuiMcplusOptions) mc.currentScreen).options) {
+                    if (o.label.equals("Settings Layout")) {
+                        o.setSlider(mc, 0.0F);
+                        o.sliderReleased(mc);
+                    }
+                }
+                mc.currentScreen.actionPerformed(new GuiButton(0, 0, 0, ""));
+                if (McplusOptions.panelMenus || !(mc.currentScreen instanceof GuiMcplusOptions)) padUiBad.add("Yes did not change the layout");
+                return true;
+            case 41:
+                wantShot = true;
+                return true;
+            case 42:
+                McplusOptions.panelMenus = true;
+                mc.displayGuiScreen(new GuiMcplusGameRules(null, McplusCheats.defaults()));
+                return true;
+            case 43:
+                panelWant(at, "World");
+                d[McplusController.RB] = true;
+                return true;
+            case 44:
+                panelWant(at, "Beta");
+                if (rules == null || rules.testPage() != 1) padUiBad.add("RB did not open the Beta rules");
+                wantShot = true;
+                return true;
+            case 45:
+            case 47:
+            case 49: // the largest GUI scale, in both styles
+                panelScale = step == 45 ? mc.gameSettings.guiScale : panelScale;
+                mc.gameSettings.guiScale = 0;
+                McplusOptions.menuPanorama = step != 45;
+                mc.displayGuiScreen(step == 49 ? new GuiMcplusGameRules(null, McplusCheats.defaults()) : McplusOptionPages.misc(null));
+                return true;
+            case 46:
+            case 48:
+            case 50:
+                wantShot = true;
+                return true;
+            case 51: // the world list opened with the mouse, then the pad picked up: its prompts are clear of the buttons
+                mc.gameSettings.guiScale = panelScale;
+                McplusOptions.menuPanorama = false;
+                McplusController.testIdle(60000L);
+                mc.displayGuiScreen(new GuiSelectWorld(null));
+                return true;
+            case 52:
+                if (panelLow(mc) != mc.currentScreen.height - 8) padUiBad.add("the world list made room without a pad");
+                d[McplusController.DOWN] = true;
+                return true;
+            case 53:
+                if (panelLow(mc) > mc.currentScreen.height - McplusController.PROMPT_UP - 3) padUiBad.add("the world list's buttons are under the prompts");
+                wantShot = true;
+                return true;
+            case 54:
+                return false;
+            default:
+                d[McplusController.DOWN] = true;
+                return true;
+        }
+    }
+
+    /** Where the lowest button of the screen ends. */
+    private static int panelLow(Minecraft mc) {
+        int y = 0;
+        for (Object o : mc.currentScreen.buttonList) {
+            y = Math.max(y, ((GuiButton) o).yPosition + 20);
+        }
+        return y;
+    }
+
+    private static float panelX;
+    private static int panelScale;
+
+    private static void panelWant(String at, String want) {
+        if (want.endsWith(": ") ? !at.startsWith(want) : !at.equals(want)) {
+            padUiBad.add("chosen: " + at + ", not " + want);
+        }
+    }
+
+    /** What is written on the button the pad has chosen. */
+    private static String panelAt(Minecraft mc) {
+        int[] r = McplusController.selected();
+        if (r != null && mc.currentScreen != null) {
+            for (Object o : mc.currentScreen.buttonList) {
+                GuiButton b = (GuiButton) o;
+                if (b.drawButton && b.mcplusHas(r[0] + r[2] / 2, r[1] + r[3] / 2)) {
+                    return b.displayString;
+                }
+            }
+        }
+        return "nothing";
     }
 
     private static void mouseAt(Minecraft mc, int gx, int gy) {
@@ -6089,13 +6911,16 @@ public final class McplusAutoTest {
             GuiScreen[] screens = {new GuiMainMenu(), new GuiIngameMenu(), new GuiOptions(null, mc.gameSettings),
                 new GuiVideoSettings(null, mc.gameSettings), new GuiShareToLan(null), new ScreenChatOptions(null, mc.gameSettings), GuiOptions.searching("fog"), McplusOptionPages.display(null),
                 GuiMcplusCommands.open(null), new GuiAchievements(mc.statFileWriter), McplusSounds.page(null), McplusOptionPages.effects(null), McplusOptionPages.graphics(null), McplusOptionPages.performance(null), McplusOptionPages.misc(null), new GuiSelectWorld(null),
-                new GuiMcplusEditWorld(null, "mcplus-autotest"), new GuiCreateWorld(null)};
+                new GuiMcplusEditWorld(null, "mcplus-autotest"), new GuiCreateWorld(null), McplusOptionPages.shaders(null), McplusOptionPages.shaderSettings(null, McplusShaderPack.BUILT_IN, 1)};
             if (VERTICAL) {
                 McplusOptions.verticalMenus = true;
             }
             if (i < screens.length * 2) {
                 if (i % 2 == 0) {
                     mc.displayGuiScreen(screens[i / 2]);
+                    if (McplusOptions.panelMenus) {
+                        McplusMouse.setPosition(mc.displayWidth * 2 / 5, mc.displayHeight * 5 / 8); // over a setting: its help shows
+                    }
                 } else {
                     if (mc.currentScreen instanceof GuiCreateWorld) {
                         ((GuiCreateWorld) mc.currentScreen).mcplusTestMoreOptions();
@@ -6750,6 +7575,21 @@ public final class McplusAutoTest {
             mc.gameSettings.guiScale = Integer.getInteger("mcplus.autotest.menuscale", mc.gameSettings.guiScale);
         }
         long t = System.currentTimeMillis() - menuAt;
+        if (flag("mcplus.panellook")) { // the same settings page in both menu styles: only the windows may differ
+            int at = (int) (t / 400L);
+            if (at == menuStep + 1) {
+                menuStep++;
+                if (at % 2 == 0) {
+                    wantShot = true;
+                } else if (at > 4) {
+                    mc.shutdown();
+                } else {
+                    McplusOptions.menuPanorama = at == 3;
+                    mc.displayGuiScreen(McplusOptionPages.misc(null));
+                }
+            }
+            return;
+        }
         if (t < 2500L) {
             if (t > 1800L && t < 1900L) {
                 wantShot = true;
@@ -6758,6 +7598,10 @@ public final class McplusAutoTest {
         }
         menuAt = System.currentTimeMillis();
         int step = menuStep++;
+        if (step == 0) {
+            step = Integer.getInteger("mcplus.autotest.menufrom", 0); // start with a later menu
+            menuStep = step + 1;
+        }
         GuiScreen next;
         switch (step) {
             case 0: next = new GuiOptions(menuTitle, mc.gameSettings); break;
@@ -6786,11 +7630,18 @@ public final class McplusAutoTest {
                 next = McplusOptionPages.controller(menuTitle, true); // Controls opened with a controller
                 break;
             case 10:
+                GuiCreateWorld more = new GuiCreateWorld(menuTitle);
+                mc.displayGuiScreen(more);
+                more.mcplusTestMoreOptions();
+                next = more;
+                McplusController.touch();
+                break;
+            case 11:
                 McplusController.fake = false;
                 McplusOptions.menuPanorama = false; // the option off: dirt as before
                 next = new GuiSelectWorld(menuTitle);
                 break;
-            case 11:
+            case 12:
                 next = new GuiControls(menuTitle, mc.gameSettings);
                 break;
             default:
@@ -6800,7 +7651,9 @@ public final class McplusAutoTest {
                 mc.displayGuiScreen(menuTitle);
                 return;
         }
-        mc.displayGuiScreen(next);
+        if (next != mc.currentScreen) {
+            mc.displayGuiScreen(next);
+        }
         if (next instanceof GuiSelectWorld) {
             GuiSelectWorld.onElementSelected((GuiSelectWorld) next, 1); // a chosen world shows highlighted
         }

@@ -28,6 +28,9 @@ final class McplusLabels {
 
     /** Draws a tag at a camera-relative place now, or after the fog pass. Hidden: sneaking (no frame, behind walls out of sight). */
     static void label(FontRenderer font, EntityLivingBase e, String text, double x, double y, double z, boolean hidden) {
+        if (McplusShaderWorld.inShadow) {
+            return;
+        }
         if (collecting) {
             queue.add(new Object[] {font, e, text, x, y, z, hidden});
         } else {

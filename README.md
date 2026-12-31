@@ -41,6 +41,14 @@ Launcher gets Minecraft for your signed-in account and the game patches it in me
     fireballs, primed TNT and explosions. With Dynamic Ore Lighting, ores glow in their own colour.
   - Biome blend, Better Grass, chunk fade-in, and fancy clouds with cloud distance and height settings.
   - Sky and fog options, including Smooth fog that fades distant land into the sunset or sunrise behind it.
+- **Shaders** (Video Settings > Shaders, or the K key; off by default):
+  - Silver Shaders, built in: sun shadows, waving plants, clear water, bloom, soft corner shadows, cloud shadows and
+    motion blur, with your sky, clouds, coloured lights and glowing ores kept. Shadow presets and dozens of sliders.
+  - Ray Traced Lights: torches, lava and other lamps throw real shadows, also from mobs and lights you hold, with
+    Global Illumination, Light Fog, Dust in Light and Night Window Rays. Runs on ordinary graphics cards.
+  - Upscaling (FSR 1 or GSR 2) for more FPS.
+  - Other shader packs in the OptiFine/ShadersMod layout can be loaded from the `shaderpacks` folder (experimental).
+- **Connected textures** and random mob skins from texture packs that have them.
 - **Automatic updates:** the title screen tells you when a new version is out, shows what's new, and installs it into
   your Prism instance for you, keeping your worlds and settings.
 - **Console style:** Legacy Console title screen, panoramas, button prompts, menu sounds, crafting and creative menus, a
@@ -56,22 +64,32 @@ Launcher gets Minecraft for your signed-in account and the game patches it in me
   - Inventory sorting, plus Mouse Tweaks-style dragging and scrolling.
   - A searchable Controls screen and new key bindings.
   - Chat command suggestions.
+  - Settings in tabs and groups with a search box (Side Panel), or the classic layouts.
+  - Building commands: mark an area with a wooden axe in Creative (or any item with /tool), then /set, /replace, /walls,
+    /copy, /cut, /paste and /undo. Also /warp, and /weather pause.
+  - Quick Settings: Vanilla, Enhanced or Beta (with the Golden Days pack) in one step.
+  - Optional old looks: Alpha Stars, Beta Chests, Void Fog, 3D Held Torch and Low Fire Overlay.
   - Stackable resource packs that read pre-1.5, 1.5 and 1.13+ packs, including sounds from 1.7+ packs.
   - World types: Alpha 1.1.2 (with its monoliths) and Beta 1.7.3 terrain, and Legacy Console island sizes; Beta Grass
     Colours for normal worlds.
-  - Game Rules when creating a world, with presets (Default, Ultra Easy, Beta) and extra rules: Beta Food, No Sprinting,
-    No Experience, No Blocking and Minecart Speed (up to 4 times faster).
+  - Game Rules when creating a world, with presets (Default, Ultra Easy, Beta, Ultra Hardcore, Long Night, Monster
+    Mayhem, Random Drops, One Heart) and your own saved ones. Extra rules: what you keep when you die, Minecart Speed (up to 4 times faster), No Baby
+    Zombies, Peaceful Dogs, No Villages, Disable Sleeping, and challenges such as Eternal Night, Monster Hordes, Armoured Mobs, Mob
+    Enchantments, Mobs Drop Gear, Spider Jockeys, Nightmares, Random Drops and One Heart.
+  - Game Style: Beta makes a world play like Beta 1.7.3: food, bows, armour, items, mobs, farming, building and more, each also a rule
+    of its own.
   - Newer commands (/summon, /locate, /item, @e and more).
   - Spectator mode: fly through blocks unseen, scroll to change speed, and look through a mob's or player's eyes.
   - Sound Settings with a volume for each kind of sound, and how often music plays.
-  - Import World (a folder or .zip) and Edit World (name, game mode, cheats, world type).
+  - Skyblock world type.
+  - Import World (a folder or .zip, also dropped straight onto the world list on Windows) and Edit World (name, game mode, cheats, world type).
 - **Worlds:** World Size from Tiny to Infinite for every world type, each small world still with a village, a
   stronghold and a Nether fortress; Diverse Biomes islands with every biome; Modern Alpha and Modern Beta: the old
   terrain made bolder (with Alpha's monoliths), with 1.6.4's caves and a mix of 1.6.4's and the original biomes; and
   changing an existing world's type, with new land blending into the old.
 - **Change Skin:** the console's skin selector, with Legacy Console skin packs and your own.
 - **Texture packs:** Modern Textures (newer Minecraft textures) built in, and Downloadable Content on the title screen
-  that fetches Golden Days, Silver Days, Golden Days Alpha and console-style packs and converts them for 1.6.4 on your computer.
+  that fetches Golden Days, Silver Days, Golden Days Alpha and console-style packs, and the original Alpha and Beta textures from Mojang's own servers, and converts them for 1.6.4 on your computer.
   Newer packs put straight in the resource pack folder work too.
 - **Isometric screenshots:** a camera mode from the pause menu (or the I key) that shows your world from above in
   isometric or top-down view, for screenshots up to 4 times your screen size. Rotate in 45° steps or freely, zoom,
@@ -284,5 +302,5 @@ by me in Photoshop.
   when you ask for them in Downloadable Content.
 - Smooth single player follows the ideas of [Smooth Singleplayer](https://github.com/MehVahdJukaar/smooth_singleplayer)
   by MehVahdJukaar (for modern versions; no code taken), and the desync work is inspired by TheMasterCaver's World.
-- Netty (Apache 2.0): see `tools/THIRD-PARTY.txt`.
+- Netty and JNA (Apache 2.0): see `tools/THIRD-PARTY.txt`.
 - On Linux (including Steam Deck) Prism downloads [Legacy Fabric's LWJGL 2](https://github.com/Legacy-Fabric/lwjgl2) (BSD licence), because the 2015 LWJGL build Minecraft 1.6.4 uses does not start on Java 21 there.

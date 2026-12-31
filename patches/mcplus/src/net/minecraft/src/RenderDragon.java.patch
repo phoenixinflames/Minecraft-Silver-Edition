@@ -1,0 +1,25 @@
+--- a/src/net/minecraft/src/RenderDragon.java
++++ b/src/net/minecraft/src/RenderDragon.java
+@@ -162,11 +162,12 @@
+     }
+ 
+     protected int renderGlow(EntityDragon var1, int var2, float var3) {
+-        if (var2 == 1) {
++        int mcplusTimes = McplusShaderWorld.on() && McplusShaderWorld.gameFog() ? 3 : 1; // mcplus: with Silver Shaders really bright eyes
++        if (var2 == mcplusTimes) {
+             GL11.glDepthFunc(515);
+         }
+ 
+-        if (var2 != 0) {
++        if (var2 >= mcplusTimes) {
+             return -1;
+         }
+ 
+@@ -175,6 +176,7 @@
+         GL11.glEnable(3042);
+         GL11.glDisable(3008);
+         GL11.glBlendFunc(1, 1);
++        McplusShaderWorld.eyes(); // mcplus
+         GL11.glDisable(2896);
+         GL11.glDepthFunc(514);
+         char var5 = '\uf0f0';

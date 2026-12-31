@@ -75,6 +75,11 @@ public final class McplusGui {
     }
 
     public static void drawTooltip(Gui g, FontRenderer font, List<String> lines, int x, int y, int screenW, int screenH) {
+        drawTooltip(g, font, lines, x, y, screenW, screenH, null);
+    }
+
+    /** keepClear: left, top, right, bottom of what it shouldn't cover, and how much that matters. */
+    public static void drawTooltip(Gui g, FontRenderer font, List<String> lines, int x, int y, int screenW, int screenH, List<int[]> keepClear) {
         if (lines.isEmpty()) {
             return;
         }
@@ -95,6 +100,24 @@ public final class McplusGui {
         }
         if (ty < 4) {
             ty = 4;
+        }
+        if (keepClear != null) { // where it is, on the other side of the pointer, above, below: the first that covers least
+            int[][] places = {{tx, ty}, {x - 16 - w, ty}, {x + 12, ty}, {tx, y - h - 22}, {tx, y + 26}};
+            int least = Integer.MAX_VALUE;
+            for (int[] p : places) {
+                if (p[0] < 4 || p[1] < 4 || p[0] + w + 4 > screenW || p[1] + h + 6 > screenH) {
+                    continue;
+                }
+                int covers = 0;
+                for (int[] k : keepClear) {
+                    covers += p[0] - 4 < k[2] && p[0] + w + 4 > k[0] && p[1] - 4 < k[3] && p[1] + h + 4 > k[1] ? k[4] : 0;
+                }
+                if (covers < least) {
+                    least = covers;
+                    tx = p[0];
+                    ty = p[1];
+                }
+            }
         }
         float oldZ = g.zLevel;
         g.zLevel = 300.0F;

@@ -1,0 +1,10 @@
+--- a/src/net/minecraft/src/EntityCaveSpider.java
++++ b/src/net/minecraft/src/EntityCaveSpider.java
+@@ -38,6 +38,7 @@
+ 
+     @Override
+     public EntityLivingData onSpawnWithEgg(EntityLivingData var1) {
++        McplusModes.spawned(this); // mcplus
+         return var1;
+     }
+ }

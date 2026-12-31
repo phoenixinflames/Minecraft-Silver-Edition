@@ -22,8 +22,8 @@ import org.lwjgl.opengl.GL11;
  * set) the 3x3 grid.
  */
 public class GuiMcplusCrafting extends GuiContainer {
-    private static final String[] CATEGORY_NAMES = {"Structures", "Tools", "Food", "Armour", "Mechanisms", "Transport", "Decoration"};
-    private static final String[] CATEGORY_ICONS = {"structures", "tools", "food", "armour", "mechanisms", "transport", "decoration"};
+    private static final String[] CATEGORY_NAMES = {"Structures", "Tools", "Weapons", "Food", "Armour", "Mechanisms", "Transport", "Decoration"};
+    private static final String[] CATEGORY_ICONS = {"structures", "tools", "weapons", "food", "armour", "mechanisms", "transport", "decoration"};
     private static final ResourceLocation[] ICONS = new ResourceLocation[CATEGORY_ICONS.length];
     private static final int CATS = CATEGORY_NAMES.length;
     /** Per category, the groups (one strip slot each: all shovels, all stairs...) with their variants. */
@@ -34,8 +34,14 @@ public class GuiMcplusCrafting extends GuiContainer {
 
     static {
         for (int i = 0; i < ICONS.length; i++) {
-            ICONS[i] = new ResourceLocation("textures/mcplus/crafting/" + CATEGORY_ICONS[i] + ".png");
+            ICONS[i] = new ResourceLocation("textures/mcplus/lce/icon_" + CATEGORY_ICONS[i] + ".png");
         }
+    }
+
+    private static final ResourceLocation ARROW_ON = lce("arrow_on"), ARROW_OFF = lce("arrow_off"), SLOTS = lce("slots3"), FRAME = lce("craft_highlight");
+
+    private static ResourceLocation lce(String name) {
+        return new ResourceLocation("textures/mcplus/lce/" + name + ".png");
     }
 
     private final EntityPlayer player;
@@ -139,54 +145,54 @@ public class GuiMcplusCrafting extends GuiContainer {
         {"1", "hoe", "@hoe"},
         {"1", "misc", "359", "46", "259"},
         {"1", "rod", "346", "398"},
-        {"1", "archery", "261", "262"},
-        {"1", "sword", "@sword"},
+        {"2", "archery", "261", "262"},
+        {"2", "sword", "@sword"},
         {"1", "container", "325", "281", "374", "380"},
         {"1", "lighting", "50", "89", "385", "91"},
         {"1", "location", "347", "381", "420", "345", "395"},
-        {"2", "golden", "322", "382", "396"},
-        {"2", "stew", "282"},
-        {"2", "cookie", "357"},
-        {"2", "melon", "103"},
-        {"2", "seeds", "362", "361"},
-        {"2", "pumpkin_pie", "400"},
-        {"2", "fermented_spider_eye", "376"},
-        {"2", "blaze_powder", "377"},
-        {"2", "magma_cream", "378"},
-        {"2", "cake", "354"},
-        {"2", "sugar", "353"},
-        {"2", "bread", "297"},
-        {"3", "helmet", "@armour0"},
-        {"3", "chestplate", "@armour1"},
-        {"3", "leggings", "@armour2"},
-        {"3", "boots", "@armour3"},
-        {"4", "activatable", "123", "25"},
-        {"4", "effect", "138"},
-        {"4", "emitter", "69", "131"},
-        {"4", "redstone_torch", "76"},
-        {"4", "repeaters", "356", "404"},
-        {"4", "sensor", "151"},
-        {"4", "item_transport", "154", "23", "158"},
-        {"4", "button", "77", "143"},
-        {"4", "pressure_plate", "72", "70", "148", "147"},
-        {"4", "piston", "33", "29"},
-        {"5", "rail", "66", "27", "28", "157"},
-        {"5", "minecart", "328"},
-        {"5", "chest_minecart", "342"},
-        {"5", "furnace_minecart", "343"},
-        {"5", "tnt_minecart", "407"},
-        {"5", "hopper_minecart", "408"},
-        {"5", "boat", "333"},
-        {"6", "glass", "102"},
-        {"6", "compact_deco", "170", "41", "42", "57", "133", "22", "152", "173"},
-        {"6", "stained_clay", "159"},
-        {"6", "wool", "35"},
-        {"6", "dye", "351:1", "351:2", "351:3", "351:5", "351:6", "351:7", "351:8", "351:9", "351:10", "351:11", "351:12", "351:13", "351:14", "351:0", "351"},
-        {"6", "carpet", "171"},
-        {"6", "deco_misc", "390", "84"},
-        {"6", "deco_utility", "321", "389", "323"},
-        {"6", "library", "339", "340", "386", "47"},
-        {"6", "unboxing", "266", "265", "264", "388", "351:4", "331", "263", "296", "351:15", "371"},
+        {"3", "golden", "322", "382", "396"},
+        {"3", "stew", "282"},
+        {"3", "cookie", "357"},
+        {"3", "melon", "103"},
+        {"3", "seeds", "362", "361"},
+        {"3", "pumpkin_pie", "400"},
+        {"3", "fermented_spider_eye", "376"},
+        {"3", "blaze_powder", "377"},
+        {"3", "magma_cream", "378"},
+        {"3", "cake", "354"},
+        {"3", "sugar", "353"},
+        {"3", "bread", "297"},
+        {"4", "helmet", "@armour0"},
+        {"4", "chestplate", "@armour1"},
+        {"4", "leggings", "@armour2"},
+        {"4", "boots", "@armour3"},
+        {"5", "activatable", "123", "25"},
+        {"5", "effect", "138"},
+        {"5", "emitter", "69", "131"},
+        {"5", "redstone_torch", "76"},
+        {"5", "repeaters", "356", "404"},
+        {"5", "sensor", "151"},
+        {"5", "item_transport", "154", "23", "158"},
+        {"5", "button", "77", "143"},
+        {"5", "pressure_plate", "72", "70", "148", "147"},
+        {"5", "piston", "33", "29"},
+        {"6", "rail", "66", "27", "28", "157"},
+        {"6", "minecart", "328"},
+        {"6", "chest_minecart", "342"},
+        {"6", "furnace_minecart", "343"},
+        {"6", "tnt_minecart", "407"},
+        {"6", "hopper_minecart", "408"},
+        {"6", "boat", "333"},
+        {"7", "glass", "102"},
+        {"7", "compact_deco", "170", "41", "42", "57", "133", "22", "152", "173"},
+        {"7", "stained_clay", "159"},
+        {"7", "wool", "35"},
+        {"7", "dye", "351:1", "351:2", "351:3", "351:5", "351:6", "351:7", "351:8", "351:9", "351:10", "351:11", "351:12", "351:13", "351:14", "351:0", "351"},
+        {"7", "carpet", "171"},
+        {"7", "deco_misc", "390", "84"},
+        {"7", "deco_utility", "321", "389", "323"},
+        {"7", "library", "339", "340", "386", "47"},
+        {"7", "unboxing", "266", "265", "264", "388", "351:4", "331", "263", "296", "351:15", "371"},
     };
     /** "id" or "id:damage" or "@kind" -> {tab, group index, member index}. */
     private static final Map<String, int[]> PLACE = new HashMap<String, int[]>();
@@ -257,8 +263,8 @@ public class GuiMcplusCrafting extends GuiContainer {
     /** Things the listing doesn't know (other mods' recipes): by creative tab. */
     private static int fallbackTab(Item it) {
         CreativeTabs t = it.getCreativeTab();
-        return t == CreativeTabs.tabTools || t == CreativeTabs.tabCombat ? 1 : t == CreativeTabs.tabFood || t == CreativeTabs.tabBrewing ? 2
-            : t == CreativeTabs.tabRedstone ? 4 : t == CreativeTabs.tabTransport ? 5 : t == CreativeTabs.tabDecorations ? 6 : 0;
+        return t == CreativeTabs.tabTools ? 1 : t == CreativeTabs.tabCombat ? 2 : t == CreativeTabs.tabFood || t == CreativeTabs.tabBrewing ? 3
+            : t == CreativeTabs.tabRedstone ? 5 : t == CreativeTabs.tabTransport ? 6 : t == CreativeTabs.tabDecorations ? 7 : 0;
     }
 
     /** Self-test: every tab's groups and what is in them ("?" = not in the listing). */
@@ -279,9 +285,11 @@ public class GuiMcplusCrafting extends GuiContainer {
         return out;
     }
 
+    private static boolean allBeta;
+
     @SuppressWarnings("unchecked")
     static List<List<Entry>>[] entries() {
-        if (all != null) {
+        if (all != null && allBeta == McplusBeta.items()) {
             return all;
         }
         List<List<Entry>>[] lists = new List[CATS];
@@ -291,7 +299,7 @@ public class GuiMcplusCrafting extends GuiContainer {
             byGroup.add(new HashMap<String, List<Entry>>());
         }
         Set<Integer> seen = new HashSet<Integer>();
-        for (Object o : CraftingManager.getInstance().getRecipeList()) {
+        for (Object o : McplusBeta.recipes(CraftingManager.getInstance().getRecipeList())) {
             Entry e = null;
             if (o instanceof ShapedRecipes) {
                 ShapedRecipes r = (ShapedRecipes) o;
@@ -325,6 +333,7 @@ public class GuiMcplusCrafting extends GuiContainer {
             l.sort((a, b) -> Integer.compare(a.get(0).groupRank, b.get(0).groupRank));
         }
         all = lists;
+        allBeta = McplusBeta.items();
         return lists;
     }
 
@@ -817,12 +826,7 @@ public class GuiMcplusCrafting extends GuiContainer {
             }
         }
         // arrow
-        int ax = this.px + 67;
-        int ay = ly + 46;
-        drawRect(ax, ay - 2, ax + 7, ay + 3, 0xFF8E8E8E);
-        for (int r = 0; r < 7; r++) {
-            drawRect(ax + 7 + r, ay - 6 + r, ax + 8 + r, ay + 7 - r, 0xFF8E8E8E);
-        }
+        McplusConsoleUi.picture(this.mc, ok ? ARROW_ON : ARROW_OFF, this.px + 65, ly + 41, 18, 12);
         McplusConsoleUi.slot(this.px + 84, ly + 34, 26, ok || cur == null ? 0xFF8B8B8B : McplusConsoleUi.MISSING);
         if (cur != null) {
             this.item(cur.out, this.px + 89, ly + 39, true);
@@ -854,26 +858,19 @@ public class GuiMcplusCrafting extends GuiContainer {
             if (g.size() > 1) {
                 int v = this.variant(g);
                 // the console editions' pop-up: the kinds above and below, arrows at the ends, kept clear of the name below
-                McplusConsoleUi.panel(sx - 3, sy - 29, 26, 78);
-                McplusConsoleUi.arrow(sx + 10, sy - 26, -1, 0xFF404040);
-                McplusConsoleUi.arrow(sx + 10, sy + 43, 1, 0xFF404040);
-                McplusConsoleUi.slot(sx, sy - 21, 20, 0xFF8B8B8B);
-                McplusConsoleUi.slot(sx, sy + 21, 20, 0xFF8B8B8B);
+                McplusConsoleUi.picture(this.mc, SLOTS, sx - 5, sy - 38, 30, 96);
                 Entry up = g.get((v - 1 + g.size()) % g.size());
                 Entry down = g.get((v + 1) % g.size());
-                this.item(up.out, sx + 2, sy - 19, false);
-                this.item(down.out, sx + 2, sy + 23, false);
+                this.item(up.out, sx + 2, sy - 18, false);
+                this.item(down.out, sx + 2, sy + 22, false);
                 if (!this.canMake(up)) {
-                    drawRect(sx + 1, sy - 20, sx + 19, sy - 2, GREYED);
+                    drawRect(sx + 1, sy - 19, sx + 19, sy - 1, GREYED);
                 }
                 if (!this.canMake(down)) {
-                    drawRect(sx + 1, sy + 22, sx + 19, sy + 40, GREYED);
+                    drawRect(sx + 1, sy + 21, sx + 19, sy + 39, GREYED);
                 }
                 GL11.glClear(GL11.GL_DEPTH_BUFFER_BIT);
             }
-            // chosen: a dark frame with a light line inside, like the console editions
-            drawRect(sx - 1, sy - 1, sx + 21, sy + 21, 0xFF3A3A3A);
-            drawRect(sx, sy, sx + 20, sy + 20, 0xFFBDBDBD);
             drawRect(sx + 1, sy + 1, sx + 19, sy + 19, 0xFF8B8B8B);
             if (cur != null) {
                 this.item(cur.out, sx + 2, sy + 2, false);
@@ -881,6 +878,7 @@ public class GuiMcplusCrafting extends GuiContainer {
                     drawRect(sx + 1, sy + 1, sx + 19, sy + 19, GREYED); // greyed like the rest of the row
                 }
             }
+            McplusConsoleUi.picture(this.mc, FRAME, sx - 3, sy - 3, 26, 26);
         }
         // prompts
         int by = this.py + H + 5;

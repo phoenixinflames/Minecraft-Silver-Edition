@@ -8,7 +8,19 @@
      private int partiallyDestroyedBlockX;
      private int partiallyDestroyedBlockY;
      private int partiallyDestroyedBlockZ;
-@@ -105,6 +106,7 @@
+@@ -97,6 +98,11 @@
+     }
+ 
+     public void onBlockClicked(int var1, int var2, int var3, int var4) {
++        if (McplusEdit.marks(this.thisPlayerMP)) { // mcplus: the first corner
++            McplusEdit.corner(this.thisPlayerMP, false, var1, var2, var3);
++            this.thisPlayerMP.playerNetServerHandler.sendPacketToPlayer(new Packet53BlockChange(var1, var2, var3, this.theWorld));
++            return;
++        }
+         if (!this.gameType.isAdventure() || this.thisPlayerMP.isCurrentToolAdventureModeExempt(var1, var2, var3)) {
+             if (this.isCreative()) {
+                 if (!this.theWorld.extinguishFire(null, var1, var2, var3, var4)) {
+@@ -105,6 +111,7 @@
              } else {
                  this.theWorld.extinguishFire(null, var1, var2, var3, var4);
                  this.initialDamage = this.curblockDamage;
@@ -16,7 +28,7 @@
                  float var5 = 1.0F;
                  int var6 = this.theWorld.getBlockId(var1, var2, var3);
                  if (var6 > 0) {
-@@ -130,6 +132,9 @@
+@@ -130,6 +137,9 @@
      public void uncheckedTryHarvestBlock(int var1, int var2, int var3) {
          if (var1 == this.partiallyDestroyedBlockX && var2 == this.partiallyDestroyedBlockY && var3 == this.partiallyDestroyedBlockZ) {
              int var4 = this.curblockDamage - this.initialDamage;
@@ -26,7 +38,7 @@
              int var5 = this.theWorld.getBlockId(var1, var2, var3);
              if (var5 != 0) {
                  Block var6 = Block.blocksList[var5];
-@@ -150,6 +155,11 @@
+@@ -150,6 +160,11 @@
          }
      }
  
@@ -38,3 +50,14 @@
      public void cancelDestroyingBlock(int var1, int var2, int var3) {
          this.isDestroyingBlock = false;
          this.theWorld
+@@ -236,6 +251,10 @@
+     public boolean activateBlockOrUseItem(
+         EntityPlayer var1, World var2, ItemStack var3, int var4, int var5, int var6, int var7, float var8, float var9, float var10
+     ) {
++        if (McplusEdit.marks(var1)) { // mcplus: the second corner
++            McplusEdit.corner(this.thisPlayerMP, true, var4, var5, var6);
++            return true;
++        }
+         if (!var1.isSneaking() || var1.getHeldItem() == null) {
+             int var11 = var2.getBlockId(var4, var5, var6);
+             if (var11 > 0 && Block.blocksList[var11].onBlockActivated(var2, var4, var5, var6, var1, var7, var8, var9, var10)) {

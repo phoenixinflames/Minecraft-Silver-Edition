@@ -14,3 +14,38 @@
          this.bindEntityTexture(var1);
          this.random.setSeed(187L);
          ItemStack var10 = var1.getEntityItem();
+@@ -183,26 +190,29 @@
+                     GL11.glDepthFunc(514);
+                     GL11.glDisable(2896);
+                     this.renderManager.renderEngine.bindTexture(RES_ITEM_GLINT);
++                    int mcplusKind = McplusShaderWorld.using();
++                    McplusShaderWorld.use(McplusShaderPack.GLINT);
+                     GL11.glEnable(3042);
+-                    GL11.glBlendFunc(768, 1);
++                    McplusShaderWorld.glintBlend();
+                     float var21 = 0.76F;
+                     GL11.glColor4f(0.5F * var21, 0.25F * var21, 0.8F * var21, 1.0F);
+                     GL11.glMatrixMode(5890);
+                     GL11.glPushMatrix();
+                     float var22 = 0.125F;
+                     GL11.glScalef(var22, var22, var22);
+-                    float var23 = (float)(Minecraft.getSystemTime() % 3000L) / 3000.0F * 8.0F;
++                    float var23 = McplusShaderWorld.glintTurn(3000);
+                     GL11.glTranslatef(var23, 0.0F, 0.0F);
+                     GL11.glRotatef(-50.0F, 0.0F, 0.0F, 1.0F);
+-                    ItemRenderer.renderItemIn2D(var8, 0.0F, 0.0F, 1.0F, 1.0F, 255, 255, var16);
++                    ItemRenderer.renderItemIn2D(var8, 0.0F, 0.0F, 1.0F, 1.0F, var2.getIconWidth(), var2.getIconHeight(), var16); // mcplus: as many slices as the item has, or the others show as lines on its edges
+                     GL11.glPopMatrix();
+                     GL11.glPushMatrix();
+                     GL11.glScalef(var22, var22, var22);
+-                    var23 = (float)(Minecraft.getSystemTime() % 4873L) / 4873.0F * 8.0F;
++                    var23 = McplusShaderWorld.glintTurn(4873);
+                     GL11.glTranslatef(-var23, 0.0F, 0.0F);
+                     GL11.glRotatef(10.0F, 0.0F, 0.0F, 1.0F);
+-                    ItemRenderer.renderItemIn2D(var8, 0.0F, 0.0F, 1.0F, 1.0F, 255, 255, var16);
++                    ItemRenderer.renderItemIn2D(var8, 0.0F, 0.0F, 1.0F, 1.0F, var2.getIconWidth(), var2.getIconHeight(), var16); // mcplus: as many slices as the item has, or the others show as lines on its edges
+                     GL11.glPopMatrix();
++                    McplusShaderWorld.use(mcplusKind);
+                     GL11.glMatrixMode(5888);
+                     GL11.glDisable(3042);
+                     GL11.glEnable(2896);

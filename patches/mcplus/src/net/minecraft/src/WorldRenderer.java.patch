@@ -351,7 +351,7 @@
          }
      }
  
-@@ -190,12 +386,16 @@
+@@ -190,17 +386,26 @@
      }
  
      public void setDontDraw() {
@@ -369,7 +369,17 @@
      }
  
      public void stopRendering() {
-@@ -220,7 +420,7 @@
+         this.setDontDraw();
+         this.worldObj = null;
++    }
++
++    /** mcplus: the pass's list whether or not the camera sees the section (the shadow map). */
++    int mcplusList(int pass) {
++        return this.glRenderList + pass;
+     }
+ 
+     public int getGLCallListForPass(int var1) {
+@@ -220,7 +425,7 @@
      }
  
      public boolean skipAllRenderPasses() {

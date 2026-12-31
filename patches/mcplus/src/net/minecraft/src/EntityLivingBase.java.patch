@@ -67,7 +67,7 @@
              }
  
 -            if (!this.isChild() && this.worldObj.getGameRules().getGameRuleBooleanValue("doMobLoot")) {
-+            if (this.mcplusCanDropLoot() && this.worldObj.getGameRules().getGameRuleBooleanValue("doMobLoot")) {
++            if (this.mcplusCanDropLoot() && this.worldObj.getGameRules().getGameRuleBooleanValue("doMobLoot") && !McplusBeta.drops(this)) {
                  this.dropFewItems(this.recentlyHit > 0, var4);
                  this.dropEquipment(this.recentlyHit > 0, var4);
                  if (this.recentlyHit > 0) {

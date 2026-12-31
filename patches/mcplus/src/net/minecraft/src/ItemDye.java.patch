@@ -8,3 +8,14 @@
                      if (!var2.capabilities.isCreativeMode) {
                          var1.stackSize--;
                      }
+@@ -94,7 +95,9 @@
+         int var5 = var1.getBlockId(var2, var3, var4);
+         if (var5 == Block.sapling.blockID) {
+             if (!var1.isRemote) {
+-                if (var1.rand.nextFloat() < 0.45) {
++                if (McplusBeta.farming()) {
++                    ((BlockSapling)Block.sapling).growTree(var1, var2, var3, var4, var1.rand);
++                } else if (var1.rand.nextFloat() < 0.45) {
+                     ((BlockSapling)Block.sapling).markOrGrowMarked(var1, var2, var3, var4, var1.rand);
+                 }
+ 

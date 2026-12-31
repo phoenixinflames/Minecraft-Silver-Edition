@@ -69,7 +69,7 @@ final class McplusSounds {
                 } else {
                     s.mcplusSample(sample);
                 }
-            }, help);
+            }, help).def("100%");
     }
 
     static GuiMcplusOptions page(GuiScreen parent) {

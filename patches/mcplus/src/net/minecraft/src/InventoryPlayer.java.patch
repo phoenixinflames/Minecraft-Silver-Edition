@@ -12,3 +12,13 @@
          if (var1 > 0) {
              var1 = 1;
          }
+@@ -440,6 +445,9 @@
+     }
+ 
+     public int getTotalArmorValue() {
++        if (McplusCheats.on(McplusBeta.ARMOUR)) {
++            return McplusBeta.armour(this.armorInventory);
++        }
+         int var1 = 0;
+ 
+         for (int var2 = 0; var2 < this.armorInventory.length; var2++) {

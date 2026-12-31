@@ -676,13 +676,15 @@ public final class McplusController {
         }
         GuiScreen screen = mc.currentScreen;
         if (!screenSeen || screen != lastScreen) {
+            // moving the cursor freely from one menu to the next: it stays where it is, nothing gets chosen
+            boolean free = !stickNav && !navMode && cx >= 0.0F && padCursor && screenSeen && lastScreen != null && screen != null;
             screenSeen = true;
             lastScreen = screen;
             for (int i = 0; i < COUNT; i++) {
                 consumed[i] = down[i];
             }
             releaseAll();
-            cx = -1.0F;
+            cx = free ? cx : -1.0F;
             slotWheel = 0;
             wheelAcc = 0.0F;
             navMode = false;
@@ -694,7 +696,7 @@ public final class McplusController {
             titleSeen |= screen instanceof GuiMainMenu;
             if (screen != null && (title || System.currentTimeMillis() - lastUse < 3000L || trackpad())) {
                 hidePointer(); // opened with the pad: no mouse pointer popping up in the middle
-                if (!(screen instanceof GuiContainer) && screen.mcplusPadCursor()) {
+                if (!free && !(screen instanceof GuiContainer) && screen.mcplusPadCursor()) {
                     selectFirstIn = 2; // menus start with their first option selected, no cursor
                 }
             }
@@ -1066,7 +1068,7 @@ public final class McplusController {
     private static GuiButton buttonAt(GuiScreen s, int x, int y) {
         for (Object o : s.buttonList) {
             GuiButton b = (GuiButton) o;
-            if (b.drawButton && x >= b.xPosition && y >= b.yPosition && x < b.xPosition + b.width && y < b.yPosition + b.height) {
+            if (b.drawButton && b.mcplusHas(x, y)) {
                 return b;
             }
         }
@@ -1203,7 +1205,7 @@ public final class McplusController {
 
     /** A menu that swaps its buttons in place (Create World's pages): the outline starts again as if it just opened. */
     static void relayout() {
-        if (navMode || navRect != null) {
+        if (navMode) { // (a free cursor stays where it is)
             navRect = null;
             selectFirstIn = 2;
         }
@@ -1212,6 +1214,12 @@ public final class McplusController {
     /** The menu's first option (top, then left) gets the outline, or the one you last chose here. */
     private static void selectFirst(GuiScreen s) {
         String want = lastPick.get(pickKey(s));
+        int[] own = s.mcplusFirstTarget(want);
+        if (own != null) {
+            choose(s, own);
+            showPadCursor(Minecraft.getMinecraft(), s);
+            return;
+        }
         if (want != null) {
             for (int[] t : targets(s)) {
                 int[] r = rect(t);
@@ -1338,7 +1346,7 @@ public final class McplusController {
         List<int[]> targets = new ArrayList<int[]>();
         for (Object o : s.buttonList) {
             GuiButton b = (GuiButton) o;
-            if (b.drawButton && b.enabled) { // greyed-out buttons can't be chosen (Play Selected World with none picked)
+            if (b.drawButton && b.enabled && b.mcplusHas(b.xPosition + b.width / 2, b.yPosition + b.height / 2)) { // greyed-out buttons can't be chosen (Play Selected World with none picked)
                 targets.add(new int[] {b.xPosition + b.width / 2, b.yPosition + b.height / 2, b.xPosition, b.yPosition, b.width, b.height});
             }
         }
@@ -1832,6 +1840,15 @@ public final class McplusController {
     static void pointAt(GuiScreen s, int[] t) {
         choose(s, t);
         showPadCursor(Minecraft.getMinecraft(), s);
+    }
+
+    /** Buttons this far down or lower moved up by so much: the chosen one stays chosen. */
+    static void moved(GuiScreen s, int below, int up) {
+        if (navMode && navRect != null && navRect[1] >= below) {
+            navRect[1] -= up;
+            cy -= up;
+            showPadCursor(Minecraft.getMinecraft(), s);
+        }
     }
 
     /** Self-test helpers. */

@@ -418,7 +418,7 @@
          } else if (var3 == 3) {
              this.mc.playerController.setGameType(EnumGameType.getByID(var4));
          } else if (var3 == 4) {
-@@ -1101,11 +1301,59 @@
+@@ -1101,11 +1301,63 @@
  
      @Override
      public void handleLevelSound(Packet62LevelSound var1) {
@@ -449,6 +449,10 @@
 +        }
 +        if (McplusPlayerColors.MAP_CHANNEL.equals(var1.channel) && var1.data != null) {
 +            McplusPlayerColors.receiveMap(var1.data); // mcplus: colours of a map's player arrows
++            return;
++        }
++        if (McplusEdit.CHANNEL.equals(var1.channel)) {
++            McplusEdit.receive(this.worldClient, var1.data); // mcplus: the box between /pos1 and /pos2
 +            return;
 +        }
 +        if (McplusBubbles.SAY.equals(var1.channel) && var1.data != null) {

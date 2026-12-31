@@ -2,7 +2,6 @@ package net.minecraft.src;
 
 import java.nio.FloatBuffer;
 import java.util.ArrayList;
-import java.util.Iterator;
 import java.util.List;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL13;
@@ -75,6 +74,7 @@ public final class McplusChunkFade {
         // until the fade is nearly done and then pop in
         GL11.glAlphaFunc(GL11.GL_GREATER, 0.1F * a);
         McplusColorLight.fade(a);
+        McplusShaderWorld.fade(a);
     }
 
     private static void drawOne(int list, int x, int y, int z, float a, double vx, double vy, double vz) {
@@ -198,9 +198,11 @@ public final class McplusChunkFade {
         return now;
     }
 
+    private static final long SMOOTH = Long.getLong("mcplus.fade", 750L);
+
     /** Fade length in ms for the current setting (0 = off). */
     static long durationMs() {
-        return McplusOptions.chunkFade == 0 ? 0L : McplusOptions.chunkFade == 1 ? 300L : 750L;
+        return McplusOptions.chunkFade == 0 || !McplusShaderWorld.gameFog() ? 0L : McplusOptions.chunkFade == 1 ? 300L : SMOOTH;
     }
 
     /** Draws the chunks that are still fading in, for one render pass (0 solid, 1 translucent, 2 glass). */
@@ -226,11 +228,17 @@ public final class McplusChunkFade {
             drawAll(fading, ghosts, pass, vx, vy, vz, false);
             GL11.glColorMask(true, true, true, true);
             GL11.glEnable(GL11.GL_BLEND);
-            GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
+            if (McplusShaderWorld.drawing()) {
+                McplusShaderWorld.fadeBlend();
+            } else {
+                GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
+            }
         }
         drawAll(fading, ghosts, pass, vx, vy, vz, true);
+        McplusShaderWorld.fade(1.0F);
         GL11.glAlphaFunc(GL11.GL_GREATER, 0.1F);
         if (pass == 0) {
+            GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
             GL11.glDisable(GL11.GL_BLEND);
         }
         McplusChunkVbo.end();

@@ -1,0 +1,11 @@
+--- a/src/net/minecraft/src/EntitySkeleton.java
++++ b/src/net/minecraft/src/EntitySkeleton.java
+@@ -196,6 +196,8 @@
+             }
+         }
+ 
++        McplusBeta.plain(this);
++        McplusModes.spawned(this);
+         return var1;
+     }
+ 

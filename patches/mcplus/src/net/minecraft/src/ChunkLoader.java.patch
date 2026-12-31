@@ -1,0 +1,15 @@
+--- a/src/net/minecraft/src/ChunkLoader.java
++++ b/src/net/minecraft/src/ChunkLoader.java
+@@ -66,7 +66,11 @@
+                             int var14 = var24 << 11 | var13 << 7 | var12 + (var5 << 4);
+                             byte var15 = var0.blocks[var14];
+                             var19[var12 << 8 | var13 << 4 | var24] = (byte)(var15 & 0xFF);
+-                            var21.set(var24, var12, var13, var0.data.get(var24, var12 + (var5 << 4), var13));
++                            int mcplusData = var0.data.get(var24, var12 + (var5 << 4), var13);
++                            if ((var15 == Block.doorWood.blockID || var15 == Block.doorIron.blockID) && (mcplusData & 8) != 0) {
++                                mcplusData = 8; // mcplus: Beta's upper halves repeat the lower one's direction, which now means a hinge on the other side
++                            }
++                            var21.set(var24, var12, var13, mcplusData);
+                             var22.set(var24, var12, var13, var0.skyLight.get(var24, var12 + (var5 << 4), var13));
+                             var23.set(var24, var12, var13, var0.blockLight.get(var24, var12 + (var5 << 4), var13));
+                         }

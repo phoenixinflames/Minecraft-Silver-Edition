@@ -253,7 +253,7 @@
              int var27 = (this.bottom - this.top) * (this.bottom - this.top) / this.getContentHeight();
              if (var27 < 32) {
                  var27 = 32;
-@@ -326,6 +421,184 @@
+@@ -326,6 +421,191 @@
          GL11.glDisable(3042);
      }
  
@@ -392,10 +392,15 @@
 +    private static final ResourceLocation MCPLUS_WIDGETS = new ResourceLocation("textures/gui/widgets.png");
 +
 +    static void mcplusButton(Minecraft mc, int x, int y, int w, int h, boolean lit) {
++        mcplusButton(mc, x, y, w, h, lit ? 2 : 1);
++    }
++
++    /** The same in one of its three looks: 0 dark (greyed out, a slider's track), 1 normal, 2 lit. */
++    static void mcplusButton(Minecraft mc, int x, int y, int w, int h, int look) {
 +        mc.getTextureManager().bindTexture(MCPLUS_WIDGETS);
 +        GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
 +        GL11.glEnable(GL11.GL_TEXTURE_2D);
-+        int v = 46 + (lit ? 2 : 1) * 20;
++        int v = 46 + look * 20;
 +        int lw = Math.min(w / 2, 200), rw = Math.min(w - lw, 200);
 +        // the button's top 17 rows, its middle (rows 2-16) repeated, then its 3-row bottom edge: no seam when taller than 20
 +        int bh = Math.min(3, h), th = Math.min(17, h - bh);
@@ -427,12 +432,14 @@
 +            GL11.glDisable(GL11.GL_SCISSOR_TEST);
 +            return;
 +        }
-+        ScaledResolution sr = new ScaledResolution(this.mc.gameSettings, this.mc.displayWidth, this.mc.displayHeight);
-+        double f = sr.mcplusScale();
++        mcplusClip(this.mc, this.top, this.mcplusListBottom());
++    }
++
++    /** mcplus: draw only between these two heights, until the scissor test is turned off. */
++    static void mcplusClip(Minecraft mc, int top, int b) {
++        double f = new ScaledResolution(mc.gameSettings, mc.displayWidth, mc.displayHeight).mcplusScale();
 +        GL11.glEnable(GL11.GL_SCISSOR_TEST);
-+        int b = this.mcplusListBottom();
-+        GL11.glScissor(0, McplusGuiSS.px((int) (this.mc.displayHeight - b * f)), McplusGuiSS.px(this.mc.displayWidth),
-+            McplusGuiSS.px((int) ((b - this.top) * f)));
++        GL11.glScissor(0, McplusGuiSS.px((int) (mc.displayHeight - b * f)), McplusGuiSS.px(mc.displayWidth), McplusGuiSS.px((int) ((b - top) * f)));
 +    }
 +
      protected int getScrollBarX() {

@@ -1,0 +1,12 @@
+--- a/src/net/minecraft/src/EntityAIEatGrass.java
++++ b/src/net/minecraft/src/EntityAIEatGrass.java
+@@ -13,6 +13,9 @@
+ 
+     @Override
+     public boolean shouldExecute() {
++        if (McplusBeta.farming()) {
++            return false;
++        }
+         if (this.theEntity.getRNG().nextInt(this.theEntity.isChild() ? 50 : 1000) != 0) {
+             return false;
+         }

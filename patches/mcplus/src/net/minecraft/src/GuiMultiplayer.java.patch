@@ -64,13 +64,14 @@
              if (var1.id == 2) {
                  String var2 = this.internetServerList.getServerData(this.selectedServer).serverName;
                  if (var2 != null) {
-@@ -206,10 +244,11 @@
+@@ -206,10 +244,12 @@
  
      @Override
      public void drawScreen(int var1, int var2, float var3) {
 -        this.lagTooltip = null;
 -        this.drawDefaultBackground();
 +        this.lagTooltip = null; // mcplus: the list draws the background (vanilla drew it twice)
++        this.mcplusRelift(this.serverSlotContainer, 32, this.height - 64);
          this.serverSlotContainer.drawScreen(var1, var2, var3);
 -        this.drawCenteredString(this.fontRenderer, I18n.getString("multiplayer.title"), this.width / 2, 20, 16777215);
 +        if (this.serverSlotContainer.mcplusOwnTitle()) {
@@ -79,7 +80,7 @@
          super.drawScreen(var1, var2, var3);
          if (this.lagTooltip != null) {
              this.func_74007_a(this.lagTooltip, var1, var2);
-@@ -244,6 +283,7 @@
+@@ -244,6 +284,7 @@
              var2.setTcpNoDelay(true);
              var2.setTrafficClass(18);
              var2.connect(new InetSocketAddress(var1.getIP(), var1.getPort()), 3000);

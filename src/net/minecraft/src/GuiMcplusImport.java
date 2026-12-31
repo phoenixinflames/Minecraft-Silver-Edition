@@ -38,9 +38,15 @@ public class GuiMcplusImport {
     private volatile String current;
     private volatile String error;
 
+    /** Copies worlds in; its window is only there once show() is called. */
     public GuiMcplusImport(Minecraft mc) {
         this.mc = mc;
-        SwingUtilities.invokeLater(this::open);
+    }
+
+    void show() {
+        if (!this.isOpen()) {
+            SwingUtilities.invokeLater(this::open);
+        }
     }
 
     private void open() {
@@ -107,12 +113,6 @@ public class GuiMcplusImport {
         this.files.add(f);
     }
 
-    /** Self-test: the drop window is up. */
-    boolean windowUp() {
-        JFrame f = this.window;
-        return f != null && f.isShowing();
-    }
-
     boolean idle() {
         return this.running == null && this.files.isEmpty();
     }
@@ -156,7 +156,22 @@ public class GuiMcplusImport {
         }
     }
 
+    /** What to say on the world list itself: how a world dropped on the game's window is getting on. */
+    String message() {
+        return this.isOpen() || this.running == null && this.error == null && this.addedWorlds().isEmpty() ? null : this.text();
+    }
+
     private void status() {
+        String t = this.text();
+        final javax.swing.JLabel l = this.label;
+        if (l != null && !t.equals(this.shown)) {
+            this.shown = t;
+            final String text = "<html><center>" + t.replace("&", "&amp;").replace("<", "&lt;") + "</center></html>";
+            SwingUtilities.invokeLater(() -> l.setText(text));
+        }
+    }
+
+    private String text() {
         String t;
         McplusWorldImport r = this.running;
         String e = this.error;
@@ -169,15 +184,10 @@ public class GuiMcplusImport {
                 t = this.added.isEmpty() ? "Drop a world folder or a .zip here" : "Added: " + this.added.get(this.added.size() - 1);
             }
         }
-        final javax.swing.JLabel l = this.label;
-        if (l != null && !t.equals(this.shown)) {
-            this.shown = t;
-            final String text = "<html><center>" + t.replace("&", "&amp;").replace("<", "&lt;") + "</center></html>";
-            SwingUtilities.invokeLater(() -> l.setText(text));
-        }
+        return t;
     }
 
-    /** The list's screen closed (or Import World was pressed again with the window gone). */
+    /** The list's screen closed. */
     void close() {
         this.closed = true;
         McplusWorldImport r = this.running;

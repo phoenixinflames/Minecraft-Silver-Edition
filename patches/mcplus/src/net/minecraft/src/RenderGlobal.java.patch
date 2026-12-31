@@ -1,5 +1,35 @@
 --- a/src/net/minecraft/src/RenderGlobal.java
 +++ b/src/net/minecraft/src/RenderGlobal.java
+@@ -16,23 +16,23 @@
+ public class RenderGlobal implements IWorldAccess {
+     private static final ResourceLocation locationMoonPhasesPng = new ResourceLocation("textures/environment/moon_phases.png");
+     private static final ResourceLocation locationSunPng = new ResourceLocation("textures/environment/sun.png");
+-    private static final ResourceLocation locationCloudsPng = new ResourceLocation("textures/environment/clouds.png");
++    static final ResourceLocation locationCloudsPng = new ResourceLocation("textures/environment/clouds.png");
+     private static final ResourceLocation locationEndSkyPng = new ResourceLocation("textures/environment/end_sky.png");
+     public List tileEntities = new ArrayList();
+     private WorldClient theWorld;
+     private final TextureManager renderEngine;
+     private List worldRenderersToUpdate = new ArrayList();
+     private WorldRenderer[] sortedWorldRenderers;
+-    private WorldRenderer[] worldRenderers;
+-    private int renderChunksWide;
+-    private int renderChunksTall;
+-    private int renderChunksDeep;
++    WorldRenderer[] worldRenderers;
++    int renderChunksWide;
++    int renderChunksTall;
++    int renderChunksDeep;
+     private int glRenderListBase;
+     private Minecraft mc;
+     private RenderBlocks globalRenderBlocks;
+     private IntBuffer glOcclusionQueryBase;
+     private boolean occlusionEnabled;
+-    private int cloudTickCounter;
++    int cloudTickCounter;
+     private int starGLCallList;
+     private int glSkyList;
+     private int glSkyList2;
 @@ -57,7 +57,6 @@
      private int renderersSkippingRenderPass;
      private int dummyRenderInt;
@@ -19,7 +49,25 @@
          this.glRenderListBase = GLAllocation.generateDisplayLists(var2 * var2 * var3 * 3);
          this.occlusionEnabled = OpenGlCapsChecker.checkARBOcclusion();
          if (this.occlusionEnabled) {
-@@ -181,6 +180,7 @@
+@@ -123,6 +122,8 @@
+         GL11.glEndList();
+     }
+ 
++    private boolean mcplusAlphaStars = McplusOptions.alphaStars;
++
+     private void renderStars() {
+         Random var1 = new Random(10842L);
+         Tessellator var2 = Tessellator.instance;
+@@ -132,7 +133,7 @@
+             double var4 = var1.nextFloat() * 2.0F - 1.0F;
+             double var6 = var1.nextFloat() * 2.0F - 1.0F;
+             double var8 = var1.nextFloat() * 2.0F - 1.0F;
+-            double var10 = 0.15F + var1.nextFloat() * 0.1F;
++            double var10 = this.mcplusAlphaStars ? 0.25F + var1.nextFloat() * 0.25F : 0.15F + var1.nextFloat() * 0.1F; // mcplus: Alpha Stars
+             double var12 = var4 * var4 + var6 * var6 + var8 * var8;
+             if (var12 < 1.0 && var12 > 0.01) {
+                 var12 = 1.0 / Math.sqrt(var12);
+@@ -181,6 +182,7 @@
          this.prevSortX = -9999.0;
          this.prevSortY = -9999.0;
          this.prevSortZ = -9999.0;
@@ -27,7 +75,7 @@
          RenderManager.instance.set(var1);
          this.theWorld = var1;
          this.globalRenderBlocks = new RenderBlocks(var1);
-@@ -190,27 +190,46 @@
+@@ -190,27 +192,46 @@
          }
      }
  
@@ -80,7 +128,7 @@
              int var3 = 0;
              this.minBlockX = 0;
              this.minBlockY = 0;
-@@ -220,10 +239,16 @@
+@@ -220,10 +241,16 @@
              this.maxBlockZ = this.renderChunksDeep;
  
              for (int var4 = 0; var4 < this.worldRenderersToUpdate.size(); var4++) {
@@ -98,7 +146,7 @@
              this.tileEntities.clear();
  
              for (int var8 = 0; var8 < this.renderChunksWide; var8++) {
-@@ -253,11 +278,12 @@
+@@ -253,11 +280,12 @@
                  }
              }
  
@@ -112,7 +160,7 @@
                  }
              }
  
-@@ -295,6 +321,8 @@
+@@ -295,6 +323,8 @@
              this.theWorld.theProfiler.endStartSection("global");
              List var5 = this.theWorld.getLoadedEntityList();
              this.countEntitiesTotal = var5.size();
@@ -121,7 +169,7 @@
  
              for (int var6 = 0; var6 < this.theWorld.weatherEffects.size(); var6++) {
                  Entity var7 = (Entity)this.theWorld.weatherEffects.get(var6);
-@@ -309,7 +337,8 @@
+@@ -309,7 +339,8 @@
              for (int var11 = 0; var11 < var5.size(); var11++) {
                  Entity var13 = (Entity)var5.get(var11);
                  boolean var8 = var13.isInRangeToRenderVec3D(var1)
@@ -131,7 +179,7 @@
                  if (!var8 && var13 instanceof EntityLiving) {
                      EntityLiving var9 = (EntityLiving)var13;
                      if (var9.getLeashed() && var9.getLeashedToEntity() != null) {
-@@ -319,21 +348,27 @@
+@@ -319,21 +350,28 @@
                  }
  
                  if (var8
@@ -146,6 +194,7 @@
 +            McplusLandingBlocks.render(var3); // mcplus: landed falling blocks until their chunk shows them
  
              this.theWorld.theProfiler.endStartSection("tileentities");
++            McplusShaderWorld.use(McplusShaderPack.BLOCK);
              RenderHelper.enableStandardItemLighting();
  
              for (int var12 = 0; var12 < this.tileEntities.size(); var12++) {
@@ -161,7 +210,7 @@
              this.theWorld.theProfiler.endSection();
          }
      }
-@@ -361,6 +396,14 @@
+@@ -361,6 +399,14 @@
              + ", I: "
              + (this.countEntitiesTotal - this.countEntitiesHidden - this.countEntitiesRendered);
      }
@@ -176,7 +225,7 @@
  
      private void markRenderersForNewPosition(int var1, int var2, int var3) {
          var1 -= 8;
-@@ -374,6 +417,13 @@
+@@ -374,6 +420,13 @@
          this.maxBlockZ = Integer.MIN_VALUE;
          int var4 = this.renderChunksWide * 16;
          int var5 = var4 / 2;
@@ -190,7 +239,7 @@
  
          for (int var6 = 0; var6 < this.renderChunksWide; var6++) {
              int var7 = var6 * 16;
-@@ -391,6 +441,8 @@
+@@ -391,6 +444,8 @@
              if (var7 > this.maxBlockX) {
                  this.maxBlockX = var7;
              }
@@ -199,7 +248,7 @@
  
              for (int var9 = 0; var9 < this.renderChunksDeep; var9++) {
                  int var10 = var9 * 16;
-@@ -408,17 +460,13 @@
+@@ -408,17 +463,13 @@
                  if (var10 > this.maxBlockZ) {
                      this.maxBlockZ = var10;
                  }
@@ -221,7 +270,7 @@
                      WorldRenderer var14 = this.worldRenderers[(var9 * this.renderChunksTall + var12) * this.renderChunksWide + var6];
                      boolean var15 = var14.needsUpdate;
                      var14.setPosition(var7, var13, var10);
-@@ -428,20 +476,88 @@
+@@ -428,20 +479,88 @@
                  }
              }
          }
@@ -312,7 +361,7 @@
              this.loadRenderers();
          }
  
-@@ -460,17 +576,41 @@
+@@ -460,17 +579,41 @@
          double var11 = var1.posX - this.prevSortX;
          double var13 = var1.posY - this.prevSortY;
          double var15 = var1.posZ - this.prevSortZ;
@@ -358,7 +407,7 @@
              int var18 = 0;
              int var19 = 16;
              this.checkOcclusionQueryResult(var18, var19);
-@@ -583,75 +723,307 @@
+@@ -583,75 +726,366 @@
          }
      }
  
@@ -584,6 +633,8 @@
 -            }
 -
 -            this.allRenderLists[var17].func_78420_a(var16.getGLCallListForPass(var3));
+-        }
+-
 +        boolean mcplusGhosts = var1 == 0 && McplusChunkFade.hasGhosts(); // fading-out chunks: once per pass
 +        int var6 = 0;
 +        WorldRenderer[] mcplusSrc = this.sortedWorldRenderers;
@@ -594,6 +645,8 @@
 +            var2 = this.mcplusCuller.visibleCount;
 +        }
 +
++        final int mcplusFrom = var1, mcplusTo = var2;
++        final WorldRenderer[] mcplusOf = mcplusSrc;
 +        for (int var7 = var1; var7 < var2; var7++) {
 +            if (var3 == 0) {
 +                this.renderersLoaded++;
@@ -635,21 +688,80 @@
 +                    var6++;
 +                }
 +            }
-         }
- 
++        }
++
++        if (var3 == 0 && McplusShaderWorld.traces()) {
++            McplusShaderWorld.near(() -> this.mcplusNear(mcplusFrom, mcplusTo, mcplusOf, var20, var10, var12, var4));
++        }
          this.renderAllRenderLists(var3, var4);
-+        if (mcplusGhosts || !this.mcplusFading.isEmpty()) {
-+            if (var3 != 0) {
+-        return var6;
+-    }
++        this.mcplusDrawFading(var3, var4, mcplusGhosts, var20, var10, var12);
++        return var6 + (mcplusGhosts ? 1 : 0);
++    }
++
++    private void mcplusDrawFading(int pass, double partial, boolean ghosts, double x, double y, double z) {
++        if (ghosts || !this.mcplusFading.isEmpty()) {
++            if (pass != 0) {
 +                McplusMipmaps.flatFar(true); // mcplus
 +            }
-+            McplusChunkFade.draw(this.mc, this.mcplusFading, mcplusGhosts, var3, var4, var20, var10, var12);
-+            if (var3 != 0) {
++            McplusChunkFade.draw(this.mc, this.mcplusFading, ghosts, pass, partial, x, y, z);
++            if (pass != 0) {
 +                McplusMipmaps.flatFar(false);
 +            }
 +        }
-         return var6;
-     }
- 
++    }
++
++    /** mcplus: the water sortAndRender just drew the depth of, now its colour; chunks that fade too (they were left out, and popped in). */
++    void mcplusWater(double partial) {
++        this.renderAllRenderLists(1, partial);
++        EntityLivingBase e = this.mc.renderViewEntity;
++        this.mcplusDrawFading(1, partial, McplusChunkFade.hasGhosts(), e.lastTickPosX + (e.posX - e.lastTickPosX) * partial, e.lastTickPosY + (e.posY - e.lastTickPosY) * partial,
++            e.lastTickPosZ + (e.posZ - e.lastTickPosZ) * partial);
++    }
++
++    private RenderList[] mcplusNearLists;
++
++    /** Draws the solid blocks of the sections rays are traced in (sorted near to far). */
++    private void mcplusNear(int from, int to, WorldRenderer[] of, double x, double y, double z, double partial) {
++        if (this.mcplusNearLists == null) {
++            this.mcplusNearLists = new RenderList[] {new RenderList(), new RenderList(), new RenderList(), new RenderList()};
++        }
++        for (RenderList l : this.mcplusNearLists) {
++            l.func_78421_b();
++        }
++        double far = McplusShaderWorld.rayDistance() + 14.0;
++        int used = 0;
++        for (int i = from; i < to; i++) {
++            WorldRenderer w = of[i];
++            double dx = w.posX + 8 - x, dy = w.posY + 8 - y, dz = w.posZ + 8 - z, d = dx * dx + dy * dy + dz * dz;
++            if (d > (far + 32.0) * (far + 32.0)) {
++                break;
++            }
++            if (d > far * far || w.skipRenderPass[0] || !w.isInFrustum || this.occlusionEnabled && !w.isVisible || w.mcplusFade() < 1.0F) {
++                continue;
++            }
++            int id = w.getGLCallListForPass(0), k = 0;
++            while (k < used && !this.mcplusNearLists[k].func_78418_a(w.posXMinus, w.posYMinus, w.posZMinus)) {
++                k++;
++            }
++            if (id < 0 || k == this.mcplusNearLists.length) {
++                continue;
++            }
++            if (k == used) {
++                this.mcplusNearLists[used++].func_78422_a(w.posXMinus, w.posYMinus, w.posZMinus, x, y, z);
++            }
++            this.mcplusNearLists[k].func_78420_a(id);
++        }
++        this.mc.entityRenderer.enableLightmap(partial);
++        McplusChunkVbo.begin();
++        for (int k = 0; k < used; k++) {
++            this.mcplusNearLists[k].func_78419_a();
++        }
++        McplusChunkVbo.end();
++        this.mc.entityRenderer.disableLightmap(partial);
++    }
++
 +    static final boolean MCPLUS_NOTERRAIN = Boolean.getBoolean("mcplus.noterrain");
 +    static final boolean MCPLUS_TINY = Boolean.getBoolean("mcplus.tinyviewport");
 +    static long mcplusTerrainNanos;
@@ -660,7 +772,7 @@
 +    private static int mcplusGpuIdx;
 +    static long mcplusGpuNanos;
 +    static int mcplusGpuSamples;
-+
+ 
      public void renderAllRenderLists(int var1, double var2) {
 +        if (MCPLUS_NOTERRAIN) {
 +            return;
@@ -713,7 +825,24 @@
      }
  
      public void updateClouds() {
-@@ -735,7 +1107,9 @@
+@@ -668,6 +1102,8 @@
+             }
+         }
+     }
++
++    private static final java.nio.FloatBuffer mcplusView = GLAllocation.createDirectFloatBuffer(16);
+ 
+     public void renderSky(float var1) {
+         if (this.mc.theWorld.provider.dimensionId == 1) {
+@@ -677,6 +1113,7 @@
+             GL11.glBlendFunc(770, 771);
+             RenderHelper.disableStandardItemLighting();
+             GL11.glDepthMask(false);
++            McplusShaderWorld.use(McplusShaderPack.SKY_TEXTURED);
+             this.renderEngine.bindTexture(locationEndSkyPng);
+             Tessellator var21 = Tessellator.instance;
+ 
+@@ -735,14 +1172,16 @@
              GL11.glDepthMask(false);
              GL11.glEnable(2912);
              GL11.glColor3f(var3, var4, var5);
@@ -724,66 +853,86 @@
              GL11.glDisable(2912);
              GL11.glDisable(3008);
              GL11.glEnable(3042);
-@@ -775,10 +1149,24 @@
-                 }
- 
-                 var23.draw();
-+                if (McplusSkyFog.smooth(this.mc)) {
-+                    // mcplus: the same glow mirrored below the horizon, so it no longer stops in a hard line there
-+                    // (the far land fades into this sky, see McplusSkyFog)
-+                    var23.startDrawing(6);
-+                    var23.setColorRGBA_F(var25, var9, var10, var24[3]);
-+                    var23.addVertex(0.0, 100.0, 0.0);
-+                    var23.setColorRGBA_F(var24[0], var24[1], var24[2], 0.0F);
-+                    for (int mcplusI = 16; mcplusI >= 0; mcplusI--) {
-+                        float mcplusA = mcplusI * (float) Math.PI * 2.0F / 16;
-+                        var23.addVertex(MathHelper.sin(mcplusA) * 120.0F, MathHelper.cos(mcplusA) * 120.0F, MathHelper.cos(mcplusA) * 40.0F * var24[3]);
-+                    }
-+                    var23.draw();
-+                }
-                 GL11.glPopMatrix();
+             GL11.glBlendFunc(770, 771);
+             RenderHelper.disableStandardItemLighting();
+             float[] var24 = this.theWorld.provider.calcSunriseSunsetColors(this.theWorld.getCelestialAngle(var1), var1);
+-            if (var24 != null) {
++            if (var24 != null && !McplusSkyFog.dusk(this.mc, var24, var1)) { // mcplus: Smooth fog draws its own glow
+                 GL11.glDisable(3553);
+                 GL11.glShadeModel(7425);
+                 GL11.glPushMatrix();
+@@ -779,7 +1218,9 @@
                  GL11.glShadeModel(7424);
              }
  
 +            McplusSkyFog.captureSkyColor(this.mc); // mcplus: the sky without sun, moon and stars, for the fog to fade into
              GL11.glEnable(3553);
++            McplusShaderWorld.use(McplusShaderPack.SKY_TEXTURED);
              GL11.glBlendFunc(770, 1);
              GL11.glPushMatrix();
-@@ -790,7 +1178,7 @@
+             float var26 = 1.0F - this.theWorld.getRainStrength(var1);
+@@ -789,8 +1230,9 @@
+             GL11.glColor4f(1.0F, 1.0F, 1.0F, var26);
              GL11.glTranslatef(var28, var29, var32);
              GL11.glRotatef(-90.0F, 0.0F, 1.0F, 0.0F);
++            GL11.glRotatef(McplusShaderWorld.sunTilt(), 0.0F, 0.0F, 1.0F);
              GL11.glRotatef(this.theWorld.getCelestialAngle(var1) * 360.0F, 1.0F, 0.0F, 0.0F);
 -            float var35 = 30.0F;
-+            float var35 = McplusOptions.sky == 0 ? 30.0F : 0.0F; // mcplus: Sun & Moon OFF draws nothing
++            float var35 = McplusOptions.sky == 0 && !McplusShaderWorld.off("sun") ? 30.0F : 0.0F; // mcplus: Sun & Moon OFF draws nothing
              this.renderEngine.bindTexture(locationSunPng);
              var23.startDrawingQuads();
              var23.addVertexWithUV(-var35, 100.0, -var35, 0.0, 0.0);
-@@ -798,7 +1186,7 @@
+@@ -798,7 +1240,7 @@
              var23.addVertexWithUV(var35, 100.0, var35, 1.0, 1.0);
              var23.addVertexWithUV(-var35, 100.0, var35, 0.0, 1.0);
              var23.draw();
 -            var35 = 20.0F;
-+            var35 = McplusOptions.sky == 0 ? 20.0F : 0.0F;
++            var35 = McplusOptions.sky == 0 && !McplusShaderWorld.off("moon") ? 20.0F : 0.0F;
              this.renderEngine.bindTexture(locationMoonPhasesPng);
              int var39 = this.theWorld.getMoonPhase();
              int var41 = var39 % 4;
-@@ -815,7 +1203,7 @@
+@@ -814,9 +1256,16 @@
+             var23.addVertexWithUV(-var35, -100.0, -var35, var18, var17);
              var23.draw();
              GL11.glDisable(3553);
-             float var20 = this.theWorld.getStarBrightness(var1) * var26;
+-            float var20 = this.theWorld.getStarBrightness(var1) * var26;
 -            if (var20 > 0.0F) {
++            McplusShaderWorld.use(McplusShaderPack.SKY_BASIC);
++            float var20 = McplusShaderWorld.underWater() ? 0.0F : this.theWorld.getStarBrightness(var1) * var26;
 +            if (var20 > 0.0F && McplusOptions.sky == 0) {
                  GL11.glColor4f(var20, var20, var20, var20);
++                if (this.mcplusAlphaStars != McplusOptions.alphaStars) {
++                    this.mcplusAlphaStars = McplusOptions.alphaStars;
++                    GL11.glNewList(this.starGLCallList, 4864);
++                    this.renderStars();
++                    GL11.glEndList();
++                }
                  GL11.glCallList(this.starGLCallList);
              }
-@@ -868,24 +1256,94 @@
+ 
+@@ -828,6 +1277,15 @@
+             GL11.glDisable(3553);
+             GL11.glColor3f(0.0F, 0.0F, 0.0F);
+             double var27 = this.mc.thePlayer.getPosition(var1).yCoord - this.theWorld.getHorizon();
++            // mcplus: these are placed round the eyes; in third person the camera is off them, and low in the world it
++            // looked at the sky through the black box below the player: from the camera instead
++            GL11.glPushMatrix();
++            if (!McplusIso.active) {
++                ((Buffer)mcplusView).clear();
++                GL11.glGetFloat(GL11.GL_MODELVIEW_MATRIX, mcplusView);
++                mcplusView.put(12, 0.0F).put(13, 0.0F).put(14, 0.0F);
++                GL11.glLoadMatrix(mcplusView);
++            }
+             if (var27 < 0.0) {
+                 GL11.glPushMatrix();
+                 GL11.glTranslatef(0.0F, 12.0F, 0.0F);
+@@ -868,24 +1326,95 @@
                  GL11.glColor3f(var3, var4, var5);
              }
  
 -            GL11.glPushMatrix();
 -            GL11.glTranslatef(0.0F, -((float)(var27 - 16.0)), 0.0F);
 -            GL11.glCallList(this.glSkyList2);
--            GL11.glPopMatrix();
 +            // mcplus: Fog Style Smooth paints below the horizon itself (the sky band the far land fades into); this
 +            // lower plane showed there as a flat band with a hard edge
 +            if (!McplusSkyFog.smooth(this.mc)) {
@@ -792,6 +941,7 @@
 +                GL11.glCallList(this.glSkyList2);
 +                GL11.glPopMatrix();
 +            }
+             GL11.glPopMatrix();
              GL11.glEnable(3553);
              GL11.glDepthMask(true);
          }
@@ -877,7 +1027,7 @@
                  Tessellator var5 = Tessellator.instance;
                  this.renderEngine.bindTexture(locationCloudsPng);
                  GL11.glEnable(3042);
-@@ -915,14 +1373,16 @@
+@@ -915,14 +1444,16 @@
                  float var20 = (float)(var13 * var24);
                  float var21 = (float)(var15 * var24);
                  var5.startDrawingQuads();
@@ -899,7 +1049,7 @@
                      }
                  }
  
-@@ -937,6 +1397,8 @@
+@@ -937,6 +1468,8 @@
      public boolean hasCloudFog(double var1, double var3, double var5, float var7) {
          return false;
      }
@@ -908,7 +1058,7 @@
  
      public void renderCloudsFancy(float var1) {
          GL11.glDisable(2884);
-@@ -976,10 +1438,204 @@
+@@ -976,10 +1509,204 @@
          float var22 = (float)(var8 - MathHelper.floor_double(var8));
          float var23 = (float)(var10 - MathHelper.floor_double(var10));
          byte var24 = 8;
@@ -1115,7 +1265,7 @@
          for (int var27 = 0; var27 < 2; var27++) {
              if (var27 == 0) {
                  GL11.glColorMask(false, false, false, false);
-@@ -992,155 +1648,272 @@
+@@ -992,155 +1719,275 @@
              } else {
                  GL11.glColorMask(true, true, true, true);
              }
@@ -1428,25 +1578,32 @@
 +     * ranking in between. Chunks queued meanwhile are only checked for being next to the player (built at once).
 +     */
 +    private void mcplusThreadedUpdates(EntityLivingBase e, long deadline, List queue) {
-+        int built = 0;
-+        for (int i = Math.min(this.mcplusScanned, queue.size()); i < queue.size(); i++) {
-+            WorldRenderer r = (WorldRenderer)queue.get(i);
++        int built = 0, scanned = Math.min(this.mcplusScanned, queue.size());
++        // (a new lamp changes the light of up to 27 of them: all at once was a frame of 20 ms. What changed itself comes first,
++        // the rest are first in line for the other threads)
++        boolean late = false;
++        for (long until = System.nanoTime() + 2000000L; scanned < queue.size(); scanned++) {
++            WorldRenderer r = (WorldRenderer)queue.get(scanned);
 +            if (r != null && r.needsUpdate && r.distanceToEntitySquared(e) <= 256.0F) {
++                if (built > 0 && System.nanoTime() >= until) {
++                    late = true;
++                    continue;
++                }
 +                mcplusBuildNow(r);
-+                queue.set(i, null);
++                queue.set(scanned, null);
 +                built++;
 +            }
 +        }
-+        this.mcplusScanned = queue.size();
++        this.mcplusScanned = scanned;
 +        if (!McplusChunkBuilder.canSubmit() || McplusChunkBuilder.freeSlots() <= 0) {
 +            return;
 +        }
 +        long now = System.nanoTime();
 +        double mx = e.posX - this.mcplusRankX, my = e.posY - this.mcplusRankY, mz = e.posZ - this.mcplusRankZ;
-+        boolean stale = this.mcplusRankedPos >= this.mcplusRankedCount || now - this.mcplusRankTime > 100000000L
++        boolean stale = late || this.mcplusRankedPos >= this.mcplusRankedCount || now - this.mcplusRankTime > 100000000L
 +            || mx * mx + my * my + mz * mz > 64.0 || Math.abs(MathHelper.wrapAngleTo180_float(e.rotationYaw - this.mcplusRankYaw)) > 20.0F
 +            || Math.abs(e.rotationPitch - this.mcplusRankPitch) > 20.0F;
-+        if (stale && this.mc.mcplusTicked && !this.mcplusRankWaited) {
++        if (stale && !late && this.mc.mcplusTicked && !this.mcplusRankWaited) {
 +            this.mcplusRankWaited = true; // next frame, as above
 +        } else if (stale) {
 +            this.mcplusRankWaited = false;
@@ -1487,11 +1644,7 @@
 +            }
 +            r.mcplusRankStamp = stamp;
 +            float d = r.distanceToEntitySquared(e);
-+            if (d <= 256.0F) {
-+                mcplusBuildNow(r);
-+                continue;
-+            }
-+            int b = Math.min(63, (int)(MathHelper.sqrt_float(d) / 16.0F)) + (r.isInFrustum && this.mcplusSeen(r) ? 0 : 64);
++            int b = d <= 256.0F ? 0 : Math.min(63, (int)(MathHelper.sqrt_float(d) / 16.0F)) + (r.isInFrustum && this.mcplusSeen(r) ? 0 : 64);
 +            far[m] = r;
 +            bucketOf[m++] = b;
 +            count[b + 1]++;
@@ -1530,7 +1683,16 @@
          byte var3 = 2;
          RenderSorter var4 = new RenderSorter(var1);
          WorldRenderer[] var5 = new WorldRenderer[var3];
-@@ -1368,7 +2141,29 @@
+@@ -1340,7 +2187,7 @@
+         }
+     }
+ 
+-    private void drawOutlinedBoundingBox(AxisAlignedBB var1) {
++    static void drawOutlinedBoundingBox(AxisAlignedBB var1) {
+         Tessellator var2 = Tessellator.instance;
+         var2.startDrawing(3);
+         var2.addVertex(var1.minX, var1.minY, var1.minZ);
+@@ -1368,7 +2215,30 @@
          var2.draw();
      }
  
@@ -1557,10 +1719,11 @@
 +            for (int i = 1; i < Math.min(6, st.length); i++) sb.append(st[i].getClassName().replace("net.minecraft.src.", "")).append('.').append(st[i].getMethodName()).append(' ');
 +            DBG.merge(sb.toString(), 1, Integer::sum);
 +        }
++        McplusCastLight.changed(var1, var2, var3, var4, var5, var6);
          int var7 = MathHelper.bucketInt(var1, 16);
          int var8 = MathHelper.bucketInt(var2, 16);
          int var9 = MathHelper.bucketInt(var3, 16);
-@@ -1421,10 +2216,16 @@
+@@ -1421,10 +2291,16 @@
      }
  
      public void clipRenderersByFrustum(ICamera var1, float var2) {
@@ -1577,7 +1740,7 @@
          }
  
          this.frustumCheckOffset++;
-@@ -1462,6 +2263,9 @@
+@@ -1462,6 +2338,9 @@
      }
  
      public EntityFX doSpawnParticle(String var1, double var2, double var4, double var6, double var8, double var10, double var12) {
@@ -1587,7 +1750,17 @@
          if (this.mc != null && this.mc.renderViewEntity != null && this.mc.effectRenderer != null) {
              int var14 = this.mc.gameSettings.particleSetting;
              if (var14 == 1 && this.theWorld.rand.nextInt(3) == 0) {
-@@ -1606,6 +2410,7 @@
+@@ -1598,14 +2477,17 @@
+ 
+     @Override
+     public void onEntityCreate(Entity var1) {
++        McplusCastLight.painting(var1); // mcplus
+     }
+ 
+     @Override
+     public void onEntityDestroy(Entity var1) {
++        McplusCastLight.painting(var1); // mcplus
+     }
  
      public void deleteAllDisplayLists() {
          GLAllocation.deleteDisplayLists(this.glRenderListBase);

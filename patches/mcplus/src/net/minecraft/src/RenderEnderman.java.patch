@@ -1,0 +1,10 @@
+--- a/src/net/minecraft/src/RenderEnderman.java
++++ b/src/net/minecraft/src/RenderEnderman.java
+@@ -65,6 +65,7 @@
+         GL11.glEnable(3042);
+         GL11.glDisable(3008);
+         GL11.glBlendFunc(1, 1);
++        McplusShaderWorld.eyes(); // mcplus
+         GL11.glDisable(2896);
+         if (var1.isInvisible()) {
+             GL11.glDepthMask(false);

@@ -1,6 +1,6 @@
 --- a/src/net/minecraft/src/WorldType.java
 +++ b/src/net/minecraft/src/WorldType.java
-@@ -1,11 +1,61 @@
+@@ -1,11 +1,63 @@
  package net.minecraft.src;
  
  public class WorldType {
@@ -16,6 +16,8 @@
 +    public static final WorldType MCPLUS_SMALL = new WorldType(11, "lceSmall").mcplusSized(DEFAULT, 3);
 +    public static final WorldType MCPLUS_MEDIUM = new WorldType(12, "lceMedium").mcplusSized(DEFAULT, 4);
 +    public static final WorldType MCPLUS_LARGE = new WorldType(13, "lceLarge").mcplusSized(DEFAULT, 5);
++    /** One small island in nothing (McplusSkyblock). */
++    public static final WorldType MCPLUS_SKYBLOCK = new WorldType(14, "skyblock");
 +    /** Alpha's and Beta's land with the normal game's biomes and caves (McplusModernOldProvider). */
 +    public static final WorldType MCPLUS_ALPHA_MODERN = new WorldType(38, "alphaModern", 2).setVersioned();
 +    public static final WorldType MCPLUS_BETA_MODERN = new WorldType(39, "betaModern", 2).setVersioned();
@@ -63,7 +65,7 @@
      private final int worldTypeId;
      private final String worldType;
      private final int generatorVersion;
-@@ -24,12 +74,39 @@
+@@ -24,12 +76,39 @@
          worldTypes[var1] = this;
      }
  
@@ -104,7 +106,7 @@
      }
  
      public int getGeneratorVersion() {
-@@ -37,6 +114,13 @@
+@@ -37,6 +116,13 @@
      }
  
      public WorldType getWorldTypeForGeneratorVersion(int var1) {

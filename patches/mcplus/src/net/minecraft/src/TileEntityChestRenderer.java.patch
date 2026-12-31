@@ -1,0 +1,15 @@
+--- a/src/net/minecraft/src/TileEntityChestRenderer.java
++++ b/src/net/minecraft/src/TileEntityChestRenderer.java
+@@ -109,7 +109,11 @@
+             var12 = 1.0F - var12;
+             var12 = 1.0F - var12 * var12 * var12;
+             var14.chestLid.rotateAngleX = -(var12 * (float) Math.PI / 2.0F);
+-            var14.renderAll();
++            if (McplusOptions.betaChests) {
++                McplusBetaChest.draw(var14 == this.largeChestModel);
++            } else {
++                var14.renderAll();
++            }
+             GL11.glDisable(32826);
+             GL11.glPopMatrix();
+             GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);

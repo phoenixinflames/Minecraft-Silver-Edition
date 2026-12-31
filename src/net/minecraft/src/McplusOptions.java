@@ -17,8 +17,29 @@ public final class McplusOptions {
     public static int windowMode = 2;
     /** With VSync: wait for each frame to be shown before starting the next. */
     public static boolean vsyncLowLatency = true;
+    /** A borderless window exactly as large as the screen: the driver shows it directly, which adaptive sync needs. */
+    public static boolean borderlessSync = true;
     /** Players' outer skin layers (hat, jacket, sleeves, trousers) built in 3D. */
     public static boolean skin3d = true;
+    /** Torches in the hand as the 3D torch that stands on the ground, with flame and smoke. */
+    public static boolean heldTorch3d = true;
+    /** The sky's colour glides from one biome's to the next (McplusSkyFog.biomeSky). */
+    public static boolean smoothSky = true;
+    /** The dark fog and specks near the bottom of the world; never in Spectator mode. */
+    public static boolean voidFog = false;
+    /** The water picture over the screen while the head is under water. */
+    public static boolean waterOverlay = true;
+    /** The flames over the screen while burning are lower, so that one sees more. */
+    public static boolean lowFire = true;
+    public static boolean alphaStars;
+    /** Golden Days was switched on by Quick Settings: Beta (and goes with it). */
+    public static boolean goldenDays = false;
+    public static boolean betaChests;
+
+    static boolean voidFogShown() {
+        EntityClientPlayerMP p = Minecraft.getMinecraft().thePlayer;
+        return voidFog && (p == null || !p.mcplusSpectator());
+    }
     /** How far 3D skin layers stand out, in eighths of a pixel (1 to 12). */
     public static int skin3dDepth = 3;
     /** Horses, donkeys and mules drawn with the newer (1.15+) shape (McplusModelHorse). */
@@ -37,7 +58,7 @@ public final class McplusOptions {
     public static float aoLevel = 1.0F;
     /** 0 near, 1 normal, 2 far, 3 off. */
     /** Fog Start, percent of the render distance (vanilla 25); 100 = no distance fog. */
-    public static int fogStartAt = 25;
+    public static int fogStartAt = 50;
     /** Before 1.10: Near, Normal, Far, OFF. Only read to carry an old file over (upgrade 5). */
     public static int fog = 1;
     /** 0 fancy, 1 fast, 2 off. */
@@ -49,7 +70,7 @@ public final class McplusOptions {
     /** Clouds reach as far as the render distance (then cloudDistance is unused). */
     public static boolean cloudsFollowRender = true;
     /** Grass and leaf colours drift across the land like Beta's instead of following biomes (McplusBetaColour). */
-    public static boolean betaColours = false;
+    public static boolean betaColours = true;
 
     /** How far clouds reach now, in chunks. */
     static int cloudChunks() {
@@ -69,7 +90,18 @@ public final class McplusOptions {
     public static int antialiasing = -2; // default = Default preset (SMAA); 2/4/8 multisampling (McplusMsaa), -1 FXAA, -2 SMAA (McplusPostAA)
     /** 0 off, 1 fast, 2 fancy (also makes snowy grass snowy on the sides). */
     public static int betterGrass = 0;
-    public static boolean naturalTextures = false;
+    public static boolean naturalTextures = true;
+    /** Connected textures and random mob skins of resource packs (McplusCtm). */
+    public static boolean connectedTextures = true;
+    /** The shader pack in use: a file or folder in shaderpacks, or McplusShaderPack.BUILT_IN; empty = none. */
+    public static String shaderPack = "";
+    /** The pack that turning shaders on uses. */
+    public static String shaderChoice = McplusShaderPack.BUILT_IN;
+    /** Shaders: the world's and the shadow map's resolution, in percent. */
+    public static int shaderQuality = 100;
+    /** With shaders: 0 off, 1 to 4 FSR 1 Ultra Quality to Performance, 5 to 8 GSR 2 Native to Performance (McplusUpscale). */
+    public static int upscaling = 0;
+    public static int shadowQuality = 100;
     public static boolean animatedTextures = true;
     /** Torch smoke and flames, drips, void specks, rain splashes, portal swirls. */
     public static boolean ambientParticles = true;
@@ -106,8 +138,8 @@ public final class McplusOptions {
     public static boolean entityCulling = true;
     /** Graphics: light sources light their surroundings in their own colour (McplusColorLight). */
     public static boolean colouredLight = true; // on in the Default and Fancy presets
-    /** How far coloured light is from white: 0 white, 1 normal, 2 twice as much. */
-    public static float colourIntensity = 1.0F;
+    /** How far coloured light is from white: 0 white, 1 natural, 2 twice as much. */
+    public static float colourIntensity = 1.5F;
     public static boolean dynamicLights = true;
     /** Misc: ores glow in their own colour while Dynamic Lights are on (McplusOreGlow, McplusColorLight). */
     public static boolean oreLighting = true;
@@ -123,7 +155,7 @@ public final class McplusOptions {
     public static boolean padMouse = false;
     public static boolean padGamePrompts = false; // (was padGameHints, on: renamed so it starts off)
     /** Hotbar, bars and chat off the bottom edge: 0 at the edge (vanilla), 1 a little, 2 high like the console editions. */
-    public static int hotbarHeight = 1; // 0 (bottom) to 8 (console)
+    public static int hotbarHeight = 4; // 0 (bottom) to 8 (console)
     /** Misc: the first-person arm keeps its normal pose while riding (vanilla showed it raised). */
     public static boolean ridingHandFix = true;
     /** Look for a newer release on GitHub when the game starts (title screen, top left). */
@@ -145,16 +177,16 @@ public final class McplusOptions {
     /** Misc: the hotbar fades out when nothing changes, like the console editions. */
     public static boolean hotbarFade = false;
     /** Multiplayer: other players' faces on a bar in place of the experience bar (McplusLocatorBar). */
-    public static boolean locatorBar = false;
+    public static boolean locatorBar = true;
     /** Host World's online service (mcplus.e4mc.E4mc.SERVICE_*): 0 Auto, 1 Cloudflare, 2 e4mc, 3 e4mc Retro. */
     public static int hostService = 0;
     /** Words over speakers' heads, the sound sent with your own messages (McplusBubbles.SOUNDS), and the two chat choices. */
     public static boolean speechBubbles = true;
-    public static int chatSound = 2;
+    public static int chatSound = 1;
     /** The hotbar and bars drawn over the chat instead of under it. */
     public static boolean hudOverChat = true;
     /** How dark the bar behind the chat text is (0-1; 1 = vanilla). */
-    public static float chatBgOpacity = 0.5F; // 50% = vanilla's look; 100% = solid black
+    public static float chatBgOpacity = 0.0F; // 50% = vanilla's look; 100% = solid black
     public static boolean hearChatSounds = true;
     /** How loud other players' chat sounds are (0-1). */
     public static float chatSoundVolume = 1.0F;
@@ -162,6 +194,8 @@ public final class McplusOptions {
     public static boolean hideBubbleChat = true;
     /** Misc: every options page as one column of long buttons. */
     public static boolean verticalMenus = false;
+    /** Settings pages with a list of all pages beside them (GuiMcplusOptions.panel). */
+    public static boolean panelMenus = true;
     /** GUI Scale is half a step bigger than gameSettings.guiScale (2.5 for 2). */
     public static boolean guiScaleHalf = false;
     /** Screen gamma like the console editions (0..1, 0.5 = unchanged; McplusGamma). */
@@ -392,7 +426,7 @@ public final class McplusOptions {
      * below turns them on once. New files start at SETTINGS_VERSION (the defaults already have them).
      */
     public static int settingsVersion = 0;
-    private static final int SETTINGS_VERSION = 8;
+    private static final int SETTINGS_VERSION = 12;
 
     private static void upgrade(boolean fresh) {
         if (fresh) {
@@ -432,8 +466,28 @@ public final class McplusOptions {
         if (settingsVersion < 8) {
             chatBgOpacity *= 0.5F; // the slider now reaches solid black: the old 100% (vanilla) is 50%
         }
+        if (settingsVersion < 9 && colourIntensity == 1.0F) {
+            colourIntensity = 1.25F; // the new default
+        }
         if (settingsVersion < 6) {
             hudOverChat = true; // HUD Over Chat on by default
+        }
+        if (settingsVersion < 10) { // new defaults, where the old ones were kept
+            betaColours = true;
+            naturalTextures = true;
+            locatorBar = true;
+            voidFog = false;
+            colourIntensity = colourIntensity == 1.25F ? 1.5F : colourIntensity;
+            hotbarHeight = hotbarHeight == 1 ? 4 : hotbarHeight;
+            chatSound = chatSound == 2 ? 1 : chatSound;
+            chatBgOpacity = chatBgOpacity == 0.5F ? 0.0F : chatBgOpacity;
+            fogStartAt = fogStartAt == 25 ? 50 : fogStartAt;
+        }
+        if (settingsVersion < 11) {
+            lowFire = !shaderPack.isEmpty() || heldTorch3d; // part of the Enhanced look, not of Vanilla's
+        }
+        if (settingsVersion < 12 && !verticalMenus) {
+            panelMenus = true; // Settings Layout: Side Panel by default
         }
         if (settingsVersion != SETTINGS_VERSION) {
             settingsVersion = SETTINGS_VERSION;

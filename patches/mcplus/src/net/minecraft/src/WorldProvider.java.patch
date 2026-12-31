@@ -1,6 +1,6 @@
 --- a/src/net/minecraft/src/WorldProvider.java
 +++ b/src/net/minecraft/src/WorldProvider.java
-@@ -30,16 +30,36 @@
+@@ -30,16 +30,40 @@
      }
  
      protected void registerWorldChunkManager() {
@@ -8,7 +8,8 @@
 +        if (this.worldObj.getWorldInfo().getTerrainType().mcplusTerrain() == WorldType.FLAT) {
              FlatGeneratorInfo var1 = FlatGeneratorInfo.createFlatGeneratorFromString(this.worldObj.getWorldInfo().getGeneratorOptions());
              this.worldChunkMgr = new WorldChunkManagerHell(BiomeGenBase.biomeList[var1.getBiome()], 0.5F, 0.5F);
-+        } else if (this.worldObj.getWorldInfo().getTerrainType().mcplusTerrain() == WorldType.MCPLUS_ALPHA) {
++        } else if (this.worldObj.getWorldInfo().getTerrainType().mcplusTerrain() == WorldType.MCPLUS_ALPHA
++            || this.terrainType == WorldType.MCPLUS_SKYBLOCK) {
 +            this.worldChunkMgr = new WorldChunkManagerHell(BiomeGenBase.plains, 0.8F, 0.4F); // mcplus: Alpha had no biomes
 +        } else if (this.worldObj.getWorldInfo().getTerrainType().mcplusTerrain() == WorldType.MCPLUS_BETA && this.worldObj instanceof WorldServer) {
 +            this.worldChunkMgr = new McplusBetaChunkManager(this.worldObj.getSeed(), McplusDiverse.of(this.worldObj, 11)); // mcplus
@@ -31,6 +32,9 @@
 +            return new McplusBetaChunkProvider(this.worldObj, this.worldObj.getSeed(), this.worldObj.getWorldInfo().isMapFeaturesEnabled(),
 +                this.terrainType.mcplusTerrain() == WorldType.MCPLUS_ALPHA); // mcplus
 +        }
++        if (this.terrainType == WorldType.MCPLUS_SKYBLOCK) {
++            return new McplusSkyblock(this.worldObj); // mcplus
++        }
 +        if (this.terrainType.mcplusModernOld()) {
 +            return new McplusModernOldProvider(this.worldObj, this.worldObj.getSeed(), this.worldObj.getWorldInfo().isMapFeaturesEnabled(),
 +                this.terrainType.mcplusTerrain() == WorldType.MCPLUS_ALPHA_MODERN); // mcplus
@@ -39,7 +43,7 @@
              ? new ChunkProviderFlat(this.worldObj, this.worldObj.getSeed(), this.worldObj.getWorldInfo().isMapFeaturesEnabled(), this.field_82913_c)
              : new ChunkProviderGenerate(this.worldObj, this.worldObj.getSeed(), this.worldObj.getWorldInfo().isMapFeaturesEnabled());
      }
-@@ -125,7 +145,7 @@
+@@ -125,7 +149,7 @@
      }
  
      public float getCloudHeight() {
@@ -48,7 +52,7 @@
      }
  
      public boolean isSkyColored() {
-@@ -137,15 +157,15 @@
+@@ -137,15 +161,15 @@
      }
  
      public int getAverageGroundLevel() {

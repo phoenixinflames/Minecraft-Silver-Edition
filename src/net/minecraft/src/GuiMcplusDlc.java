@@ -136,7 +136,7 @@ public class GuiMcplusDlc extends GuiScreen {
         if (this.scroll + this.rows < McplusDlc.ENTRIES.size()) {
             McplusConsoleUi.arrow(px + W / 2, this.py + 29 + this.rows * ROW, 1, McplusConsoleUi.ARROW);
         }
-        McplusConsoleUi.centred(this.fontRenderer, "Downloaded from each pack's page on Modrinth and set up on this computer.", 0, this.width,
+        McplusConsoleUi.centred(this.fontRenderer, "Downloaded from Modrinth, or Mojang for the old game's pictures, and set up on this computer.", 0, this.width,
             this.py + this.panelH + 32, 0x909090);
     }
 

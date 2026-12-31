@@ -1,0 +1,19 @@
+--- a/src/net/minecraft/src/RenderEndPortal.java
++++ b/src/net/minecraft/src/RenderEndPortal.java
+@@ -15,6 +15,8 @@
+         float var9 = (float)this.tileEntityRenderer.playerX;
+         float var10 = (float)this.tileEntityRenderer.playerY;
+         float var11 = (float)this.tileEntityRenderer.playerZ;
++        int mcplusKind = McplusShaderWorld.using();
++        McplusShaderWorld.use(-1); // mcplus: shader programs can't draw it (it makes up its texture places)
+         GL11.glDisable(2896);
+         field_110644_e.setSeed(31100L);
+         float var12 = 0.75F;
+@@ -97,6 +99,7 @@
+         GL11.glDisable(3170);
+         GL11.glDisable(3171);
+         GL11.glEnable(2896);
++        McplusShaderWorld.use(mcplusKind);
+     }
+ 
+     private FloatBuffer func_76907_a(float var1, float var2, float var3, float var4) {

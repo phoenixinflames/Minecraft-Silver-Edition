@@ -80,7 +80,9 @@ public class GuiMcplusIso extends GuiScreen {
             }
         };
         GuiButton size = new GuiButton(7, px, y += 21, 150, 20, "");
-        this.panel = new GuiButton[] {reset, player, layer, hide, game, time, fog, size};
+        GuiButton rays = new GuiButton(9, px, y += 21, 150, 20, "");
+        rays.enabled = McplusShaderWorld.on() && McplusShaderWorld.gameFog();
+        this.panel = new GuiButton[] {reset, player, layer, hide, game, time, fog, size, rays};
         for (GuiButton b : this.panel) {
             this.buttonList.add(b);
         }
@@ -103,6 +105,7 @@ public class GuiMcplusIso extends GuiScreen {
         this.panel[5].displayString = "Time of Day: " + McplusIso.TIME_NAMES[t];
         this.panel[6].displayString = "Fog: " + (McplusIso.fog == 0 ? "OFF" : McplusIso.fog + "%");
         int n = McplusIso.scale;
+        this.panel[8].displayString = "Ray Traced: " + (this.panel[8].enabled && McplusIso.rayTraced ? "ON" : "OFF");
         this.panel[7].displayString = "Size: " + n + "x (" + this.mc.displayWidth * n + "x" + this.mc.displayHeight * n + ")";
     }
 
@@ -180,6 +183,9 @@ public class GuiMcplusIso extends GuiScreen {
             case 11:
                 this.shoot();
                 break;
+            case 9:
+                McplusIso.rayTraced = !McplusIso.rayTraced;
+                break;
             case 12:
                 this.close();
                 break;
@@ -192,7 +198,12 @@ public class GuiMcplusIso extends GuiScreen {
     }
 
     private void shoot() {
-        if (McplusIso.saving) {
+        if (McplusIso.saving || McplusIso.shot != null) {
+            return;
+        }
+        if (McplusIso.rayTraced && this.panel[8].enabled) {
+            this.running &= !this.canPause(); // (nothing may move until it is done)
+            McplusIso.startTracing(this.mc, 1.0F);
             return;
         }
         McplusIso.captureWanted = true; // drawn at the start of the next frame, without this screen
@@ -336,6 +347,12 @@ public class GuiMcplusIso extends GuiScreen {
 
     /** Sticks, triggers, keys and mouse drags, every frame. */
     private void steer(float dt) {
+        while (!McplusAutoTest.ENABLED && Mouse.next()) { // (the game itself asks only 20 times a second: scrolling came late)
+            this.handleMouseInput();
+            if (this.mc.currentScreen != this) {
+                return;
+            }
+        }
         McplusIso.ease(dt);
         if (this.dragButton >= 0) {
             if (!Mouse.isButtonDown(this.dragButton)) {
@@ -496,6 +513,9 @@ public class GuiMcplusIso extends GuiScreen {
             McplusIso.done = null;
             this.say(done);
             this.mc.ingameGUI.getChatGUI().printChatMessage(done);
+        }
+        if (McplusIso.shot != null) {
+            this.say(McplusIso.tracing());
         }
         long since = System.currentTimeMillis() - this.messageAt;
         if (this.message != null && (since < 4000L || McplusIso.saving)) {

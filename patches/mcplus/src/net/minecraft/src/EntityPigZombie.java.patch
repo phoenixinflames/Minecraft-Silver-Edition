@@ -1,0 +1,11 @@
+--- a/src/net/minecraft/src/EntityPigZombie.java
++++ b/src/net/minecraft/src/EntityPigZombie.java
+@@ -155,6 +155,8 @@
+     public EntityLivingData onSpawnWithEgg(EntityLivingData var1) {
+         super.onSpawnWithEgg(var1);
+         this.setVillager(false);
++        McplusBeta.plain(this);
++        McplusModes.spawned(this);
+         return var1;
+     }
+ }

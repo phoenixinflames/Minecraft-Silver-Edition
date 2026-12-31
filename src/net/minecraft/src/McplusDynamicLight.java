@@ -25,8 +25,9 @@ final class McplusDynamicLight {
     private static int candN;
 
     private static final float[] FIRE = {1.0F, 0.8F, 0.55F};
-    private static final float[] LAVA = {1.0F, 0.75F, 0.5F};
+    private static final float[] LAVA = {1.0F, 0.68F, 0.34F};
     private static final float[] WARM = {1.0F, 0.93F, 0.8F};
+    private static final float[] ENCHANTED = {0.8F, 0.62F, 1.0F};
     private static final float[] WHITE = {1.0F, 1.0F, 1.0F};
 
     /** Explosion flashes: x, y, z, level, time (ms). */
@@ -34,7 +35,7 @@ final class McplusDynamicLight {
     private static int flashN;
 
     static boolean on() {
-        return McplusOptions.dynamicLights && !McplusColorLight.endWorld;
+        return McplusOptions.dynamicLights && (!McplusColorLight.endWorld || McplusShaderWorld.on() && McplusShaderWorld.gameFog()); // (the End: for its crystals)
     }
 
     /** An explosion on the client: a bright flash fading out over half a second. */
@@ -81,6 +82,9 @@ final class McplusDynamicLight {
 
     private static float[] itemColour(ItemStack s) {
         int id = s.itemID;
+        if (id == Item.glowstone.itemID) {
+            id = Block.glowStone.blockID;
+        }
         if (id > 0 && id < 256) {
             int e = McplusColorLight.emitColour(id);
             int r = e & 15, g = e >> 4 & 15, b = e >> 8 & 15, m = Math.max(r, Math.max(g, b));
@@ -107,6 +111,16 @@ final class McplusDynamicLight {
         a[o + 7] = (float) (dx * dx + dy * dy + dz * dz);
     }
 
+    /** With Silver Shaders and Coloured Lighting enchanted gear gives off a faint purple light, more with every piece worn or held. */
+    private static float enchanted(EntityLivingBase e) {
+        int n = 0;
+        for (int i = 0; i < 5; i++) {
+            ItemStack s = e.getCurrentItemOrArmor(i);
+            n += s != null && s.isItemEnchanted() ? 1 : 0;
+        }
+        return n == 0 ? 0.0F : 4.0F + 0.7F * n;
+    }
+
     /** Once a frame before the world is drawn (main thread): finds the nearest lights. */
     static void update(Minecraft mc, float partial) {
         count = 0;
@@ -126,6 +140,7 @@ final class McplusDynamicLight {
         }
         flashN = keep;
         double range = 64.0 * 64.0;
+        boolean enchants = McplusShaderWorld.on() && McplusShaderWorld.gameFog() && McplusOptions.colouredLight;
         for (Object o : mc.theWorld.loadedEntityList) {
             Entity e = (Entity) o;
             double x = e.lastTickPosX + (e.posX - e.lastTickPosX) * partial;
@@ -142,9 +157,21 @@ final class McplusDynamicLight {
                 add(e, x, y, z, 15.0F, FIRE);
                 continue;
             }
+            if (enchants && e instanceof EntityLivingBase) {
+                add(e, x, y, z, enchanted((EntityLivingBase) e), ENCHANTED);
+            }
             if (e instanceof EntityLivingBase) {
                 ItemStack s = ((EntityLivingBase) e).getHeldItem();
                 int l = itemLight(s);
+                if (l > 0 && e == mc.renderViewEntity && McplusShaderWorld.rays("HELD_RAYS")) { // from the hand: from the eyes its shadows would be hidden behind what throws them
+                    float yaw = (e.prevRotationYaw + (e.rotationYaw - e.prevRotationYaw) * partial) * 0.017453292F;
+                    double sin = Math.sin(yaw), cos = Math.cos(yaw), hx = x - cos * 0.45 - sin * 0.15, hy = y - 0.45, hz = z - sin * 0.45 + cos * 0.15;
+                    if (mc.theWorld.clip(mc.theWorld.getWorldVec3Pool().getVecFromPool(x, y, z), mc.theWorld.getWorldVec3Pool().getVecFromPool(hx, hy, hz)) == null) { // (not inside a wall)
+                        x = hx;
+                        y = hy;
+                        z = hz;
+                    }
+                }
                 if (l > 0) {
                     add(e, x, y, z, l, itemColour(s));
                 } else if (e instanceof EntityBlaze) {
@@ -198,12 +225,21 @@ final class McplusDynamicLight {
         for (int i = 0; i < count; i++) {
             int o = i * 7;
             double dx = x - lights[o], dy = y - lights[o + 1], dz = z - lights[o + 2];
-            float l = lights[o + 3] - (float) Math.sqrt(dx * dx + dy * dy + dz * dz);
+            float l = level(lights[o + 3], (float) Math.sqrt(dx * dx + dy * dy + dz * dz));
             if (l > best) {
                 best = l;
             }
         }
         return Math.min(15.0F, best);
+    }
+
+    /** What is left of a light's level so far away; with Silver Shaders it falls off more gently (heldLight in common.glsl). */
+    private static float level(float light, float away) {
+        if (!McplusShaderWorld.softHeld()) {
+            return light - away;
+        }
+        float q = Math.min(1.0F, away / Math.max(light, 0.001F));
+        return light * 0.85F * (1.0F - q * (float) Math.sqrt(q));
     }
 
     /**
@@ -216,7 +252,7 @@ final class McplusDynamicLight {
         for (int i = 0; i < count; i++) {
             int o = i * 7;
             double dx = x - lights[o], dy = y - lights[o + 1], dz = z - lights[o + 2];
-            float l = Math.min(15.0F, lights[o + 3] - (float) Math.sqrt(dx * dx + dy * dy + dz * dz));
+            float l = Math.min(15.0F, level(lights[o + 3], (float) Math.sqrt(dx * dx + dy * dy + dz * dz)));
             if (l > 0.0F) {
                 acc[0] += lights[o + 4] * l;
                 acc[1] += lights[o + 5] * l;

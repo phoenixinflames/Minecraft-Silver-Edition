@@ -129,3 +129,12 @@
                      var1[var12] = var24;
                      var12++;
                  }
+@@ -364,7 +424,7 @@
+ 
+         WorldGenMinable var19 = new WorldGenMinable(Block.oreNetherQuartz.blockID, 13, Block.netherrack.blockID);
+ 
+-        for (int var25 = 0; var25 < 16; var25++) {
++        for (int var25 = McplusBeta.items() ? 16 : 0; var25 < 16; var25++) { // mcplus: no quartz with Beta Items
+             int var32 = var4 + this.hellRNG.nextInt(16);
+             int var36 = this.hellRNG.nextInt(108) + 10;
+             int var11 = var5 + this.hellRNG.nextInt(16);

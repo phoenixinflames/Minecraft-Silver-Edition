@@ -1,6 +1,10 @@
 --- a/src/net/minecraft/src/SoundManager.java
 +++ b/src/net/minecraft/src/SoundManager.java
-@@ -17,11 +17,26 @@
+@@ -13,15 +13,29 @@
+ import paulscode.sound.SoundSystemException;
+ import paulscode.sound.codecs.CodecJOrbis;
+ import paulscode.sound.codecs.CodecWav;
+-import paulscode.sound.libraries.LibraryLWJGLOpenAL;
  
  public class SoundManager implements ResourceManagerReloadListener {
      private static final String[] field_130084_a = new String[]{"ogg"};
@@ -28,7 +32,7 @@
      private int latestSoundID;
      private final GameSettings options;
      private final File fileAssets;
-@@ -36,6 +51,11 @@
+@@ -36,9 +50,14 @@
          this.soundPoolSounds = new SoundPool(var1, "sound", true);
          this.soundPoolStreaming = new SoundPool(var1, "records", false);
          this.soundPoolMusic = new SoundPool(var1, "music", true);
@@ -39,8 +43,12 @@
 +        this.mcplusCreativeNew = new SoundPool(var1, "sounds/music/game/creative_new", true);
  
          try {
-             SoundSystemConfig.addLibrary(LibraryLWJGLOpenAL.class);
-@@ -51,16 +71,127 @@
+-            SoundSystemConfig.addLibrary(LibraryLWJGLOpenAL.class);
++            SoundSystemConfig.addLibrary(McplusSoundLibrary.class); // mcplus: starts without the crash
+             SoundSystemConfig.setCodec("ogg", CodecJOrbis.class);
+             SoundSystemConfig.setCodec("wav", CodecWav.class);
+         } catch (SoundSystemException var5) {
+@@ -51,16 +70,127 @@
  
      @Override
      public void onResourceManagerReload(ResourceManager var1) {
@@ -168,7 +176,7 @@
          }
      }
  
-@@ -76,6 +207,16 @@
+@@ -76,6 +206,16 @@
                  this.addStreaming(var2);
              } else if ("music".equalsIgnoreCase(var4)) {
                  this.addMusic(var2);
@@ -185,8 +193,12 @@
              }
          }
      }
-@@ -89,7 +230,9 @@
-             this.options.saveOptions();
+@@ -86,10 +226,12 @@
+             float var2 = this.options.musicVolume;
+             this.options.soundVolume = 0.0F;
+             this.options.musicVolume = 0.0F;
+-            this.options.saveOptions();
++            // mcplus: not saved here: a crash while the sound starts left the game muted from then on
  
              try {
 -                new Thread(new SoundManagerINNER1(this)).start();
@@ -196,7 +208,7 @@
                  this.options.soundVolume = var1;
                  this.options.musicVolume = var2;
              } catch (RuntimeException var4) {
-@@ -105,13 +248,12 @@
+@@ -105,13 +247,12 @@
  
      public void onSoundOptionsChanged() {
          if (this.loaded) {
@@ -216,7 +228,7 @@
          }
      }
  
-@@ -134,15 +276,159 @@
+@@ -134,15 +275,159 @@
          this.soundPoolMusic.addSound(var1);
      }
  
@@ -379,7 +391,7 @@
                          this.sndSystem.backgroundMusic("BgMusic", var1.getSoundUrl(), var1.getSoundName(), false);
                          this.sndSystem.setVolume("BgMusic", this.options.musicVolume);
                          this.sndSystem.play("BgMusic");
-@@ -167,8 +453,8 @@
+@@ -167,8 +452,8 @@
              float var16 = 0.0F;
              float var17 = 1.0F;
              float var18 = 0.0F;
@@ -390,7 +402,7 @@
          }
      }
  
-@@ -197,7 +483,7 @@
+@@ -197,7 +482,7 @@
                      }
  
                      this.sndSystem.newStreamingSource(true, var5, var6.getSoundUrl(), var6.getSoundName(), false, var2, var3, var4, 2, 64.0F);
@@ -399,7 +411,7 @@
                      this.sndSystem.play(var5);
                  }
              }
-@@ -246,7 +532,7 @@
+@@ -246,7 +531,7 @@
          if (var1 != null && this.loaded && this.options.soundVolume != 0.0F) {
              String var3 = "entity_" + var1.entityId;
              if (this.sndSystem.playing(var3)) {
@@ -408,7 +420,7 @@
              }
          }
      }
-@@ -288,7 +574,7 @@
+@@ -288,7 +573,7 @@
                              var3 = 1.0F;
                          }
  
@@ -417,7 +429,7 @@
                          this.sndSystem.setVelocity(var6, (float)var2.motionX, (float)var2.motionY, (float)var2.motionZ);
                          this.sndSystem.play(var6);
                          this.playingSounds.add(var6);
-@@ -299,7 +585,8 @@
+@@ -299,7 +584,8 @@
      }
  
      public void playSound(String var1, float var2, float var3, float var4, float var5, float var6) {
@@ -427,7 +439,7 @@
              SoundPoolEntry var7 = this.soundPoolSounds.getRandomSoundFromSoundPool(var1);
              if (var7 != null && var5 > 0.0F) {
                  this.latestSoundID = (this.latestSoundID + 1) % 256;
-@@ -309,33 +596,51 @@
+@@ -309,33 +595,51 @@
                      var9 *= var5;
                  }
  
@@ -497,7 +509,7 @@
              }
          }
      }
-@@ -372,8 +677,11 @@
+@@ -372,8 +676,11 @@
      }
  
      // $VF: synthetic method

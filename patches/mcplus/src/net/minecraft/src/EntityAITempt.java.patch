@@ -1,0 +1,12 @@
+--- a/src/net/minecraft/src/EntityAITempt.java
++++ b/src/net/minecraft/src/EntityAITempt.java
+@@ -25,6 +25,9 @@
+ 
+     @Override
+     public boolean shouldExecute() {
++        if (McplusBeta.farming()) {
++            return false;
++        }
+         if (this.delayTemptCounter > 0) {
+             this.delayTemptCounter--;
+             return false;

@@ -1,0 +1,10 @@
+--- a/src/net/minecraft/src/RenderSpider.java
++++ b/src/net/minecraft/src/RenderSpider.java
+@@ -25,6 +25,7 @@
+         GL11.glEnable(3042);
+         GL11.glDisable(3008);
+         GL11.glBlendFunc(1, 1);
++        McplusShaderWorld.eyes(); // mcplus
+         if (var1.isInvisible()) {
+             GL11.glDepthMask(false);
+         } else {

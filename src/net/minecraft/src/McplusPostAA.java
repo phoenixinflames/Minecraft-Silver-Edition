@@ -50,14 +50,35 @@ public final class McplusPostAA {
 
     /** After the world (and the hand), before the HUD. */
     static void apply(int w, int h) {
+        boolean done = small;
+        small = false;
+        if (!done) {
+            apply(w, h, McplusMsaa.activeFbo()); // the window (multisampling is off with these)
+        }
+    }
+
+    private static boolean small; // this frame's picture had it before it was enlarged
+
+    /** This frame is smooth already. */
+    static void skip() {
+        small = true;
+    }
+
+    /** Before McplusUpscale enlarges the picture in target (bound). */
+    static void applySmall(int w, int h, int target) {
+        apply(w, h, target);
+        small = true;
+    }
+
+    private static void apply(int w, int h, int target) {
         if (!on() || w <= 0 || h <= 0) {
             return;
         }
         if (fxaa == 0 && !create()) {
             return;
         }
+        GL30.glBindFramebuffer(GL30.GL_FRAMEBUFFER, target);
         long t0 = System.nanoTime();
-        int target = McplusMsaa.activeFbo(); // the window (multisampling is off with these)
         McplusShaders.begin();
         GL11.glViewport(0, 0, w, h);
         OpenGlHelper.setActiveTexture(OpenGlHelper.lightmapTexUnit);

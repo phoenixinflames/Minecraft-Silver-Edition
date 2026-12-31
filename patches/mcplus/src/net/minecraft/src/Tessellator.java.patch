@@ -79,7 +79,25 @@
          if (this.vertexCount > 0) {
              ((Buffer)this.intBuffer).clear();
              this.intBuffer.put(this.rawBuffer, 0, this.rawBufferIndex);
-@@ -191,7 +249,15 @@
+@@ -128,10 +186,17 @@
+             }
+ 
+             GL11.glEnableClientState(32884);
++            int mcplusKind = McplusShaderWorld.drawing && !this.hasTexture ? McplusShaderWorld.plain() : -2;
++            McplusShaderWorld.probe((this.hasTexture ? "T" : "") + (this.hasBrightness ? "B" : "") + (this.hasColor ? "C" : "") + (this.hasNormals ? "N" : "") + this.drawMode);
+             if (this.drawMode == 7 && convertQuadsToTriangles) {
+                 GL11.glDrawArrays(4, 0, this.vertexCount);
+             } else {
+                 GL11.glDrawArrays(this.drawMode, 0, this.vertexCount);
++            }
++
++            McplusShaderWorld.probed();
++            if (mcplusKind != -2) {
++                McplusShaderWorld.use(mcplusKind);
+             }
+ 
+             GL11.glDisableClientState(32884);
+@@ -191,7 +256,17 @@
          this.textureV = var3;
      }
  
@@ -87,6 +105,8 @@
 +    public boolean mcplusGlow;
 +    /** mcplus: the block being drawn is an ore whose ore pixels glow (McplusOreGlow). */
 +    public boolean mcplusOre;
++    /** mcplus: the block being drawn, for shader packs: id, metadata << 12, render type << 16, and the top bit when its sides are drawn darker. */
++    int mcplusEntity;
 +
      public void setBrightness(int var1) {
 +        if (this.mcplusGlow) {
@@ -95,7 +115,7 @@
          this.hasBrightness = true;
          this.brightness = var1;
      }
-@@ -208,7 +274,19 @@
+@@ -208,7 +283,19 @@
          this.setColorRGBA(var1, var2, var3, 255);
      }
  
@@ -115,3 +135,12 @@
          if (!this.isColorDisabled) {
              if (var1 > 255) {
                  var1 = 255;
+@@ -297,6 +384,8 @@
+ 
+         if (this.hasNormals) {
+             this.rawBuffer[this.rawBufferIndex + 6] = this.normal;
++        } else if (this.mcplusCapture != null) {
++            this.rawBuffer[this.rawBufferIndex + 6] = this.mcplusEntity;
+         }
+ 
+         this.rawBuffer[this.rawBufferIndex + 0] = Float.floatToRawIntBits((float)(var1 + this.xOffset));

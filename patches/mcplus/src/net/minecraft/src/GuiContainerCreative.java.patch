@@ -60,7 +60,15 @@
          }
      }
  
-@@ -256,6 +263,19 @@
+@@ -223,6 +230,7 @@
+             }
+         }
+ 
++        McplusBeta.sift(var1.itemList);
+         Iterator var9 = var1.itemList.iterator();
+         String var11 = this.searchField.getText().toLowerCase();
+ 
+@@ -256,6 +264,19 @@
  
      @Override
      protected void mouseClicked(int var1, int var2, int var3) {
@@ -80,7 +88,15 @@
          if (var3 == 0) {
              int var4 = var1 - this.guiLeft;
              int var5 = var2 - this.guiTop;
-@@ -343,7 +363,7 @@
+@@ -300,6 +321,7 @@
+         this.field_94077_p.clear();
+         var3.itemList.clear();
+         var1.displayAllReleventItems(var3.itemList);
++        McplusBeta.sift(var3.itemList);
+         if (var1 == CreativeTabs.tabInventory) {
+             Container var4 = this.mc.thePlayer.inventoryContainer;
+             if (this.backupContainerSlots == null) {
+@@ -343,7 +365,7 @@
          if (this.searchField != null) {
              if (var1 == CreativeTabs.tabAllSearch) {
                  this.searchField.setVisible(true);
@@ -89,7 +105,7 @@
                  this.searchField.setFocused(true);
                  this.searchField.setText("");
                  this.updateCreativeSearch();
-@@ -356,6 +376,29 @@
+@@ -356,6 +378,29 @@
  
          this.currentScroll = 0.0F;
          var3.scrollTo(0.0F);
@@ -119,7 +135,7 @@
      }
  
      @Override
-@@ -603,6 +646,16 @@
+@@ -603,6 +648,16 @@
      }
  
      // $VF: synthetic method

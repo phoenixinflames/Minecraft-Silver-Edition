@@ -10,6 +10,15 @@
              int var7 = MathHelper.floor_double(var6.posX / 16.0);
              int var8 = MathHelper.floor_double(var6.posZ / 16.0);
              byte var9 = 8;
+@@ -48,7 +51,7 @@
+             if ((!var39.getPeacefulCreature() || var3)
+                 && (var39.getPeacefulCreature() || var2)
+                 && (!var39.getAnimal() || var4)
+-                && var1.countEntities(var39.getCreatureClass()) <= var39.getMaxNumberOfCreature() * this.eligibleChunksForSpawning.size() / 256) {
++                && var1.countEntities(var39.getCreatureClass()) <= var39.getMaxNumberOfCreature() * McplusModes.crowd(var39) * this.eligibleChunksForSpawning.size() / 256) {
+                 label128:
+                 for (ChunkCoordIntPair var41 : (Iterable<ChunkCoordIntPair>)this.eligibleChunksForSpawning.keySet()) {
+                     if (!(Boolean)this.eligibleChunksForSpawning.get(var41)) {
 @@ -122,6 +125,10 @@
      }
  

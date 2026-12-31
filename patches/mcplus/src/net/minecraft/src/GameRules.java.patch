@@ -1,14 +1,21 @@
 --- a/src/net/minecraft/src/GameRules.java
 +++ b/src/net/minecraft/src/GameRules.java
-@@ -15,11 +15,20 @@
+@@ -15,11 +15,27 @@
          this.addGameRule("commandBlockOutput", "true");
          this.addGameRule("naturalRegeneration", "true");
          this.addGameRule("doDaylightCycle", "true");
++        this.addGameRule("doWeatherCycle", "true"); // mcplus: as in newer versions (/weather pause)
 +        this.addGameRule(McplusCheats.BETA_FOOD, "false"); // mcplus cheats (McplusCheats)
 +        this.addGameRule(McplusCheats.NO_SPRINTING, "false");
 +        this.addGameRule(McplusCheats.NO_XP, "false");
 +        this.addGameRule(McplusCheats.NO_BLOCKING, "false");
 +        this.addGameRule(McplusCheats.NO_VILLAGES, "false");
++        for (String r : McplusBeta.RULES) {
++            this.addGameRule(r, "false");
++        }
++        for (String r : McplusModes.RULES) {
++            this.addGameRule(r, "false");
++        }
 +        this.addGameRule(McplusCartSpeed.RULE, "1"); // mcplus: Minecart Speed
      }
  
@@ -21,7 +28,7 @@
  
      public void setOrCreateGameRule(String var1, String var2) {
          GameRuleValue var3 = (GameRuleValue)this.theGameRules.get(var1);
-@@ -28,6 +37,7 @@
+@@ -28,6 +44,7 @@
          } else {
              this.addGameRule(var1, var2);
          }
@@ -29,3 +36,14 @@
      }
  
      public String getGameRuleStringValue(String var1) {
+@@ -55,7 +72,9 @@
+         for (NBTBase var4 : (Iterable<NBTBase>)var1.getTags()) {
+             String var5 = var4.getName();
+             String var6 = var1.getString(var4.getName());
+-            this.setOrCreateGameRule(var5, var6);
++            for (String r : McplusBeta.named(var5)) { // mcplus
++                this.setOrCreateGameRule(r, var6);
++            }
+         }
+     }
+ 

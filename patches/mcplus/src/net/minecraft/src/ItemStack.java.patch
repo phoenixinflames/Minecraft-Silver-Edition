@@ -12,3 +12,13 @@
          this.stackTagCompound = var1;
      }
  
+@@ -407,6 +412,9 @@
+             }
+         } else if (!this.hasDisplayName() && this.itemID == Item.map.itemID) {
+             var5 = var5 + " #" + this.itemDamage;
++        }
++        if (McplusEdit.tool(this)) { // mcplus
++            var5 = var5 + " \u00a7e(Edit Tool)";
+         }
+ 
+         var3.add(var5);

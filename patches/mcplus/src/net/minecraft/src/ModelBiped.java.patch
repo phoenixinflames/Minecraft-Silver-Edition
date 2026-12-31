@@ -1,0 +1,20 @@
+--- a/src/net/minecraft/src/ModelBiped.java
++++ b/src/net/minecraft/src/ModelBiped.java
+@@ -147,7 +147,7 @@
+             this.bipedRightArm.rotateAngleX += 0.4F;
+             this.bipedLeftArm.rotateAngleX += 0.4F;
+             this.bipedRightLeg.rotationPointZ = 4.0F;
+-            this.bipedLeftLeg.rotationPointZ = 4.0F;
++            this.bipedLeftLeg.rotationPointZ = 4.02F; // mcplus: a hair off the right one, or leg armour, which overlaps in the middle, shines there in stripes
+             this.bipedRightLeg.rotationPointY = 9.0F;
+             this.bipedLeftLeg.rotationPointY = 9.0F;
+             this.bipedHead.rotationPointY = 1.0F;
+@@ -155,7 +155,7 @@
+         } else {
+             this.bipedBody.rotateAngleX = 0.0F;
+             this.bipedRightLeg.rotationPointZ = 0.1F;
+-            this.bipedLeftLeg.rotationPointZ = 0.1F;
++            this.bipedLeftLeg.rotationPointZ = 0.12F;
+             this.bipedRightLeg.rotationPointY = 12.0F;
+             this.bipedLeftLeg.rotationPointY = 12.0F;
+             this.bipedHead.rotationPointY = 0.0F;

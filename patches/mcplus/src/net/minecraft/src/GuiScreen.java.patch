@@ -38,7 +38,7 @@
          GL11.glDisable(2896);
          GL11.glDisable(2912);
          Tessellator var2 = Tessellator.instance;
-@@ -192,6 +198,116 @@
+@@ -192,6 +198,131 @@
      }
  
      public static boolean isShiftKeyDown() {
@@ -77,14 +77,24 @@
 +
 +    /** mcplus: with a controller in use, buttons along the bottom and the list move up, clear of the button prompts. */
 +    void mcplusLiftForPrompts(GuiSlot list, int top, int listBottom) {
-+        int up = mcplusPadLift(); // the pad was used lately (its prompts show as soon as it moves the cursor)
++        this.mcplusLifted = 0;
++        this.mcplusRelift(list, top, listBottom);
++    }
++
++    private int mcplusLifted;
++
++    /** mcplus: the same every frame: the pad may be picked up (or put away) while the screen is open. */
++    void mcplusRelift(GuiSlot list, int top, int listBottom) {
++        int up = mcplusPadLift() - this.mcplusLifted;
 +        if (up == 0) {
 +            return;
 +        }
 +        for (Object o : this.buttonList) {
 +            ((GuiButton) o).yPosition -= up;
 +        }
-+        list.func_77207_a(this.width, this.height, top, listBottom - up);
++        McplusController.moved(this, listBottom - this.mcplusLifted, up);
++        this.mcplusLifted += up;
++        list.func_77207_a(this.width, this.height, top, listBottom - this.mcplusLifted);
 +    }
 +
 +    /** mcplus: D-pad moves past the last option of a row/column come round to the other end (the on-screen keyboard). */
@@ -145,6 +155,11 @@
 +    /** mcplus: the pad moves a cursor on this screen. */
 +    boolean mcplusPadCursor() {
 +        return true;
++    }
++
++    /** mcplus: what the pad has chosen when the screen opens (last: the button it pressed here before), or null for the top one. */
++    int[] mcplusFirstTarget(String last) {
++        return null;
 +    }
 +
 +    /** mcplus: extra places the D-pad can jump the cursor to (x, y centres). */

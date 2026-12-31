@@ -8,6 +8,15 @@
          var2.setWorld(this.mcServer.worldServerForDimension(var2.dimension));
          var2.theItemInWorldManager.setWorld((WorldServer)var2.worldObj);
          String var4 = "local";
+@@ -91,7 +92,7 @@
+         var7.setPlayerLocation(var2.posX, var2.posY, var2.posZ, var2.rotationYaw, var2.rotationPitch);
+         this.mcServer.getNetworkThread().addPlayer(var7);
+         var7.sendPacketToPlayer(
+-            new Packet4UpdateTime(var5.getTotalWorldTime(), var5.getWorldTime(), var5.getGameRules().getGameRuleBooleanValue("doDaylightCycle"))
++            new Packet4UpdateTime(var5.getTotalWorldTime(), var5.getWorldTime(), McplusModes.dayCycle(var5))
+         );
+         if (this.mcServer.getTexturePack().length() > 0) {
+             var2.requestTexturePackLoad(this.mcServer.getTexturePack(), this.mcServer.textureSize());
 @@ -166,6 +167,7 @@
  
      protected void writePlayerData(EntityPlayerMP var1) {
@@ -87,16 +96,21 @@
      }
  
      public EntityPlayerMP getPlayerForUsername(String var1) {
-@@ -637,6 +653,9 @@
+@@ -632,10 +648,13 @@
+     public void updateTimeAndWeatherForPlayer(EntityPlayerMP var1, WorldServer var2) {
+         var1.playerNetServerHandler
+             .sendPacketToPlayer(
+-                new Packet4UpdateTime(var2.getTotalWorldTime(), var2.getWorldTime(), var2.getGameRules().getGameRuleBooleanValue("doDaylightCycle"))
++                new Packet4UpdateTime(var2.getTotalWorldTime(), var2.getWorldTime(), McplusModes.dayCycle(var2))
+             );
          if (var2.isRaining()) {
              var1.playerNetServerHandler.sendPacketToPlayer(new Packet70GameEvent(1, 0));
-         }
++        }
 +        if (var2.getWorldInfo().isThundering()) {
 +            var1.playerNetServerHandler.sendPacketToPlayer(new Packet70GameEvent(101, 0)); // mcplus: MC-673
-+        }
+         }
      }
  
-     public void syncPlayerInventory(EntityPlayerMP var1) {
 @@ -705,6 +724,17 @@
  
      public void setCommandsAllowedForAll(boolean var1) {

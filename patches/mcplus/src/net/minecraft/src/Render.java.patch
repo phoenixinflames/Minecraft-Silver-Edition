@@ -1,0 +1,20 @@
+--- a/src/net/minecraft/src/Render.java
++++ b/src/net/minecraft/src/Render.java
+@@ -14,7 +14,7 @@
+     protected abstract ResourceLocation getEntityTexture(Entity var1);
+ 
+     protected void bindEntityTexture(Entity var1) {
+-        this.bindTexture(this.getEntityTexture(var1));
++        this.bindTexture(McplusCtm.skin(var1, this.getEntityTexture(var1))); // mcplus: random mob skins
+     }
+ 
+     protected void bindTexture(ResourceLocation var1) {
+@@ -239,7 +239,7 @@
+     }
+ 
+     public void doRenderShadowAndFire(Entity var1, double var2, double var4, double var6, float var8, float var9) {
+-        if (this.renderManager.options.fancyGraphics && this.shadowSize > 0.0F && !var1.isInvisible()) {
++        if (this.renderManager.options.fancyGraphics && !McplusShaderWorld.shadows() && this.shadowSize > 0.0F && !var1.isInvisible()) {
+             double var10 = this.renderManager.getDistanceToCamera(var1.posX, var1.posY, var1.posZ);
+             float var12 = (float)((1.0 - var10 / 256.0) * this.shadowOpaque);
+             if (var12 > 0.0F) {

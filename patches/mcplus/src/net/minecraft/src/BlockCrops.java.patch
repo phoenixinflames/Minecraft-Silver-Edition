@@ -1,0 +1,11 @@
+--- a/src/net/minecraft/src/BlockCrops.java
++++ b/src/net/minecraft/src/BlockCrops.java
+@@ -36,7 +36,7 @@
+     }
+ 
+     public void fertilize(World var1, int var2, int var3, int var4) {
+-        int var5 = var1.getBlockMetadata(var2, var3, var4) + MathHelper.getRandomIntegerInRange(var1.rand, 2, 5);
++        int var5 = var1.getBlockMetadata(var2, var3, var4) + (McplusBeta.farming() ? 7 : MathHelper.getRandomIntegerInRange(var1.rand, 2, 5));
+         if (var5 > 7) {
+             var5 = 7;
+         }

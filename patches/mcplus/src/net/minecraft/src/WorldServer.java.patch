@@ -11,7 +11,39 @@
          if (this.pendingTickListEntriesHashSet == null) {
              this.pendingTickListEntriesHashSet = new HashSet();
          }
-@@ -122,11 +126,14 @@
+@@ -74,8 +78,8 @@
+         }
+ 
+         this.provider.worldChunkMgr.cleanupCache();
+-        if (this.areAllPlayersAsleep()) {
+-            if (this.getGameRules().getGameRuleBooleanValue("doDaylightCycle")) {
++        if (this.areAllPlayersAsleep() && !McplusBeta.nightmare(this)) { // mcplus: Nightmares
++            if (McplusModes.dayCycle(this)) {
+                 long var1 = this.worldInfo.getWorldTime() + 24000L;
+                 this.worldInfo.setWorldTime(var1 - var1 % 24000L);
+             }
+@@ -85,7 +89,7 @@
+ 
+         this.theProfiler.startSection("mobSpawner");
+         if (this.getGameRules().getGameRuleBooleanValue("doMobSpawning")) {
+-            this.animalSpawner.findChunksForSpawning(this, this.spawnHostileMobs, this.spawnPeacefulMobs, this.worldInfo.getWorldTotalTime() % 400L == 0L);
++            this.animalSpawner.findChunksForSpawning(this, this.spawnHostileMobs, this.spawnPeacefulMobs, this.worldInfo.getWorldTotalTime() % 400L == 0L || McplusBeta.animals());
+         }
+ 
+         this.theProfiler.endStartSection("chunkSource");
+@@ -96,9 +100,10 @@
+         }
+ 
+         this.worldInfo.incrementTotalWorldTime(this.worldInfo.getWorldTotalTime() + 1L);
+-        if (this.getGameRules().getGameRuleBooleanValue("doDaylightCycle")) {
++        if (McplusModes.dayCycle(this)) {
+             this.worldInfo.setWorldTime(this.worldInfo.getWorldTime() + 1L);
+         }
++        McplusModes.clock(this); // mcplus
+ 
+         this.theProfiler.endStartSection("tickPending");
+         this.tickUpdates(false);
+@@ -122,11 +127,14 @@
  
      @Override
      public void updateAllPlayersSleepingFlag() {
@@ -29,7 +61,18 @@
                  break;
              }
          }
-@@ -154,7 +161,7 @@
+@@ -141,7 +149,9 @@
+             }
+         }
+ 
+-        this.resetRainAndThunder();
++        if (this.getGameRules().getGameRuleBooleanValue("doWeatherCycle")) { // mcplus: held weather stays after a night's sleep too
++            this.resetRainAndThunder();
++        }
+     }
+ 
+     private void resetRainAndThunder() {
+@@ -154,7 +164,7 @@
      public boolean areAllPlayersAsleep() {
          if (this.allPlayersSleeping && !this.isRemote) {
              for (EntityPlayer var2 : (Iterable<EntityPlayer>)this.playerEntities) {
@@ -38,7 +81,7 @@
                      return false;
                  }
              }
-@@ -262,6 +269,7 @@
+@@ -262,6 +272,7 @@
  
              this.theProfiler.endSection();
          }
@@ -46,7 +89,7 @@
      }
  
      @Override
-@@ -306,6 +314,7 @@
+@@ -306,6 +317,7 @@
              if (!this.pendingTickListEntriesHashSet.contains(var7)) {
                  this.pendingTickListEntriesHashSet.add(var7);
                  this.pendingTickListEntriesTreeSet.add(var7);
@@ -54,7 +97,7 @@
              }
          }
      }
-@@ -321,6 +330,7 @@
+@@ -321,6 +333,7 @@
          if (!this.pendingTickListEntriesHashSet.contains(var7)) {
              this.pendingTickListEntriesHashSet.add(var7);
              this.pendingTickListEntriesTreeSet.add(var7);
@@ -62,7 +105,7 @@
          }
      }
  
-@@ -341,8 +351,52 @@
+@@ -341,8 +354,52 @@
          this.updateEntityTick = 0;
      }
  
@@ -115,7 +158,7 @@
          int var2 = this.pendingTickListEntriesTreeSet.size();
          if (var2 != this.pendingTickListEntriesHashSet.size()) {
              throw new IllegalStateException("TickNextTick list out of synch");
-@@ -362,6 +416,7 @@
+@@ -362,6 +419,7 @@
  
              this.pendingTickListEntriesTreeSet.remove(var4);
              this.pendingTickListEntriesHashSet.remove(var4);
@@ -123,7 +166,7 @@
              this.pendingTickListEntriesThisTick.add(var4);
          }
  
-@@ -405,6 +460,36 @@
+@@ -405,6 +463,36 @@
          return !this.pendingTickListEntriesTreeSet.isEmpty();
      }
  
@@ -160,7 +203,7 @@
      @Override
      public List getPendingBlockUpdates(Chunk var1, boolean var2) {
          ArrayList var3 = null;
-@@ -414,31 +499,50 @@
+@@ -414,31 +502,50 @@
          int var7 = (var4.chunkZPos << 4) - 2;
          int var8 = var7 + 16 + 2;
  
@@ -235,18 +278,25 @@
              }
          }
  
-@@ -487,6 +591,10 @@
-     protected void initialize(WorldSettings var1) {
-         if (this.entityIdMap == null) {
+@@ -489,6 +596,10 @@
              this.entityIdMap = new IntHashMap();
-+        }
-+
-+        if (this.mcplusTicksByChunk == null) {
-+            this.mcplusTicksByChunk = new java.util.HashMap<Long, java.util.HashSet<NextTickListEntry>>();
          }
  
++        if (this.mcplusTicksByChunk == null) {
++            this.mcplusTicksByChunk = new java.util.HashMap<Long, java.util.HashSet<NextTickListEntry>>();
++        }
++
          if (this.pendingTickListEntriesHashSet == null) {
-@@ -509,7 +617,13 @@
+             this.pendingTickListEntriesHashSet = new HashSet();
+         }
+@@ -504,12 +615,20 @@
+     protected void createSpawnPosition(WorldSettings var1) {
+         if (!this.provider.canRespawnHere()) {
+             this.worldInfo.setSpawnPosition(0, this.provider.getAverageGroundLevel(), 0);
++        } else if (McplusSkyblock.is(this)) {
++            this.worldInfo.setSpawnPosition(0, McplusSkyblock.GROUND + 1, 0); // mcplus
+         } else {
+             this.findingSpawnPoint = true;
              WorldChunkManager var2 = this.provider.worldChunkMgr;
              List var3 = var2.getBiomesToSpawnIn();
              Random var4 = new Random(this.getSeed());
@@ -261,7 +311,7 @@
              int var6 = 0;
              int var7 = this.provider.getAverageGroundLevel();
              int var8 = 0;
-@@ -523,8 +637,11 @@
+@@ -523,8 +642,11 @@
              int var9 = 0;
  
              while (!this.provider.canCoordinateBeSpawn(var6, var8)) {
@@ -275,7 +325,7 @@
                  if (++var9 == 1000) {
                      break;
                  }
-@@ -567,6 +684,20 @@
+@@ -567,6 +689,20 @@
              }
  
              this.chunkProvider.saveChunks(var1, var2);
@@ -296,7 +346,7 @@
          }
      }
  
-@@ -700,7 +831,13 @@
+@@ -700,7 +836,13 @@
      @Override
      protected void updateWeather() {
          boolean var1 = this.isRaining();

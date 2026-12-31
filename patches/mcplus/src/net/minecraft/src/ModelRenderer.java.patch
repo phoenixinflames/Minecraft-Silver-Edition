@@ -15,7 +15,7 @@
      public ModelRenderer(ModelBase var1) {
          this(var1, null);
      }
-@@ -88,22 +96,14 @@
+@@ -88,23 +96,15 @@
                      this.compileDisplayList(var1);
                  }
  
@@ -39,11 +39,31 @@
 -                        GL11.glRotatef(this.rotateAngleX * (180.0F / (float)Math.PI), 1.0F, 0.0F, 0.0F);
 -                    }
 -
+-                    GL11.glCallList(this.displayList);
 +                    // mcplus: translate and the three rotations as one matrix (one GL call instead of up to four)
 +                    mcplusMultMatrix(this.rotationPointX * var1, this.rotationPointY * var1, this.rotationPointZ * var1, this.rotateAngleX, this.rotateAngleY, this.rotateAngleZ);
-                     GL11.glCallList(this.displayList);
++                    McplusShaderWorld.probe("list"); GL11.glCallList(this.displayList); McplusShaderWorld.probed();
                      if (this.childModels != null) {
                          for (int var4 = 0; var4 < this.childModels.size(); var4++) {
+                             ((ModelRenderer)this.childModels.get(var4)).render(var1);
+@@ -113,7 +113,7 @@
+ 
+                     GL11.glPopMatrix();
+                 } else if (this.rotationPointX == 0.0F && this.rotationPointY == 0.0F && this.rotationPointZ == 0.0F) {
+-                    GL11.glCallList(this.displayList);
++                    McplusShaderWorld.probe("list"); GL11.glCallList(this.displayList); McplusShaderWorld.probed();
+                     if (this.childModels != null) {
+                         for (int var3 = 0; var3 < this.childModels.size(); var3++) {
+                             ((ModelRenderer)this.childModels.get(var3)).render(var1);
+@@ -121,7 +121,7 @@
+                     }
+                 } else {
+                     GL11.glTranslatef(this.rotationPointX * var1, this.rotationPointY * var1, this.rotationPointZ * var1);
+-                    GL11.glCallList(this.displayList);
++                    McplusShaderWorld.probe("list"); GL11.glCallList(this.displayList); McplusShaderWorld.probed();
+                     if (this.childModels != null) {
+                         for (int var2 = 0; var2 < this.childModels.size(); var2++) {
+                             ((ModelRenderer)this.childModels.get(var2)).render(var1);
 @@ -131,9 +131,31 @@
                      GL11.glTranslatef(-this.rotationPointX * var1, -this.rotationPointY * var1, -this.rotationPointZ * var1);
                  }
@@ -77,3 +97,12 @@
      }
  
      public void renderWithRotation(float var1) {
+@@ -157,7 +179,7 @@
+                     GL11.glRotatef(this.rotateAngleZ * (180.0F / (float)Math.PI), 0.0F, 0.0F, 1.0F);
+                 }
+ 
+-                GL11.glCallList(this.displayList);
++                McplusShaderWorld.probe("list"); GL11.glCallList(this.displayList); McplusShaderWorld.probed();
+                 GL11.glPopMatrix();
+             }
+         }

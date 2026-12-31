@@ -1,6 +1,63 @@
 --- a/src/net/minecraft/src/RendererLivingEntity.java
 +++ b/src/net/minecraft/src/RendererLivingEntity.java
-@@ -329,35 +329,7 @@
+@@ -91,6 +91,11 @@
+ 
+             GL11.glEnable(3008);
+             this.mainModel.setLivingAnimations(var1, var16, var15, var9);
++            // mcplus: with a shader pack the red flash (or a creeper's white) is coloured in here, not drawn over
++            int mcplusFlash = this.getColorMultiplier(var1, var1.getBrightness(var9), var9);
++            boolean mcplusTinted = McplusShaderWorld.inShadow || (var1.hurtTime > 0 || var1.deathTime > 0
++                ? McplusShaderWorld.tint(1.0F, 0.0F, 0.0F, 0.3F)
++                : mcplusFlash >>> 24 != 0 && McplusShaderWorld.tint((mcplusFlash >> 16 & 255) / 255.0F, (mcplusFlash >> 8 & 255) / 255.0F, (mcplusFlash & 255) / 255.0F, (mcplusFlash >>> 24) / 255.0F));
+             this.renderModel(var1, var16, var15, var28, var11 - var10, var27, var14);
+ 
+             for (int var17 = 0; var17 < 4; var17++) {
+@@ -106,6 +111,7 @@
+                     if ((var18 & 15) == 15) {
+                         float var19 = var1.ticksExisted + var9;
+                         this.bindTexture(RES_ITEM_GLINT);
++                        McplusShaderWorld.use(McplusShaderPack.GLINT);
+                         GL11.glEnable(3042);
+                         float var20 = 0.5F;
+                         GL11.glColor4f(var20, var20, var20, 1.0F);
+@@ -116,10 +122,10 @@
+                             GL11.glDisable(2896);
+                             float var22 = 0.76F;
+                             GL11.glColor4f(0.5F * var22, 0.25F * var22, 0.8F * var22, 1.0F);
+-                            GL11.glBlendFunc(768, 1);
++                            McplusShaderWorld.glintBlend();
+                             GL11.glMatrixMode(5890);
+                             GL11.glLoadIdentity();
+-                            float var23 = var19 * (0.001F + var21 * 0.003F) * 20.0F;
++                            float var23 = var19 * (0.001F + var21 * 0.003F) * 20.0F * McplusShaderWorld.glintSpeed(); // mcplus
+                             float var24 = 0.33333334F;
+                             GL11.glScalef(var24, var24, var24);
+                             GL11.glRotatef(30.0F - var21 * 60.0F, 0.0F, 0.0F, 1.0F);
+@@ -136,10 +142,12 @@
+                         GL11.glEnable(2896);
+                         GL11.glDisable(3042);
+                         GL11.glDepthFunc(515);
++                        McplusShaderWorld.use(McplusShaderPack.ENTITIES);
+                     }
+ 
+                     GL11.glDisable(3042);
+                     GL11.glEnable(3008);
++                    McplusShaderWorld.eyesDone(); // mcplus
+                 }
+             }
+ 
+@@ -150,7 +158,9 @@
+             OpenGlHelper.setActiveTexture(OpenGlHelper.lightmapTexUnit);
+             GL11.glDisable(3553);
+             OpenGlHelper.setActiveTexture(OpenGlHelper.defaultTexUnit);
+-            if ((var30 >> 24 & 0xFF) > 0 || var1.hurtTime > 0 || var1.deathTime > 0) {
++            if (mcplusTinted) {
++                McplusShaderWorld.noTint();
++            } else if ((var30 >> 24 & 0xFF) > 0 || var1.hurtTime > 0 || var1.deathTime > 0) {
+                 GL11.glDisable(3553);
+                 GL11.glDisable(3008);
+                 GL11.glEnable(3042);
+@@ -329,35 +339,7 @@
              if (var10 < var12 * var12) {
                  String var13 = var1.getTranslatedEntityName();
                  if (var1.isSneaking()) {
@@ -37,7 +94,7 @@
                  } else {
                      this.func_96449_a(var1, var2, var4, var6, var13, var9, var10);
                  }
-@@ -383,44 +355,8 @@
+@@ -383,44 +365,8 @@
      protected void renderLivingLabel(EntityLivingBase var1, String var2, double var3, double var5, double var7, int var9) {
          double var10 = var1.getDistanceSqToEntity(this.renderManager.livingPlayer);
          if (!(var10 > var9 * var9)) {

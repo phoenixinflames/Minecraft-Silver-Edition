@@ -46,9 +46,12 @@ $optf = "$root\run\optionsplus.txt"
 if ((Test-Path $optf) -and -not (Test-Path "$optf.bench-bak")) { Copy-Item $optf "$optf.bench-bak" } # one left by a stopped run holds the real ones
 $vopt = "$root\run\options.txt"  # the game's own options: self-tests change render distance, particles...
 if ((Test-Path $vopt) -and -not (Test-Path "$vopt.bench-bak")) { Copy-Item $vopt "$vopt.bench-bak" }
+$sopt = "$root\run\shaderpacks\Silver Shaders.txt" # the shader tests write their own
+if ((Test-Path $sopt) -and -not (Test-Path "$sopt.bench-bak")) { Copy-Item $sopt "$sopt.bench-bak" }
 cmd /c "`"$root\run.bat`" Tester > `"$root\run\launch.log`" 2>&1"
 if (Test-Path "$optf.bench-bak") { Move-Item "$optf.bench-bak" $optf -Force }
 if (Test-Path "$vopt.bench-bak") { Move-Item "$vopt.bench-bak" $vopt -Force }
+if (Test-Path "$sopt.bench-bak") { Move-Item "$sopt.bench-bak" $sopt -Force }
 Stop-Job $watcher -ErrorAction SilentlyContinue; Receive-Job $watcher -ErrorAction SilentlyContinue | Out-Null; Remove-Job $watcher -Force -ErrorAction SilentlyContinue
 Remove-Item $lock -ErrorAction SilentlyContinue
 Get-Content "$root\run\autotest-result.txt"

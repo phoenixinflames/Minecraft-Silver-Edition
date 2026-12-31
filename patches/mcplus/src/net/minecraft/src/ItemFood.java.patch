@@ -14,7 +14,7 @@
 +            // mcplus Beta Food: eaten at once, healing straight away (onEaten still gives soup bowls and effects)
 +            if (var3.getHealth() < var3.getMaxHealth() || this.alwaysEdible) {
 +                var1 = this.onEaten(var1, var2, var3);
-+                var3.heal(this.getHealAmount());
++                var3.heal(this == Item.appleGold ? 42 : this == Item.bowlSoup ? 10 : this == Item.cookie ? 1 : this.getHealAmount()); // (what these gave in Beta)
 +            }
 +            return var1;
 +        }

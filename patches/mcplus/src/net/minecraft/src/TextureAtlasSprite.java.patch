@@ -1,6 +1,15 @@
 --- a/src/net/minecraft/src/TextureAtlasSprite.java
 +++ b/src/net/minecraft/src/TextureAtlasSprite.java
-@@ -115,7 +115,11 @@
+@@ -22,6 +22,8 @@
+     private float maxV;
+     protected int frameCounter;
+     protected int tickCounter;
++    /** mcplus: the connected texture rules for faces with this picture (McplusCtm). */
++    McplusCtm.Rule[] mcplusRules;
+ 
+     protected TextureAtlasSprite(String var1) {
+         this.iconName = var1;
+@@ -115,7 +117,11 @@
              this.tickCounter = 0;
              int var3 = this.animationMetadata.getFrameIndex(this.frameCounter);
              if (var1 != var3 && var3 >= 0 && var3 < this.framesTextureData.size()) {
@@ -13,7 +22,7 @@
              }
          }
      }
-@@ -156,6 +160,7 @@
+@@ -156,6 +162,7 @@
              int var7 = this.width;
              int var8 = this.width;
              this.height = this.width;

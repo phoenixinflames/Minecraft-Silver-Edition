@@ -1,0 +1,16 @@
+--- a/src/net/minecraft/src/BlockFarmland.java
++++ b/src/net/minecraft/src/BlockFarmland.java
+@@ -48,6 +48,13 @@
+             }
+         } else {
+             var1.setBlockMetadataWithNotify(var2, var3, var4, 7, 2);
++        }
++    }
++
++    @Override
++    public void onEntityWalking(World var1, int var2, int var3, int var4, Entity var5) {
++        if (!var1.isRemote && McplusBeta.farming() && var1.rand.nextInt(4) == 0) { // mcplus: Beta's fields didn't bear walking on
++            var1.setBlock(var2, var3, var4, Block.dirt.blockID);
+         }
+     }
+ 

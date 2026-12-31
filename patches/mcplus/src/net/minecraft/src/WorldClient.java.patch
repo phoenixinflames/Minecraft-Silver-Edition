@@ -78,3 +78,21 @@
          return super.setBlock(var1, var2, var3, var4, var5, 3);
      }
  
+@@ -221,7 +265,7 @@
+             int var8 = var2 + this.rand.nextInt(var4) - this.rand.nextInt(var4);
+             int var9 = var3 + this.rand.nextInt(var4) - this.rand.nextInt(var4);
+             int var10 = this.getBlockId(var7, var8, var9);
+-            if (var10 == 0 && this.rand.nextInt(8) > var8 && this.provider.getWorldHasVoidParticles()) {
++            if (var10 == 0 && this.rand.nextInt(8) > var8 && this.provider.getWorldHasVoidParticles() && McplusOptions.voidFogShown()) {
+                 this.spawnParticle("depthsuspend", var7 + this.rand.nextFloat(), var8 + this.rand.nextFloat(), var9 + this.rand.nextFloat(), 0.0, 0.0, 0.0);
+             } else if (var10 > 0) {
+                 Block.blocksList[var10].randomDisplayTick(this, var7, var8, var9, var5);
+@@ -230,7 +274,7 @@
+     }
+ 
+     public void removeAllEntities() {
+-        this.loadedEntityList.removeAll(this.unloadedEntityList);
++        this.loadedEntityList.removeAll(new java.util.HashSet(this.unloadedEntityList)); // mcplus: see World
+ 
+         for (int var1 = 0; var1 < this.unloadedEntityList.size(); var1++) {
+             Entity var2 = (Entity)this.unloadedEntityList.get(var1);

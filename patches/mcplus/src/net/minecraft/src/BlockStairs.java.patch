@@ -1,0 +1,22 @@
+--- a/src/net/minecraft/src/BlockStairs.java
++++ b/src/net/minecraft/src/BlockStairs.java
+@@ -78,6 +78,10 @@
+         if ((var5 & 4) != 0) {
+             var7 = 0.0F;
+             var8 = 0.5F;
++        }
++        if (McplusBeta.building()) { // mcplus: no corners
++            this.setBlockBounds(var6 == 0 ? 0.5F : 0.0F, var7, var6 == 2 ? 0.5F : 0.0F, var6 == 1 ? 0.5F : 1.0F, var8, var6 == 3 ? 0.5F : 1.0F);
++            return false;
+         }
+ 
+         float var9 = 0.0F;
+@@ -370,7 +374,7 @@
+ 
+     @Override
+     public int onBlockPlaced(World var1, int var2, int var3, int var4, int var5, float var6, float var7, float var8, int var9) {
+-        return var5 != 0 && (var5 == 1 || !(var7 > 0.5)) ? var9 : var9 | 4;
++        return McplusBeta.building() || var5 != 0 && (var5 == 1 || !(var7 > 0.5)) ? var9 : var9 | 4;
+     }
+ 
+     @Override

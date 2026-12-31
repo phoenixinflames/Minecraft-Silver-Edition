@@ -17,12 +17,13 @@
  gameMode.hardcore=Hardcore Mode!
  gameMode.changed=Your game mode has been updated
  
-@@ -109,6 +110,13 @@
+@@ -109,6 +110,14 @@
  generator.default=Default
  generator.flat=Superflat
  generator.largeBiomes=Large Biomes
 +generator.alpha112=Alpha 1.1.2
 +generator.beta173=Beta 1.7.3
++generator.skyblock=Skyblock
 +generator.alphaModern=Modern Alpha
 +generator.betaModern=Modern Beta
 +generator.lceSmall=Small Island
@@ -31,7 +32,7 @@
  
  selectServer.title=Select Server
  selectServer.empty=empty
-@@ -128,9 +136,9 @@
+@@ -128,9 +137,9 @@
  addServer.enterIp=Server Address
  addServer.add=Done
  addServer.hideAddress=Hide Address
@@ -43,7 +44,7 @@
  lanServer.otherPlayers=Settings for Other Players
  mcoServer.title=Minecraft Online World
  
-@@ -293,9 +301,33 @@
+@@ -293,9 +302,35 @@
  key.fog=Toggle Fog
  key.sneak=Sneak
  key.playerlist=List Players
@@ -65,6 +66,8 @@
 +key.mcplus.hideGui=Hide HUD
 +key.mcplus.zoom=Zoom
 +key.mcplus.isometric=Isometric Screenshot
++key.mcplus.shaders=Toggle Shaders
++key.mcplus.lastSettings=Last Settings Page
 +key.mcplus.hotbar.1=Hotbar Slot 1
 +key.mcplus.hotbar.2=Hotbar Slot 2
 +key.mcplus.hotbar.3=Hotbar Slot 3
@@ -77,3 +80,12 @@
  key.mouseButton=Button %1$s
  key.command=Command
  
+@@ -1155,7 +1190,7 @@
+ commands.clear.failure=Could not clear the inventory of %s, no items to remove
+ commands.downfall.usage=/toggledownfall
+ commands.downfall.success=Toggled downfall
+-commands.time.usage=/time <set|add> <value>
++commands.time.usage=/time <set|add|query> <value> or /time <pause|resume>
+ commands.time.added=Added %d to the time
+ commands.time.set=Set the time to %d
+ commands.players.usage=/list

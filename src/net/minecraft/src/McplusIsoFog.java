@@ -37,10 +37,10 @@ final class McplusIsoFog {
         if (program == 0 && !create()) {
             return;
         }
-        int w = mc.displayWidth;
-        int h = mc.displayHeight;
+        int w = McplusShaderWorld.width(mc);
+        int h = McplusShaderWorld.height(mc);
         size(w, h);
-        int ms = McplusMsaa.activeFbo();
+        int ms = McplusShaderWorld.sampledFbo();
         if (ms != 0) {
             GL30.glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, depthFbo);
             GL30.glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, ms);
@@ -82,6 +82,7 @@ final class McplusIsoFog {
         GL11.glBindTexture(GL11.GL_TEXTURE_2D, 0);
         GL11.glColorMask(true, true, true, true);
         McplusShaders.end();
+        McplusShaderWorld.resume();
     }
 
     private static void size(int w, int h) {

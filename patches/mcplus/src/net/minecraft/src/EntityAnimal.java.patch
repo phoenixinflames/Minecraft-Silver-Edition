@@ -18,3 +18,21 @@
                          "heart",
                          this.posX + this.rand.nextFloat() * this.width * 2.0F - this.width,
                          this.posY + 0.5 + this.rand.nextFloat() * this.height,
+@@ -230,7 +230,7 @@
+ 
+     @Override
+     protected boolean canDespawn() {
+-        return false;
++        return McplusBeta.animals() && !this.isInLove() && !this.getLeashed() && !(this instanceof EntityHorse); // mcplus: Beta's animals came and went
+     }
+ 
+     @Override
+@@ -245,7 +245,7 @@
+     @Override
+     public boolean interact(EntityPlayer var1) {
+         ItemStack var2 = var1.inventory.getCurrentItem();
+-        if (var2 != null && this.isBreedingItem(var2) && this.getGrowingAge() == 0 && this.inLove <= 0) {
++        if (var2 != null && this.isBreedingItem(var2) && this.getGrowingAge() == 0 && this.inLove <= 0 && !McplusBeta.farming()) {
+             if (!var1.capabilities.isCreativeMode) {
+                 var2.stackSize--;
+                 if (var2.stackSize <= 0) {

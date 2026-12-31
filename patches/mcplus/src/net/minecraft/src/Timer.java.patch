@@ -9,10 +9,22 @@
          if (var3 <= 1000L && var3 >= 0L) {
              this.field_74285_i += var3;
              if (this.field_74285_i > 1000L) {
-@@ -60,4 +60,19 @@
+@@ -60,4 +60,32 @@
  
          this.renderPartialTicks = this.elapsedPartialTicks;
      }
++
++    /** How long a frame's ticks take lately. */
++    double mcplusTickNs;
++
++    /** The next tick is due by then (System.nanoTime). */
++    boolean mcplusTickBefore(long var1) {
++        return this.elapsedPartialTicks + (var1 / 1.0E9 - this.lastHRTime) * this.timerSpeed * this.ticksPerSecond >= 1.0;
++    }
++
++    double mcplusTime() { // the moment frames are drawn as of, in seconds
++        return this.lastHRTime;
++    }
 +
 +    /**
 +     * mcplus: after a frame's ticks ran, adds the time they took to the partial tick (held at 1 until the next
@@ -24,6 +36,7 @@
 +        if (var3 <= 0.0 || var3 > 1.0) {
 +            return;
 +        }
++        this.mcplusTickNs += ((var1 - this.lastHRTime) * 1.0E9 - this.mcplusTickNs) * 0.2;
 +        this.lastHRTime = var1;
 +        this.elapsedPartialTicks = (float)(this.elapsedPartialTicks + var3 * this.timerSpeed * this.ticksPerSecond);
 +        this.renderPartialTicks = Math.min(this.elapsedPartialTicks, 1.0F);

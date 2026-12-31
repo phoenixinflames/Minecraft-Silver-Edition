@@ -25,7 +25,8 @@ public final class McplusMsaa {
     /** Before the frame: draw into the multisampled buffer if antialiasing is on. */
     static void begin(int w, int h) {
         int want = McplusOptions.antialiasing;
-        if (want <= 0 || broken || w <= 0 || h <= 0) {
+        if (want <= 0 || broken || McplusShaderWorld.on() // (a pack has its own buffers)
+            || w <= 0 || h <= 0) {
             if (fbo != 0) {
                 free();
             }

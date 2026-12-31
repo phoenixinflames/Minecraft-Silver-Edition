@@ -1,11 +1,12 @@
 --- a/src/net/minecraft/src/PlayerInstance.java
 +++ b/src/net/minecraft/src/PlayerInstance.java
-@@ -18,7 +18,16 @@
+@@ -18,7 +18,17 @@
          this.playersInChunk = new ArrayList();
          this.locationOfBlockChange = new short[64];
          this.chunkLocation = new ChunkCoordIntPair(var2, var3);
 -        var1.getWorldServer().theChunkProviderServer.loadChunk(var2, var3);
-+        if (PlayerManager.MCPLUS_VANILLA_LOAD) {
++        // mcplus: one still in memory too: that takes it off the list of chunks to unload, or it went and never came back
++        if (PlayerManager.MCPLUS_VANILLA_LOAD || this.mcplusLoaded()) {
 +            var1.getWorldServer().theChunkProviderServer.loadChunk(var2, var3);
 +        } else {
 +            var1.mcplusQueueLoad(this); // mcplus: loaded over the next ticks, nearest first
@@ -18,7 +19,7 @@
      }
  
      public void addPlayer(EntityPlayerMP var1) {
-@@ -38,14 +47,20 @@
+@@ -38,14 +48,20 @@
  
      public void removePlayer(EntityPlayerMP var1) {
          if (this.playersInChunk.contains(var1)) {
@@ -43,7 +44,7 @@
                  PlayerManager.getChunkWatchers(this.thePlayerManager).remove(var3);
                  PlayerManager.getChunkWatcherList(this.thePlayerManager).remove(this);
                  if (this.numberOfTilesToUpdate > 0) {
-@@ -61,6 +76,9 @@
+@@ -61,6 +77,9 @@
      }
  
      public void processChunk() {
@@ -53,7 +54,7 @@
          this.increaseInhabitedTime(
              PlayerManager.getWorldServer(this.thePlayerManager).getChunkFromChunkCoords(this.chunkLocation.chunkXPos, this.chunkLocation.chunkZPos)
          );
-@@ -87,6 +105,15 @@
+@@ -87,6 +106,15 @@
              }
  
              this.locationOfBlockChange[this.numberOfTilesToUpdate++] = var4;
@@ -69,7 +70,7 @@
          }
      }
  
-@@ -99,9 +126,21 @@
+@@ -99,9 +127,21 @@
          }
      }
  

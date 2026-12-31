@@ -1,0 +1,23 @@
+--- a/src/net/minecraft/src/CraftingManager.java
++++ b/src/net/minecraft/src/CraftingManager.java
+@@ -234,7 +234,8 @@
+             }
+         }
+ 
+-        if (var3 == 2 && var4.itemID == var5.itemID && var4.stackSize == 1 && var5.stackSize == 1 && Item.itemsList[var4.itemID].isDamageable()) {
++        List mcplusRecipes = McplusBeta.recipes(this.recipes); // mcplus: Beta Items
++        if (mcplusRecipes == this.recipes && var3 == 2 && var4.itemID == var5.itemID && var4.stackSize == 1 && var5.stackSize == 1 && Item.itemsList[var4.itemID].isDamageable()) {
+             Item var12 = Item.itemsList[var4.itemID];
+             int var14 = var12.getMaxDamage() - var4.getItemDamageForDisplay();
+             int var8 = var12.getMaxDamage() - var5.getItemDamageForDisplay();
+@@ -246,8 +247,8 @@
+ 
+             return new ItemStack(var4.itemID, 1, var10);
+         } else {
+-            for (int var11 = 0; var11 < this.recipes.size(); var11++) {
+-                IRecipe var13 = (IRecipe)this.recipes.get(var11);
++            for (int var11 = 0; var11 < mcplusRecipes.size(); var11++) {
++                IRecipe var13 = (IRecipe)mcplusRecipes.get(var11);
+                 if (var13.matches(var1, var2)) {
+                     return var13.getCraftingResult(var1);
+                 }

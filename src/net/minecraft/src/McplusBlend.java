@@ -562,10 +562,6 @@ public final class McplusBlend {
 
     // ---- self-test ----
 
-    int testOld() {
-        return this.old.size();
-    }
-
     /** Every place where an old chunk meets a missing one: {x, z of the old side, step x, step z} in blocks. */
     List<int[]> testSeam() {
         List<int[]> out = new ArrayList<int[]>();
